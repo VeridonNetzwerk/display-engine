@@ -263,4 +263,41 @@ fn snapshot_share_dialog() {
     e.set_fields_title("hintergrund.png".into());
     e.set_asset_sel("assets/hintergrund.png".into());
     grab(&win, size, &dir.join("editor-asset.png"));
+
+    // Sensorauswahl mit Bereichen
+    let pick = |value: &str, label: &str, sub: &str, header: bool| crate::PickItem {
+        value: value.into(),
+        label: label.into(),
+        sub: sub.into(),
+        header,
+    };
+    e.set_picker_groups(ModelRc::new(VecModel::from(vec![
+        pick("cpu", "Prozessor", "4", false),
+        pick("gpu", "Grafikkarte", "6", false),
+        pick("mem", "Arbeitsspeicher", "4", false),
+        pick("disk", "Laufwerke", "8", false),
+        pick("net", "Netzwerk", "2", false),
+        pick("fan", "Lüfter", "3", false),
+        pick("cores", "CPU-Kerne", "16", false),
+    ])));
+    e.set_picker_items(ModelRc::new(VecModel::from(vec![
+        pick("", "Prozessor", "", true),
+        pick("s:cpu.load", "CPU-Last", "23 %", false),
+        pick("s:cpu.clock", "CPU-Takt", "4,2 GHz", false),
+        pick("s:cpu.temp", "CPU-Temperatur", "54 °C", false),
+        pick("", "Grafikkarte", "", true),
+        pick("s:gpu.load", "GPU-Last", "8 %", false),
+        pick("s:gpu.temp", "GPU-Temperatur", "41 °C", false),
+        pick("s:gpu.vram.used", "VRAM belegt", "2,1 GB", false),
+        pick("", "Arbeitsspeicher", "", true),
+        pick("s:mem.load", "RAM-Auslastung", "47 %", false),
+        pick("s:mem.used", "RAM belegt", "15,0 GB", false),
+    ])));
+    e.set_picker_title("Sensor wählen".into());
+    e.set_picker_current("s:cpu.load".into());
+    e.set_asset_sel("".into());
+    e.set_sel(3);
+    e.set_picker_open(true);
+    grab(&win, size, &dir.join("editor-picker.png"));
+    e.set_picker_open(false);
 }

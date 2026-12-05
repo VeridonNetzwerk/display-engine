@@ -856,5 +856,18 @@
   "ed.asset.unused_hint": "No layer uses this file. It is removed from the theme when you save.",
   "ed.asset.hint": "This file is stored inside the theme and saved with it.",
   "ed.assets_empty": "No files yet. Images, fonts and videos you choose end up here.",
-  "ed.sec.asset": "File"
+  "ed.sec.asset": "File",
+  "ed.sg.cpu": "Processor",
+  "ed.sg.cores": "CPU cores",
+  "ed.sg.gpu": "Graphics card",
+  "ed.sg.mem": "Memory",
+  "ed.sg.disk": "Drives",
+  "ed.sg.net": "Network",
+  "ed.sg.fan": "Fans",
+  "ed.sg.game": "Game",
+  "ed.sg.weather": "Weather",
+  "ed.sg.system": "System",
+  "ed.sg.all": "All",
+  "ed.pick_none": "Nothing found.",
+  "ed.layers_folder": "Layers"
 }

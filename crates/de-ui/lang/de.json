@@ -856,5 +856,18 @@
   "ed.asset.unused_hint": "Keine Ebene benutzt diese Datei. Sie wird beim Speichern aus dem Theme entfernt.",
   "ed.asset.hint": "Diese Datei steckt im Theme und wird mit ihm gespeichert.",
   "ed.assets_empty": "Noch keine Dateien. Bilder, Schriften und Videos, die du auswählst, landen hier.",
-  "ed.sec.asset": "Datei"
+  "ed.sec.asset": "Datei",
+  "ed.sg.cpu": "Prozessor",
+  "ed.sg.cores": "CPU-Kerne",
+  "ed.sg.gpu": "Grafikkarte",
+  "ed.sg.mem": "Arbeitsspeicher",
+  "ed.sg.disk": "Laufwerke",
+  "ed.sg.net": "Netzwerk",
+  "ed.sg.fan": "Lüfter",
+  "ed.sg.game": "Spiel",
+  "ed.sg.weather": "Wetter",
+  "ed.sg.system": "System",
+  "ed.sg.all": "Alle",
+  "ed.pick_none": "Nichts gefunden.",
+  "ed.layers_folder": "Ebenen"
 }

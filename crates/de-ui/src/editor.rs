@@ -53,6 +53,8 @@ pub struct Editor {
     all_sensors: Option<Vec<(String, String)>>,
     fonts: Option<Vec<String>>,
     picker: Picker,
+    /// Gewählter Bereich in der Sensorauswahl (leer: alle)
+    picker_group: String,
     error: String,
     timer: Timer,
     /// Start der Animationszeit und letztes Lesen der Sensoren.
@@ -82,6 +84,7 @@ impl Default for Editor {
             all_sensors: None,
             fonts: None,
             picker: Picker::None,
+            picker_group: String::new(),
             error: String::new(),
             timer: Timer::default(),
             started: Instant::now(),
@@ -131,6 +134,49 @@ pub fn bytes_text(n: usize) -> String {
         format!("{:.0} KB", n as f64 / 1024.0)
     } else {
         format!("{:.1} MB", n as f64 / (1024.0 * 1024.0))
+    }
+}
+
+/// Bereiche der Sensorauswahl in Anzeigereihenfolge.
+pub const SENSOR_GROUPS: [&str; 10] = [
+    "cpu", "gpu", "mem", "disk", "net", "fan", "cores", "game", "weather", "system",
+];
+
+/// Bereich eines Sensors (für die gegliederte Auswahl).
+pub fn sensor_group(id: &str) -> &'static str {
+    if id.starts_with("cpu.core.") {
+        "cores"
+    } else if id.ends_with(".fan") || id.contains(".fan.") {
+        "fan"
+    } else if id.starts_with("cpu.") {
+        "cpu"
+    } else if id.starts_with("gpu.") {
+        "gpu"
+    } else if id.starts_with("mem.") {
+        "mem"
+    } else if id.starts_with("disk.") || id.starts_with("drive.") {
+        "disk"
+    } else if id.starts_with("net.") {
+        "net"
+    } else if id.starts_with("game.") {
+        "game"
+    } else if id.starts_with("weather.") {
+        "weather"
+    } else {
+        "system"
+    }
+}
+
+/// Sortierschlüssel innerhalb eines Bereichs: Nummern der Größe nach (Kern 2 vor Kern 10).
+fn sensor_order(id: &str) -> (String, u32, String) {
+    let parts: Vec<&str> = id.split('.').collect();
+    match parts.iter().position(|p| p.parse::<u32>().is_ok()) {
+        Some(i) => (
+            parts[..i].join("."),
+            parts[i].parse().unwrap_or(0),
+            parts[i + 1..].join("."),
+        ),
+        None => (id.to_string(), 0, String::new()),
     }
 }
 
@@ -1257,6 +1303,9 @@ impl Editor {
         }
         ed.set_picker_current(current.into());
         ed.set_picker_search("".into());
+        self.picker_group.clear();
+        ed.set_picker_group("".into());
+        ed.set_picker_groups(ModelRc::default());
         self.picker_filter("", w);
         ed.set_picker_open(true);
         true
@@ -1269,10 +1318,46 @@ impl Editor {
             Picker::Sensor => {
                 let values = self.values.clone();
                 let de = german();
-                self.all_sensors_list()
+                let group = self.picker_group.clone();
+                let found: Vec<(String, String)> = self
+                    .all_sensors_list()
                     .iter()
                     .filter(|(id, l)| hit(id) || hit(l))
-                    .map(|(id, l)| PickItem {
+                    .cloned()
+                    .collect();
+                // Bereiche mit Anzahl (für die Leiste links)
+                let groups: Vec<PickItem> = SENSOR_GROUPS
+                    .iter()
+                    .filter_map(|g| {
+                        let n = found.iter().filter(|(id, _)| sensor_group(id) == *g).count();
+                        (n > 0).then(|| PickItem {
+                            value: (*g).into(),
+                            label: t(&format!("ed.sg.{g}")).into(),
+                            sub: n.to_string().into(),
+                            header: false,
+                        })
+                    })
+                    .collect();
+                w.global::<Ed>()
+                    .set_picker_groups(ModelRc::new(VecModel::from(groups)));
+                let mut v = Vec::new();
+                for g in SENSOR_GROUPS {
+                    if !group.is_empty() && group != g {
+                        continue;
+                    }
+                    let mut rows: Vec<&(String, String)> =
+                        found.iter().filter(|(id, _)| sensor_group(id) == g).collect();
+                    if rows.is_empty() {
+                        continue;
+                    }
+                    rows.sort_by_key(|(id, _)| sensor_order(id));
+                    v.push(PickItem {
+                        value: "".into(),
+                        label: t(&format!("ed.sg.{g}")).into(),
+                        sub: "".into(),
+                        header: true,
+                    });
+                    v.extend(rows.into_iter().map(|(id, l)| PickItem {
                         value: id.clone().into(),
                         label: l.clone().into(),
                         sub: values
@@ -1281,8 +1366,10 @@ impl Editor {
                             .map(|(v, u)| de_sensors::format(*v, u, de))
                             .unwrap_or_else(|| t("ed.no_value"))
                             .into(),
-                    })
-                    .collect()
+                        header: false,
+                    }));
+                }
+                v
             }
             Picker::Font => {
                 let mut v: Vec<PickItem> = self
@@ -1296,6 +1383,7 @@ impl Editor {
                             })
                             .filter(|k| hit(k))
                             .map(|k| PickItem {
+                                header: false,
                                 value: k.clone().into(),
                                 label: k.trim_start_matches("assets/").into(),
                                 sub: t("ed.font_file").into(),
@@ -1304,6 +1392,7 @@ impl Editor {
                     })
                     .unwrap_or_default();
                 v.push(PickItem {
+                    header: false,
                     value: "__file__".into(),
                     label: format!("{} …", t("dialog.pick_font")).into(),
                     sub: "TTF / OTF".into(),
@@ -1314,6 +1403,7 @@ impl Editor {
                         .flatten()
                         .filter(|f| hit(f))
                         .map(|f| PickItem {
+                            header: false,
                             value: f.clone().into(),
                             label: f.clone().into(),
                             sub: "".into(),
@@ -1335,6 +1425,7 @@ impl Editor {
                                     .ok()
                                     .and_then(|r| r.into_dimensions().ok());
                                 PickItem {
+                                    header: false,
                                     value: k.clone().into(),
                                     label: k.trim_start_matches("assets/").into(),
                                     sub: dims
@@ -1349,6 +1440,7 @@ impl Editor {
                 v.insert(
                     0,
                     PickItem {
+                        header: false,
                         value: "__file__".into(),
                         label: format!("{} …", t("dialog.pick_image")).into(),
                         sub: "PNG / JPG".into(),
@@ -1360,6 +1452,14 @@ impl Editor {
         };
         w.global::<Ed>()
             .set_picker_items(ModelRc::new(VecModel::from(items)));
+    }
+
+    /// Bereich in der Sensorauswahl wählen (leer: alle).
+    pub fn picker_set_group(&mut self, group: &str, w: &AppWindow) {
+        self.picker_group = group.to_string();
+        w.global::<Ed>().set_picker_group(group.into());
+        let q = w.global::<Ed>().get_picker_search().to_string();
+        self.picker_filter(&q, w);
     }
 
     /// Ist die offene Auswahlliste die für Bilder?
@@ -1666,6 +1766,9 @@ pub fn wire(w: &AppWindow) {
             with_ed(|e, w| e.set_file_field("font", &name, bytes, w));
         }
     });
+    ed.on_picker_set_group(|g| {
+        with_ed(|e, w| e.picker_set_group(&g, w));
+    });
     ed.on_select_asset(|key| {
         with_ed(|e, w| e.select_asset(&key, w));
     });
@@ -1754,6 +1857,25 @@ fn fmt_num(v: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sensors_fall_into_groups_in_natural_order() {
+        assert_eq!(sensor_group(&format!("cpu.{}", "load")), "cpu");
+        assert_eq!(sensor_group("cpu.core.3.load"), "cores");
+        assert_eq!(sensor_group(&format!("cpu.{}", "fan")), "fan");
+        assert_eq!(sensor_group("board.fan.2"), "fan");
+        assert_eq!(sensor_group("gpu.fan.rpm"), "fan");
+        assert_eq!(sensor_group("gpu.vram.used"), "gpu");
+        assert_eq!(sensor_group("disk.C.free"), "disk");
+        assert_eq!(sensor_group("drive.0.temp"), "disk");
+        assert_eq!(sensor_group("uptime"), "system");
+        for g in SENSOR_GROUPS {
+            assert!(!t(&format!("ed.sg.{g}")).starts_with("ed."), "Text für {g}");
+        }
+        let mut ids = vec!["cpu.core.10.load", "cpu.core.2.load", "cpu.core.1.load"];
+        ids.sort_by_key(|id| sensor_order(id));
+        assert_eq!(ids, ["cpu.core.1.load", "cpu.core.2.load", "cpu.core.10.load"]);
+    }
 
     #[test]
     fn file_names_from_theme_names() {
