@@ -645,8 +645,9 @@ export component AppWindow inherits Window {
             padding-left: 16px;
             padding-right: 14px;
             padding-top: 6px;
-            padding-bottom: 12px;
-            spacing: 8px;
+            // Der Editor liegt bündig am Akzentstrich und reicht bis zum Rand.
+            padding-bottom: root.tab == 4 ? 0px : 12px;
+            spacing: root.tab == 4 ? 0px : 8px;
             // --- Display-Titel ---
             HorizontalLayout {
                 height: 44px;

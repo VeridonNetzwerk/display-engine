@@ -144,23 +144,24 @@ component ExplorerRow inherits Rectangle {
     in property <bool> selected;
     in property <bool> root-row;
     callback clicked;
-    height: 26px;
-    background: selected ? Pal.accent.with-alpha(0.28) : (ta.has-hover ? Pal.hover : transparent);
+    height: 20px;
+    background: selected ? Pal.accent.with-alpha(0.32) : (ta.has-hover ? Pal.hover : transparent);
     HorizontalLayout {
-        padding-left: 6px + root.depth * 16px;
-        padding-right: 8px;
-        spacing: 6px;
-        if root.root-row: Icon {
+        padding-left: 4px + root.depth * 14px;
+        padding-right: 6px;
+        spacing: 4px;
+        Icon {
             y: (parent.height - self.height) / 2;
-            width: 12px;
-            height: 12px;
-            d: Icons.tree-open;
+            width: 10px;
+            height: 10px;
+            d: root.root-row ? Icons.tree-open : "";
             color: Pal.dim;
         }
         Icon {
             y: (parent.height - self.height) / 2;
-            width: 15px;
-            height: 15px;
+            width: 13px;
+            height: 13px;
+            stroke-width: 1.6px;
             d: root.icon;
             color: root.selected ? Pal.text : Pal.accent2;
         }
@@ -188,6 +189,32 @@ component ExplorerRow inherits Rectangle {
     }
 }
 
+// Kleiner Symbolknopf für Fensterleisten.
+component MiniButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> enabled: true;
+    callback clicked;
+    width: 20px;
+    height: 20px;
+    border-radius: 3px;
+    background: ta.has-hover && root.enabled ? Pal.hover : transparent;
+    opacity: root.enabled ? 1.0 : 0.4;
+    Icon {
+        width: 14px;
+        height: 14px;
+        d: root.icon;
+        color: ta.has-hover ? Pal.text : Pal.muted;
+    }
+    ta := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
 // Großer Knopf im Menüband: Symbol über der Beschriftung.
 component RibbonButton inherits Rectangle {
     in property <string> icon;
@@ -196,21 +223,21 @@ component RibbonButton inherits Rectangle {
     in property <bool> active;
     in property <bool> primary;
     callback clicked;
-    width: max(52px, rbt.preferred-width + 14px);
-    height: 62px;
-    border-radius: 4px;
+    width: max(40px, rbt.preferred-width + 10px);
+    height: 46px;
+    border-radius: 3px;
     background: root.primary ? (ta.has-hover && root.enabled ? Pal.accent-hover : Pal.accent) : root.active ? Pal.selected : (ta.has-hover && root.enabled ? Pal.hover : transparent);
     opacity: root.enabled ? 1.0 : 0.4;
     VerticalLayout {
-        padding-top: 7px;
-        padding-bottom: 5px;
-        spacing: 4px;
+        padding-top: 4px;
+        padding-bottom: 3px;
+        spacing: 2px;
         alignment: center;
         HorizontalLayout {
             alignment: center;
             Icon {
-                width: 24px;
-                height: 24px;
+                width: 20px;
+                height: 20px;
                 d: root.icon;
                 color: root.primary ? white : (root.active || ta.has-hover ? Pal.text : Pal.text2);
             }
@@ -232,21 +259,69 @@ component RibbonButton inherits Rectangle {
     }
 }
 
+// Kleiner Knopf im Menüband: Symbol links, Beschriftung rechts (gestapelt).
+component RibbonSmall inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> active;
+    callback clicked;
+    height: 22px;
+    width: rsl.preferred-width;
+    border-radius: 3px;
+    background: root.active ? Pal.selected : (ta.has-hover && root.enabled ? Pal.hover : transparent);
+    opacity: root.enabled ? 1.0 : 0.4;
+    rsl := HorizontalLayout {
+        padding-left: 4px;
+        padding-right: 6px;
+        spacing: 5px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            width: 15px;
+            height: 15px;
+            d: root.icon;
+            color: root.active || ta.has-hover ? Pal.text : Pal.text2;
+        }
+        Text {
+            text: root.text;
+            color: Pal.text2;
+            font-size: 11px;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// Spalte mit gestapelten kleinen Knöpfen.
+component RibbonStack inherits VerticalLayout {
+    alignment: start;
+    padding-top: 1px;
+    spacing: 1px;
+}
+
 // Gruppe im Menüband mit Beschriftung unten und Trennlinie rechts.
 component RibbonGroup inherits Rectangle {
     in property <string> title;
     width: rgl.preferred-width + 1px;
     rgl := VerticalLayout {
-        padding-left: 6px;
-        padding-right: 7px;
+        padding-left: 4px;
+        padding-right: 5px;
+        padding-top: 2px;
         spacing: 0px;
         HorizontalLayout {
-            spacing: 2px;
+            spacing: 1px;
             alignment: start;
             @children
         }
         Text {
-            height: 16px;
+            height: 13px;
             text: root.title;
             color: Pal.dim;
             font-size: 10px;
@@ -256,9 +331,9 @@ component RibbonGroup inherits Rectangle {
     }
     Rectangle {
         x: parent.width - 1px;
-        y: 8px;
+        y: 5px;
         width: 1px;
-        height: parent.height - 16px;
+        height: parent.height - 10px;
         background: Pal.line;
     }
 }
@@ -268,14 +343,13 @@ component RibbonTab inherits Rectangle {
     in property <string> text;
     in property <bool> active;
     callback clicked;
-    width: rtt.preferred-width + 24px;
-    height: 30px;
+    width: rtt.preferred-width + 20px;
+    height: 24px;
     background: root.active ? Pal.panel : (ta.has-hover ? Pal.hover : transparent);
     rtt := Text {
         text: root.text;
         color: root.active ? Pal.text : Pal.muted;
         font-size: 12px;
-        font-weight: root.active ? 600 : 400;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -292,26 +366,48 @@ component RibbonTab inherits Rectangle {
     }
 }
 
+// Kopfzeile eines Fensters (Explorer, Eigenschaften).
+component PanelHeader inherits Rectangle {
+    in property <string> text;
+    height: 22px;
+    background: Pal.bg;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 2px;
+        spacing: 0px;
+        Text {
+            text: root.text;
+            color: Pal.text;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        @children
+    }
+}
+
 // Überschrift eines Abschnitts im Eigenschaftenfenster (auf- und zuklappbar).
 component PropSection inherits Rectangle {
     in property <string> text;
     in-out property <bool> open: true;
-    height: 26px;
-    background: ta.has-hover ? Pal.btn-hover : Pal.card2;
+    height: 20px;
+    background: ta.has-hover ? Pal.selected : Pal.card2;
     HorizontalLayout {
-        padding-left: 6px;
-        spacing: 4px;
+        padding-left: 3px;
+        spacing: 3px;
         Icon {
             y: (parent.height - self.height) / 2;
-            width: 14px;
-            height: 14px;
+            width: 12px;
+            height: 12px;
             d: root.open ? Icons.tree-open : Icons.tree-closed;
             color: Pal.text2;
         }
         Text {
             text: root.text;
             color: Pal.text;
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 600;
             vertical-alignment: center;
         }
@@ -324,142 +420,264 @@ component PropSection inherits Rectangle {
     }
 }
 
-component FieldRow inherits VerticalLayout {
-    in property <EdField> f;
-    spacing: 4px;
-    padding-left: 8px;
-    padding-right: 8px;
-    padding-top: 3px;
-    padding-bottom: 3px;
+// Flache Eingabezelle (ohne großen Rahmen, wie im Eigenschaftenfenster von Roblox Studio).
+component CellEdit inherits Rectangle {
+    in property <string> text;
+    in property <string> placeholder;
+    // Mit Feld-Hintergrund (für Karten), sonst nur beim Bearbeiten sichtbar
+    in property <bool> boxed;
+    callback edited(string);
+    height: 20px;
+    clip: true;
+    border-radius: 2px;
+    background: ti.has-focus || root.boxed ? Pal.input : transparent;
+    border-width: 1px;
+    border-color: ti.has-focus ? Pal.accent : (root.boxed ? Pal.line : transparent);
+    ti := TextInput {
+        x: 5px;
+        width: parent.width - 10px;
+        height: parent.height;
+        text: root.text;
+        color: Pal.text;
+        font-size: 12px;
+        vertical-alignment: center;
+        single-line: true;
+        selection-background-color: Pal.accent.with-alpha(0.5);
+        edited => {
+            root.edited(self.text);
+        }
+    }
+    if ti.text == "" && root.placeholder != "": Text {
+        x: 5px;
+        text: root.placeholder;
+        color: Pal.dim;
+        font-size: 12px;
+        vertical-alignment: center;
+        height: parent.height;
+    }
+}
+
+// Kleines Kästchen für Ja/Nein.
+component CheckCell inherits Rectangle {
+    in property <bool> checked;
+    callback toggled(bool);
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    background: root.checked ? Pal.accent : Pal.input;
+    border-width: 1px;
+    border-color: root.checked ? Pal.accent : (cta.has-hover ? Pal.text2 : Pal.line);
+    if root.checked: Icon {
+        width: 12px;
+        height: 12px;
+        stroke-width: 2.4px;
+        d: Icons.check;
+        color: white;
+    }
+    cta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.toggled(!root.checked);
+        }
+    }
+}
+
+// Flache Auswahlzelle mit aufklappender Liste.
+component DropCell inherits Rectangle {
+    in property <[string]> options;
+    in property <int> index;
+    callback changed(int);
+    height: 20px;
+    border-radius: 2px;
+    background: dta.has-hover ? Pal.hover : transparent;
     HorizontalLayout {
-        spacing: 8px;
-        Label {
-            text: root.f.label;
-            width: 104px;
+        padding-left: 5px;
+        padding-right: 2px;
+        spacing: 4px;
+        Text {
+            text: root.index >= 0 && root.index < root.options.length ? root.options[root.index] : "";
+            color: Pal.text;
             font-size: 12px;
             vertical-alignment: center;
             overflow: elide;
+            horizontal-stretch: 1;
+        }
+        Icon {
+            y: (parent.height - self.height) / 2;
+            width: 13px;
+            height: 13px;
+            d: Icons.chevron;
+            color: Pal.muted;
+        }
+    }
+    dta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            menu.show();
+        }
+    }
+    menu := PopupWindow {
+        x: 0;
+        y: root.height;
+        width: max(root.width, 120px);
+        height: root.options.length * 22px + 6px;
+        Rectangle {
+            background: Pal.popup;
+            border-radius: 3px;
+            border-width: 1px;
+            border-color: Pal.line;
+            VerticalLayout {
+                padding: 3px;
+                for o[i] in root.options: Rectangle {
+                    height: 22px;
+                    border-radius: 2px;
+                    background: i == root.index ? Pal.selected : (ota.has-hover ? Pal.hover : transparent);
+                    Text {
+                        x: 6px;
+                        text: o;
+                        color: Pal.text;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        height: parent.height;
+                    }
+                    ota := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.changed(i);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Zeile im Eigenschaftenfenster: Name | Wert, mit Rasterlinien.
+component FieldRow inherits VerticalLayout {
+    in property <EdField> f;
+    HorizontalLayout {
+        height: 22px;
+        Rectangle {
+            width: 104px;
+            Text {
+                x: 16px;
+                width: parent.width - 20px;
+                height: parent.height;
+                text: root.f.label;
+                color: Pal.text2;
+                font-size: 12px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
         }
         Rectangle {
             width: 1px;
             background: Pal.line;
         }
-        if root.f.kind == 0 || root.f.kind == 1: HorizontalLayout {
-            spacing: 6px;
+        HorizontalLayout {
             horizontal-stretch: 1;
-            LineEdit {
-                text: root.f.value;
+            padding-left: 2px;
+            padding-right: 3px;
+            padding-top: 1px;
+            padding-bottom: 1px;
+            spacing: 3px;
+            if root.f.kind == 0 || root.f.kind == 1: CellEdit {
                 horizontal-stretch: 1;
-                min-width: 40px;
+                text: root.f.value;
                 edited(t) => {
                     Ed.field(root.f.key, t, false);
                 }
             }
-            if root.f.unit != "": Label {
+            if (root.f.kind == 0 || root.f.kind == 1) && root.f.unit != "": Text {
                 text: root.f.unit;
-                width: 22px;
+                color: Pal.dim;
+                font-size: 11px;
                 vertical-alignment: center;
             }
-        }
-        if root.f.kind == 2: HorizontalLayout {
-            horizontal-stretch: 1;
-            alignment: start;
-            Toggle {
-                y: (parent.height - self.height) / 2;
-                checked: root.f.value == "true";
-                toggled(b) => {
-                    Ed.field(root.f.key, b ? "true" : "false", false);
+            if root.f.kind == 2: HorizontalLayout {
+                horizontal-stretch: 1;
+                padding-left: 5px;
+                alignment: start;
+                CheckCell {
+                    y: (parent.height - self.height) / 2;
+                    checked: root.f.value == "true";
+                    toggled(b) => {
+                        Ed.field(root.f.key, b ? "true" : "false", false);
+                    }
                 }
             }
-        }
-        if root.f.kind == 3 && root.f.options.length <= 3: Segmented {
-            horizontal-stretch: 1;
-            min-width: 40px;
-            options: root.f.labels;
-            index: root.f.index;
-            changed(i) => {
-                Ed.field(root.f.key, root.f.options[i], false);
+            if root.f.kind == 3: DropCell {
+                horizontal-stretch: 1;
+                options: root.f.labels;
+                index: root.f.index;
+                changed(i) => {
+                    Ed.field(root.f.key, root.f.options[i], false);
+                }
             }
-        }
-        if root.f.kind == 3 && root.f.options.length > 3: ComboBox {
-            horizontal-stretch: 1;
-            min-width: 40px;
-            model: root.f.labels;
-            current-index: root.f.index;
-            selected => {
-                Ed.field(root.f.key, root.f.options[self.current-index], false);
-            }
-        }
-        if root.f.kind == 4: HorizontalLayout {
-            spacing: 8px;
-            horizontal-stretch: 1;
-            Rectangle {
-                y: (parent.height - 24px) / 2;
-                width: 24px;
-                height: 24px;
-                border-radius: 6px;
+            if root.f.kind == 4: Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: 12px;
+                height: 12px;
+                border-radius: 2px;
                 background: root.f.swatch;
                 border-width: 1px;
                 border-color: Pal.line;
             }
-            LineEdit {
-                text: root.f.value;
+            if root.f.kind == 4: CellEdit {
                 horizontal-stretch: 1;
-                min-width: 40px;
+                text: root.f.value;
                 edited(t) => {
                     Ed.field(root.f.key, t, false);
                 }
             }
-        }
-        if root.f.kind >= 5: Rectangle {
-            horizontal-stretch: 1;
-            min-width: 40px;
-            height: 34px;
-            border-radius: 8px;
-            background: pta.has-hover ? Pal.hover : Pal.bg;
-            border-width: 1px;
-            border-color: Pal.line;
-            HorizontalLayout {
-                padding-left: 10px;
-                padding-right: 8px;
-                spacing: 6px;
-                Text {
-                    text: root.f.shown;
-                    color: Pal.text;
-                    font-size: 12px;
-                    vertical-alignment: center;
-                    overflow: elide;
-                    horizontal-stretch: 1;
+            if root.f.kind >= 5: Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 2px;
+                background: pta.has-hover ? Pal.hover : transparent;
+                HorizontalLayout {
+                    padding-left: 5px;
+                    padding-right: 2px;
+                    spacing: 4px;
+                    Text {
+                        text: root.f.shown;
+                        color: Pal.text;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    Icon {
+                        y: (parent.height - self.height) / 2;
+                        width: 13px;
+                        height: 13px;
+                        d: root.f.kind == 5 || root.f.kind == 8 || root.f.kind == 9 ? Icons.folder : Icons.chevron;
+                    }
                 }
-                Icon {
-                    y: (parent.height - 16px) / 2;
-                    width: 16px;
-                    height: 16px;
-                    d: root.f.kind == 5 || root.f.kind == 8 || root.f.kind == 9 ? Icons.folder : Icons.chevron;
+                pta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Ed.pick(root.f.key);
+                    }
                 }
             }
-            pta := TouchArea {
-                mouse-cursor: pointer;
+            if root.f.kind == 9 && root.f.value != "": MiniButton {
+                icon: Icons.trash;
                 clicked => {
-                    Ed.pick(root.f.key);
+                    Ed.field(root.f.key, "-", true);
                 }
-            }
-        }
-        if root.f.kind == 9 && root.f.value != "": IconButton {
-            icon: Icons.trash;
-            clicked => {
-                Ed.field(root.f.key, "-", true);
             }
         }
     }
     if root.f.kind == 4: HorizontalLayout {
-        padding-left: 121px;
-        spacing: 4px;
+        height: 16px;
+        padding-left: 110px;
+        spacing: 3px;
         alignment: start;
         for c in Swatches.list: Rectangle {
-            width: 16px;
-            height: 16px;
-            border-radius: 5px;
+            y: 1px;
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
             background: c.c;
             border-width: 1px;
             border-color: sw.has-hover ? Pal.text : Pal.line;
@@ -471,68 +689,76 @@ component FieldRow inherits VerticalLayout {
             }
         }
     }
+    Rectangle {
+        height: 1px;
+        background: Pal.line.with-alpha(0.5);
+    }
 }
 
+// Eigene Eigenschaft des Themes (kompakt).
 component PropCard inherits Rectangle {
     in property <EdProp> p;
     background: Pal.card2;
-    border-radius: 4px;
+    border-radius: 3px;
     height: pcl.preferred-height;
     pcl := VerticalLayout {
-        padding: 10px;
-        spacing: 8px;
+        padding: 5px;
+        spacing: 3px;
         HorizontalLayout {
-            spacing: 8px;
-            LineEdit {
-                text: root.p.label;
+            spacing: 4px;
+            CellEdit {
+                boxed: true;
                 horizontal-stretch: 1;
-                min-width: 40px;
-                placeholder-text: T.tr("ed.prop.label", T.rev);
+                text: root.p.label;
+                placeholder: T.tr("ed.prop.label", T.rev);
                 edited(t) => {
                     Ed.set-prop(root.p.index, "label", t, false);
                 }
             }
-            Badge {
-                y: (parent.height - self.height) / 2;
+            Text {
                 text: root.p.kind-name;
-                tint: Pal.accent2;
+                color: Pal.accent2;
+                font-size: 10px;
+                vertical-alignment: center;
             }
-            IconButton {
+            MiniButton {
                 icon: Icons.trash;
-                tooltip: T.tr("ed.prop.remove", T.rev);
                 clicked => {
                     Ed.remove-prop(root.p.index);
                 }
             }
         }
         HorizontalLayout {
-            spacing: 8px;
-            Label {
+            spacing: 4px;
+            Text {
                 text: T.tr("ed.prop.default", T.rev);
-                width: 70px;
+                width: 64px;
+                color: Pal.text2;
+                font-size: 11px;
                 vertical-alignment: center;
             }
             if root.p.kind == 0: Rectangle {
-                y: (parent.height - 24px) / 2;
-                width: 24px;
-                height: 24px;
-                border-radius: 4px;
+                y: (parent.height - self.height) / 2;
+                width: 12px;
+                height: 12px;
+                border-radius: 2px;
                 background: root.p.swatch;
                 border-width: 1px;
                 border-color: Pal.line;
             }
-            if root.p.kind == 0 || root.p.kind == 3: LineEdit {
-                text: root.p.value;
+            if root.p.kind == 0 || root.p.kind == 2 || root.p.kind == 3: CellEdit {
+                boxed: true;
                 horizontal-stretch: 1;
-                min-width: 40px;
+                text: root.p.value;
                 edited(t) => {
                     Ed.set-prop(root.p.index, "value", t, false);
                 }
             }
             if root.p.kind == 1: HorizontalLayout {
+                height: 20px;
                 horizontal-stretch: 1;
                 alignment: start;
-                Toggle {
+                CheckCell {
                     y: (parent.height - self.height) / 2;
                     checked: root.p.value == "true";
                     toggled(b) => {
@@ -540,38 +766,33 @@ component PropCard inherits Rectangle {
                     }
                 }
             }
-            if root.p.kind == 2: LineEdit {
-                text: root.p.value;
-                horizontal-stretch: 1;
-                min-width: 40px;
-                edited(t) => {
-                    Ed.set-prop(root.p.index, "value", t, false);
-                }
-            }
         }
         if root.p.kind == 2: HorizontalLayout {
-            spacing: 8px;
-            Label {
+            spacing: 4px;
+            Text {
                 text: T.tr("ed.prop.range", T.rev);
-                width: 70px;
+                width: 64px;
+                color: Pal.text2;
+                font-size: 11px;
                 vertical-alignment: center;
             }
-            LineEdit {
-                text: root.p.min;
+            CellEdit {
+                boxed: true;
                 horizontal-stretch: 1;
-                min-width: 30px;
+                text: root.p.min;
                 edited(t) => {
                     Ed.set-prop(root.p.index, "min", t, false);
                 }
             }
-            Label {
+            Text {
                 text: "–";
+                color: Pal.dim;
                 vertical-alignment: center;
             }
-            LineEdit {
-                text: root.p.max;
+            CellEdit {
+                boxed: true;
                 horizontal-stretch: 1;
-                min-width: 30px;
+                text: root.p.max;
                 edited(t) => {
                     Ed.set-prop(root.p.index, "max", t, false);
                 }
@@ -589,10 +810,10 @@ export component EditorPage inherits Rectangle {
     VerticalLayout {
         // ---------- Menüband (wie in Roblox Studio: Reiter, darunter Gruppen) ----------
         Rectangle {
-            height: 30px;
+            height: 24px;
             background: Pal.bg;
             HorizontalLayout {
-                padding-left: 8px;
+                padding-left: 4px;
                 alignment: start;
                 RibbonTab {
                     text: T.tr("ed.tab.home", T.rev);
@@ -625,7 +846,7 @@ export component EditorPage inherits Rectangle {
             }
         }
         Rectangle {
-            height: 82px;
+            height: 64px;
             background: Pal.panel;
             Rectangle {
                 y: parent.height - 1px;
@@ -633,8 +854,8 @@ export component EditorPage inherits Rectangle {
                 background: Pal.line;
             }
             HorizontalLayout {
-                padding-left: 6px;
-                padding-top: 2px;
+                padding-left: 2px;
+                padding-bottom: 1px;
                 alignment: start;
                 if root.rtab == 0: HorizontalLayout {
                     alignment: start;
@@ -645,13 +866,6 @@ export component EditorPage inherits Rectangle {
                             text: T.tr("ed.new", T.rev);
                             clicked => {
                                 Ed.new-theme();
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.layers;
-                            text: T.tr("ed.template", T.rev);
-                            clicked => {
-                                Ed.template();
                             }
                         }
                         RibbonButton {
@@ -669,47 +883,130 @@ export component EditorPage inherits Rectangle {
                                 Ed.save();
                             }
                         }
-                        RibbonButton {
-                            icon: Icons.copy;
-                            text: T.tr("ed.save_as", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.save-as();
+                        RibbonStack {
+                            RibbonSmall {
+                                icon: Icons.copy;
+                                text: T.tr("ed.save_as", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.save-as();
+                                }
+                            }
+                            RibbonSmall {
+                                icon: Icons.layers;
+                                text: T.tr("ed.template", T.rev);
+                                clicked => {
+                                    Ed.template();
+                                }
                             }
                         }
                     }
                     RibbonGroup {
                         title: T.tr("ed.grp.edit", T.rev);
-                        RibbonButton {
-                            icon: Icons.undo;
-                            text: T.tr("ed.undo_short", T.rev);
-                            enabled: Ed.can-undo;
-                            clicked => {
-                                Ed.undo();
+                        RibbonStack {
+                            RibbonSmall {
+                                icon: Icons.undo;
+                                text: T.tr("ed.undo_short", T.rev);
+                                enabled: Ed.can-undo;
+                                clicked => {
+                                    Ed.undo();
+                                }
+                            }
+                            RibbonSmall {
+                                icon: Icons.redo;
+                                text: T.tr("ed.redo_short", T.rev);
+                                enabled: Ed.can-redo;
+                                clicked => {
+                                    Ed.redo();
+                                }
                             }
                         }
-                        RibbonButton {
-                            icon: Icons.redo;
-                            text: T.tr("ed.redo_short", T.rev);
-                            enabled: Ed.can-redo;
-                            clicked => {
-                                Ed.redo();
+                        RibbonStack {
+                            RibbonSmall {
+                                icon: Icons.copy;
+                                text: T.tr("ed.duplicate", T.rev);
+                                enabled: Ed.sel >= 0;
+                                clicked => {
+                                    Ed.duplicate();
+                                }
+                            }
+                            RibbonSmall {
+                                icon: Icons.trash;
+                                text: T.tr("ed.delete", T.rev);
+                                enabled: Ed.sel >= 0;
+                                clicked => {
+                                    Ed.delete();
+                                }
                             }
                         }
-                        RibbonButton {
-                            icon: Icons.copy;
-                            text: T.tr("ed.duplicate", T.rev);
-                            enabled: Ed.sel >= 0;
-                            clicked => {
-                                Ed.duplicate();
+                    }
+                    RibbonGroup {
+                        title: T.tr("ed.tab.insert", T.rev);
+                        RibbonStack {
+                            RibbonSmall {
+                                icon: Icons.k-text;
+                                text: T.tr("ed.kind.text", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("text");
+                                }
+                            }
+                            RibbonSmall {
+                                icon: Icons.image;
+                                text: T.tr("ed.kind.image", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("image");
+                                }
                             }
                         }
-                        RibbonButton {
-                            icon: Icons.trash;
-                            text: T.tr("ed.delete", T.rev);
-                            enabled: Ed.sel >= 0;
-                            clicked => {
-                                Ed.delete();
+                        RibbonStack {
+                            RibbonSmall {
+                                icon: Icons.k-sensor;
+                                text: T.tr("ed.kind.sensor", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("sensor");
+                                }
+                            }
+                            RibbonSmall {
+                                icon: Icons.k-clock;
+                                text: T.tr("ed.kind.clock", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("clock");
+                                }
+                            }
+                        }
+                    }
+                    RibbonGroup {
+                        title: T.tr("ed.tab.arrange", T.rev);
+                        RibbonStack {
+                            RibbonSmall {
+                                icon: Icons.arrow-up;
+                                text: T.tr("ed.forward", T.rev);
+                                enabled: Ed.sel >= 0;
+                                clicked => {
+                                    Ed.up();
+                                }
+                            }
+                            RibbonSmall {
+                                icon: Icons.arrow-down;
+                                text: T.tr("ed.backward", T.rev);
+                                enabled: Ed.sel >= 0;
+                                clicked => {
+                                    Ed.down();
+                                }
+                            }
+                        }
+                        RibbonStack {
+                            RibbonSmall {
+                                icon: Icons.grid;
+                                text: T.tr("ed.snap", T.rev);
+                                active: Ed.snap;
+                                clicked => {
+                                    Ed.snap = !Ed.snap;
+                                }
                             }
                         }
                     }
@@ -924,7 +1221,7 @@ export component EditorPage inherits Rectangle {
                 VerticalLayout {
                     // Reiter des offenen Themes (Name, ungespeichert, Datei)
                     if Ed.has-theme: Rectangle {
-                        height: 30px;
+                        height: 22px;
                         background: Pal.bg;
                         HorizontalLayout {
                             alignment: start;
@@ -936,13 +1233,13 @@ export component EditorPage inherits Rectangle {
                                     background: Pal.accent;
                                 }
                                 dtl := HorizontalLayout {
-                                    padding-left: 12px;
-                                    padding-right: 14px;
-                                    spacing: 8px;
+                                    padding-left: 8px;
+                                    padding-right: 10px;
+                                    spacing: 5px;
                                     Icon {
                                         y: (parent.height - self.height) / 2;
-                                        width: 14px;
-                                        height: 14px;
+                                        width: 13px;
+                                        height: 13px;
                                         d: Icons.monitor;
                                         color: Pal.accent2;
                                     }
@@ -1018,7 +1315,7 @@ export component EditorPage inherits Rectangle {
                     if Ed.has-theme: area := Rectangle {
                         vertical-stretch: 1;
                         background: Pal.black;
-                        property <length> pad: 24px;
+                        property <length> pad: 14px;
                         property <length> aw: self.width - 2 * pad;
                         property <length> ah: self.height - 2 * pad;
                         property <length> dw: Math.min(aw, ah * Ed.aspect);
@@ -1103,12 +1400,12 @@ export component EditorPage inherits Rectangle {
                     }
                     // Statusleiste
                     if Ed.has-theme: Rectangle {
-                        height: 26px;
+                        height: 20px;
                         background: Pal.bg;
                         HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            spacing: 14px;
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 12px;
                             Text {
                                 text: T.tr("ed.hint", T.rev);
                                 font-size: 11px;
@@ -1136,7 +1433,7 @@ export component EditorPage inherits Rectangle {
 
             // ---------- rechts: Explorer über Eigenschaften (wie in Roblox Studio) ----------
             Rectangle {
-                width: 330px;
+                width: 272px;
                 background: Pal.panel;
                 Rectangle {
                     x: 0;
@@ -1146,59 +1443,39 @@ export component EditorPage inherits Rectangle {
                 VerticalLayout {
                     padding-left: 1px;
                     // Explorer
-                    Rectangle {
-                        height: 28px;
-                        background: Pal.bg;
-                        HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 4px;
-                            spacing: 2px;
-                            Text {
-                                text: T.tr("ed.explorer", T.rev);
-                                color: Pal.text;
-                                font-size: 12px;
-                                font-weight: 600;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
+                    PanelHeader {
+                        text: T.tr("ed.explorer", T.rev);
+                        MiniButton {
+                            y: 1px;
+                            icon: Icons.arrow-up;
+                            enabled: Ed.sel >= 0;
+                            clicked => {
+                                Ed.up();
                             }
-                            IconButton {
-                                y: (parent.height - self.height) / 2;
-                                width: 26px;
-                                height: 24px;
-                                icon: Icons.arrow-up;
-                                tooltip: T.tr("ed.forward", T.rev);
-                                clicked => {
-                                    Ed.up();
-                                }
+                        }
+                        MiniButton {
+                            y: 1px;
+                            icon: Icons.arrow-down;
+                            enabled: Ed.sel >= 0;
+                            clicked => {
+                                Ed.down();
                             }
-                            IconButton {
-                                y: (parent.height - self.height) / 2;
-                                width: 26px;
-                                height: 24px;
-                                icon: Icons.arrow-down;
-                                tooltip: T.tr("ed.backward", T.rev);
-                                clicked => {
-                                    Ed.down();
-                                }
-                            }
-                            IconButton {
-                                y: (parent.height - self.height) / 2;
-                                width: 26px;
-                                height: 24px;
-                                icon: Icons.trash;
-                                tooltip: T.tr("ed.delete", T.rev);
-                                clicked => {
-                                    Ed.delete();
-                                }
+                        }
+                        MiniButton {
+                            y: 1px;
+                            icon: Icons.trash;
+                            enabled: Ed.sel >= 0;
+                            clicked => {
+                                Ed.delete();
                             }
                         }
                     }
                     Rectangle {
-                        height: 34%;
+                        height: 30%;
                         lsv := ScrollView {
                             VerticalLayout {
                                 width: lsv.visible-width;
-                                padding-top: 4px;
+                                padding-top: 2px;
                                 alignment: start;
                                 if Ed.has-theme: ExplorerRow {
                                     icon: Icons.monitor;
@@ -1222,13 +1499,13 @@ export component EditorPage inherits Rectangle {
                                     }
                                 }
                                 if Ed.has-theme && Ed.layers.length == 0: HorizontalLayout {
-                                    padding-left: 28px;
+                                    padding-left: 32px;
                                     padding-right: 8px;
                                     Text {
-                                    text: T.tr("ed.no_layers", T.rev);
-                                    color: Pal.dim;
-                                    font-size: 11px;
-                                    wrap: word-wrap;
+                                        text: T.tr("ed.no_layers", T.rev);
+                                        color: Pal.dim;
+                                        font-size: 11px;
+                                        wrap: word-wrap;
                                     }
                                 }
                             }
@@ -1236,29 +1513,18 @@ export component EditorPage inherits Rectangle {
                     }
                     // Eigenschaften
                     Rectangle {
-                        height: 28px;
-                        background: Pal.bg;
-                        Rectangle {
-                            height: 1px;
-                            background: Pal.line;
-                        }
-                        Text {
-                            x: 10px;
-                            width: parent.width - 20px;
-                            text: T.tr("ed.properties", T.rev) + (Ed.has-theme ? " – " + Ed.fields-title : "");
-                            color: Pal.text;
-                            font-size: 12px;
-                            font-weight: 600;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
+                        height: 1px;
+                        background: Pal.line;
+                    }
+                    PanelHeader {
+                        text: T.tr("ed.properties", T.rev) + (Ed.has-theme ? " – " + Ed.fields-title : "");
                     }
                     if Ed.error != "": Rectangle {
-                        height: et.preferred-height + 16px;
+                        height: et.preferred-height + 8px;
                         background: Pal.bad.with-alpha(0.1);
                         et := Text {
-                            x: 10px;
-                            width: parent.width - 20px;
+                            x: 8px;
+                            width: parent.width - 16px;
                             text: Ed.error;
                             color: Pal.bad;
                             font-size: 12px;
@@ -1284,11 +1550,17 @@ export component EditorPage inherits Rectangle {
                                 open <=> root.open-fx;
                             }
                             if Ed.advanced && Ed.sel >= 0 && root.open-fx: VerticalLayout {
-                                Text {
-                                    text: "  " + T.tr("ed.fx.hint", T.rev);
-                                    color: Pal.dim;
-                                    font-size: 11px;
-                                    wrap: word-wrap;
+                                HorizontalLayout {
+                                    padding-left: 16px;
+                                    padding-right: 6px;
+                                    padding-top: 2px;
+                                    padding-bottom: 2px;
+                                    Text {
+                                        text: T.tr("ed.fx.hint", T.rev);
+                                        color: Pal.dim;
+                                        font-size: 10px;
+                                        wrap: word-wrap;
+                                    }
                                 }
                                 for f in Ed.fx-fields: FieldRow {
                                     f: f;
@@ -1299,12 +1571,12 @@ export component EditorPage inherits Rectangle {
                                 open <=> root.open-props;
                             }
                             if Ed.has-theme && Ed.advanced && Ed.sel < 0 && root.open-props: VerticalLayout {
-                                padding: 8px;
-                                spacing: 6px;
+                                padding: 4px;
+                                spacing: 3px;
                                 Text {
                                     text: T.tr("ed.prop.hint", T.rev);
                                     color: Pal.dim;
-                                    font-size: 11px;
+                                    font-size: 10px;
                                     wrap: word-wrap;
                                 }
                                 for p in Ed.props: PropCard {
