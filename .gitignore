@@ -1,0 +1,6 @@
+/target/
+/dist/
+@eaDir/
+*@SynoEAStream
+Thumbs.db
+/.superpowers/

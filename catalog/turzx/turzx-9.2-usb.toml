@@ -1,0 +1,22 @@
+id = "turzx-9.2-usb"
+vendor = "TURZX"
+name = "9,2\" USB"
+family = "turzx_usb"
+status = "extern_bestaetigt"
+sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md", "https://github.com/syntensa/libre-panel/blob/main/docs/HARDWARE.md", "https://github.com/syntensa/libre-panel/blob/main/docs/protocol/turzx-usb.md"]
+notes = "Bildspeicher 480×1920 hochkant (libre-panel gemessen). Ausgabe 464×1920 wie TurzxOpenSource; Hersteller-Themes (480 breit) werden darauf gestaucht. libre-panel nennt 462 sichtbare Spalten. JPEG-Bilder müssen 464 breit sein (16er-Blöcke)."
+jpeg_width = 464
+
+[usb]
+vid = 0x1CBE
+pid = 0x0092
+
+[framebuffer]
+width = 480
+height = 1920
+
+[visible]
+x = 0
+y = 0
+width = 464
+height = 1920

@@ -1,0 +1,988 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Zeichnet ein Theme mit aktuellen Sensorwerten in ein Bild in Leinwandgröße.
+
+use crate::clock::{self, LocalTime};
+use crate::font::FontBook;
+use crate::model::{Align, Anim, Layer, LayerEntry, PropKind, Rect, TextStyle, parse_color};
+use crate::package::Package;
+use ab_glyph::{Font as _, FontVec, GlyphId, PxScale, ScaleFont as _};
+use de_sensors::Readings;
+use image::RgbaImage;
+use std::collections::{HashMap, VecDeque};
+use std::sync::Arc;
+use tiny_skia::{
+    Color, FillRule, LineCap, Paint, PathBuilder, Pixmap, PixmapPaint, Stroke, Transform,
+};
+
+/// Größte Bildseite für Bilder im Theme (nach dem Dekodieren).
+const MAX_IMAGE_SIDE: u32 = 4096;
+
+pub struct Renderer {
+    pkg: Package,
+    fonts: FontBook,
+    /// (Datei, Breite, Höhe, füllen) → fertig skaliertes Bild. So bleibt der Zwischenspeicher
+    /// gültig, wenn der Editor Ebenen umsortiert.
+    images: HashMap<(String, u32, u32, bool), Option<Pixmap>>,
+    /// Aktuelles Bild je Video-Ebene (von außen geliefert, z. B. vom Videodecoder).
+    video_frames: HashMap<usize, image::RgbaImage>,
+    /// Fertig eingepasstes Videobild je Ebene, bis ein neues Bild kommt oder sich Größe,
+    /// Ausschnitt oder Drehung ändern. Spart das Skalieren bei jedem Neuzeichnen.
+    video_scaled: HashMap<usize, (VideoKey, Option<Pixmap>)>,
+    /// Graph-Ebene → letzte Werte.
+    history: HashMap<usize, VecDeque<f64>>,
+    de: bool,
+    /// Beim Zeichnen einen neuen Verlaufswert aufnehmen (nicht beim Neuzeichnen im Editor).
+    advance: bool,
+    /// Sekunden seit Start, für Animationen.
+    anim_t: f64,
+    /// Vom Nutzer gesetzte Werte eigener Eigenschaften (`id` → Text).
+    props: HashMap<String, String>,
+}
+
+/// Takt bei animierten Themes (30 Bilder/s).
+pub const ANIM_MS: u32 = 33;
+
+impl Renderer {
+    pub fn new(pkg: Package, german: bool) -> Self {
+        Self {
+            pkg,
+            fonts: FontBook::default(),
+            images: HashMap::new(),
+            video_frames: HashMap::new(),
+            video_scaled: HashMap::new(),
+            history: HashMap::new(),
+            de: german,
+            advance: true,
+            anim_t: 0.0,
+            props: HashMap::new(),
+        }
+    }
+
+    /// Zeit für Animationen in Sekunden.
+    pub fn set_anim_time(&mut self, secs: f64) {
+        self.anim_t = secs.max(0.0);
+    }
+
+    /// Werte eigener Eigenschaften aus der Bibliothek (fehlende nehmen den Standardwert).
+    pub fn set_prop_values(&mut self, values: HashMap<String, String>) {
+        self.props = values;
+    }
+
+    /// Aktueller Wert einer eigenen Eigenschaft als Text.
+    pub fn prop_value(&self, id: &str) -> Option<String> {
+        let p = self.pkg.theme.properties.iter().find(|p| p.id == id)?;
+        Some(
+            self.props
+                .get(id)
+                .cloned()
+                .unwrap_or_else(|| p.default_text()),
+        )
+    }
+
+    /// Hat das Theme Ebenen mit Animation oder Video?
+    pub fn animated(&self) -> bool {
+        self.pkg
+            .theme
+            .layers
+            .iter()
+            .any(|l| l.fx.animated() || matches!(l.layer, Layer::Video { .. }))
+    }
+
+    /// Video-Ebenen: (Ebene, Datei in `assets/`).
+    pub fn videos(&self) -> Vec<(usize, String)> {
+        self.pkg
+            .theme
+            .layers
+            .iter()
+            .enumerate()
+            .filter_map(|(i, l)| match &l.layer {
+                Layer::Video { src, .. } => Some((i, src.clone())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Aktuelles Bild für die Video-Ebene `layer`.
+    pub fn set_video_frame(&mut self, layer: usize, frame: image::RgbaImage) {
+        self.video_frames.insert(layer, frame);
+        self.video_scaled.remove(&layer);
+    }
+
+    /// Alle Videobilder vergessen (z. B. nach Änderungen an den Ebenen).
+    pub fn clear_video_frames(&mut self) {
+        self.video_frames.clear();
+        self.video_scaled.clear();
+    }
+
+    pub fn package(&self) -> &Package {
+        &self.pkg
+    }
+
+    /// Zum Bearbeiten (Editor). Skalierte Bilder bleiben zwischengespeichert, solange Datei
+    /// und Größe gleich sind.
+    pub fn package_mut(&mut self) -> &mut Package {
+        if self.images.len() > 64 {
+            self.images.clear();
+        }
+        &mut self.pkg
+    }
+
+    pub fn set_german(&mut self, german: bool) {
+        self.de = german;
+    }
+
+    /// Verläufe leeren (z. B. nach dem Öffnen eines anderen Themes).
+    pub fn clear_history(&mut self) {
+        self.history.clear();
+    }
+
+    pub fn size(&self) -> (u32, u32) {
+        (self.pkg.theme.canvas.width, self.pkg.theme.canvas.height)
+    }
+
+    /// Takt, in dem das Theme neu gezeichnet werden will.
+    pub fn refresh_ms(&self) -> u32 {
+        let r = self.pkg.theme.canvas.refresh_ms.clamp(100, 60_000);
+        if self.animated() { r.min(ANIM_MS) } else { r }
+    }
+
+    /// Alle Sensoren, die das Theme braucht (ohne Doppelte).
+    pub fn sensors(&self) -> Vec<String> {
+        let mut v: Vec<String> = self
+            .pkg
+            .theme
+            .layers
+            .iter()
+            .filter_map(|l| l.sensor().map(str::to_string))
+            .collect();
+        v.sort();
+        v.dedup();
+        v
+    }
+
+    pub fn render(&mut self, values: &Readings, time: &LocalTime) -> RgbaImage {
+        self.advance = true;
+        self.draw_all(values, time)
+    }
+
+    /// Wie `render`, nimmt aber keinen neuen Verlaufswert auf. Für den Editor, der bei jeder
+    /// Änderung neu zeichnet.
+    pub fn redraw(&mut self, values: &Readings, time: &LocalTime) -> RgbaImage {
+        self.advance = false;
+        let img = self.draw_all(values, time);
+        self.advance = true;
+        img
+    }
+
+    fn draw_all(&mut self, values: &Readings, time: &LocalTime) -> RgbaImage {
+        let (cw, ch) = self.size();
+        let mut pm = Pixmap::new(cw, ch).expect("Leinwandgröße geprüft");
+        pm.fill(color(&self.pkg.theme.canvas.background));
+        let layers = self.pkg.theme.layers.clone();
+        for (i, e) in layers.iter().enumerate() {
+            if !self.shown(e) {
+                continue;
+            }
+            let layer = self.bound_layer(e);
+            let (alpha, tfs) = self.motion(e);
+            if alpha <= 0.002 {
+                continue;
+            }
+            if alpha >= 0.999 && tfs.len() == 1 && tfs[0].is_identity() {
+                self.draw(&mut pm, i, &layer, values, time);
+                continue;
+            }
+            let Some(mut tmp) = Pixmap::new(cw, ch) else {
+                continue;
+            };
+            self.draw(&mut tmp, i, &layer, values, time);
+            let paint = PixmapPaint {
+                opacity: alpha,
+                quality: tiny_skia::FilterQuality::Bilinear,
+                ..PixmapPaint::default()
+            };
+            for t in tfs {
+                pm.draw_pixmap(0, 0, tmp.as_ref(), &paint, t, None);
+            }
+        }
+        to_rgba(pm)
+    }
+
+    /// Sichtbar? (versteckt oder an eine ausgeschaltete Ja/Nein-Eigenschaft gebunden)
+    fn shown(&self, e: &LayerEntry) -> bool {
+        if e.fx.hidden {
+            return false;
+        }
+        if !e.fx.show_if.is_empty() {
+            return self.prop_value(&e.fx.show_if).as_deref() == Some("true");
+        }
+        true
+    }
+
+    /// Ebene mit Farbe und Text aus eigenen Eigenschaften.
+    fn bound_layer(&self, e: &LayerEntry) -> Layer {
+        let mut l = e.layer.clone();
+        if !e.fx.color_from.is_empty()
+            && let Some(c) = self.prop_value(&e.fx.color_from)
+            && parse_color(&c).is_some()
+        {
+            match &mut l {
+                Layer::Rect { color, .. }
+                | Layer::Bar { color, .. }
+                | Layer::Ring { color, .. }
+                | Layer::Graph { color, .. } => *color = c,
+                Layer::Text { style, .. }
+                | Layer::Sensor { style, .. }
+                | Layer::Clock { style, .. } => style.color = c,
+                Layer::Image { .. } | Layer::Video { .. } => {}
+            }
+        }
+        if !e.fx.text_from.is_empty()
+            && let Some(v) = self.prop_value(&e.fx.text_from)
+            && let Layer::Text { text, .. } = &mut l
+        {
+            *text = v;
+        }
+        l
+    }
+
+    /// Deckkraft und Lage (eine oder zwei Kopien bei Laufschrift) zum aktuellen Zeitpunkt.
+    fn motion(&self, e: &LayerEntry) -> (f32, Vec<Transform>) {
+        let fx = &e.fx;
+        let (cw, ch) = self.size();
+        let (cw, ch) = (cw as f32, ch as f32);
+        let (x, y, w, h) = self.px(&e.layer_rect());
+        let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+        let mut alpha = fx.opacity.clamp(0.0, 1.0);
+        if !fx.opacity_from.is_empty()
+            && let Some(p) = self
+                .pkg
+                .theme
+                .properties
+                .iter()
+                .find(|p| p.id == fx.opacity_from)
+            && let PropKind::Slider { min, max, .. } = p.kind
+            && let Some(v) = self.prop_value(&p.id).and_then(|v| v.parse::<f64>().ok())
+            && max > min
+        {
+            alpha *= ((v - min) / (max - min)).clamp(0.0, 1.0) as f32;
+        }
+        let period = fx.period.max(0.05) as f64;
+        let ph = (self.anim_t / period).fract() as f32;
+        let tau = std::f32::consts::TAU;
+        let amt = fx.amount.clamp(0.0, 1.0);
+        let mut angle = fx.rotate;
+        let mut scale = 1.0f32;
+        let (mut dx, mut dy) = (0.0f32, 0.0f32);
+        let mut copies: Vec<(f32, f32)> = vec![(0.0, 0.0)];
+        match fx.anim {
+            Anim::None => {}
+            Anim::Pulse => alpha *= 1.0 - amt * (0.5 - 0.5 * (tau * ph).cos()),
+            Anim::Blink => {
+                if ph >= 0.5 {
+                    alpha *= 1.0 - amt.max(0.01);
+                }
+            }
+            Anim::Spin => angle += 360.0 * ph,
+            Anim::ScrollLeft => copies = vec![(-ph * cw, 0.0), (cw - ph * cw, 0.0)],
+            Anim::ScrollRight => copies = vec![(ph * cw, 0.0), (ph * cw - cw, 0.0)],
+            Anim::ScrollUp => copies = vec![(0.0, -ph * ch), (0.0, ch - ph * ch)],
+            Anim::ScrollDown => copies = vec![(0.0, ph * ch), (0.0, ph * ch - ch)],
+            Anim::Shake => {
+                let a = amt * 12.0;
+                dx = a * (tau * ph * 7.0).sin();
+                dy = a * (tau * ph * 5.0).cos();
+            }
+            Anim::Float => dy = amt * 0.25 * h * (tau * ph).sin(),
+            Anim::Breathe => scale = 1.0 + amt * 0.25 * (tau * ph).sin(),
+        }
+        let base = Transform::from_rotate_at(angle, cx, cy).pre_concat(
+            Transform::from_translate(cx, cy)
+                .pre_scale(scale, scale)
+                .pre_translate(-cx, -cy),
+        );
+        let tfs = copies
+            .into_iter()
+            .map(|(ox, oy)| base.post_translate(dx + ox, dy + oy))
+            .collect();
+        (alpha, tfs)
+    }
+
+    fn px(&self, r: &Rect) -> (f32, f32, f32, f32) {
+        let (cw, ch) = self.size();
+        (
+            r.x * cw as f32,
+            r.y * ch as f32,
+            r.w * cw as f32,
+            r.h * ch as f32,
+        )
+    }
+
+    fn draw(&mut self, pm: &mut Pixmap, i: usize, l: &Layer, values: &Readings, t: &LocalTime) {
+        let ch = self.size().1 as f32;
+        match l {
+            Layer::Rect {
+                rect,
+                color: c,
+                radius,
+            } => {
+                let (x, y, w, h) = self.px(rect);
+                fill_round(pm, x, y, w, h, radius * ch, color(c));
+            }
+            Layer::Image { rect, src, cover } => {
+                let (x, y, w, h) = self.px(rect);
+                let (iw, ih) = (w.round() as u32, h.round() as u32);
+                let img = self
+                    .images
+                    .entry((src.clone(), iw, ih, *cover))
+                    .or_insert_with(|| {
+                        let bytes = self.pkg.assets.get(src)?;
+                        scaled_image(bytes, iw, ih, *cover)
+                    })
+                    .as_ref();
+                if let Some(img) = img {
+                    let ox = x + (w - img.width() as f32) / 2.0;
+                    let oy = y + (h - img.height() as f32) / 2.0;
+                    pm.draw_pixmap(
+                        ox.round() as i32,
+                        oy.round() as i32,
+                        img.as_ref(),
+                        &PixmapPaint::default(),
+                        Transform::identity(),
+                        None,
+                    );
+                }
+            }
+            Layer::Video {
+                rect,
+                src: _,
+                cover,
+                poster,
+                crop,
+                rotate,
+            } => {
+                let (x, y, w, h) = self.px(rect);
+                let (iw, ih) = (w.round() as u32, h.round() as u32);
+                // Videobild: einmal je neuem Bild gedreht und skaliert, ohne Kopie gezeichnet.
+                if let Some(f) = self.video_frames.get(&i) {
+                    let key: VideoKey = (iw, ih, *cover, crop.map(rect_bits), *rotate);
+                    if self.video_scaled.get(&i).is_none_or(|(k, _)| *k != key) {
+                        let img = video_image(f, crop.as_ref(), *rotate, iw, ih, *cover);
+                        self.video_scaled.insert(i, (key, img));
+                    }
+                    if let Some((_, Some(img))) = self.video_scaled.get(&i) {
+                        let ox = x + (w - img.width() as f32) / 2.0;
+                        let oy = y + (h - img.height() as f32) / 2.0;
+                        pm.draw_pixmap(
+                            ox.round() as i32,
+                            oy.round() as i32,
+                            img.as_ref(),
+                            &PixmapPaint::default(),
+                            Transform::identity(),
+                            None,
+                        );
+                    }
+                    return;
+                }
+                let img = poster.as_ref().and_then(|p| {
+                    self.images
+                        .entry((p.clone(), iw, ih, *cover))
+                        .or_insert_with(|| {
+                            let bytes = self.pkg.assets.get(p)?;
+                            scaled_image(bytes, iw, ih, *cover)
+                        })
+                        .clone()
+                });
+                match img {
+                    Some(img) => {
+                        let ox = x + (w - img.width() as f32) / 2.0;
+                        let oy = y + (h - img.height() as f32) / 2.0;
+                        pm.draw_pixmap(
+                            ox.round() as i32,
+                            oy.round() as i32,
+                            img.as_ref(),
+                            &PixmapPaint::default(),
+                            Transform::identity(),
+                            None,
+                        );
+                    }
+                    None => fill_round(pm, x, y, w, h, 0.0, color("#000000")),
+                }
+            }
+            Layer::Text { rect, text, style } => {
+                let text = system_texts(text, self.de);
+                self.text(pm, rect, &text, style)
+            }
+            Layer::Sensor {
+                rect,
+                sensor,
+                format,
+                prefix,
+                suffix,
+                style,
+            } => {
+                let v = match values.get(sensor) {
+                    None => "–".to_string(),
+                    Some(v) => format.apply(*v, self.de, || match de_sensors::unit_of(sensor) {
+                        Some(u) => de_sensors::format(*v, u, self.de),
+                        None => format!("{v:.0}"),
+                    }),
+                };
+                self.text(pm, rect, &format!("{prefix}{v}{suffix}"), style);
+            }
+            Layer::Clock {
+                rect,
+                format,
+                style,
+            } => {
+                let s = clock::format(t, *format, self.de);
+                self.text(pm, rect, &s, style);
+            }
+            Layer::Bar {
+                rect,
+                sensor,
+                min,
+                max,
+                color: c,
+                background,
+                radius,
+                vertical,
+            } => {
+                let (x, y, w, h) = self.px(rect);
+                let r = radius * ch;
+                fill_round(pm, x, y, w, h, r, color(background));
+                let f = fraction(values.get(sensor), *min, *max);
+                if f > 0.0 {
+                    if *vertical {
+                        let fh = h * f;
+                        fill_round(pm, x, y + h - fh, w, fh, r.min(fh / 2.0), color(c));
+                    } else {
+                        let fw = w * f;
+                        fill_round(pm, x, y, fw, h, r.min(fw / 2.0), color(c));
+                    }
+                }
+            }
+            Layer::Ring {
+                rect,
+                sensor,
+                min,
+                max,
+                color: c,
+                background,
+                thickness,
+                start,
+                sweep,
+            } => {
+                let (x, y, w, h) = self.px(rect);
+                let th = thickness * ch;
+                let radius = (w.min(h) - th) / 2.0;
+                let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+                arc(pm, cx, cy, radius, *start, *sweep, th, color(background));
+                let f = fraction(values.get(sensor), *min, *max);
+                if f > 0.0 {
+                    arc(pm, cx, cy, radius, *start, sweep * f, th, color(c));
+                }
+            }
+            Layer::Graph {
+                rect,
+                sensor,
+                min,
+                max,
+                color: c,
+                points,
+            } => {
+                let (x, y, w, h) = self.px(rect);
+                let hist = self.history.entry(i).or_default();
+                if let Some(v) = values
+                    .get(sensor)
+                    .filter(|_| self.advance || hist.is_empty())
+                {
+                    hist.push_back(*v);
+                    while hist.len() > *points as usize {
+                        hist.pop_front();
+                    }
+                }
+                if hist.len() >= 2 {
+                    let step = w / (*points as f32 - 1.0).max(1.0);
+                    let x0 = x + w - step * (hist.len() - 1) as f32;
+                    let pt = |k: usize, v: f64| {
+                        let f = fraction(Some(&v), *min, *max);
+                        (x0 + step * k as f32, y + h - h * f)
+                    };
+                    let mut line = PathBuilder::new();
+                    let mut area = PathBuilder::new();
+                    area.move_to(x0, y + h);
+                    for (k, v) in hist.iter().enumerate() {
+                        let (px, py) = pt(k, *v);
+                        if k == 0 {
+                            line.move_to(px, py);
+                        } else {
+                            line.line_to(px, py);
+                        }
+                        area.line_to(px, py);
+                    }
+                    area.line_to(x + w, y + h);
+                    area.close();
+                    let col = color(c);
+                    let mut fill = col;
+                    fill.set_alpha(col.alpha() * 0.25);
+                    if let Some(p) = area.finish() {
+                        pm.fill_path(
+                            &p,
+                            &paint(fill),
+                            FillRule::Winding,
+                            Transform::identity(),
+                            None,
+                        );
+                    }
+                    if let Some(p) = line.finish() {
+                        let stroke = Stroke {
+                            width: (ch * 0.008).max(1.5),
+                            line_cap: LineCap::Round,
+                            ..Default::default()
+                        };
+                        pm.stroke_path(&p, &paint(col), &stroke, Transform::identity(), None);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Eine Zeile Text, senkrecht mittig in `rect`. Zu breiter Text wird kleiner gezeichnet.
+    fn text(&mut self, pm: &mut Pixmap, rect: &Rect, text: &str, style: &TextStyle) {
+        let (x, y, w, h) = self.px(rect);
+        let ch = self.size().1 as f32;
+        let col = parse_color(&style.color).unwrap_or([255, 255, 255, 255]);
+        if style.gdi {
+            let ax = match style.align {
+                Align::Left => x,
+                Align::Center => x + w / 2.0,
+                Align::Right => x + w,
+            };
+            let em = style.size * ch;
+            if crate::gdi::draw(
+                pm,
+                ax,
+                y,
+                style.align,
+                text,
+                &style.font,
+                style.bold,
+                em,
+                col,
+            ) {
+                return;
+            }
+        }
+        let assets = &self.pkg.assets;
+        let fonts = &mut self.fonts;
+        let Some(font) = fonts.get(&style.font, style.bold, &|n: &str| assets.get(n).cloned())
+        else {
+            return;
+        };
+        // Zeichen, die die Schrift nicht hat (z. B. Chinesisch in Arial), aus einer Ersatzschrift.
+        let mut fallback: Option<Vec<Arc<FontVec>>> = None;
+        let runs: Vec<(Arc<FontVec>, char)> = text
+            .chars()
+            .map(|c| {
+                if c.is_whitespace() || font.glyph_id(c).0 != 0 {
+                    return (font.clone(), c);
+                }
+                let list = fallback.get_or_insert_with(|| {
+                    FALLBACK
+                        .iter()
+                        .filter_map(|f| fonts.get(f, style.bold, &|_| None))
+                        .collect()
+                });
+                let f = list
+                    .iter()
+                    .find(|f| f.glyph_id(c).0 != 0)
+                    .cloned()
+                    .unwrap_or_else(|| font.clone());
+                (f, c)
+            })
+            .collect();
+        // ab_glyph misst in „Pixel pro Höhe von Ober- bis Unterlänge“; size ist die Em-Höhe.
+        let mut size = style.size * ch;
+        let scale_for =
+            |f: &FontVec, size: f32| f.pt_to_px_scale(size * 0.75).unwrap_or(PxScale::from(size));
+        let width = |size: f32| -> f32 {
+            let mut prev: Option<(&Arc<FontVec>, GlyphId)> = None;
+            let mut wsum = 0.0;
+            for (f, c) in &runs {
+                let sf = f.as_scaled(scale_for(f, size));
+                let id = sf.glyph_id(*c);
+                if let Some((pf, p)) = prev
+                    && Arc::ptr_eq(pf, f)
+                {
+                    wsum += sf.kern(p, id);
+                }
+                wsum += sf.h_advance(id);
+                prev = Some((f, id));
+            }
+            wsum
+        };
+        let mut tw = width(size);
+        if tw > w && tw > 0.0 && !style.gdi {
+            size *= w / tw;
+            tw = width(size);
+        }
+        let sf = font.as_scaled(scale_for(&font, size));
+        let (ascent, descent) = (sf.ascent(), sf.descent());
+        // Grundlinie so, dass die Schrift (Ober- bis Unterlänge) mittig sitzt.
+        let mut baseline = y + (h + ascent + descent) / 2.0;
+        // GDI+-Ersatz: 1/6 Em Innenabstand, Grundlinie eine Windows-Oberlänge unter `y`.
+        let pad = if style.gdi { size / 6.0 } else { 0.0 };
+        if style.gdi {
+            let win =
+                crate::font::Metrics::of(font.as_slice()).map_or(ascent / size, |m| m.win_ascent);
+            baseline = y + win * size;
+        }
+        let mut pen = match style.align {
+            Align::Left => x + pad,
+            Align::Center => x + (w - tw) / 2.0,
+            Align::Right => x + w - tw - pad,
+        };
+        let mut prev: Option<(&Arc<FontVec>, GlyphId)> = None;
+        for (f, c) in &runs {
+            let sf = f.as_scaled(scale_for(f, size));
+            let id = sf.glyph_id(*c);
+            if let Some((pf, p)) = prev
+                && Arc::ptr_eq(pf, f)
+            {
+                pen += sf.kern(p, id);
+            }
+            let glyph = id.with_scale_and_position(sf.scale(), ab_glyph::point(pen, baseline));
+            if let Some(out) = f.outline_glyph(glyph) {
+                let bb = out.px_bounds();
+                let (gw, gh) = (bb.width() as usize, bb.height() as usize);
+                if gw > 0 && gh > 0 {
+                    let mut mask = vec![0u8; gw * gh];
+                    out.draw(|gx, gy, cov| {
+                        let i = gy as usize * gw + gx as usize;
+                        if i < mask.len() {
+                            mask[i] = (cov.clamp(0.0, 1.0) * 255.0) as u8;
+                        }
+                    });
+                    blend_mask(pm, bb.min.x as i32, bb.min.y as i32, gw, gh, &mask, col);
+                }
+            }
+            pen += sf.h_advance(id);
+            prev = Some((f, id));
+        }
+    }
+}
+
+/// Ausschnitt eines Videobilds (Anteile, auf das Bild begrenzt).
+/// Größe, füllen, Ausschnitt (als Bits) und Drehung, für die ein Videobild eingepasst wurde.
+type VideoKey = (u32, u32, bool, Option<[u32; 4]>, u16);
+
+fn rect_bits(r: Rect) -> [u32; 4] {
+    [r.x.to_bits(), r.y.to_bits(), r.w.to_bits(), r.h.to_bits()]
+}
+
+/// Videobild ausschneiden, drehen (im Uhrzeigersinn) und auf `w`×`h` einpassen.
+fn video_image(
+    f: &image::RgbaImage,
+    crop: Option<&Rect>,
+    rotate: u16,
+    w: u32,
+    h: u32,
+    cover: bool,
+) -> Option<Pixmap> {
+    let cut;
+    let f = match crop {
+        Some(c) => {
+            cut = crop_frame(f, c);
+            &cut
+        }
+        None => f,
+    };
+    // Häufigster Fall (gedrehtes Video füllt die Ebene genau): in einem Durchgang drehen.
+    if matches!(rotate, 90 | 270) && (f.height(), f.width()) == (w, h) {
+        return rotated_pixmap(f, rotate);
+    }
+    let turned = match rotate {
+        90 => image::imageops::rotate90(f),
+        180 => image::imageops::rotate180(f),
+        270 => image::imageops::rotate270(f),
+        _ => return scale_rgba(f, w, h, cover),
+    };
+    scale_rgba(&turned, w, h, cover)
+}
+
+/// Dreht ein Videobild um 90° oder 270° direkt in eine Pixmap (Videos sind deckend, darum
+/// ist Vormultiplizieren nicht nötig; halbdurchsichtige Pixel werden trotzdem umgerechnet).
+fn rotated_pixmap(f: &image::RgbaImage, rotate: u16) -> Option<Pixmap> {
+    let (fw, fh) = (f.width() as usize, f.height() as usize);
+    let mut pm = Pixmap::new(fh as u32, fw as u32)?;
+    let src = f.as_raw().as_chunks::<4>().0;
+    let dst = pm.data_mut().as_chunks_mut::<4>().0;
+    // Ziel: Breite fh, Höhe fw.
+    for (ty, row) in dst.chunks_exact_mut(fh).enumerate() {
+        for (tx, d) in row.iter_mut().enumerate() {
+            let (sx, sy) = if rotate == 90 {
+                (ty, fh - 1 - tx)
+            } else {
+                (fw - 1 - ty, tx)
+            };
+            let p = src[sy * fw + sx];
+            *d = if p[3] == 255 {
+                p
+            } else {
+                let a = p[3] as u32;
+                let m = |c: u8| (c as u32 * a / 255) as u8;
+                [m(p[0]), m(p[1]), m(p[2]), p[3]]
+            };
+        }
+    }
+    Some(pm)
+}
+
+/// Setzt `{cpu.name}`, `{gpu.name}` und `{mem.name}` (Namen dieses PCs) in einen Text ein.
+fn system_texts(text: &str, de: bool) -> std::borrow::Cow<'_, str> {
+    if !text.contains('{') {
+        return text.into();
+    }
+    let mut s = text.to_string();
+    for key in ["cpu.name", "gpu.name", "mem.name"] {
+        let token = format!("{{{key}}}");
+        if s.contains(&token) {
+            s = s.replace(&token, &de_sensors::system_text(key).unwrap_or_default());
+        }
+    }
+    for key in ["weather.text", "weather.condition", "weather.place"] {
+        let token = format!("{{{key}}}");
+        if s.contains(&token) {
+            let v = de_sensors::weather::text(key, de).unwrap_or_else(|| "–".into());
+            s = s.replace(&token, &v);
+        }
+    }
+    s.into()
+}
+
+fn crop_frame(f: &image::RgbaImage, c: &Rect) -> image::RgbaImage {
+    let (fw, fh) = (f.width() as f32, f.height() as f32);
+    let x = (c.x * fw).round().clamp(0.0, fw - 1.0) as u32;
+    let y = (c.y * fh).round().clamp(0.0, fh - 1.0) as u32;
+    let w = ((c.w * fw).round() as u32).clamp(1, f.width() - x);
+    let h = ((c.h * fh).round() as u32).clamp(1, f.height() - y);
+    image::imageops::crop_imm(f, x, y, w, h).to_image()
+}
+
+/// Ersatzschriften für fehlende Zeichen, in dieser Reihenfolge (alle in Windows enthalten).
+const FALLBACK: [&str; 5] = [
+    "Microsoft YaHei",
+    "Yu Gothic",
+    "Malgun Gothic",
+    "Segoe UI Symbol",
+    "Segoe UI Emoji",
+];
+
+fn fraction(v: Option<&f64>, min: f64, max: f64) -> f32 {
+    match v {
+        Some(v) if max > min => ((v - min) / (max - min)).clamp(0.0, 1.0) as f32,
+        _ => 0.0,
+    }
+}
+
+fn color(s: &str) -> Color {
+    let [r, g, b, a] = parse_color(s).unwrap_or([255, 0, 255, 255]);
+    Color::from_rgba8(r, g, b, a)
+}
+
+fn paint(c: Color) -> Paint<'static> {
+    let mut p = Paint::default();
+    p.set_color(c);
+    p.anti_alias = true;
+    p
+}
+
+fn fill_round(pm: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, c: Color) {
+    if w <= 0.0 || h <= 0.0 {
+        return;
+    }
+    let r = r.max(0.0).min(w / 2.0).min(h / 2.0);
+    let mut pb = PathBuilder::new();
+    if r < 0.5 {
+        if let Some(rect) = tiny_skia::Rect::from_xywh(x, y, w, h) {
+            pb.push_rect(rect);
+        }
+    } else {
+        // Abgerundetes Rechteck aus Viertelkreisen (Kubik-Näherung).
+        let k = 0.552_284_8 * r;
+        pb.move_to(x + r, y);
+        pb.line_to(x + w - r, y);
+        pb.cubic_to(x + w - r + k, y, x + w, y + r - k, x + w, y + r);
+        pb.line_to(x + w, y + h - r);
+        pb.cubic_to(x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h);
+        pb.line_to(x + r, y + h);
+        pb.cubic_to(x + r - k, y + h, x, y + h - r + k, x, y + h - r);
+        pb.line_to(x, y + r);
+        pb.cubic_to(x, y + r - k, x + r - k, y, x + r, y);
+        pb.close();
+    }
+    if let Some(p) = pb.finish() {
+        pm.fill_path(
+            &p,
+            &paint(c),
+            FillRule::Winding,
+            Transform::identity(),
+            None,
+        );
+    }
+}
+
+/// Kreisbogen; Winkel in Grad, 0 = oben, im Uhrzeigersinn.
+#[allow(clippy::too_many_arguments)]
+fn arc(pm: &mut Pixmap, cx: f32, cy: f32, r: f32, start: f32, sweep: f32, width: f32, c: Color) {
+    if r <= 0.0 || sweep.abs() < 0.1 {
+        return;
+    }
+    let steps = ((sweep.abs() / 3.0).ceil() as usize).max(2);
+    let mut pb = PathBuilder::new();
+    for s in 0..=steps {
+        let a = (start + sweep * s as f32 / steps as f32 - 90.0).to_radians();
+        let (px, py) = (cx + r * a.cos(), cy + r * a.sin());
+        if s == 0 {
+            pb.move_to(px, py);
+        } else {
+            pb.line_to(px, py);
+        }
+    }
+    if let Some(p) = pb.finish() {
+        let stroke = Stroke {
+            width,
+            line_cap: LineCap::Round,
+            ..Default::default()
+        };
+        pm.stroke_path(&p, &paint(c), &stroke, Transform::identity(), None);
+    }
+}
+
+/// Graustufen-Maske (Glyphe) in Farbe auf die Pixmap mischen (vormultipliziert).
+fn blend_mask(pm: &mut Pixmap, gx: i32, gy: i32, w: usize, h: usize, mask: &[u8], c: [u8; 4]) {
+    let (pw, ph) = (pm.width() as i32, pm.height() as i32);
+    let data = pm.data_mut();
+    for row in 0..h as i32 {
+        let y = gy + row;
+        if y < 0 || y >= ph {
+            continue;
+        }
+        for col in 0..w as i32 {
+            let x = gx + col;
+            if x < 0 || x >= pw {
+                continue;
+            }
+            let cov = mask[(row as usize) * w + col as usize] as u32 * c[3] as u32 / 255;
+            if cov == 0 {
+                continue;
+            }
+            let i = ((y * pw + x) * 4) as usize;
+            let inv = 255 - cov;
+            for k in 0..3 {
+                let src = c[k] as u32 * cov / 255;
+                data[i + k] = (src + data[i + k] as u32 * inv / 255) as u8;
+            }
+            data[i + 3] = (cov + data[i + 3] as u32 * inv / 255) as u8;
+        }
+    }
+}
+
+fn scaled_image(bytes: &[u8], w: u32, h: u32, cover: bool) -> Option<Pixmap> {
+    if w == 0 || h == 0 {
+        return None;
+    }
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_IMAGE_SIDE);
+    limits.max_image_height = Some(MAX_IMAGE_SIDE);
+    reader.limits(limits);
+    let img = reader.decode().ok()?.to_rgba8();
+    scale_rgba(&img, w, h, cover)
+}
+
+/// Bild auf `w`×`h` bringen (ganz zeigen oder füllen) und als Pixmap liefern.
+fn scale_rgba(img: &image::RgbaImage, w: u32, h: u32, cover: bool) -> Option<Pixmap> {
+    if w == 0 || h == 0 || img.width() == 0 || img.height() == 0 {
+        return None;
+    }
+    let (iw, ih) = img.dimensions();
+    let s = if cover {
+        (w as f32 / iw as f32).max(h as f32 / ih as f32)
+    } else {
+        (w as f32 / iw as f32).min(h as f32 / ih as f32)
+    };
+    let (tw, th) = (
+        ((iw as f32 * s).round() as u32).max(1),
+        ((ih as f32 * s).round() as u32).max(1),
+    );
+    let mut scaled = if (tw, th) == (iw, ih) {
+        img.clone()
+    } else {
+        image::imageops::resize(img, tw, th, image::imageops::FilterType::Triangle)
+    };
+    if cover {
+        let (ox, oy) = ((tw.saturating_sub(w)) / 2, (th.saturating_sub(h)) / 2);
+        scaled = image::imageops::crop_imm(&scaled, ox, oy, w.min(tw), h.min(th)).to_image();
+    }
+    let (sw, sh) = scaled.dimensions();
+    let mut pm = Pixmap::new(sw, sh)?;
+    for (d, s) in pm
+        .data_mut()
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
+        .zip(scaled.pixels())
+    {
+        let a = s[3] as u32;
+        d[0] = (s[0] as u32 * a / 255) as u8;
+        d[1] = (s[1] as u32 * a / 255) as u8;
+        d[2] = (s[2] as u32 * a / 255) as u8;
+        d[3] = s[3];
+    }
+    Some(pm)
+}
+
+fn to_rgba(pm: Pixmap) -> RgbaImage {
+    let (w, h) = (pm.width(), pm.height());
+    let mut data = pm.take();
+    // Vormultipliziert → gerade Alpha
+    for p in data.as_chunks_mut::<4>().0 {
+        let a = p[3] as u32;
+        if a != 0 && a != 255 {
+            for c in &mut p[..3] {
+                *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8;
+            }
+        }
+    }
+    RgbaImage::from_raw(w, h, data).expect("Größe passt")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fast_rotation_matches_image_rotation() {
+        let f = image::RgbaImage::from_fn(5, 3, |x, y| {
+            image::Rgba([
+                x as u8 * 40,
+                y as u8 * 70,
+                9,
+                if x == 4 { 128 } else { 255 },
+            ])
+        });
+        for (rot, want) in [
+            (90, image::imageops::rotate90(&f)),
+            (270, image::imageops::rotate270(&f)),
+        ] {
+            let pm = rotated_pixmap(&f, rot).unwrap();
+            let slow = scale_rgba(&want, 3, 5, true).unwrap();
+            assert_eq!((pm.width(), pm.height()), (3, 5));
+            assert_eq!(pm.data(), slow.data(), "Drehung {rot}");
+        }
+    }
+}

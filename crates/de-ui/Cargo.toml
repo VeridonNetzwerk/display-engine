@@ -1,0 +1,38 @@
+[package]
+name = "de-ui"
+description = "Display Engine: Fenster und Infobereich"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "display-engine"
+path = "src/main.rs"
+
+[dependencies]
+de-core = { path = "../de-core" }
+de-devices = { path = "../de-devices" }
+de-render = { path = "../de-render" }
+de-media = { path = "../de-media" }
+de-sensors = { path = "../de-sensors" }
+de-theme = { path = "../de-theme" }
+de-convert = { path = "../de-convert" }
+image.workspace = true
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility"] }
+serde.workspace = true
+serde_json.workspace = true
+rfd = "0.18"
+tray-icon = "0.27"
+chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+
+[build-dependencies]
+slint-build = "1.19"
+embed-resource = "3"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Cryptography", "Win32_Security_Credentials", "Win32_Networking_WinHttp", "Win32_System_Threading", "Win32_System_Com", "Win32_System_Registry", "Win32_Media", "Win32_Media_Audio", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Foundation", "Devices_Geolocation"] }

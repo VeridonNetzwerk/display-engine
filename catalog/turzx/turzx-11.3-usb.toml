@@ -1,0 +1,15 @@
+id = "turzx-11.3-usb"
+vendor = "TURZX"
+name = "11,3\" USB"
+family = "turzx_usb"
+status = "ungeprueft"
+sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md"]
+notes = "Hersteller-Leinwand weicht laut TurzxOpenSource von der Ausgabegröße ab."
+
+[usb]
+vid = 0x1CBE
+pid = 0x0113
+
+[framebuffer]
+width = 440
+height = 1920

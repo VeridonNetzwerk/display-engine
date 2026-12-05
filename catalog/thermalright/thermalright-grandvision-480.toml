@@ -1,0 +1,15 @@
+id = "thermalright-grandvision-480"
+vendor = "Thermalright"
+name = "GrandVision 360 und baugleiche (480×480, USB)"
+family = "thermalright_bulk"
+status = "ungeprueft"
+sources = ["https://github.com/Lexonight1/thermalright-trcc-linux/blob/main/doc/PROTOCOL_USBLCDNEW.md", "https://github.com/Lexonight1/thermalright-trcc-linux/blob/main/src/trcc/adapters/device/bulk_lcd.py"]
+notes = "Mit Display Engine noch nie an einem Gerät gelaufen. Braucht den WinUSB-Treiber, den auch die Hersteller-App nutzt. Kein Helligkeitsbefehl. Andere Größen unter derselben USB-Kennung werden nach der Geräteabfrage abgewiesen. Liegt das Bild auf dem Kopf, Einbaulage ändern."
+
+[usb]
+vid = 0x87AD
+pid = 0x70DB
+
+[framebuffer]
+width = 480
+height = 480

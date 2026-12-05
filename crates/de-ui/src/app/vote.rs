@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Likes und Dislikes in „Entdecken“. Die Zahlen liegen auf dem Freigabe-Server
+//! (`store::SHARE_URL`), nicht in der Theme-Liste. Bewerten geht nur mit GitHub-Anmeldung (eine
+//! Stimme pro Konto und Theme); ansehen kann jeder.
+
+use super::share::server_message;
+use super::*;
+use de_ui::store;
+use serde_json::Value;
+
+/// Antwort von `GET /api/votes`: Zahlen je Theme, eigene Stimmen, ob die Anmeldung gilt.
+struct Loaded {
+    votes: HashMap<String, (u32, u32)>,
+    mine: HashMap<String, i32>,
+    signed_in: bool,
+}
+
+fn counts(v: &Value) -> Option<(u32, u32)> {
+    let up = v.get(0)?.as_u64()?.min(u32::MAX as u64) as u32;
+    let down = v.get(1)?.as_u64()?.min(u32::MAX as u64) as u32;
+    Some((up, down))
+}
+
+fn parse(v: &Value) -> (HashMap<String, (u32, u32)>, HashMap<String, i32>) {
+    let votes = v["votes"]
+        .as_object()
+        .map(|o| {
+            o.iter()
+                .filter(|(k, _)| store::valid_id(k))
+                .filter_map(|(k, x)| Some((k.clone(), counts(x)?)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mine = v["mine"]
+        .as_object()
+        .map(|o| {
+            o.iter()
+                .filter_map(|(k, x)| Some((k.clone(), x.as_i64()?.clamp(-1, 1) as i32)))
+                .filter(|(_, x)| *x != 0)
+                .collect()
+        })
+        .unwrap_or_default();
+    (votes, mine)
+}
+
+fn fetch(token: Option<String>) -> Result<Loaded, String> {
+    let auth = token.as_ref().map(|t| format!("Bearer {t}"));
+    let headers: Vec<(&str, &str)> = auth
+        .as_deref()
+        .map(|a| vec![("Authorization", a)])
+        .unwrap_or_default();
+    let url = format!("{}/api/votes", store::share_url());
+    let (status, body) = store::request("GET", &url, &headers, None, 2 * 1024 * 1024)?;
+    if status == 401 && token.is_some() {
+        // Anmeldung abgelaufen: Zahlen trotzdem zeigen.
+        let mut r = fetch(None)?;
+        r.signed_in = false;
+        return Ok(r);
+    }
+    if status != 200 {
+        return Err(server_message(&body, status));
+    }
+    let v: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
+    let (votes, mine) = parse(&v);
+    Ok(Loaded {
+        votes,
+        mine,
+        signed_in: token.is_some() && v["login"].is_string(),
+    })
+}
+
+impl App {
+    /// Zahlen (und eigene Stimmen, falls angemeldet) neu laden.
+    pub(super) fn votes_reload(&mut self) {
+        let token = self.auth_token();
+        self.discover.signed_in = token.is_some();
+        if token.is_none() {
+            self.discover.my_votes.clear();
+        }
+        self.push_discover();
+        std::thread::spawn(move || {
+            let r = fetch(token);
+            post(move |a| a.votes_loaded(r));
+        });
+    }
+
+    fn votes_loaded(&mut self, r: Result<Loaded, String>) {
+        // Server nicht erreichbar: Liste bleibt ohne Zahlen, Herunterladen geht weiter.
+        if let Ok(l) = r {
+            self.discover.votes = l.votes;
+            self.discover.my_votes = l.mine;
+            self.discover.signed_in = l.signed_in;
+            self.push_discover();
+        }
+    }
+
+    /// Like (1) oder Dislike (-1); dieselbe Stimme noch einmal nimmt sie zurück.
+    pub(super) fn vote(&mut self, id: String, v: i32) {
+        let Some(token) = self.auth_token() else {
+            self.vote_login();
+            return;
+        };
+        if !store::valid_id(&id) || !(v == 1 || v == -1) {
+            return;
+        }
+        let old = self.discover.my_votes.get(&id).copied().unwrap_or(0);
+        let new = if old == v { 0 } else { v };
+        // Sofort anzeigen, der Server bestätigt die echten Zahlen.
+        let c = self.discover.votes.entry(id.clone()).or_insert((0, 0));
+        match old {
+            1 => c.0 = c.0.saturating_sub(1),
+            -1 => c.1 = c.1.saturating_sub(1),
+            _ => {}
+        }
+        match new {
+            1 => c.0 += 1,
+            -1 => c.1 += 1,
+            _ => {}
+        }
+        if new == 0 {
+            self.discover.my_votes.remove(&id);
+        } else {
+            self.discover.my_votes.insert(id.clone(), new);
+        }
+        self.push_discover();
+        std::thread::spawn(move || {
+            let r = (|| -> Result<Value, String> {
+                let auth = format!("Bearer {token}");
+                let body = serde_json::json!({ "theme": id, "vote": new }).to_string();
+                let (status, out) = store::request(
+                    "POST",
+                    &format!("{}/api/votes", store::share_url()),
+                    &[
+                        ("Authorization", &auth),
+                        ("Content-Type", "application/json"),
+                    ],
+                    Some(body.as_bytes()),
+                    64 * 1024,
+                )?;
+                if status != 200 {
+                    return Err(server_message(&out, status));
+                }
+                serde_json::from_slice(&out).map_err(|e| e.to_string())
+            })();
+            post(move |a| a.vote_done(id, r));
+        });
+    }
+
+    fn vote_done(&mut self, id: String, r: Result<Value, String>) {
+        match r {
+            Ok(v) => {
+                if let (Some(up), Some(down)) = (v["up"].as_u64(), v["down"].as_u64()) {
+                    self.discover
+                        .votes
+                        .insert(id.clone(), (up as u32, down as u32));
+                }
+                match v["mine"].as_i64().unwrap_or(0).clamp(-1, 1) as i32 {
+                    0 => self.discover.my_votes.remove(&id),
+                    m => self.discover.my_votes.insert(id, m),
+                };
+                self.push_discover();
+            }
+            Err(e) => {
+                self.show_toast(tf("vt.err", &[("0", &e)]));
+                self.votes_reload();
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_votes_and_ignores_junk() {
+        let v: Value = serde_json::json!({
+            "votes": { "a-theme": [3, 1], "../x": [1, 1], "b": "kaputt" },
+            "mine": { "a-theme": 1, "c": 7, "d": 0 },
+            "login": "someone"
+        });
+        let (votes, mine) = parse(&v);
+        assert_eq!(votes.len(), 1);
+        assert_eq!(votes["a-theme"], (3, 1));
+        assert_eq!(mine["a-theme"], 1);
+        assert_eq!(mine["c"], 1);
+        assert!(!mine.contains_key("d"));
+    }
+}

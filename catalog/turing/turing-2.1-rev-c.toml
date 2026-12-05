@@ -1,0 +1,12 @@
+id = "turing-2.1-rev-c"
+vendor = "Turing"
+name = "Smart Screen 2,1\" (Rev. C)"
+family = "turing_rev_c"
+status = "ungeprueft"
+sources = ["https://github.com/mathoudebine/turing-smart-screen-python/blob/main/library/lcd/lcd_comm_rev_c.py", "https://github.com/mathoudebine/turing-smart-screen-python/wiki/Hardware-revisions"]
+notes = "Seriell (COM-Port). Mit Display Engine noch nie an einem Gerät gelaufen. Das Gerät meldet sich nach dem Aufwecken unter neuer Kennung; nur ganze Bilder."
+usb_serial = ["CT21INCH"]
+
+[framebuffer]
+width = 480
+height = 480

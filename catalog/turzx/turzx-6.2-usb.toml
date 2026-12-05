@@ -1,0 +1,14 @@
+id = "turzx-6.2-usb"
+vendor = "TURZX"
+name = "6,2\" USB"
+family = "turzx_usb"
+status = "ungeprueft"
+sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md"]
+
+[usb]
+vid = 0x1CBE
+pid = 0xA062
+
+[framebuffer]
+width = 368
+height = 960

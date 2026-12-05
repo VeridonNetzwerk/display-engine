@@ -1,0 +1,14 @@
+id = "turzx-3.92-usb"
+vendor = "TURZX"
+name = "3,92\" USB"
+family = "turzx_usb"
+status = "ungeprueft"
+sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md"]
+
+[usb]
+vid = 0x1CBE
+pid = 0x0392
+
+[framebuffer]
+width = 1080
+height = 1240

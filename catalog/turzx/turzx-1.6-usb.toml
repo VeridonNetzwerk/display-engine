@@ -1,0 +1,14 @@
+id = "turzx-1.6-usb"
+vendor = "TURZX"
+name = "1,6\" USB"
+family = "turzx_usb"
+status = "ungeprueft"
+sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md"]
+
+[usb]
+vid = 0x1CBE
+pid = 0x0005
+
+[framebuffer]
+width = 400
+height = 400

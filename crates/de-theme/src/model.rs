@@ -1,0 +1,586 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Aufbau von `theme.json` (Format `detheme`, Version 1).
+//!
+//! Positionen und Größen sind Anteile der Leinwand (0–1), Schriftgrößen Anteile der
+//! Leinwandhöhe. So passt ein Theme auch auf Displays mit anderer Auflösung.
+
+use serde::{Deserialize, Serialize};
+
+pub const FORMAT: &str = "detheme";
+pub const VERSION: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Theme {
+    pub format: String,
+    pub version: u32,
+    pub meta: Meta,
+    pub canvas: Canvas,
+    #[serde(default)]
+    pub layers: Vec<LayerEntry>,
+    /// Eigene Eigenschaften, die der Nutzer in der Bibliothek einstellen kann
+    /// (wie die Benutzereigenschaften in Wallpaper Engine).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub properties: Vec<UserProp>,
+    /// Ton, der läuft, solange das Theme angezeigt wird (über die Lautsprecher des PCs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio: Option<ThemeAudio>,
+}
+
+/// Ton eines Themes: Datei in `assets/` (MP3, WAV, M4A, AAC, WMA, FLAC, OGG), läuft in Schleife.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ThemeAudio {
+    pub src: String,
+    /// Lautstärke dieser Datei, 0–1 (zusätzlich zur Lautstärke in den Einstellungen).
+    #[serde(default = "full_volume")]
+    pub volume: f32,
+}
+
+fn full_volume() -> f32 {
+    1.0
+}
+
+/// Eine Ebene samt allgemeinen Einstellungen (Name, Sichtbarkeit, Deckkraft, Animation,
+/// Verknüpfungen). Verhält sich überall wie die [`Layer`] selbst.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LayerEntry {
+    #[serde(flatten)]
+    pub layer: Layer,
+    #[serde(default, skip_serializing_if = "Fx::is_default")]
+    pub fx: Fx,
+}
+
+impl From<Layer> for LayerEntry {
+    fn from(layer: Layer) -> Self {
+        Self {
+            layer,
+            fx: Fx::default(),
+        }
+    }
+}
+
+impl LayerEntry {
+    /// Lage und Größe der Ebene (Anteile der Leinwand).
+    pub fn layer_rect(&self) -> Rect {
+        match &self.layer {
+            Layer::Rect { rect, .. }
+            | Layer::Image { rect, .. }
+            | Layer::Video { rect, .. }
+            | Layer::Text { rect, .. }
+            | Layer::Sensor { rect, .. }
+            | Layer::Bar { rect, .. }
+            | Layer::Ring { rect, .. }
+            | Layer::Graph { rect, .. }
+            | Layer::Clock { rect, .. } => *rect,
+        }
+    }
+}
+
+impl std::ops::Deref for LayerEntry {
+    type Target = Layer;
+    fn deref(&self) -> &Layer {
+        &self.layer
+    }
+}
+
+impl std::ops::DerefMut for LayerEntry {
+    fn deref_mut(&mut self) -> &mut Layer {
+        &mut self.layer
+    }
+}
+
+/// Bewegung einer Ebene. Eine je Ebene, damit es übersichtlich bleibt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Anim {
+    #[default]
+    None,
+    /// Deckkraft schwillt an und ab.
+    Pulse,
+    /// An und aus.
+    Blink,
+    /// Dreht sich um die Mitte.
+    Spin,
+    /// Läuft nach links durch (Laufschrift), taucht rechts wieder auf.
+    ScrollLeft,
+    ScrollRight,
+    ScrollUp,
+    ScrollDown,
+    /// Zittert um `amount` Pixel.
+    Shake,
+    /// Schwebt sanft auf und ab.
+    Float,
+    /// Wächst und schrumpft.
+    Breathe,
+}
+
+impl Anim {
+    pub const ALL: [Anim; 11] = [
+        Anim::None,
+        Anim::Pulse,
+        Anim::Blink,
+        Anim::Spin,
+        Anim::ScrollLeft,
+        Anim::ScrollRight,
+        Anim::ScrollUp,
+        Anim::ScrollDown,
+        Anim::Shake,
+        Anim::Float,
+        Anim::Breathe,
+    ];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Anim::None => "none",
+            Anim::Pulse => "pulse",
+            Anim::Blink => "blink",
+            Anim::Spin => "spin",
+            Anim::ScrollLeft => "scroll_left",
+            Anim::ScrollRight => "scroll_right",
+            Anim::ScrollUp => "scroll_up",
+            Anim::ScrollDown => "scroll_down",
+            Anim::Shake => "shake",
+            Anim::Float => "float",
+            Anim::Breathe => "breathe",
+        }
+    }
+
+    pub fn from_key(k: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|a| a.key() == k)
+    }
+}
+
+/// Allgemeine Einstellungen einer Ebene.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Fx {
+    /// Name in der Ebenenliste (leer = Art der Ebene).
+    pub name: String,
+    pub hidden: bool,
+    /// 0–1.
+    pub opacity: f32,
+    /// Feste Drehung in Grad (im Uhrzeigersinn).
+    pub rotate: f32,
+    pub anim: Anim,
+    /// Sekunden für einen Durchlauf.
+    pub period: f32,
+    /// Stärke: Pixel bei Bewegung, Anteil bei Pulsieren/Atmen.
+    pub amount: f32,
+    /// Nur zeigen, wenn diese Ja/Nein-Eigenschaft an ist.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub show_if: String,
+    /// Hauptfarbe aus dieser Farb-Eigenschaft.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub color_from: String,
+    /// Text aus dieser Text-Eigenschaft (nur Textebenen).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub text_from: String,
+    /// Deckkraft aus dieser Regler-Eigenschaft (Wert zwischen min und max → 0–1).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub opacity_from: String,
+}
+
+impl Default for Fx {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            hidden: false,
+            opacity: 1.0,
+            rotate: 0.0,
+            anim: Anim::None,
+            period: 2.0,
+            amount: 0.5,
+            show_if: String::new(),
+            color_from: String::new(),
+            text_from: String::new(),
+            opacity_from: String::new(),
+        }
+    }
+}
+
+impl Fx {
+    pub fn is_default(&self) -> bool {
+        *self == Fx::default()
+    }
+
+    /// Braucht laufende Neuzeichnung (Animation).
+    pub fn animated(&self) -> bool {
+        self.anim != Anim::None && !self.hidden
+    }
+}
+
+/// Art einer eigenen Eigenschaft.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum PropKind {
+    Color { value: String },
+    Toggle { value: bool },
+    Slider { min: f64, max: f64, value: f64 },
+    Text { value: String },
+}
+
+/// Eigene Eigenschaft: `id` ist der interne Name, `label` steht in der Bibliothek.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UserProp {
+    pub id: String,
+    pub label: String,
+    #[serde(flatten)]
+    pub kind: PropKind,
+}
+
+impl UserProp {
+    /// Standardwert als Text (so wird er auch in der Bibliothek gespeichert).
+    pub fn default_text(&self) -> String {
+        match &self.kind {
+            PropKind::Color { value } | PropKind::Text { value } => value.clone(),
+            PropKind::Toggle { value } => value.to_string(),
+            PropKind::Slider { value, .. } => value.to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Meta {
+    pub name: String,
+    pub author: String,
+    /// SPDX-Kennung, z. B. `CC-BY-4.0`.
+    pub license: String,
+    pub tags: Vec<String>,
+    /// Display, für das das Theme gemacht ist (Kennung aus dem Katalog, z. B.
+    /// `turzx-9.2-usb`). Leer: nur die Größe der Leinwand zählt.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub display: String,
+    /// Aus welchem fremden Format das Theme umgewandelt wurde, z. B. `TURZX (.turtheme)`.
+    /// Leer: in Display Engine gemacht. Beim Teilen fragt Display Engine dann nach dem
+    /// ursprünglichen Urheber.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub origin: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Canvas {
+    /// Referenzgröße in Pixeln (meist die des Displays, für das das Theme gemacht ist).
+    pub width: u32,
+    pub height: u32,
+    #[serde(default = "black")]
+    pub background: String,
+    /// Neu zeichnen alle … Millisekunden (Uhr mit Sekunden: 1000).
+    #[serde(default = "second")]
+    pub refresh_ms: u32,
+}
+
+fn black() -> String {
+    "#000000".into()
+}
+fn second() -> u32 {
+    1000
+}
+
+/// Rechteck in Leinwandanteilen.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Align {
+    #[default]
+    Left,
+    Center,
+    Right,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextStyle {
+    /// Schriftfamilie aus Windows (`Segoe UI`) oder eine Datei im Theme (`assets/x.ttf`).
+    #[serde(default = "segoe")]
+    pub font: String,
+    #[serde(default)]
+    pub bold: bool,
+    /// Anteil der Leinwandhöhe.
+    pub size: f32,
+    #[serde(default = "white")]
+    pub color: String,
+    #[serde(default)]
+    pub align: Align,
+    /// Wie Windows GDI+ `DrawString` setzen (Themes aus der TURZX-App): Das Rechteck hängt
+    /// links/mittig/rechts und oben am GDI+-Zeilenkasten, der Text wird nicht verkleinert.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gdi: bool,
+}
+
+fn segoe() -> String {
+    "Segoe UI".into()
+}
+fn white() -> String {
+    "#ffffff".into()
+}
+
+/// Wie ein Sensorwert als Text erscheint. Feste Muster, keine freien Format-Strings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ValueFormat {
+    /// Wert mit Einheit, passend skaliert (`63 °C`, `2,5 MB/s`).
+    #[default]
+    ValueUnit,
+    /// Nur die Zahl, gerundet.
+    Value,
+    /// Bytes als ganze Megabyte, ohne Einheit (für Hintergründe mit aufgemalter Einheit).
+    Mb,
+    /// Bytes als Gigabyte mit einer Nachkommastelle, ohne Einheit.
+    Gb,
+    /// MHz als GHz mit einer Nachkommastelle, ohne Einheit.
+    Ghz,
+    /// Bytes/s als ganze KB/s, ohne Einheit.
+    KbS,
+    /// Bytes/s als MB/s mit einer Nachkommastelle, ohne Einheit.
+    MbS,
+    /// Zahl mit zwei Nachkommastellen (z. B. Spannung in Volt).
+    Value2,
+}
+
+impl ValueFormat {
+    pub const ALL: [ValueFormat; 8] = [
+        ValueFormat::ValueUnit,
+        ValueFormat::Value,
+        ValueFormat::Mb,
+        ValueFormat::Gb,
+        ValueFormat::Ghz,
+        ValueFormat::KbS,
+        ValueFormat::MbS,
+        ValueFormat::Value2,
+    ];
+
+    /// Name wie in `theme.json`.
+    pub fn key(self) -> &'static str {
+        match self {
+            ValueFormat::ValueUnit => "value_unit",
+            ValueFormat::Value => "value",
+            ValueFormat::Mb => "mb",
+            ValueFormat::Gb => "gb",
+            ValueFormat::Ghz => "ghz",
+            ValueFormat::KbS => "kb_s",
+            ValueFormat::MbS => "mb_s",
+            ValueFormat::Value2 => "value_2",
+        }
+    }
+
+    pub fn from_key(k: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.key() == k)
+    }
+
+    /// Wert als Text. `unit_text` formatiert mit Einheit (nur für `ValueUnit`).
+    pub fn apply(self, v: f64, de: bool, unit_text: impl FnOnce() -> String) -> String {
+        let num = |v: f64, digits: usize| {
+            let s = format!("{v:.digits$}");
+            if de { s.replace('.', ",") } else { s }
+        };
+        const MB: f64 = 1024.0 * 1024.0;
+        match self {
+            ValueFormat::ValueUnit => unit_text(),
+            ValueFormat::Value => format!("{}", v.round() as i64),
+            ValueFormat::Mb => num(v / MB, 0),
+            ValueFormat::Gb => num(v / (MB * 1024.0), 1),
+            ValueFormat::Ghz => num(v / 1000.0, 1),
+            ValueFormat::KbS => num(v / 1024.0, 0),
+            ValueFormat::MbS => num(v / MB, 1),
+            ValueFormat::Value2 => num(v, 2),
+        }
+    }
+}
+
+/// Feste Uhr- und Datumsmuster.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClockFormat {
+    /// 14:05
+    #[default]
+    Time,
+    /// 14:05:09
+    TimeSeconds,
+    /// Montag, 29. November
+    DateLong,
+    /// 29.11.2026 (DE) bzw. 2026-11-29 (EN)
+    DateShort,
+    /// Montag
+    Weekday,
+    /// 2026-11-29 (in jeder Sprache)
+    DateIso,
+    /// Mo (DE) bzw. Mon (EN)
+    WeekdayShort,
+    /// Mon (immer Englisch, wie „Day_en“ in TURZX-Themes)
+    WeekdayShortEn,
+    /// 2026
+    Year,
+    /// 11 (Monat, zweistellig)
+    Month,
+    /// 29 (Tag, zweistellig)
+    Day,
+    /// 14 (Stunde, zweistellig)
+    Hour,
+    /// 05 (Minute, zweistellig)
+    Minute,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Layer {
+    /// Gefüllte Fläche, wahlweise mit runden Ecken.
+    Rect {
+        rect: Rect,
+        color: String,
+        /// Eckenradius als Anteil der Leinwandhöhe.
+        #[serde(default)]
+        radius: f32,
+    },
+    /// Bild aus dem Theme (`assets/…`).
+    Image {
+        rect: Rect,
+        src: String,
+        /// `true`: füllen und beschneiden, `false`: ganz zeigen.
+        #[serde(default)]
+        cover: bool,
+    },
+    /// Video aus dem Theme (`assets/…`, MP4 u. a.), läuft in Schleife. `poster` ist ein Bild,
+    /// das gezeigt wird, solange (oder wo) das Video nicht abgespielt werden kann.
+    Video {
+        rect: Rect,
+        src: String,
+        #[serde(default)]
+        cover: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        poster: Option<String>,
+        /// Ausschnitt des Videos (Anteile des Videobilds), der gezeigt wird. Gilt nur für das
+        /// Video, nicht für `poster` (das ist schon der fertige Ausschnitt).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        crop: Option<Rect>,
+        /// Drehung des Videobilds im Uhrzeigersinn (0, 90, 180, 270), nach `crop`. Für Videos,
+        /// die hochkant gespeichert sind, aber quer gezeigt werden (und umgekehrt).
+        #[serde(default, skip_serializing_if = "is_zero_u16")]
+        rotate: u16,
+    },
+    Text {
+        rect: Rect,
+        text: String,
+        style: TextStyle,
+    },
+    Sensor {
+        rect: Rect,
+        sensor: String,
+        #[serde(default)]
+        format: ValueFormat,
+        #[serde(default)]
+        prefix: String,
+        #[serde(default)]
+        suffix: String,
+        style: TextStyle,
+    },
+    Bar {
+        rect: Rect,
+        sensor: String,
+        #[serde(default)]
+        min: f64,
+        #[serde(default = "hundred")]
+        max: f64,
+        color: String,
+        #[serde(default = "track")]
+        background: String,
+        #[serde(default)]
+        radius: f32,
+        #[serde(default)]
+        vertical: bool,
+    },
+    /// Kreisbogen um die Mitte von `rect`.
+    Ring {
+        rect: Rect,
+        sensor: String,
+        #[serde(default)]
+        min: f64,
+        #[serde(default = "hundred")]
+        max: f64,
+        color: String,
+        #[serde(default = "track")]
+        background: String,
+        /// Dicke als Anteil der Leinwandhöhe.
+        thickness: f32,
+        /// Start in Grad (0 = oben, im Uhrzeigersinn) und Umfang in Grad.
+        #[serde(default = "start")]
+        start: f32,
+        #[serde(default = "sweep")]
+        sweep: f32,
+    },
+    /// Verlauf der letzten Werte als Linie mit Fläche.
+    Graph {
+        rect: Rect,
+        sensor: String,
+        #[serde(default)]
+        min: f64,
+        #[serde(default = "hundred")]
+        max: f64,
+        color: String,
+        /// Anzahl Punkte (bei 1 Bild/s = Sekunden).
+        #[serde(default = "sixty")]
+        points: u32,
+    },
+    Clock {
+        rect: Rect,
+        #[serde(default)]
+        format: ClockFormat,
+        style: TextStyle,
+    },
+}
+
+fn hundred() -> f64 {
+    100.0
+}
+fn track() -> String {
+    "#ffffff22".into()
+}
+fn start() -> f32 {
+    -135.0
+}
+fn sweep() -> f32 {
+    270.0
+}
+fn sixty() -> u32 {
+    60
+}
+
+impl Layer {
+    /// Sensor, den diese Ebene braucht.
+    pub fn sensor(&self) -> Option<&str> {
+        match self {
+            Layer::Sensor { sensor, .. }
+            | Layer::Bar { sensor, .. }
+            | Layer::Ring { sensor, .. }
+            | Layer::Graph { sensor, .. } => Some(sensor),
+            _ => None,
+        }
+    }
+}
+
+/// Farbe aus `#rrggbb` oder `#rrggbbaa`.
+pub fn parse_color(s: &str) -> Option<[u8; 4]> {
+    let h = s.strip_prefix('#')?;
+    if !h.is_ascii() {
+        return None;
+    }
+    let b = |i: usize| u8::from_str_radix(h.get(i..i + 2)?, 16).ok();
+    match h.len() {
+        6 => Some([b(0)?, b(2)?, b(4)?, 255]),
+        8 => Some([b(0)?, b(2)?, b(4)?, b(6)?]),
+        _ => None,
+    }
+}
+
+fn is_zero_u16(v: &u16) -> bool {
+    *v == 0
+}

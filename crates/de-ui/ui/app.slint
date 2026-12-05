@@ -1,0 +1,2146 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Hauptfenster von Display Engine.
+
+import { ScrollView, LineEdit, Palette } from "std-widgets.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, DSlider, Card, Badge, Label, SectionTitle } from "theme.slint";
+import { EditorPage, Ed, EdLayer, EdField, EdProp, PickItem } from "editor.slint";
+import { ConverterPage, Cv, CvEntry } from "converter.slint";
+import { Pl, PlItem, PlEntry, Pr, PrItem, Vd, AddVirtualCard } from "multi.slint";
+import { Ta, Hp, AssistDialog, HelpDialog, TourCard } from "help.slint";
+import { Cc, ColorDialog } from "color.slint";
+import { St, SettingsDialog } from "settings.slint";
+import { Sh, ShareDialog } from "share.slint";
+import { Dc, DiscoverPage } from "discover.slint";
+
+export { T, Ed, EdLayer, EdField, EdProp, PickItem, Cv, CvEntry, Pl, PlItem, PlEntry, Pr, PrItem, Vd, Ta, Hp, Cc, St, Dc, Pal, Sh }
+
+export struct TileData {
+    id: int,
+    title: string,
+    thumb: image,
+    has-thumb: bool,
+    missing: bool,
+    on-display: bool,
+    // leer = Bild, sonst Art-Abzeichen (GIF, VIDEO, DIASHOW)
+    kind: string,
+    // passt aufs gewählte Display: 0 genau, 1 skaliert, 2 passt nicht, -1 unbekannt
+    fit: int,
+    // Seitenverhältnis des Vorschaubilds (Breite / Höhe), für die Vollansicht
+    aspect: float,
+}
+
+// Eigene Eigenschaft eines Themes in der Bibliothek. kind: 0 Farbe, 1 Ja/Nein, 2 Regler, 3 Text
+export struct ThemePropRow {
+    id: string,
+    label: string,
+    kind: int,
+    value: string,
+    num: float,
+    min: float,
+    max: float,
+    swatch: color,
+}
+
+export struct WindowEntry {
+    title: string,
+    exe: string,
+}
+
+export struct DisplayEntry {
+    key: string,
+    label: string,
+    sub: string,
+    // 0 = bereit, 1 = virtuell, 2 = Zustimmung nötig, 3 = nicht unterstützt
+    state: int,
+}
+
+export struct DeviceCardData {
+    key: string,
+    name: string,
+    model-id: string,
+    usb: string,
+    // 0 bestätigt, 1 extern bestätigt, 2 ungeprüft, 3 unbekannt
+    status: int,
+    connected: bool,
+    firmware: string,
+    is-virtual: bool,
+    has-consent: bool,
+}
+
+export struct NoticeData {
+    visible: bool,
+    // 0 Info, 1 Warnung, 2 Fehler, 3 Erfolg
+    kind: int,
+    title: string,
+    text: string,
+    detail: string,
+    action: string,
+}
+
+component StateDot inherits Rectangle {
+    in property <int> state;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: state == 0 ? Pal.ok : state == 1 ? Pal.accent2 : state == 2 ? Pal.warn : Pal.dim;
+}
+
+// Eintrag in einem Aufklappmenü.
+component MenuItem inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    callback clicked;
+    height: 34px;
+    border-radius: 4px;
+    background: mta.has-hover ? Pal.accent : transparent;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 12px;
+        spacing: 10px;
+        if root.icon != "": Icon {
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+            d: root.icon;
+            color: mta.has-hover ? white : Pal.muted;
+        }
+        Text {
+            text: root.text;
+            color: mta.has-hover ? white : Pal.text2;
+            font-size: 13px;
+            vertical-alignment: center;
+        }
+    }
+    mta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component NoticeBar inherits Rectangle {
+    in property <NoticeData> n;
+    in-out property <bool> show-detail;
+    callback action;
+    callback dismiss;
+    property <color> c: n.kind == 0 ? Pal.info : n.kind == 1 ? Pal.warn : n.kind == 2 ? Pal.bad : Pal.ok;
+    background: c.with-alpha(0.09);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: c.with-alpha(0.45);
+    height: lay.preferred-height;
+    lay := VerticalLayout {
+        padding: 12px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 10px;
+            Icon {
+                d: root.n.kind == 3 ? Icons.check : Icons.warn;
+                color: root.c;
+            }
+            VerticalLayout {
+                spacing: 3px;
+                horizontal-stretch: 1;
+                Text {
+                    text: root.n.title;
+                    color: Pal.text;
+                    font-weight: 650;
+                    font-size: 13px;
+                }
+                Text {
+                    text: root.n.text;
+                    color: Pal.text2;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+            }
+            if root.n.action != "": Button2 {
+                compact: true;
+                text: root.n.action;
+                clicked => {
+                    root.action();
+                }
+            }
+            IconButton {
+                width: 30px;
+                height: 30px;
+                icon: Icons.close;
+                clicked => {
+                    root.dismiss();
+                }
+            }
+        }
+        if root.n.detail != "": HorizontalLayout {
+            padding-left: 28px;
+            spacing: 6px;
+            Text {
+                text: root.show-detail ? T.tr("notice.hide_details", T.rev) : T.tr("notice.details", T.rev);
+                color: Pal.muted;
+                font-size: 11px;
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.show-detail = !root.show-detail;
+                    }
+                }
+            }
+        }
+        if root.n.detail != "" && root.show-detail: HorizontalLayout {
+            padding-left: 28px;
+            Text {
+                text: root.n.detail;
+                color: Pal.dim;
+                font-size: 11px;
+                font-family: "Consolas";
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+// Kachel: Vorschau füllt die ganze Fläche, Name unten auf dem Bild (wie Wallpaper Engine).
+// Eintrag der Vollansicht: ganzes Vorschaubild in voller Breite, darunter der Name.
+component FullTile inherits Rectangle {
+    in property <TileData> data;
+    in property <bool> selected;
+    in property <length> max-image-height;
+    callback select;
+    callback activate;
+    property <length> img-h: min(root.max-image-height, root.width / max(0.05, root.data.aspect));
+    height: self.img-h + 34px;
+    background: Pal.card2;
+    clip: true;
+    VerticalLayout {
+        Rectangle {
+            height: root.img-h;
+            background: Pal.black;
+            if root.data.has-thumb: Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.data.thumb;
+                image-fit: contain;
+            }
+            if root.data.missing: Text {
+                text: T.tr("lib.file_missing", T.rev);
+                color: Pal.bad;
+                font-size: 12px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            if !root.data.has-thumb && !root.data.missing: Icon {
+                d: Icons.image;
+                color: Pal.dim;
+                width: 28px;
+                height: 28px;
+            }
+        }
+        HorizontalLayout {
+            height: 34px;
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 8px;
+            if root.data.kind != "": Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: 18px;
+                width: fkt.preferred-width + 12px;
+                border-radius: 3px;
+                background: Pal.input;
+                fkt := Text {
+                    text: root.data.kind;
+                    color: Pal.text2;
+                    font-size: 10px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.data.title;
+                color: Pal.text;
+                font-size: 13px;
+                font-weight: 500;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if root.data.fit == 2: Icon {
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                d: Icons.warn;
+                color: Pal.warn;
+            }
+            if root.data.on-display: Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: 18px;
+                width: flt.preferred-width + 12px;
+                border-radius: 3px;
+                background: Pal.ok;
+                flt := Text {
+                    text: T.tr("lib.on_display", T.rev);
+                    color: white;
+                    font-size: 10px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    Rectangle {
+        border-width: root.selected ? 3px : fta.has-hover ? 2px : 0px;
+        border-color: root.selected ? Pal.accent : #ffffff70;
+    }
+    fta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.select();
+        }
+        double-clicked => {
+            root.activate();
+        }
+    }
+}
+
+component Tile inherits Rectangle {
+    in property <TileData> data;
+    in property <bool> selected;
+    in property <float> aspect;
+    callback select;
+    callback activate;
+    border-radius: 0px;
+    background: Pal.black;
+    clip: true;
+    if root.data.has-thumb: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.data.thumb;
+        image-fit: cover;
+    }
+    if root.data.missing: Text {
+        text: T.tr("lib.file_missing", T.rev);
+        color: Pal.bad;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if !root.data.has-thumb && !root.data.missing: Icon {
+        d: Icons.image;
+        color: Pal.dim;
+        width: 28px;
+        height: 28px;
+    }
+    // Abdunklung unten für den Namen
+    Rectangle {
+        y: parent.height - 52px;
+        height: 52px;
+        background: @linear-gradient(180deg, #00000000 0%, #000000c8 100%);
+    }
+    Text {
+        x: 6px;
+        y: parent.height - 40px;
+        width: parent.width - 12px;
+        height: 36px;
+        text: root.data.title;
+        color: white;
+        font-size: 12px;
+        font-weight: 500;
+        horizontal-alignment: center;
+        vertical-alignment: bottom;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+    if root.data.kind != "": Rectangle {
+        x: 8px;
+        y: 8px;
+        height: 18px;
+        width: kt.preferred-width + 12px;
+        border-radius: 3px;
+        background: #000000a0;
+        kt := Text {
+            text: root.data.kind;
+            color: white;
+            font-size: 10px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    if root.data.on-display: Rectangle {
+        x: parent.width - self.width - 8px;
+        y: 8px;
+        height: 18px;
+        width: lt.preferred-width + 12px;
+        border-radius: 3px;
+        background: Pal.ok;
+        lt := Text {
+            text: T.tr("lib.on_display", T.rev);
+            color: white;
+            font-size: 10px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    if root.data.fit == 2: Rectangle {
+        x: parent.width - self.width - 6px;
+        y: root.data.on-display ? 30px : 6px;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: Pal.warn;
+        Icon {
+            width: 14px;
+            height: 14px;
+            d: Icons.warn;
+            color: #1e1f22;
+        }
+    }
+    // Rahmen: Auswahl in Akzentfarbe, sonst nur beim Überfahren
+    Rectangle {
+        border-width: root.selected ? 3px : ta.has-hover ? 2px : 0px;
+        border-color: root.selected ? Pal.accent : #ffffff70;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.select();
+        }
+        double-clicked => {
+            root.activate();
+        }
+    }
+}
+
+component Step inherits HorizontalLayout {
+    in property <string> num;
+    in property <string> text;
+    in property <bool> highlight;
+    spacing: 10px;
+    Rectangle {
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: root.highlight ? Pal.warn.with-alpha(0.2) : Pal.card2;
+        border-width: 1px;
+        border-color: root.highlight ? Pal.warn : Pal.line;
+        Text {
+            text: root.num;
+            color: root.highlight ? Pal.warn : Pal.muted;
+            font-size: 11px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    Text {
+        text: root.text;
+        color: root.highlight ? Pal.text : Pal.text2;
+        font-size: 12px;
+        wrap: word-wrap;
+        vertical-alignment: center;
+    }
+}
+
+
+// Reiter als Kasten mit Symbol (wie „Installiert | Entdecken | Workshop“).
+component TabBox inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> active;
+    in property <bool> small: false;
+    callback clicked;
+    width: tl.preferred-width;
+    border-radius: 2px;
+    background: active ? Pal.accent : ta.has-hover ? Pal.hover : transparent;
+    border-width: active ? 0px : 1px;
+    border-color: Pal.line;
+    tl := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 10px;
+        spacing: 6px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            width: root.small ? 15px : 17px;
+            height: root.small ? 15px : 17px;
+            d: root.icon;
+            color: root.active ? white : Pal.text2;
+        }
+        Text {
+            text: root.text;
+            color: root.active ? white : Pal.text2;
+            font-size: root.small ? 13px : 16px;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// Kleines Schild unter dem Titel (wie die Stichwörter rechts in Wallpaper Engine).
+component Chip inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: Pal.text2;
+    height: 24px;
+    width: ct.preferred-width + 16px;
+    border-radius: 12px;
+    background: Pal.card2;
+    ct := Text {
+        text: root.text;
+        color: root.tint;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Eigenschaftszeile: Symbol, Name, Bedienelement.
+component PropRow inherits HorizontalLayout {
+    in property <string> icon;
+    in property <string> label;
+    spacing: 8px;
+    min-height: 28px;
+    Icon {
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        d: root.icon;
+        color: Pal.text2;
+    }
+    Text {
+        width: 82px;
+        text: root.label;
+        color: Pal.text2;
+        font-size: 13px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    @children
+}
+
+export component AppWindow inherits Window {
+    title: "Display Engine";
+    icon: @image-url("icon.png");
+    preferred-width: 1320px;
+    preferred-height: 820px;
+    min-width: 1040px;
+    min-height: 660px;
+    background: Pal.bg;
+    default-font-size: 13px;
+
+    // Standard-Bausteine (Eingabefelder, Bildlaufleisten) folgen dem gewählten Design.
+    property <bool> light-scheme: Pal.light;
+    changed light-scheme => {
+        Palette.color-scheme = self.light-scheme ? ColorScheme.light : ColorScheme.dark;
+    }
+    init => {
+        Palette.color-scheme = Pal.light ? ColorScheme.light : ColorScheme.dark;
+    }
+
+    // --- Zustand (von Rust gesetzt) ---
+    in-out property <int> tab: 0;
+    in-out property <bool> settings-open: false;
+    in-out property <bool> filters-open: false;
+    // 0 Name, 1 Hinzugefügt
+    in-out property <int> sort: 0;
+    in-out property <bool> sort-desc: false;
+    // Bibliothek: Vollansicht (ganzes Bild in voller Breite) statt Kacheln
+    in-out property <bool> lib-full-view: false;
+    callback view-changed();
+    in property <[DisplayEntry]> displays;
+    in-out property <int> display-index: 0;
+    in property <bool> no-real-display: true;
+    in property <string> vendor-app;
+    in property <[TileData]> tiles;
+    in property <int> library-count;
+    in-out property <int> selected-id: -1;
+    in property <string> selected-title;
+    in-out property <string> search;
+    in-out property <int> orient-filter: 0;
+    in-out property <int> kind-filter: 0;
+    // 0 Bild, 1 GIF, 2 Video, 3 Diashow
+    in property <int> selected-kind: 0;
+    // siehe TileData.fit
+    in property <int> selected-fit: -1;
+    in property <string> fit-detail;
+    in property <string> fg-name;
+    in-out property <float> interval: 10;
+    in-out property <float> rate: 5;
+    in-out property <bool> mirror-h;
+    in-out property <bool> mirror-v;
+    // 0 kein, 1 Schwarzweiß, 2 Sepia, 3 Umkehren, 4 Warm, 5 Kalt, 6 Kräftig, 7 Blass
+    in-out property <int> filter-index;
+    in-out property <float> speed: 100;
+    // 0 kein Dialog, 1 Webseite, 2 Fenster
+    in-out property <int> dialog: 0;
+    in-out property <string> web-input;
+    in property <[WindowEntry]> window-list;
+    in property <float> tile-aspect: 4.0;
+    in property <image> preview;
+    in property <bool> has-preview;
+    in property <float> preview-aspect: 4.0;
+    in-out property <int> fit: 0;
+    in-out property <float> zoom: 100;
+    in-out property <int> offset-x: 0;
+    in-out property <int> offset-y: 0;
+    in-out property <float> brightness: 80;
+    in property <string> on-display-title;
+    in property <NoticeData> notice;
+    in property <[DeviceCardData]> devices;
+    in-out property <int> language: 0;
+    in-out property <bool> close-to-tray: true;
+    in property <string> version;
+    in property <string> toast;
+    in-out property <bool> notice-detail;
+
+    // --- Aktionen ---
+    callback select-display(int);
+    callback select-tile(int);
+    callback activate-tile(int);
+    callback show-now();
+    callback add-files();
+    callback add-folder();
+    callback add-slideshow();
+    callback add-web(string);
+    callback pick-html();
+    callback refresh-windows();
+    callback add-window(int);
+    callback rate-changed();
+    callback pick-foreground();
+    callback clear-foreground();
+    callback interval-changed();
+    callback remove-selected();
+    callback filter-changed();
+    callback reset-filter();
+    callback placement-changed();
+    callback reset-placement();
+    callback look-changed();
+    in property <[ThemePropRow]> theme-props;
+    callback theme-prop(string, string);
+    callback theme-props-reset();
+    callback brightness-changed(float);
+    callback notice-action();
+    callback dismiss-notice();
+    callback grant(string);
+    callback test-pattern(string, int);
+    callback rescan();
+    callback language-changed(int);
+    callback close-to-tray-changed(bool);
+    callback edit-selected();
+    callback share-selected();
+    callback close-clicked();
+
+    property <DisplayEntry> current: root.displays[root.display-index];
+    property <[string]> filter-names: [T.tr("filter.none", T.rev), T.tr("filter.gray", T.rev), T.tr("filter.sepia", T.rev), T.tr("filter.invert", T.rev), T.tr("filter.warm", T.rev), T.tr("filter.cool", T.rev), T.tr("filter.vivid", T.rev), T.tr("filter.faded", T.rev)];
+
+    HorizontalLayout {
+        // ================= linke Hauptspalte =================
+        VerticalLayout {
+            horizontal-stretch: 1;
+            padding-left: 16px;
+            padding-right: 14px;
+            padding-top: 6px;
+            padding-bottom: 12px;
+            spacing: 8px;
+            // --- Display-Titel ---
+            HorizontalLayout {
+                height: 44px;
+                spacing: 12px;
+                Text {
+                    text: root.current.label;
+                    color: Pal.text;
+                    font-size: 26px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 0;
+                }
+                StateDot {
+                    y: (parent.height - 8px) / 2;
+                    state: root.current.state;
+                }
+                pick := Rectangle {
+                    width: pb.min-width;
+                    horizontal-stretch: 0;
+                    pb := Button2 {
+                        y: (parent.height - self.height) / 2;
+                        width: parent.width;
+                        compact: true;
+                        text: T.tr("top.pick_display", T.rev);
+                        clicked => {
+                            popup.show();
+                        }
+                    }
+                    popup := PopupWindow {
+                        x: 0;
+                        y: parent.height - 4px;
+                        width: 320px;
+                        Rectangle {
+                            background: Pal.popup;
+                            border-radius: 4px;
+                            border-width: 1px;
+                            border-color: Pal.line;
+                            drop-shadow-blur: 16px;
+                            drop-shadow-color: #00000099;
+                            VerticalLayout {
+                                padding: 4px;
+                                spacing: 2px;
+                                for d[i] in root.displays: Rectangle {
+                                    height: 42px;
+                                    border-radius: 3px;
+                                    background: dta.has-hover ? Pal.accent : i == root.display-index ? Pal.selected : transparent;
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        spacing: 10px;
+                                        StateDot {
+                                            y: (parent.height - 8px) / 2;
+                                            state: d.state;
+                                        }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Text {
+                                                text: d.label;
+                                                color: Pal.text;
+                                                font-size: 13px;
+                                            }
+                                            Text {
+                                                text: d.sub;
+                                                color: dta.has-hover ? Pal.text2 : Pal.dim;
+                                                font-size: 11px;
+                                            }
+                                        }
+                                    }
+                                    dta := TouchArea {
+                                        clicked => {
+                                            root.display-index = i;
+                                            root.select-display(i);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                if root.toast != "": Text {
+                    text: root.toast;
+                    color: Pal.ok;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+            }
+            // --- Reiter mit Linie ---
+            VerticalLayout {
+                spacing: 0px;
+                HorizontalLayout {
+                    height: 30px;
+                    spacing: 4px;
+                    TabBox {
+                        text: T.tr("tab.library", T.rev);
+                        icon: Icons.image;
+                        active: root.tab == 0;
+                        clicked => {
+                            root.tab = 0;
+                        }
+                    }
+                    TabBox {
+                        text: T.tr("tab.discover", T.rev);
+                        icon: Icons.globe;
+                        active: root.tab == 1;
+                        clicked => {
+                            root.tab = 1;
+                            Dc.opened();
+                        }
+                    }
+                    TabBox {
+                        text: T.tr("tab.converter", T.rev);
+                        icon: Icons.refresh;
+                        active: root.tab == 2;
+                        clicked => {
+                            root.tab = 2;
+                        }
+                    }
+                    // Editor: kein eigener Reiter, nur sichtbar, solange er offen ist.
+                    if root.tab == 4: TabBox {
+                        text: T.tr("tab.editor", T.rev);
+                        icon: Icons.edit;
+                        active: true;
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    TabBox {
+                        small: true;
+                        text: T.tr("tab.devices", T.rev);
+                        icon: Icons.monitor;
+                        active: root.tab == 3;
+                        clicked => {
+                            root.tab = 3;
+                        }
+                    }
+                    TabBox {
+                        small: true;
+                        text: T.tr("help.title", T.rev);
+                        icon: Icons.help;
+                        active: Hp.help-open;
+                        clicked => {
+                            Hp.help-open = !Hp.help-open;
+                        }
+                    }
+                    TabBox {
+                        small: true;
+                        text: T.tr("set.title", T.rev);
+                        icon: Icons.gear;
+                        active: root.settings-open;
+                        clicked => {
+                            root.settings-open = !root.settings-open;
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 2px;
+                    background: Pal.accent;
+                }
+            }
+
+            // ================= Bibliothek =================
+            if root.tab == 0: VerticalLayout {
+                vertical-stretch: 1;
+                spacing: 8px;
+                // Suche, Filter, Sortierung
+                HorizontalLayout {
+                    height: 34px;
+                    spacing: 8px;
+                    Rectangle {
+                        min-width: 150px;
+                        preferred-width: 270px;
+                        horizontal-stretch: 0;
+                        LineEdit {
+                            width: parent.width;
+                            height: parent.height;
+                            placeholder-text: T.tr("lib.search", T.rev);
+                            text <=> root.search;
+                            edited => {
+                                root.filter-changed();
+                            }
+                        }
+                        Icon {
+                            x: parent.width - 28px;
+                            y: (parent.height - 18px) / 2;
+                            d: Icons.search;
+                            color: Pal.text2;
+                        }
+                    }
+                    Rectangle {
+                        width: fb.preferred-width + 24px;
+                        border-radius: 3px;
+                        background: root.filters-open ? Pal.accent-pressed : fta.has-hover ? Pal.accent-hover : Pal.accent;
+                        fb := HorizontalLayout {
+                            x: 12px;
+                            spacing: 8px;
+                            Icon {
+                                y: (parent.height - 16px) / 2;
+                                width: 16px;
+                                height: 16px;
+                                d: Icons.filter;
+                                color: white;
+                            }
+                            Text {
+                                text: T.tr("lib.filter_results", T.rev);
+                                color: white;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+                        }
+                        fta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.filters-open = !root.filters-open;
+                            }
+                        }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: root.tiles.length == root.library-count ? root.library-count + " " + T.tr("lib.entries", T.rev) : root.tiles.length + " / " + root.library-count + " " + T.tr("lib.entries", T.rev);
+                        color: Pal.dim;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        icon: Icons.grid;
+                        tooltip: T.tr("dc.view.tiles", T.rev);
+                        active: !root.lib-full-view;
+                        clicked => {
+                            root.lib-full-view = false;
+                            root.view-changed();
+                        }
+                    }
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        icon: Icons.rows;
+                        tooltip: T.tr("dc.view.full", T.rev);
+                        active: root.lib-full-view;
+                        clicked => {
+                            root.lib-full-view = true;
+                            root.view-changed();
+                        }
+                    }
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        icon: root.sort-desc ? Icons.arrow-down : Icons.arrow-up;
+                        clicked => {
+                            root.sort-desc = !root.sort-desc;
+                            root.filter-changed();
+                        }
+                    }
+                    sortbox := Rectangle {
+                        width: 180px;
+                        border-radius: 3px;
+                        background: sta.has-hover ? Pal.hover : Pal.card2;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 8px;
+                            Text {
+                                text: root.sort == 0 ? T.tr("sort.name", T.rev) : T.tr("sort.added", T.rev);
+                                color: Pal.text2;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            Icon {
+                                y: (parent.height - 16px) / 2;
+                                width: 16px;
+                                height: 16px;
+                                d: Icons.chevron;
+                            }
+                        }
+                        sta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                sort-menu.show();
+                            }
+                        }
+                        sort-menu := PopupWindow {
+                            x: 0;
+                            y: parent.height + 2px;
+                            width: parent.width;
+                            Rectangle {
+                                background: Pal.popup;
+                                border-radius: 3px;
+                                border-width: 1px;
+                                border-color: Pal.line;
+                                VerticalLayout {
+                                    padding: 4px;
+                                    MenuItem {
+                                        text: T.tr("sort.name", T.rev);
+                                        clicked => {
+                                            root.sort = 0;
+                                            root.filter-changed();
+                                        }
+                                    }
+                                    MenuItem {
+                                        text: T.tr("sort.added", T.rev);
+                                        clicked => {
+                                            root.sort = 1;
+                                            root.filter-changed();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // Hinweise (kompakt)
+                if root.notice.visible: NoticeBar {
+                    n: root.notice;
+                    show-detail <=> root.notice-detail;
+                    action => {
+                        root.notice-action();
+                    }
+                    dismiss => {
+                        root.dismiss-notice();
+                    }
+                }
+                if root.no-real-display && root.current.state == 1: Rectangle {
+                    background: Pal.card;
+                    border-radius: 4px;
+                    border-width: 1px;
+                    border-color: Pal.card-line;
+                    height: 40px;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 4px;
+                        spacing: 10px;
+                        Icon {
+                            y: (parent.height - self.height) / 2;
+                            d: Icons.warn;
+                            color: root.vendor-app != "" ? Pal.warn : Pal.dim;
+                        }
+                        Text {
+                            text: T.tr("nodev.title", T.rev) + "  " + (root.vendor-app != "" ? T.tr("nodev.step1_running", T.rev) + " (" + root.vendor-app + ")" : T.tr("nodev.step1", T.rev));
+                            color: Pal.text2;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        Button2 {
+                            y: (parent.height - self.height) / 2;
+                            compact: true;
+                            text: T.tr("nodev.rescan", T.rev);
+                            icon: Icons.refresh;
+                            clicked => {
+                                root.rescan();
+                            }
+                        }
+                    }
+                }
+                // Filter links (einblendbar) und Kacheln
+                HorizontalLayout {
+                    vertical-stretch: 1;
+                    spacing: 10px;
+                    if root.filters-open: Rectangle {
+                        width: 200px;
+                        background: Pal.panel;
+                        border-radius: 3px;
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 8px;
+                            alignment: start;
+                            SectionTitle {
+                                text: T.tr("filter.orientation", T.rev).to-uppercase();
+                            }
+                            Segmented {
+                                options: [T.tr("filter.all", T.rev), T.tr("filter.landscape", T.rev), T.tr("filter.portrait", T.rev)];
+                                index <=> root.orient-filter;
+                                changed => {
+                                    root.filter-changed();
+                                }
+                            }
+                            Rectangle {
+                                height: 4px;
+                            }
+                            SectionTitle {
+                                text: T.tr("filter.kind", T.rev).to-uppercase();
+                            }
+                            Segmented {
+                                options: [T.tr("filter.all", T.rev), T.tr("filter.still", T.rev), T.tr("filter.moving", T.rev)];
+                                index <=> root.kind-filter;
+                                changed => {
+                                    root.filter-changed();
+                                }
+                            }
+                            Rectangle {
+                                height: 4px;
+                            }
+                            Button2 {
+                                compact: true;
+                                text: T.tr("lib.reset_filter", T.rev);
+                                clicked => {
+                                    root.reset-filter();
+                                }
+                            }
+                        }
+                    }
+                    if root.library-count == 0: Rectangle {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 14px;
+                            HorizontalLayout {
+                                alignment: center;
+                                Icon {
+                                    d: Icons.image;
+                                    width: 48px;
+                                    height: 48px;
+                                    color: Pal.dim;
+                                }
+                            }
+                            Text {
+                                text: T.tr("lib.empty_title", T.rev);
+                                color: Pal.text;
+                                font-size: 18px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: T.tr("lib.empty_text", T.rev);
+                                color: Pal.muted;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+                    if root.library-count > 0 && root.tiles.length == 0: Rectangle {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 12px;
+                            Text {
+                                text: T.tr("lib.no_match", T.rev);
+                                color: Pal.text;
+                                font-size: 15px;
+                                horizontal-alignment: center;
+                            }
+                            HorizontalLayout {
+                                alignment: center;
+                                Button2 {
+                                    text: T.tr("lib.reset_filter", T.rev);
+                                    clicked => {
+                                        root.reset-filter();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if root.tiles.length > 0 && root.lib-full-view: full := ScrollView {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            for t in root.tiles: FullTile {
+                                data: t;
+                                selected: t.id == root.selected-id;
+                                // Hochkant-Bilder höchstens 3/4 der sichtbaren Höhe
+                                max-image-height: max(160px, full.visible-height * 0.75);
+                                select => {
+                                    root.selected-id = t.id;
+                                    root.select-tile(t.id);
+                                }
+                                activate => {
+                                    root.selected-id = t.id;
+                                    root.activate-tile(t.id);
+                                }
+                            }
+                        }
+                    }
+                    if root.tiles.length > 0 && !root.lib-full-view: grid := ScrollView {
+                        horizontal-stretch: 1;
+                        property <length> gap: 2px;
+                        property <length> min-w: 136px;
+                        property <int> cols: Math.max(1, Math.floor((self.visible-width + gap) / (min-w + gap)));
+                        property <length> tw: (self.visible-width - (cols - 1) * gap) / cols;
+                        content-height: Math.ceil(root.tiles.length / cols) * (tw + gap);
+                        for t[i] in root.tiles: Tile {
+                            x: Math.mod(i, grid.cols) * (grid.tw + grid.gap);
+                            y: Math.floor(i / grid.cols) * (grid.tw + grid.gap);
+                            width: grid.tw;
+                            height: grid.tw;
+                            data: t;
+                            selected: t.id == root.selected-id;
+                            select => {
+                                root.selected-id = t.id;
+                                root.select-tile(t.id);
+                            }
+                            activate => {
+                                root.selected-id = t.id;
+                                root.activate-tile(t.id);
+                            }
+                        }
+                    }
+                }
+                // Editor und Öffnen
+                HorizontalLayout {
+                    height: 34px;
+                    spacing: 8px;
+                    PrimaryButton {
+                        height: 32px;
+                        min-width: 150px;
+                        preferred-width: 240px;
+                        text: T.tr("lib.theme_editor", T.rev);
+                        icon: Icons.edit;
+                        clicked => {
+                            root.tab = 4;
+                        }
+                    }
+                    Button2 {
+                        min-width: 150px;
+                        preferred-width: 240px;
+                        height: 32px;
+                        text: T.tr("lib.open_file", T.rev);
+                        icon: Icons.upload;
+                        clicked => {
+                            root.add-files();
+                        }
+                    }
+                    Button2 {
+                        height: 32px;
+                        text: T.tr("lib.add_web", T.rev);
+                        icon: Icons.globe;
+                        clicked => {
+                            root.dialog = 1;
+                        }
+                    }
+                    more := Rectangle {
+                        width: mb.min-width;
+                        horizontal-stretch: 0;
+                        mb := Button2 {
+                            width: parent.width;
+                            height: 32px;
+                            text: T.tr("lib.more", T.rev);
+                            icon: Icons.more;
+                            clicked => {
+                                more-menu.show();
+                            }
+                        }
+                        more-menu := PopupWindow {
+                            x: 0;
+                            y: -self.height - 4px;
+                            width: 240px;
+                            height: 3 * 36px + 10px;
+                            Rectangle {
+                                background: Pal.popup;
+                                border-radius: 4px;
+                                border-width: 1px;
+                                border-color: Pal.line;
+                                VerticalLayout {
+                                    padding: 4px;
+                                    spacing: 2px;
+                                    MenuItem {
+                                        text: T.tr("lib.add_folder", T.rev);
+                                        icon: Icons.folder;
+                                        clicked => {
+                                            root.add-folder();
+                                        }
+                                    }
+                                    MenuItem {
+                                        text: T.tr("lib.add_slideshow", T.rev);
+                                        icon: Icons.image;
+                                        clicked => {
+                                            root.add-slideshow();
+                                        }
+                                    }
+                                    MenuItem {
+                                        text: T.tr("lib.add_window", T.rev);
+                                        icon: Icons.monitor;
+                                        clicked => {
+                                            root.refresh-windows();
+                                            root.dialog = 2;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                }
+            }
+
+            // ================= andere Reiter =================
+            if root.tab == 1: DiscoverPage { }
+            if root.tab == 4: EditorPage {
+                vertical-stretch: 1;
+            }
+            if root.tab == 2: ConverterPage {
+                vertical-stretch: 1;
+            }
+            if root.tab == 3: Rectangle {
+                vertical-stretch: 1;
+            // ===== Geräte =====
+            ScrollView {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 14px;
+                    alignment: start;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text {
+                            text: T.tr("dev.title", T.rev);
+                            color: Pal.text;
+                            font-size: 17px;
+                            font-weight: 650;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        Button2 {
+                            text: T.tr("nodev.rescan", T.rev);
+                            icon: Icons.refresh;
+                            clicked => {
+                                root.rescan();
+                            }
+                        }
+                    }
+                    if root.notice.visible: NoticeBar {
+                        n: root.notice;
+                        show-detail <=> root.notice-detail;
+                        action => {
+                            root.notice-action();
+                        }
+                        dismiss => {
+                            root.dismiss-notice();
+                        }
+                    }
+                    if root.vendor-app != "": NoticeBar {
+                        n: {
+                            visible: true,
+                            kind: 1,
+                            title: T.tr("dev.vendor_title", T.rev),
+                            text: T.tr("dev.vendor_text", T.rev) + " (" + root.vendor-app + ")",
+                            detail: "",
+                            action: T.tr("nodev.rescan", T.rev),
+                        };
+                        action => {
+                            root.rescan();
+                        }
+                        dismiss => { }
+                    }
+                    for d in root.devices: Rectangle {
+                        background: Pal.card;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: Pal.line;
+                        height: dl.preferred-height;
+                        dl := VerticalLayout {
+                            padding: 16px;
+                            spacing: 10px;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Icon {
+                                    d: Icons.monitor;
+                                    color: Pal.accent2;
+                                    width: 22px;
+                                    height: 22px;
+                                }
+                                Text {
+                                    text: d.name;
+                                    color: Pal.text;
+                                    font-size: 15px;
+                                    font-weight: 650;
+                                    vertical-alignment: center;
+                                }
+                                Badge {
+                                    y: (parent.height - self.height) / 2;
+                                    text: d.status == 0 ? T.tr("status.confirmed", T.rev) : d.status == 1 ? T.tr("status.ext_confirmed", T.rev) : d.status == 2 ? T.tr("status.unverified", T.rev) : T.tr("status.unknown", T.rev);
+                                    tint: d.status == 0 ? Pal.ok : d.status == 1 ? Pal.info : d.status == 2 ? Pal.warn : Pal.bad;
+                                }
+                                if d.is-virtual: Badge {
+                                    y: (parent.height - self.height) / 2;
+                                    text: T.tr("dev.virtual", T.rev);
+                                    tint: Pal.accent2;
+                                }
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                }
+                                if d.is-virtual: Button2 {
+                                    compact: true;
+                                    text: T.tr("vd.remove", T.rev);
+                                    icon: Icons.trash;
+                                    clicked => {
+                                        Vd.remove(d.key);
+                                    }
+                                }
+                            }
+                            Text {
+                                text: (d.is-virtual ? T.tr("dev.virtual_text", T.rev) : (d.usb + " · " + T.tr("dev.serial", T.rev) + " " + d.key)) + (d.model-id != "" ? "  ·  " + d.model-id : "");
+                                color: Pal.muted;
+                                font-size: 12px;
+                            }
+                            Text {
+                                text: d.connected ? T.tr("dev.connected", T.rev) + (d.firmware != "" ? " · " + T.tr("dev.firmware", T.rev) + " " + d.firmware : "") : T.tr("dev.not_connected", T.rev);
+                                color: d.connected ? Pal.ok : Pal.muted;
+                                font-size: 12px;
+                            }
+                            if d.status == 2 && !d.has-consent && !d.is-virtual: Rectangle {
+                                background: Pal.warn.with-alpha(0.08);
+                                border-radius: 6px;
+                                border-width: 1px;
+                                border-color: Pal.warn.with-alpha(0.4);
+                                height: cl.preferred-height;
+                                cl := HorizontalLayout {
+                                    padding: 12px;
+                                    spacing: 12px;
+                                    Text {
+                                        text: T.tr("dev.consent_text", T.rev);
+                                        color: Pal.text;
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                        horizontal-stretch: 1;
+                                    }
+                                    Button2 {
+                                        text: T.tr("dev.consent_button", T.rev);
+                                        clicked => {
+                                            root.grant(d.key);
+                                        }
+                                    }
+                                }
+                            }
+                            if d.status != 3: HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Button2 {
+                                    compact: true;
+                                    text: T.tr("dev.pattern_ruler", T.rev);
+                                    enabled: d.status != 2 || d.has-consent || d.is-virtual;
+                                    clicked => {
+                                        root.test-pattern(d.key, 0);
+                                    }
+                                }
+                                Button2 {
+                                    compact: true;
+                                    text: T.tr("dev.pattern_colors", T.rev);
+                                    enabled: d.status != 2 || d.has-consent || d.is-virtual;
+                                    clicked => {
+                                        root.test-pattern(d.key, 1);
+                                    }
+                                }
+                                Button2 {
+                                    compact: true;
+                                    text: T.tr("ta.open", T.rev);
+                                    icon: Icons.check;
+                                    enabled: d.status != 2 || d.has-consent || d.is-virtual;
+                                    clicked => {
+                                        Ta.start(d.key);
+                                    }
+                                }
+                            }
+                            if d.status == 3: Text {
+                                text: T.tr("dev.unsupported", T.rev);
+                                color: Pal.muted;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                    AddVirtualCard { }
+                    Label {
+                        text: T.tr("dev.safety", T.rev);
+                        wrap: word-wrap;
+                        font-size: 11px;
+                        color: Pal.dim;
+                    }
+                }
+            }
+
+
+            }
+        }
+
+        // ================= rechte Spalte (nur Bibliothek) =================
+        if root.tab == 0: Rectangle {
+            width: 340px;
+            background: Pal.panel;
+            VerticalLayout {
+                padding: 10px;
+                padding-bottom: 12px;
+                spacing: 8px;
+                // großes Bild
+                Rectangle {
+                    height: 230px;
+                    background: Pal.black;
+                    if root.has-preview: Image {
+                        width: parent.width;
+                        height: parent.height;
+                        source: root.preview;
+                        image-fit: contain;
+                    }
+                    if !root.has-preview: Text {
+                        width: parent.width - 30px;
+                        text: T.tr("props.pick", T.rev);
+                        color: Pal.dim;
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+                Text {
+                    text: root.selected-id >= 0 ? root.selected-title : T.tr("props.nothing", T.rev);
+                    color: Pal.text;
+                    font-size: 19px;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+                if root.selected-id >= 0: HorizontalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    Chip {
+                        text: root.selected-kind == 0 ? T.tr("kindname.image", T.rev) : root.selected-kind == 1 ? "GIF" : root.selected-kind == 2 ? T.tr("kindname.video", T.rev) : root.selected-kind == 3 ? T.tr("kindname.slideshow", T.rev) : root.selected-kind == 4 ? T.tr("kindname.web", T.rev) : root.selected-kind == 5 ? T.tr("kindname.window", T.rev) : T.tr("kindname.theme", T.rev);
+                    }
+                    if root.selected-fit >= 0: Chip {
+                        text: root.selected-fit == 2 ? T.tr("fit.no", T.rev) : root.selected-fit == 1 ? T.tr("fit.scaled", T.rev) : T.tr("fit.exact", T.rev);
+                        tint: root.selected-fit == 2 ? Pal.warn : Pal.ok;
+                    }
+                    if root.on-display-title != "" && root.on-display-title == root.selected-title: Chip {
+                        text: T.tr("lib.on_display", T.rev);
+                        tint: Pal.ok;
+                    }
+                }
+                if root.selected-id >= 0: Rectangle {
+                    height: 26px;
+                    border-radius: 3px;
+                    background: rta.has-hover ? #e04548 : Pal.bad;
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 6px;
+                        Icon {
+                            y: (parent.height - 14px) / 2;
+                            width: 14px;
+                            height: 14px;
+                            d: Icons.close;
+                            color: white;
+                        }
+                        Text {
+                            text: T.tr("props.remove", T.rev);
+                            color: white;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                        }
+                    }
+                    rta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.remove-selected();
+                        }
+                    }
+                }
+                if root.selected-id >= 0 && root.selected-kind == 6: Button2 {
+                    compact: true;
+                    horizontal-stretch: 1;
+                    text: T.tr("props.edit_theme", T.rev);
+                    icon: Icons.edit;
+                    clicked => {
+                        root.edit-selected();
+                    }
+                }
+                if root.selected-id >= 0 && root.selected-kind == 6: Button2 {
+                    compact: true;
+                    horizontal-stretch: 1;
+                    text: T.tr("props.share_theme", T.rev);
+                    icon: Icons.upload;
+                    clicked => {
+                        root.share-selected();
+                    }
+                }
+                // Eigenschaften
+                VerticalLayout {
+                    vertical-stretch: 0;
+                    padding-top: 6px;
+                    spacing: 4px;
+                    Text {
+                        text: T.tr("props.title", T.rev);
+                        color: Pal.text;
+                        font-size: 14px;
+                    }
+                    Rectangle {
+                        height: 2px;
+                        background: Pal.accent;
+                    }
+                }
+                props-scroll := ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        width: props-scroll.visible-width - 12px;
+                        padding-top: 4px;
+                        spacing: 12px;
+                        alignment: start;
+                        if root.selected-id >= 0 && root.selected-fit == 2: VerticalLayout {
+                            spacing: 12px;
+                            Rectangle {
+                                height: fl.preferred-height;
+                                border-radius: 4px;
+                                background: Pal.warn.with-alpha(0.12);
+                                fl := VerticalLayout {
+                                    padding: 8px;
+                                    spacing: 2px;
+                                    Text {
+                                        text: T.tr("fit.no_title", T.rev);
+                                        color: Pal.warn;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                    }
+                                    Text {
+                                        text: T.tr("fit.no_text", T.rev) + (root.fit-detail != "" ? "  (" + root.fit-detail + ")" : "");
+                                        color: Pal.text2;
+                                        font-size: 11px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        PropRow {
+                            icon: Icons.image;
+                            label: T.tr("props.fit", T.rev);
+                            Segmented {
+                                horizontal-stretch: 1;
+                                options: [T.tr("fit.fill", T.rev), T.tr("fit.contain", T.rev), T.tr("fit.stretch", T.rev)];
+                                index <=> root.fit;
+                                changed => {
+                                    root.placement-changed();
+                                }
+                            }
+                        }
+                        PropRow {
+                            icon: Icons.search;
+                            label: T.tr("props.zoom", T.rev);
+                            DSlider {
+                                horizontal-stretch: 1;
+                                minimum: 10;
+                                maximum: 400;
+                                value <=> root.zoom;
+                                changed => {
+                                    root.placement-changed();
+                                }
+                            }
+                            Label {
+                                text: Math.round(root.zoom);
+                                width: 34px;
+                                color: Pal.text2;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                        }
+                        PropRow {
+                            icon: Icons.move;
+                            label: T.tr("props.offset", T.rev);
+                            Button2 {
+                                compact: true;
+                                text: "←";
+                                clicked => {
+                                    root.offset-x -= 10;
+                                    root.placement-changed();
+                                }
+                            }
+                            Button2 {
+                                compact: true;
+                                text: "→";
+                                clicked => {
+                                    root.offset-x += 10;
+                                    root.placement-changed();
+                                }
+                            }
+                            Button2 {
+                                compact: true;
+                                text: "↑";
+                                clicked => {
+                                    root.offset-y -= 10;
+                                    root.placement-changed();
+                                }
+                            }
+                            Button2 {
+                                compact: true;
+                                text: "↓";
+                                clicked => {
+                                    root.offset-y += 10;
+                                    root.placement-changed();
+                                }
+                            }
+                            IconButton {
+                                width: 28px;
+                                height: 28px;
+                                icon: Icons.undo;
+                                clicked => {
+                                    root.reset-placement();
+                                }
+                            }
+                        }
+                        }
+                        PropRow {
+                            icon: Icons.sun;
+                            label: T.tr("props.brightness", T.rev);
+                            DSlider {
+                                horizontal-stretch: 1;
+                                minimum: 0;
+                                maximum: 100;
+                                value <=> root.brightness;
+                                changed(v) => {
+                                    root.brightness-changed(v);
+                                }
+                            }
+                            Label {
+                                text: Math.round(root.brightness);
+                                width: 34px;
+                                color: Pal.text2;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                        }
+                        PropRow {
+                            icon: Icons.filter;
+                            label: T.tr("props.color", T.rev);
+                            Button2 {
+                                horizontal-stretch: 1;
+                                text: T.tr("props.color_button", T.rev);
+                                clicked => {
+                                    Cc.open = true;
+                                }
+                            }
+                        }
+                        if root.selected-id >= 0 && (root.selected-kind == 4 || root.selected-kind == 5): PropRow {
+                            icon: Icons.play;
+                            label: T.tr("props.rate", T.rev);
+                            DSlider {
+                                horizontal-stretch: 1;
+                                minimum: 1;
+                                maximum: 30;
+                                value <=> root.rate;
+                                changed => {
+                                    root.rate-changed();
+                                }
+                            }
+                            Label {
+                                text: Math.round(root.rate);
+                                width: 34px;
+                                color: Pal.text2;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                        }
+                        if root.selected-id >= 0 && (root.selected-kind == 1 || root.selected-kind == 2): PropRow {
+                            icon: Icons.play;
+                            label: T.tr("props.speed", T.rev);
+                            DSlider {
+                                horizontal-stretch: 1;
+                                minimum: 25;
+                                maximum: 400;
+                                value <=> root.speed;
+                                released => {
+                                    root.look-changed();
+                                }
+                            }
+                            Label {
+                                text: Math.round(root.speed) + " %";
+                                width: 44px;
+                                color: Pal.text2;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                        }
+                        for tp in root.theme-props: PropRow {
+                            icon: Icons.layers;
+                            label: tp.label;
+                            if tp.kind == 0: Rectangle {
+                                y: (parent.height - 22px) / 2;
+                                width: 22px;
+                                height: 22px;
+                                border-radius: 3px;
+                                background: tp.swatch;
+                                border-width: 1px;
+                                border-color: Pal.line;
+                            }
+                            if tp.kind == 0 || tp.kind == 3: LineEdit {
+                                horizontal-stretch: 1;
+                                min-width: 40px;
+                                text: tp.value;
+                                edited(t) => {
+                                    root.theme-prop(tp.id, t);
+                                }
+                            }
+                            if tp.kind == 1: HorizontalLayout {
+                                horizontal-stretch: 1;
+                                alignment: start;
+                                Toggle {
+                                    y: (parent.height - self.height) / 2;
+                                    checked: tp.value == "true";
+                                    toggled(b) => {
+                                        root.theme-prop(tp.id, b ? "true" : "false");
+                                    }
+                                }
+                            }
+                            if tp.kind == 2: DSlider {
+                                horizontal-stretch: 1;
+                                minimum: tp.min;
+                                maximum: tp.max;
+                                value: tp.num;
+                                released(v) => {
+                                    root.theme-prop(tp.id, Math.round(v * 100) / 100);
+                                }
+                            }
+                            if tp.kind == 2: Label {
+                                text: tp.value;
+                                width: 44px;
+                                color: Pal.text2;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                        }
+                        if root.theme-props.length > 0: HorizontalLayout {
+                            alignment: end;
+                            Button2 {
+                                compact: true;
+                                text: T.tr("props.theme_reset", T.rev);
+                                clicked => {
+                                    root.theme-props-reset();
+                                }
+                            }
+                        }
+                        if root.selected-id >= 0: PropRow {
+                            icon: Icons.sun;
+                            label: T.tr("props.filter", T.rev);
+                            fbox := Rectangle {
+                                horizontal-stretch: 1;
+                                height: 28px;
+                                border-radius: 3px;
+                                background: fbta.has-hover ? Pal.hover : Pal.input;
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 6px;
+                                    Text {
+                                        text: root.filter-names[root.filter-index];
+                                        color: Pal.text2;
+                                        font-size: 13px;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 1;
+                                    }
+                                    Icon {
+                                        y: (parent.height - 16px) / 2;
+                                        width: 16px;
+                                        height: 16px;
+                                        d: Icons.chevron;
+                                    }
+                                }
+                                fbta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        filter-menu.show();
+                                    }
+                                }
+                                filter-menu := PopupWindow {
+                                    x: 0;
+                                    y: parent.height + 2px;
+                                    width: parent.width;
+                                    Rectangle {
+                                        background: Pal.popup;
+                                        border-radius: 3px;
+                                        border-width: 1px;
+                                        border-color: Pal.line;
+                                        VerticalLayout {
+                                            padding: 4px;
+                                            for n[i] in root.filter-names: MenuItem {
+                                                text: n;
+                                                clicked => {
+                                                    root.filter-index = i;
+                                                    root.look-changed();
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if root.selected-id >= 0: PropRow {
+                            icon: Icons.mirror;
+                            label: T.tr("props.mirror", T.rev);
+                            Button2 {
+                                compact: true;
+                                text: T.tr("props.mirror_h", T.rev);
+                                opacity: root.mirror-h ? 1.0 : 0.5;
+                                clicked => {
+                                    root.mirror-h = !root.mirror-h;
+                                    root.look-changed();
+                                }
+                            }
+                            Button2 {
+                                compact: true;
+                                text: T.tr("props.mirror_v", T.rev);
+                                opacity: root.mirror-v ? 1.0 : 0.5;
+                                clicked => {
+                                    root.mirror-v = !root.mirror-v;
+                                    root.look-changed();
+                                }
+                            }
+                        }
+                        if root.selected-id >= 0 && root.selected-kind == 3: PropRow {
+                            icon: Icons.play;
+                            label: T.tr("props.interval", T.rev);
+                            DSlider {
+                                horizontal-stretch: 1;
+                                minimum: 2;
+                                maximum: 120;
+                                value <=> root.interval;
+                                changed => {
+                                    root.interval-changed();
+                                }
+                            }
+                            Label {
+                                text: Math.round(root.interval) + " s";
+                                width: 34px;
+                                color: Pal.text2;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                        }
+                        if root.selected-id >= 0: PropRow {
+                            icon: Icons.layers;
+                            label: T.tr("props.foreground", T.rev);
+                            Text {
+                                text: root.fg-name != "" ? root.fg-name : T.tr("props.fg_none", T.rev);
+                                color: root.fg-name != "" ? Pal.text2 : Pal.dim;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            Button2 {
+                                compact: true;
+                                text: T.tr("props.fg_pick", T.rev);
+                                clicked => {
+                                    root.pick-foreground();
+                                }
+                            }
+                            if root.fg-name != "": IconButton {
+                                width: 28px;
+                                height: 28px;
+                                icon: Icons.close;
+                                clicked => {
+                                    root.clear-foreground();
+                                }
+                            }
+                        }
+                        if root.selected-id >= 0 && root.selected-kind != 0: Label {
+                            text: T.tr("props.moving_hint", T.rev);
+                            wrap: word-wrap;
+                            font-size: 11px;
+                            color: Pal.dim;
+                        }
+                    }
+                }
+                // Anzeigen / Schließen
+                HorizontalLayout {
+                    spacing: 8px;
+                    PrimaryButton {
+                        height: 32px;
+                        horizontal-stretch: 1;
+                        text: T.tr("props.show", T.rev);
+                        enabled: root.selected-id >= 0 && root.current.state != 3;
+                        clicked => {
+                            root.show-now();
+                        }
+                    }
+                    Button2 {
+                        height: 32px;
+                        width: 110px;
+                        text: T.tr("app.close", T.rev);
+                        clicked => {
+                            root.close-clicked();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+            // ===== Webseite hinzufügen =====
+            if root.dialog == 1: Rectangle {
+                background: #000000aa;
+                TouchArea {
+                    clicked => {
+                        root.dialog = 0;
+                    }
+                }
+                Rectangle {
+                    width: 520px;
+                    height: wl.preferred-height;
+                    background: Pal.panel;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Pal.line;
+                    drop-shadow-blur: 30px;
+                    drop-shadow-color: #000000aa;
+                    TouchArea { }
+                    wl := VerticalLayout {
+                        padding: 20px;
+                        spacing: 14px;
+                        HorizontalLayout {
+                            Text {
+                                text: T.tr("web.title", T.rev);
+                                color: Pal.text;
+                                font-size: 17px;
+                                font-weight: 650;
+                                horizontal-stretch: 1;
+                            }
+                            IconButton {
+                                icon: Icons.close;
+                                clicked => {
+                                    root.dialog = 0;
+                                }
+                            }
+                        }
+                        Label {
+                            text: T.tr("web.text", T.rev);
+                            wrap: word-wrap;
+                        }
+                        web-edit := LineEdit {
+                            placeholder-text: "https://";
+                            text <=> root.web-input;
+                            accepted => {
+                                if root.web-input != "" {
+                                    root.add-web(root.web-input);
+                                    root.web-input = "";
+                                    root.dialog = 0;
+                                }
+                            }
+                        }
+                        Label {
+                            text: T.tr("web.hint", T.rev);
+                            wrap: word-wrap;
+                            font-size: 11px;
+                            color: Pal.dim;
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Button2 {
+                                text: T.tr("web.pick_html", T.rev);
+                                icon: Icons.folder;
+                                clicked => {
+                                    root.dialog = 0;
+                                    root.pick-html();
+                                }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                            }
+                            PrimaryButton {
+                                text: T.tr("web.add", T.rev);
+                                enabled: root.web-input != "";
+                                clicked => {
+                                    root.add-web(root.web-input);
+                                    root.web-input = "";
+                                    root.dialog = 0;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ===== Fenster spiegeln =====
+            if root.dialog == 2: Rectangle {
+                background: #000000aa;
+                TouchArea {
+                    clicked => {
+                        root.dialog = 0;
+                    }
+                }
+                Rectangle {
+                    width: 560px;
+                    height: wnl.preferred-height;
+                    background: Pal.panel;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Pal.line;
+                    drop-shadow-blur: 30px;
+                    drop-shadow-color: #000000aa;
+                    TouchArea { }
+                    wnl := VerticalLayout {
+                        padding: 20px;
+                        spacing: 14px;
+                        HorizontalLayout {
+                            Text {
+                                text: T.tr("win.title", T.rev);
+                                color: Pal.text;
+                                font-size: 17px;
+                                font-weight: 650;
+                                horizontal-stretch: 1;
+                            }
+                            IconButton {
+                                icon: Icons.close;
+                                clicked => {
+                                    root.dialog = 0;
+                                }
+                            }
+                        }
+                        Label {
+                            text: T.tr("win.text", T.rev);
+                            wrap: word-wrap;
+                        }
+                        if root.window-list.length == 0: Text {
+                            text: T.tr("win.none", T.rev);
+                            color: Pal.dim;
+                            font-size: 12px;
+                            horizontal-alignment: center;
+                            height: 60px;
+                            vertical-alignment: center;
+                        }
+                        if root.window-list.length > 0: ScrollView {
+                            height: Math.min(360px, root.window-list.length * 50px);
+                            VerticalLayout {
+                                spacing: 4px;
+                                for wnd[i] in root.window-list: Rectangle {
+                                    height: 46px;
+                                    border-radius: 6px;
+                                    background: wta.has-hover ? Pal.hover : Pal.card;
+                                    HorizontalLayout {
+                                        padding-left: 12px;
+                                        padding-right: 12px;
+                                        spacing: 10px;
+                                        Icon {
+                                            d: Icons.monitor;
+                                            color: Pal.accent2;
+                                            width: 18px;
+                                            height: 18px;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            Text {
+                                                text: wnd.title;
+                                                color: Pal.text;
+                                                font-size: 13px;
+                                                overflow: elide;
+                                            }
+                                            Text {
+                                                text: wnd.exe;
+                                                color: Pal.dim;
+                                                font-size: 11px;
+                                                overflow: elide;
+                                            }
+                                        }
+                                    }
+                                    wta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.add-window(i);
+                                            root.dialog = 0;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            Button2 {
+                                text: T.tr("win.refresh", T.rev);
+                                icon: Icons.refresh;
+                                clicked => {
+                                    root.refresh-windows();
+                                }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ===== Einstellungen =====
+            if root.settings-open: SettingsDialog {
+                open <=> root.settings-open;
+                language <=> root.language;
+                close-to-tray <=> root.close-to-tray;
+                version: root.version;
+                language-changed(i) => {
+                    root.language-changed(i);
+                }
+                close-to-tray-changed(v) => {
+                    root.close-to-tray-changed(v);
+                }
+            }
+
+            // ===== Testassistent, Hilfe, Rundgang =====
+            if Ta.open: AssistDialog { }
+            if Hp.help-open: HelpDialog { }
+            if Cc.open: ColorDialog { }
+            if Sh.open: ShareDialog { }
+            if Hp.tour-open: TourCard { }
+
+}

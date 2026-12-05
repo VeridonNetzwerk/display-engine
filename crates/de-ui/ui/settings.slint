@@ -1,0 +1,619 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Einstellungen: großer Dialog mit Bereichen links (Aufbau wie bei Wallpaper-Programmen,
+// Aussehen wie SpeedScan Manager).
+
+import { ScrollView, LineEdit } from "std-widgets.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Toggle, DSlider, Dropdown, Label } from "theme.slint";
+import { StartupCard, ProfilesCard } from "multi.slint";
+
+export global St {
+    in-out property <int> page: 0;
+    // 0 dunkel, 1 hell, 2 wie Windows
+    in-out property <int> appearance: 0;
+    in property <[string]> fps-options;
+    in-out property <int> fps-index: 4;
+    // 0 Software, 1 Hardware
+    in-out property <int> video-hw: 0;
+    in-out property <bool> high-priority;
+    in-out property <float> volume: 80;
+    in-out property <bool> muted;
+    in-out property <bool> mute-others;
+    in property <string> data-folder;
+    callback appearance-changed(int);
+    callback fps-changed(int);
+    callback video-hw-changed(int);
+    callback high-priority-changed(bool);
+    callback audio-changed();
+    callback open-url(string);
+    callback open-data-folder();
+    // Sensoren: PawnIO-Zustand, Wetter
+    in property <string> cpu-driver;
+    in property <bool> cpu-driver-ok;
+    // PawnIO-Setup liegt neben dem Programm (installierte Version)
+    in property <bool> cpu-driver-local;
+    in property <bool> cpu-driver-busy;
+    callback install-pawnio();
+    // 0 automatisch, 1 nur eingegebener Ort, 2 aus
+    in-out property <int> weather-mode: 0;
+    in-out property <string> weather-query;
+    in property <[string]> weather-results;
+    in property <string> weather-place;
+    in property <string> weather-state;
+    in property <bool> weather-busy;
+    callback weather-mode-changed(int);
+    callback weather-search();
+    callback weather-pick(int);
+    callback sensors-refresh();
+}
+
+component NavItem inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <int> page;
+    height: 36px;
+    border-radius: 4px;
+    background: St.page == root.page ? Pal.selected : (nta.has-hover ? Pal.hover : transparent);
+    HorizontalLayout {
+        padding-left: 10px;
+        spacing: 10px;
+        Icon {
+            y: (parent.height - 18px) / 2;
+            width: 18px;
+            height: 18px;
+            d: root.icon;
+            color: St.page == root.page ? Pal.text : Pal.muted;
+        }
+        Text {
+            text: root.text;
+            color: St.page == root.page ? Pal.text : Pal.muted;
+            font-size: 14px;
+            font-weight: St.page == root.page ? 600 : 400;
+            vertical-alignment: center;
+        }
+    }
+    nta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            St.page = root.page;
+        }
+    }
+}
+
+// Eine Einstellung: Titel und Erklärung links, Bedienelement rechts.
+component SetRow inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> hint;
+    in property <length> control-width: 220px;
+    spacing: 16px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 3px;
+        alignment: center;
+        Text {
+            text: root.title;
+            color: Pal.text;
+            font-size: 14px;
+            wrap: word-wrap;
+        }
+        if root.hint != "": Label {
+            text: root.hint;
+            wrap: word-wrap;
+            font-size: 12px;
+        }
+    }
+    Rectangle {
+        width: root.control-width;
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                alignment: end;
+                @children
+            }
+        }
+    }
+}
+
+component Heading inherits Text {
+    color: Pal.accent2;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+component Sep inherits Rectangle {
+    height: 1px;
+    background: Pal.line;
+}
+
+export component SettingsDialog inherits Rectangle {
+    in-out property <bool> open;
+    in-out property <int> language;
+    in-out property <bool> close-to-tray;
+    in property <string> version;
+    callback language-changed(int);
+    callback close-to-tray-changed(bool);
+    background: #000000aa;
+    TouchArea {
+        clicked => {
+            root.open = false;
+        }
+    }
+    Rectangle {
+        width: min(860px, root.width - 40px);
+        height: min(600px, root.height - 40px);
+        background: Pal.panel;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Pal.line;
+        drop-shadow-blur: 30px;
+        drop-shadow-color: #000000aa;
+        clip: true;
+        TouchArea { }
+        HorizontalLayout {
+            // ---- Bereiche ----
+            Rectangle {
+                width: 210px;
+                background: Pal.header;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 4px;
+                    Text {
+                        text: T.tr("set.title", T.rev);
+                        color: Pal.text;
+                        font-size: 18px;
+                        font-weight: 650;
+                    }
+                    Rectangle {
+                        height: 10px;
+                    }
+                    NavItem {
+                        text: T.tr("set.page.general", T.rev);
+                        icon: Icons.gear;
+                        page: 0;
+                    }
+                    NavItem {
+                        text: T.tr("set.page.performance", T.rev);
+                        icon: Icons.play;
+                        page: 1;
+                    }
+                    NavItem {
+                        text: T.tr("set.page.audio", T.rev);
+                        icon: Icons.sun;
+                        page: 2;
+                    }
+                    NavItem {
+                        text: T.tr("set.page.advanced", T.rev);
+                        icon: Icons.layers;
+                        page: 3;
+                    }
+                    NavItem {
+                        text: T.tr("set.page.sensors", T.rev);
+                        icon: Icons.monitor;
+                        page: 5;
+                    }
+                    NavItem {
+                        text: T.tr("set.page.about", T.rev);
+                        icon: Icons.help;
+                        page: 4;
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                    }
+                    Label {
+                        text: "Display Engine " + root.version;
+                        font-size: 11px;
+                    }
+                }
+            }
+            // ---- Inhalt ----
+            VerticalLayout {
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    padding: 12px;
+                    padding-left: 24px;
+                    height: 52px;
+                    Text {
+                        text: St.page == 0 ? T.tr("set.page.general", T.rev) : St.page == 1 ? T.tr("set.page.performance", T.rev) : St.page == 2 ? T.tr("set.page.audio", T.rev) : St.page == 3 ? T.tr("set.page.advanced", T.rev) : St.page == 5 ? T.tr("set.page.sensors", T.rev) : T.tr("set.page.about", T.rev);
+                        color: Pal.text;
+                        font-size: 17px;
+                        font-weight: 650;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    IconButton {
+                        icon: Icons.close;
+                        clicked => {
+                            root.open = false;
+                        }
+                    }
+                }
+                Sep { }
+                sv := ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        width: sv.visible-width;
+                        padding: 24px;
+                        padding-top: 16px;
+                        spacing: 16px;
+                        alignment: start;
+
+                        // ===== Allgemein =====
+                        if St.page == 0: VerticalLayout {
+                            spacing: 16px;
+                            Heading {
+                                text: T.tr("set.h.look", T.rev);
+                            }
+                            SetRow {
+                                title: T.tr("set.language", T.rev);
+                                hint: T.tr("set.language_hint", T.rev);
+                                Dropdown {
+                                    width: 220px;
+                                    options: ["Deutsch", "English"];
+                                    index <=> root.language;
+                                    changed(i) => {
+                                        root.language-changed(i);
+                                    }
+                                }
+                            }
+                            SetRow {
+                                title: T.tr("set.appearance", T.rev);
+                                hint: T.tr("set.appearance_hint", T.rev);
+                                Dropdown {
+                                    width: 220px;
+                                    options: [T.tr("set.appearance.dark", T.rev), T.tr("set.appearance.light", T.rev), T.tr("set.appearance.system", T.rev)];
+                                    index <=> St.appearance;
+                                    changed(i) => {
+                                        St.appearance-changed(i);
+                                    }
+                                }
+                            }
+                            Sep { }
+                            Heading {
+                                text: T.tr("set.h.start", T.rev);
+                            }
+                            StartupCard { }
+                            SetRow {
+                                title: T.tr("set.tray", T.rev);
+                                hint: T.tr("set.tray_hint", T.rev);
+                                control-width: 60px;
+                                Toggle {
+                                    checked <=> root.close-to-tray;
+                                    toggled(v) => {
+                                        root.close-to-tray-changed(v);
+                                    }
+                                }
+                            }
+                            SetRow {
+                                title: T.tr("set.priority", T.rev);
+                                hint: T.tr("set.priority_hint", T.rev);
+                                control-width: 60px;
+                                Toggle {
+                                    checked <=> St.high-priority;
+                                    toggled(v) => {
+                                        St.high-priority-changed(v);
+                                    }
+                                }
+                            }
+                        }
+
+                        // ===== Leistung =====
+                        if St.page == 1: VerticalLayout {
+                            spacing: 16px;
+                            Heading {
+                                text: T.tr("set.h.quality", T.rev);
+                            }
+                            SetRow {
+                                title: T.tr("set.fps", T.rev);
+                                hint: T.tr("set.fps_hint", T.rev);
+                                Dropdown {
+                                    width: 220px;
+                                    options: St.fps-options;
+                                    index <=> St.fps-index;
+                                    changed(i) => {
+                                        St.fps-changed(i);
+                                    }
+                                }
+                            }
+                            Sep { }
+                            Heading {
+                                text: T.tr("set.h.video", T.rev);
+                            }
+                            SetRow {
+                                title: T.tr("set.video_fw", T.rev);
+                                hint: T.tr("set.video_fw_hint", T.rev);
+                                Dropdown {
+                                    width: 220px;
+                                    options: [T.tr("set.video_fw.sw", T.rev), T.tr("set.video_fw.hw", T.rev)];
+                                    index <=> St.video-hw;
+                                    changed(i) => {
+                                        St.video-hw-changed(i);
+                                    }
+                                }
+                            }
+                        }
+
+                        // ===== Audio =====
+                        if St.page == 2: VerticalLayout {
+                            spacing: 16px;
+                            Heading {
+                                text: T.tr("set.h.audio", T.rev);
+                            }
+                            Label {
+                                text: T.tr("set.audio_hint", T.rev);
+                                wrap: word-wrap;
+                                font-size: 12px;
+                            }
+                            SetRow {
+                                title: T.tr("set.volume", T.rev);
+                                hint: "";
+                                control-width: 280px;
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    width: 280px;
+                                    DSlider {
+                                        horizontal-stretch: 1;
+                                        minimum: 0;
+                                        maximum: 100;
+                                        value <=> St.volume;
+                                        released => {
+                                            St.audio-changed();
+                                        }
+                                    }
+                                    Label {
+                                        width: 40px;
+                                        text: Math.round(St.volume) + " %";
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                            SetRow {
+                                title: T.tr("set.mute", T.rev);
+                                hint: "";
+                                control-width: 60px;
+                                Toggle {
+                                    checked <=> St.muted;
+                                    toggled(v) => {
+                                        St.audio-changed();
+                                    }
+                                }
+                            }
+                            SetRow {
+                                title: T.tr("set.mute_others", T.rev);
+                                hint: T.tr("set.mute_others_hint", T.rev);
+                                control-width: 60px;
+                                Toggle {
+                                    checked <=> St.mute-others;
+                                    toggled(v) => {
+                                        St.audio-changed();
+                                    }
+                                }
+                            }
+                        }
+
+                        // ===== Erweitert =====
+                        if St.page == 3: VerticalLayout {
+                            spacing: 16px;
+                            ProfilesCard { }
+                            Sep { }
+                            SetRow {
+                                title: T.tr("set.data_folder", T.rev);
+                                hint: St.data-folder;
+                                Button2 {
+                                    text: T.tr("set.open_folder", T.rev);
+                                    icon: Icons.folder;
+                                    clicked => {
+                                        St.open-data-folder();
+                                    }
+                                }
+                            }
+                        }
+
+                        // ===== Sensoren =====
+                        if St.page == 5: VerticalLayout {
+                            spacing: 16px;
+                            Timer {
+                                interval: 2s;
+                                running: St.page == 5;
+                                triggered => {
+                                    St.sensors-refresh();
+                                }
+                            }
+                            Heading {
+                                text: T.tr("set.h.cpu_sensors", T.rev);
+                            }
+                            SetRow {
+                                title: T.tr("set.cpu_driver", T.rev);
+                                hint: St.cpu-driver;
+                                control-width: 200px;
+                                if !St.cpu-driver-ok: Button2 {
+                                    text: St.cpu-driver-busy ? "..." : St.cpu-driver-local ? T.tr("set.cpu_driver_install", T.rev) : T.tr("set.cpu_driver_get", T.rev);
+                                    icon: St.cpu-driver-local ? Icons.check : Icons.globe;
+                                    clicked => {
+                                        St.install-pawnio();
+                                    }
+                                }
+                                if St.cpu-driver-ok: Label {
+                                    text: T.tr("set.cpu_driver_ok", T.rev);
+                                    horizontal-alignment: right;
+                                }
+                            }
+                            Label {
+                                text: T.tr("set.cpu_driver_about", T.rev);
+                                wrap: word-wrap;
+                                font-size: 12px;
+                            }
+                            Label {
+                                text: T.tr("set.fps_about", T.rev);
+                                wrap: word-wrap;
+                                font-size: 12px;
+                            }
+                            Sep { }
+                            Heading {
+                                text: T.tr("set.h.weather", T.rev);
+                            }
+                            SetRow {
+                                title: T.tr("set.weather_mode", T.rev);
+                                hint: St.weather-state;
+                                Dropdown {
+                                    width: 220px;
+                                    options: [T.tr("set.weather_mode.auto", T.rev), T.tr("set.weather_mode.manual", T.rev), T.tr("set.weather_mode.off", T.rev)];
+                                    index <=> St.weather-mode;
+                                    changed(i) => {
+                                        St.weather-mode-changed(i);
+                                    }
+                                }
+                            }
+                            SetRow {
+                                title: T.tr("set.weather_place", T.rev);
+                                hint: St.weather-place == "" ? T.tr("set.weather_place_none", T.rev) : St.weather-place;
+                                control-width: 300px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    width: 300px;
+                                    LineEdit {
+                                        horizontal-stretch: 1;
+                                        placeholder-text: T.tr("set.weather_search", T.rev);
+                                        text <=> St.weather-query;
+                                        accepted => {
+                                            St.weather-search();
+                                        }
+                                    }
+                                    Button2 {
+                                        text: St.weather-busy ? "..." : T.tr("set.weather_find", T.rev);
+                                        icon: Icons.search;
+                                        clicked => {
+                                            St.weather-search();
+                                        }
+                                    }
+                                }
+                            }
+                            for r[i] in St.weather-results: Rectangle {
+                                height: 30px;
+                                border-radius: 4px;
+                                background: wra.has-hover ? Pal.hover : transparent;
+                                wra := TouchArea {
+                                    clicked => {
+                                        St.weather-pick(i);
+                                    }
+                                }
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    spacing: 8px;
+                                    Icon {
+                                        y: (parent.height - 16px) / 2;
+                                        width: 16px;
+                                        height: 16px;
+                                        d: Icons.globe;
+                                        color: Pal.text2;
+                                    }
+                                    Text {
+                                        text: r;
+                                        color: Pal.text;
+                                        font-size: 13px;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                            Label {
+                                text: T.tr("set.weather_about", T.rev);
+                                wrap: word-wrap;
+                                font-size: 12px;
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                Button2 {
+                                    text: "Open-Meteo.com";
+                                    icon: Icons.globe;
+                                    clicked => {
+                                        St.open-url("open-meteo");
+                                    }
+                                }
+                            }
+                        }
+
+                        // ===== Über =====
+                        if St.page == 4: VerticalLayout {
+                            spacing: 14px;
+                            HorizontalLayout {
+                                spacing: 16px;
+                                Rectangle {
+                                    width: 64px;
+                                    height: 64px;
+                                    border-radius: 14px;
+                                    background: Pal.accent;
+                                    Icon {
+                                        width: 36px;
+                                        height: 36px;
+                                        d: Icons.monitor;
+                                        color: white;
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 4px;
+                                    Text {
+                                        text: "Display Engine";
+                                        color: Pal.text;
+                                        font-size: 22px;
+                                        font-weight: 700;
+                                    }
+                                    Label {
+                                        text: T.tr("set.about.version", T.rev) + " " + root.version + "  ·  GPL-3.0-or-later";
+                                        font-size: 12px;
+                                    }
+                                }
+                            }
+                            Label {
+                                text: T.tr("set.about", T.rev);
+                                wrap: word-wrap;
+                                font-size: 13px;
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                PrimaryButton {
+                                    text: "GitHub";
+                                    icon: Icons.globe;
+                                    clicked => {
+                                        St.open-url("project");
+                                    }
+                                }
+                                Button2 {
+                                    text: T.tr("set.about.issue", T.rev);
+                                    icon: Icons.warn;
+                                    clicked => {
+                                        St.open-url("issues");
+                                    }
+                                }
+                                Button2 {
+                                    text: T.tr("set.about.license", T.rev);
+                                    icon: Icons.check;
+                                    clicked => {
+                                        St.open-url("license");
+                                    }
+                                }
+                            }
+                            Sep { }
+                            Heading {
+                                text: T.tr("set.about.libs_title", T.rev);
+                            }
+                            Label {
+                                text: T.tr("set.about.libs", T.rev);
+                                wrap: word-wrap;
+                                font-size: 12px;
+                            }
+                            Heading {
+                                text: T.tr("set.about.privacy_title", T.rev);
+                            }
+                            Label {
+                                text: T.tr("set.about.privacy", T.rev);
+                                wrap: word-wrap;
+                                font-size: 12px;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

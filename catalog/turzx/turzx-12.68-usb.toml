@@ -1,0 +1,14 @@
+id = "turzx-12.68-usb"
+vendor = "TURZX"
+name = "12,68\" USB"
+family = "turzx_usb"
+status = "ungeprueft"
+sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md"]
+
+[usb]
+vid = 0x1CBE
+pid = 0x0126
+
+[framebuffer]
+width = 1920
+height = 140

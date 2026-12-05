@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Konverter: fremde Themes öffnen, Verlustbericht ansehen, als .detheme speichern oder zeigen.
+
+import { ScrollView } from "std-widgets.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, Card, Badge, Label } from "theme.slint";
+
+export struct CvEntry {
+    element: string,
+    // 0 übernommen, 1 angenähert, 2 verloren
+    status: int,
+    reason: string,
+}
+
+export global Cv {
+    in property <bool> has-result;
+    in property <string> name;
+    in property <string> format;
+    in property <string> size;
+    in property <image> preview;
+    in property <int> taken;
+    in property <int> approx;
+    in property <int> lost;
+    in property <[CvEntry]> entries;
+    in property <[string]> notes;
+    in property <string> error;
+    in property <string> saved;
+    // Export: Name des Themes, das exportiert würde ("" = keins)
+    in property <string> export-source;
+    in-out property <int> filter: -1;
+    callback open();
+    callback save();
+    callback show();
+    callback edit();
+    callback export-turing();
+}
+
+component Count inherits Rectangle {
+    in property <string> label;
+    in property <int> value;
+    in property <color> tint;
+    in property <bool> active;
+    callback clicked;
+    height: 52px;
+    border-radius: 6px;
+    background: active ? tint.with-alpha(0.18) : Pal.card2;
+    border-width: 1px;
+    border-color: active ? tint : Pal.line;
+    VerticalLayout {
+        padding: 8px;
+        padding-left: 12px;
+        spacing: 2px;
+        Text {
+            text: root.value;
+            color: root.tint;
+            font-size: 18px;
+            font-weight: 700;
+        }
+        Text {
+            text: root.label;
+            color: Pal.muted;
+            font-size: 11px;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component EntryRow inherits Rectangle {
+    in property <CvEntry> e;
+    min-height: 34px;
+    border-radius: 8px;
+    background: Pal.card2;
+    HorizontalLayout {
+        padding: 8px;
+        padding-left: 10px;
+        spacing: 10px;
+        Rectangle {
+            width: 86px;
+            Badge {
+                x: 0;
+                text: e.status == 0 ? T.tr("cv.taken", T.rev) : e.status == 1 ? T.tr("cv.approx", T.rev) : T.tr("cv.lost", T.rev);
+                tint: e.status == 0 ? Pal.ok : e.status == 1 ? Pal.warn : Pal.bad;
+            }
+        }
+        VerticalLayout {
+            spacing: 2px;
+            alignment: center;
+            Text {
+                text: e.element;
+                color: Pal.text;
+                font-size: 12px;
+                overflow: elide;
+            }
+            if e.reason != "": Text {
+                text: e.reason;
+                color: Pal.muted;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+export component ConverterPage inherits Rectangle {
+    HorizontalLayout {
+        padding: 20px;
+        spacing: 16px;
+        // Links: Öffnen, Vorschau, Aktionen
+        VerticalLayout {
+            width: 46%;
+            spacing: 14px;
+            alignment: start;
+            Text {
+                text: T.tr("cv.title", T.rev);
+                color: Pal.text;
+                font-size: 17px;
+                font-weight: 650;
+            }
+            Label {
+                text: T.tr("cv.intro", T.rev);
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                PrimaryButton {
+                    width: 200px;
+                    text: T.tr("cv.open", T.rev);
+                    clicked => {
+                        Cv.open();
+                    }
+                }
+            }
+            if Cv.error != "": Rectangle {
+                border-radius: 6px;
+                background: Pal.bad.with-alpha(0.12);
+                border-width: 1px;
+                border-color: Pal.bad.with-alpha(0.5);
+                VerticalLayout {
+                    padding: 10px;
+                    Text {
+                        text: Cv.error;
+                        color: Pal.bad;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            if Cv.has-result: Card {
+                title: Cv.name;
+                Text {
+                    text: Cv.format + " · " + Cv.size;
+                    color: Pal.muted;
+                    font-size: 12px;
+                }
+                Rectangle {
+                    height: 220px;
+                    background: #000;
+                    border-radius: 8px;
+                    clip: true;
+                    Image {
+                        source: Cv.preview;
+                        image-fit: contain;
+                        width: parent.width;
+                        height: parent.height;
+                    }
+                }
+                Label {
+                    text: T.tr("cv.preview_hint", T.rev);
+                    font-size: 11px;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    PrimaryButton {
+                        text: T.tr("cv.show", T.rev);
+                        clicked => {
+                            Cv.show();
+                        }
+                    }
+                    Button2 {
+                        text: T.tr("cv.save", T.rev);
+                        icon: Icons.save;
+                        clicked => {
+                            Cv.save();
+                        }
+                    }
+                    Button2 {
+                        text: T.tr("cv.edit", T.rev);
+                        icon: Icons.edit;
+                        clicked => {
+                            Cv.edit();
+                        }
+                    }
+                }
+                if Cv.saved != "": Text {
+                    text: Cv.saved;
+                    color: Pal.ok;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+            }
+            Card {
+                title: T.tr("cv.export_title", T.rev);
+                Label {
+                    text: Cv.export-source == "" ? T.tr("cv.export_none", T.rev) : T.tr("cv.export_text", T.rev) + " „" + Cv.export-source + "“";
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    Button2 {
+                        width: 240px;
+                        text: T.tr("cv.export", T.rev);
+                        icon: Icons.folder;
+                        enabled: Cv.export-source != "";
+                        clicked => {
+                            Cv.export-turing();
+                        }
+                    }
+                }
+            }
+        }
+        // Rechts: Bericht
+        VerticalLayout {
+            spacing: 10px;
+            if !Cv.has-result: Rectangle {
+                border-radius: 8px;
+                background: Pal.card;
+                border-width: 1px;
+                border-color: Pal.line;
+                VerticalLayout {
+                    alignment: center;
+                    padding: 30px;
+                    spacing: 8px;
+                    Text {
+                        text: T.tr("cv.empty_title", T.rev);
+                        color: Pal.text;
+                        font-size: 15px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: T.tr("cv.empty_text", T.rev);
+                        color: Pal.muted;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            if Cv.has-result: Text {
+                text: T.tr("cv.report", T.rev);
+                color: Pal.text;
+                font-size: 15px;
+                font-weight: 650;
+            }
+            if Cv.has-result: HorizontalLayout {
+                spacing: 8px;
+                Count {
+                    label: T.tr("cv.taken", T.rev);
+                    value: Cv.taken;
+                    tint: Pal.ok;
+                    active: Cv.filter == 0;
+                    clicked => {
+                        Cv.filter = Cv.filter == 0 ? -1 : 0;
+                    }
+                }
+                Count {
+                    label: T.tr("cv.approx", T.rev);
+                    value: Cv.approx;
+                    tint: Pal.warn;
+                    active: Cv.filter == 1;
+                    clicked => {
+                        Cv.filter = Cv.filter == 1 ? -1 : 1;
+                    }
+                }
+                Count {
+                    label: T.tr("cv.lost", T.rev);
+                    value: Cv.lost;
+                    tint: Pal.bad;
+                    active: Cv.filter == 2;
+                    clicked => {
+                        Cv.filter = Cv.filter == 2 ? -1 : 2;
+                    }
+                }
+            }
+            if Cv.has-result: ScrollView {
+                VerticalLayout {
+                    spacing: 6px;
+                    for n in Cv.notes: Rectangle {
+                        border-radius: 8px;
+                        background: Pal.info.with-alpha(0.10);
+                        VerticalLayout {
+                            padding: 8px;
+                            Text {
+                                text: "ⓘ  " + n;
+                                color: Pal.info;
+                                font-size: 11px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                    for e in Cv.entries: EntryRow {
+                        e: e;
+                        visible: Cv.filter < 0 || Cv.filter == e.status;
+                        height: self.visible ? self.preferred-height : 0px;
+                    }
+                }
+            }
+        }
+    }
+}

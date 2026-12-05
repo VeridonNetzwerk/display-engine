@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Erkennt laufende Hersteller-Apps, die ein Display exklusiv belegen.
+
+/// Namen laufender Prozesse, die nach einer Hersteller-App aussehen.
+pub fn vendor_apps_running() -> Vec<String> {
+    process_names()
+        .into_iter()
+        .filter(|n| is_vendor_app(n))
+        .collect()
+}
+
+/// TURZX-App sowie die Thermalright-Programme `TRCC.exe` und `USBLCDNEW.exe`
+/// (Namen laut thermalright-trcc-linux).
+fn is_vendor_app(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    n.contains("turzx") || n == "trcc.exe" || n == "usblcdnew.exe"
+}
+
+#[cfg(windows)]
+fn process_names() -> Vec<String> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
+    };
+    let mut names = Vec::new();
+    // SAFETY: Snapshot-Handle wird geschlossen; Struktur hat die richtige Größe.
+    unsafe {
+        let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+            return names;
+        };
+        let mut e = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut ok = Process32FirstW(snap, &mut e).is_ok();
+        while ok {
+            let len = e
+                .szExeFile
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(e.szExeFile.len());
+            names.push(String::from_utf16_lossy(&e.szExeFile[..len]));
+            ok = Process32NextW(snap, &mut e).is_ok();
+        }
+        let _ = CloseHandle(snap);
+    }
+    names
+}
+
+#[cfg(not(windows))]
+fn process_names() -> Vec<String> {
+    Vec::new()
+}

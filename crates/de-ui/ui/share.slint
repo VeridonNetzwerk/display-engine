@@ -1,0 +1,594 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// „Auf „Entdecken“ teilen“: mit GitHub anmelden, Angaben eintragen, hochladen.
+// Öffentlich wird ein Theme erst nach der Prüfung von Hand.
+
+import { LineEdit, TextEdit, CheckBox, ScrollView } from "std-widgets.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label } from "theme.slint";
+
+export struct ShSub {
+    title: string,
+    // 0 wartet, 1 freigegeben, 2 abgelehnt
+    status: int,
+    reason: string,
+}
+
+// Eine Frage des Fragebogens (alle freiwillig).
+export struct ShQ {
+    key: string,
+    label: string,
+    hint: string,
+    value: string,
+}
+
+export global Sh {
+    in-out property <bool> open;
+    // 0 Theme teilen, 1 nur anmelden (zum Bewerten in „Entdecken“)
+    in property <int> purpose;
+    // 0 lädt, 1 nicht angemeldet, 2 Code bestätigen, 3 Formular, 4 lädt hoch, 5 gesendet, 6 nicht verfügbar
+    in-out property <int> stage;
+    in property <string> theme-name;
+    in property <image> preview;
+    in property <bool> has-preview;
+    in property <string> login;
+    in property <string> code;
+    // Code wurde in die Zwischenablage kopiert.
+    in-out property <bool> copied;
+    in property <string> message;
+    in property <bool> message-error;
+    in-out property <string> title;
+    in-out property <string> description;
+    in-out property <string> tags;
+    // Nummer in CATEGORIES
+    in-out property <int> category;
+    in property <[string]> categories;
+    // Fragebogen zur Kategorie und Hauptfarbe (0 = keine Angabe, sonst COLORS[n-1])
+    in property <[ShQ]> questions;
+    in-out property <int> color;
+    in property <[string]> colors;
+    callback category-changed(int);
+    callback answer(int, string);
+    // Fenster mit den Bedingungen (Lizenz, Rechte, Ablauf) offen
+    in-out property <bool> terms-open;
+    // Umgewandelt aus einem fremden Format (leer: eigenes Theme).
+    in property <string> origin;
+    in-out property <string> original-author;
+    in property <[ShSub]> subs;
+    callback sign-in();
+    callback open-github();
+    callback open-license();
+    callback logout();
+    callback submit();
+    callback close();
+    callback again();
+    // Formular geändert (Entwurf speichern)
+    callback changed();
+}
+
+component Field inherits VerticalLayout {
+    in property <string> label;
+    spacing: 4px;
+    Text {
+        text: root.label;
+        color: Pal.muted;
+        font-size: 12px;
+    }
+    @children
+}
+
+export component ShareDialog inherits Rectangle {
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(760px, root.width - 40px);
+        height: min(640px, root.height - 40px);
+        background: Pal.panel;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Pal.line;
+        drop-shadow-blur: 30px;
+        drop-shadow-color: #000000aa;
+        clip: true;
+        TouchArea { }
+        VerticalLayout {
+            // ---- Kopf ----
+            Rectangle {
+                height: 52px;
+                background: Pal.header;
+                HorizontalLayout {
+                    padding-left: 18px;
+                    padding-right: 10px;
+                    spacing: 10px;
+                    Icon {
+                        y: (parent.height - 20px) / 2;
+                        width: 20px;
+                        height: 20px;
+                        d: Icons.upload;
+                        color: Pal.accent2;
+                    }
+                    Text {
+                        text: Sh.purpose == 1 ? T.tr("vt.login_title", T.rev) : T.tr("sh.title", T.rev);
+                        color: Pal.text;
+                        font-size: 17px;
+                        font-weight: 650;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    if Sh.login != "" && Sh.stage >= 3 && Sh.stage <= 5: HorizontalLayout {
+                        spacing: 8px;
+                        Text {
+                            text: T.tr("sh.signed_in", T.rev) + " " + Sh.login;
+                            color: Pal.muted;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                        Button2 {
+                            y: (parent.height - self.height) / 2;
+                            compact: true;
+                            text: T.tr("sh.logout", T.rev);
+                            enabled: Sh.stage != 4;
+                            clicked => {
+                                Sh.logout();
+                            }
+                        }
+                    }
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        icon: Icons.close;
+                        clicked => {
+                            Sh.close();
+                        }
+                    }
+                }
+            }
+            sv := ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    width: sv.visible-width;
+                    padding: 18px;
+                    spacing: 14px;
+                    alignment: start;
+                    if Sh.purpose == 1: Label {
+                        text: T.tr("vt.login_explain", T.rev);
+                        wrap: word-wrap;
+                    }
+                    // ---- Theme ----
+                    if Sh.purpose == 0: HorizontalLayout {
+                        spacing: 14px;
+                        Rectangle {
+                            width: 220px;
+                            height: 124px;
+                            background: Pal.black;
+                            border-radius: 4px;
+                            clip: true;
+                            if Sh.has-preview: Image {
+                                width: parent.width;
+                                height: parent.height;
+                                source: Sh.preview;
+                                image-fit: contain;
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            alignment: center;
+                            Text {
+                                text: Sh.theme-name;
+                                color: Pal.text;
+                                font-size: 16px;
+                                font-weight: 600;
+                                wrap: word-wrap;
+                            }
+                            Label {
+                                text: T.tr("sh.explain", T.rev);
+                                wrap: word-wrap;
+                                font-size: 12px;
+                            }
+                        }
+                    }
+                    // ---- Laden / nicht verfügbar ----
+                    if Sh.stage == 0: Label {
+                        text: T.tr("sh.loading", T.rev);
+                        horizontal-alignment: center;
+                    }
+                    if Sh.stage == 6: HorizontalLayout {
+                        spacing: 8px;
+                        Icon {
+                            width: 18px;
+                            height: 18px;
+                            d: Icons.warn;
+                            color: Pal.warn;
+                        }
+                        Text {
+                            text: Sh.message;
+                            color: Pal.text2;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                    // ---- Anmelden ----
+                    if Sh.stage == 1: VerticalLayout {
+                        spacing: 10px;
+                        Text {
+                            text: T.tr("sh.login_title", T.rev);
+                            color: Pal.text;
+                            font-size: 14px;
+                            font-weight: 600;
+                        }
+                        Label {
+                            text: Sh.purpose == 1 ? T.tr("vt.login_hint", T.rev) : T.tr("sh.login_hint", T.rev);
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            PrimaryButton {
+                                text: T.tr("sh.login", T.rev);
+                                icon: Icons.globe;
+                                clicked => {
+                                    Sh.sign-in();
+                                }
+                            }
+                        }
+                    }
+                    if Sh.stage == 2: VerticalLayout {
+                        spacing: 10px;
+                        Text {
+                            text: T.tr("sh.code_title", T.rev);
+                            color: Pal.text;
+                            font-size: 14px;
+                            font-weight: 600;
+                        }
+                        Label {
+                            text: T.tr("sh.code_hint", T.rev);
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 14px;
+                            alignment: start;
+                            Rectangle {
+                                background: Pal.input;
+                                border-radius: 6px;
+                                width: ct.preferred-width + 36px;
+                                height: 56px;
+                                // Auswählbar, damit man den Code auch markieren kann.
+                                ct := TextInput {
+                                    x: 18px;
+                                    width: self.preferred-width;
+                                    vertical-alignment: center;
+                                    text: Sh.code;
+                                    read-only: true;
+                                    color: Pal.text;
+                                    font-size: 28px;
+                                    font-weight: 700;
+                                    letter-spacing: 3px;
+                                }
+                            }
+                            Button2 {
+                                y: (parent.height - self.height) / 2;
+                                text: Sh.copied ? T.tr("sh.copied", T.rev) : T.tr("sh.copy", T.rev);
+                                icon: Sh.copied ? Icons.check : Icons.copy;
+                                clicked => {
+                                    ct.select-all();
+                                    ct.copy();
+                                    ct.clear-selection();
+                                    Sh.copied = true;
+                                }
+                            }
+                            Button2 {
+                                y: (parent.height - self.height) / 2;
+                                text: T.tr("sh.open_github", T.rev);
+                                icon: Icons.globe;
+                                clicked => {
+                                    Sh.open-github();
+                                }
+                            }
+                        }
+                        Label {
+                            text: T.tr("sh.waiting", T.rev);
+                            font-size: 12px;
+                        }
+                    }
+                    // ---- Formular ----
+                    if Sh.stage == 3 || Sh.stage == 4: VerticalLayout {
+                        spacing: 12px;
+                        Field {
+                            label: T.tr("sh.f.title", T.rev);
+                            LineEdit {
+                                text <=> Sh.title;
+                                enabled: Sh.stage == 3;
+                                edited => {
+                                    Sh.changed();
+                                }
+                            }
+                        }
+                        Field {
+                            label: T.tr("sh.f.description", T.rev);
+                            TextEdit {
+                                height: 90px;
+                                text <=> Sh.description;
+                                enabled: Sh.stage == 3;
+                                wrap: word-wrap;
+                                edited => {
+                                    Sh.changed();
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 12px;
+                            Field {
+                                horizontal-stretch: 1;
+                                label: T.tr("sh.f.category", T.rev);
+                                Dropdown {
+                                    options: Sh.categories;
+                                    index <=> Sh.category;
+                                    changed(i) => {
+                                        Sh.category-changed(i);
+                                        Sh.changed();
+                                    }
+                                }
+                            }
+                            Field {
+                                horizontal-stretch: 1;
+                                label: T.tr("sh.f.color", T.rev);
+                                Dropdown {
+                                    options: Sh.colors;
+                                    index <=> Sh.color;
+                                    changed(i) => {
+                                        Sh.changed();
+                                    }
+                                }
+                            }
+                        }
+                        // ---- Fragebogen: freiwillig, macht das Theme in „Entdecken“ auffindbar ----
+                        if Sh.questions.length > 0: Rectangle {
+                            background: Pal.card2;
+                            border-radius: 6px;
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 8px;
+                                Text {
+                                    text: T.tr("sh.q.title", T.rev);
+                                    color: Pal.text;
+                                    font-weight: 600;
+                                }
+                                Label {
+                                    text: T.tr("sh.q.intro", T.rev);
+                                    wrap: word-wrap;
+                                    font-size: 12px;
+                                }
+                                for q[i] in Sh.questions: Field {
+                                    label: q.label;
+                                    LineEdit {
+                                        text: q.value;
+                                        placeholder-text: q.hint;
+                                        enabled: Sh.stage == 3;
+                                        edited(t) => {
+                                            Sh.answer(i, t);
+                                            Sh.changed();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // Umgewandelte Themes: Wer hat das Original gemacht?
+                        if Sh.origin != "": VerticalLayout {
+                            spacing: 8px;
+                            Label {
+                                text: T.tr("sh.ported_hint", T.rev) + " " + Sh.origin + ".";
+                                wrap: word-wrap;
+                                font-size: 12px;
+                            }
+                            Field {
+                                label: T.tr("sh.f.original", T.rev);
+                                LineEdit {
+                                    text <=> Sh.original-author;
+                                    placeholder-text: T.tr("sh.f.original_hint", T.rev);
+                                    enabled: Sh.stage == 3;
+                                    edited => {
+                                        Sh.changed();
+                                    }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 14px;
+                            PrimaryButton {
+                                text: Sh.stage == 4 ? T.tr("sh.uploading", T.rev) : T.tr("sh.submit", T.rev);
+                                icon: Icons.upload;
+                                enabled: Sh.stage == 3 && Sh.title != "" && (Sh.origin == "" || Sh.original-author != "");
+                                clicked => {
+                                    Sh.submit();
+                                }
+                            }
+                            // „Mit „Hochladen“ akzeptierst du die Bedingungen.“ – Bedingungen ist ein Link.
+                            HorizontalLayout {
+                                horizontal-stretch: 1;
+                                alignment: start;
+                                Text {
+                                    text: T.tr("sh.accept_pre", T.rev);
+                                    color: Pal.muted;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: T.tr("sh.accept_link", T.rev);
+                                    color: tl.has-hover ? Pal.accent2 : Pal.accent;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                    tl := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            Sh.terms-open = true;
+                                        }
+                                    }
+                                }
+                                Text {
+                                    text: T.tr("sh.accept_post", T.rev);
+                                    color: Pal.muted;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                    if Sh.stage == 5: VerticalLayout {
+                        spacing: 10px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Icon {
+                                width: 20px;
+                                height: 20px;
+                                d: Icons.check;
+                                color: Pal.ok;
+                            }
+                            Text {
+                                text: Sh.message;
+                                color: Pal.text;
+                                wrap: word-wrap;
+                                horizontal-stretch: 1;
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            Button2 {
+                                text: T.tr("sh.close", T.rev);
+                                clicked => {
+                                    Sh.close();
+                                }
+                            }
+                        }
+                    }
+                    if Sh.message != "" && Sh.stage != 5 && Sh.stage != 6: Text {
+                        text: Sh.message;
+                        color: Sh.message-error ? Pal.bad : Pal.text2;
+                        wrap: word-wrap;
+                        font-size: 13px;
+                    }
+                    // ---- Eigene Einreichungen ----
+                    if Sh.subs.length > 0 && Sh.stage >= 3 && Sh.stage <= 5: VerticalLayout {
+                        spacing: 6px;
+                        Rectangle {
+                            height: 1px;
+                            background: Pal.line;
+                        }
+                        Text {
+                            text: T.tr("sh.mine", T.rev);
+                            color: Pal.accent2;
+                            font-size: 12px;
+                            font-weight: 700;
+                        }
+                        for s in Sh.subs: HorizontalLayout {
+                            spacing: 10px;
+                            Rectangle {
+                                width: 96px;
+                                height: 20px;
+                                border-radius: 10px;
+                                background: s.status == 1 ? Pal.ok : s.status == 2 ? Pal.bad : Pal.accent;
+                                Text {
+                                    text: s.status == 1 ? T.tr("sh.st.ok", T.rev) : s.status == 2 ? T.tr("sh.st.no", T.rev) : T.tr("sh.st.wait", T.rev);
+                                    color: white;
+                                    font-size: 11px;
+                                }
+                            }
+                            Text {
+                                text: s.title + (s.reason != "" ? " – " + s.reason : "");
+                                color: Pal.text2;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // ---- Bedingungen: was „Hochladen“ bedeutet ----
+        if Sh.terms-open: Rectangle {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            background: Pal.panel;
+            TouchArea { }
+            VerticalLayout {
+                Rectangle {
+                    height: 52px;
+                    background: Pal.header;
+                    HorizontalLayout {
+                        padding-left: 18px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        Icon {
+                            y: (parent.height - 20px) / 2;
+                            width: 20px;
+                            height: 20px;
+                            d: Icons.help;
+                            color: Pal.accent2;
+                        }
+                        Text {
+                            text: T.tr("sh.terms.title", T.rev);
+                            color: Pal.text;
+                            font-size: 17px;
+                            font-weight: 650;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        IconButton {
+                            y: (parent.height - self.height) / 2;
+                            icon: Icons.close;
+                            clicked => {
+                                Sh.terms-open = false;
+                            }
+                        }
+                    }
+                }
+                tv := ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        width: tv.visible-width;
+                        padding: 18px;
+                        spacing: 6px;
+                        alignment: start;
+                        Label {
+                            text: T.tr("sh.terms.intro", T.rev);
+                            wrap: word-wrap;
+                        }
+                        for n in [1, 2, 3, 4, 5, 6]: VerticalLayout {
+                            padding-top: 10px;
+                            spacing: 4px;
+                            Text {
+                                text: T.tr("sh.terms." + n + ".h", T.rev);
+                                color: Pal.text;
+                                font-size: 14px;
+                                font-weight: 600;
+                                wrap: word-wrap;
+                            }
+                            Label {
+                                text: T.tr("sh.terms." + n + ".t", T.rev);
+                                wrap: word-wrap;
+                                font-size: 13px;
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-top: 14px;
+                            spacing: 10px;
+                            alignment: start;
+                            PrimaryButton {
+                                text: T.tr("sh.terms.ok", T.rev);
+                                clicked => {
+                                    Sh.terms-open = false;
+                                }
+                            }
+                            Button2 {
+                                text: T.tr("sh.license_link", T.rev);
+                                icon: Icons.globe;
+                                clicked => {
+                                    Sh.open-license();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,1137 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Theme-Editor: Ebenenliste, Leinwand mit Live-Werten, Eigenschaften.
+
+import { ScrollView, LineEdit, ComboBox } from "std-widgets.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, Card, Badge, Label } from "theme.slint";
+
+export struct EdLayer {
+    index: int,
+    title: string,
+    sub: string,
+    kind: string,
+}
+
+export struct EdField {
+    key: string,
+    label: string,
+    // 0 Text, 1 Zahl, 2 Ja/Nein, 3 Auswahl, 4 Farbe, 5 Bild, 6 Schrift, 7 Sensor
+    kind: int,
+    value: string,
+    options: [string],
+    labels: [string],
+    index: int,
+    swatch: color,
+    // Anzeige für Schrift/Sensor/Bild
+    shown: string,
+    unit: string,
+}
+
+export struct EdProp {
+    index: int,
+    id: string,
+    label: string,
+    // 0 Farbe, 1 Ja/Nein, 2 Regler, 3 Text
+    kind: int,
+    kind-name: string,
+    value: string,
+    min: string,
+    max: string,
+    swatch: color,
+}
+
+export struct PickItem {
+    value: string,
+    label: string,
+    sub: string,
+}
+
+export global Ed {
+    in property <bool> has-theme;
+    in property <image> canvas;
+    in property <float> aspect: 4.0;
+    in property <string> name;
+    in property <string> file;
+    in property <bool> dirty;
+    in property <[EdLayer]> layers;
+    in property <int> sel: -1;
+    in property <string> fields-title;
+    in property <[EdField]> fields;
+    // Erweitert: Effekte der gewählten Ebene und eigene Eigenschaften des Themes
+    in property <[EdField]> fx-fields;
+    in property <[EdProp]> props;
+    in-out property <bool> advanced: true;
+    in property <string> error;
+    in property <float> sel-x;
+    in property <float> sel-y;
+    in property <float> sel-w;
+    in property <float> sel-h;
+    in property <bool> can-undo;
+    in property <bool> can-redo;
+    in-out property <bool> snap: true;
+    in property <string> size-text;
+    // Auswahlliste (Schrift, Sensor)
+    in-out property <bool> picker-open;
+    in property <string> picker-title;
+    in property <[PickItem]> picker-items;
+    in property <string> picker-current;
+    in-out property <string> picker-search;
+
+    callback new-theme();
+    callback template();
+    callback open();
+    callback save();
+    callback save-as();
+    callback show();
+    callback undo();
+    callback redo();
+    callback add(string);
+    callback select(int);
+    callback press(float, float);
+    callback drag(float, float);
+    callback resize-start();
+    callback resize(float, float);
+    callback release();
+    callback nudge(int, int);
+    callback up();
+    callback down();
+    callback duplicate();
+    callback delete();
+    callback field(string, string, bool);
+    callback add-prop(string);
+    callback remove-prop(int);
+    callback set-prop(int, string, string, bool);
+    callback pick(string);
+    callback picker-filter(string);
+    callback picker-choose(string);
+}
+
+// Farbvorschläge (eigene Auswahl).
+struct Swatch {
+    c: color,
+    s: string,
+}
+
+global Swatches {
+    out property <[Swatch]> list: [
+        { c: #ffffff, s: "#ffffff" },
+        { c: #8b8fa8, s: "#8b8fa8" },
+        { c: #0c0d18, s: "#0c0d18" },
+        { c: #151726, s: "#151726" },
+        { c: #6d5bff, s: "#6d5bff" },
+        { c: #22d3ee, s: "#22d3ee" },
+        { c: #34d399, s: "#34d399" },
+        { c: #fbbf24, s: "#fbbf24" },
+        { c: #f87171, s: "#f87171" },
+        { c: #ec4899, s: "#ec4899" },
+    ];
+}
+
+component Heading inherits Text {
+    color: Pal.dim;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+component LayerRow inherits Rectangle {
+    in property <EdLayer> data;
+    in property <bool> selected;
+    callback clicked;
+    height: 44px;
+    border-radius: 6px;
+    background: selected ? Pal.card2 : (ta.has-hover ? Pal.hover : transparent);
+    border-width: selected ? 1px : 0px;
+    border-color: Pal.accent.with-alpha(0.6);
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        Rectangle {
+            y: (parent.height - 20px) / 2;
+            width: 62px;
+            height: 20px;
+            border-radius: 5px;
+            background: Pal.accent.with-alpha(0.14);
+            Text {
+                text: root.data.kind;
+                color: Pal.accent2;
+                font-size: 10px;
+                font-weight: 650;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Text {
+                text: root.data.title;
+                color: Pal.text;
+                font-size: 12px;
+                overflow: elide;
+            }
+            if root.data.sub != "": Text {
+                text: root.data.sub;
+                color: Pal.dim;
+                font-size: 10px;
+                overflow: elide;
+            }
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component FieldRow inherits VerticalLayout {
+    in property <EdField> f;
+    spacing: 6px;
+    HorizontalLayout {
+        spacing: 10px;
+        Label {
+            text: root.f.label;
+            width: 92px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.f.kind == 0 || root.f.kind == 1: HorizontalLayout {
+            spacing: 6px;
+            horizontal-stretch: 1;
+            LineEdit {
+                text: root.f.value;
+                horizontal-stretch: 1;
+                min-width: 40px;
+                edited(t) => {
+                    Ed.field(root.f.key, t, false);
+                }
+            }
+            if root.f.unit != "": Label {
+                text: root.f.unit;
+                width: 22px;
+                vertical-alignment: center;
+            }
+        }
+        if root.f.kind == 2: HorizontalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            Toggle {
+                y: (parent.height - self.height) / 2;
+                checked: root.f.value == "true";
+                toggled(b) => {
+                    Ed.field(root.f.key, b ? "true" : "false", false);
+                }
+            }
+        }
+        if root.f.kind == 3 && root.f.options.length <= 3: Segmented {
+            horizontal-stretch: 1;
+            min-width: 40px;
+            options: root.f.labels;
+            index: root.f.index;
+            changed(i) => {
+                Ed.field(root.f.key, root.f.options[i], false);
+            }
+        }
+        if root.f.kind == 3 && root.f.options.length > 3: ComboBox {
+            horizontal-stretch: 1;
+            min-width: 40px;
+            model: root.f.labels;
+            current-index: root.f.index;
+            selected => {
+                Ed.field(root.f.key, root.f.options[self.current-index], false);
+            }
+        }
+        if root.f.kind == 4: HorizontalLayout {
+            spacing: 8px;
+            horizontal-stretch: 1;
+            Rectangle {
+                y: (parent.height - 24px) / 2;
+                width: 24px;
+                height: 24px;
+                border-radius: 6px;
+                background: root.f.swatch;
+                border-width: 1px;
+                border-color: Pal.line;
+            }
+            LineEdit {
+                text: root.f.value;
+                horizontal-stretch: 1;
+                min-width: 40px;
+                edited(t) => {
+                    Ed.field(root.f.key, t, false);
+                }
+            }
+        }
+        if root.f.kind >= 5: Rectangle {
+            horizontal-stretch: 1;
+            min-width: 40px;
+            height: 34px;
+            border-radius: 8px;
+            background: pta.has-hover ? Pal.hover : Pal.bg;
+            border-width: 1px;
+            border-color: Pal.line;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 8px;
+                spacing: 6px;
+                Text {
+                    text: root.f.shown;
+                    color: Pal.text;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                Icon {
+                    y: (parent.height - 16px) / 2;
+                    width: 16px;
+                    height: 16px;
+                    d: root.f.kind == 5 || root.f.kind == 8 || root.f.kind == 9 ? Icons.folder : Icons.chevron;
+                }
+            }
+            pta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    Ed.pick(root.f.key);
+                }
+            }
+        }
+        if root.f.kind == 9 && root.f.value != "": IconButton {
+            icon: Icons.trash;
+            clicked => {
+                Ed.field(root.f.key, "-", true);
+            }
+        }
+    }
+    if root.f.kind == 4: HorizontalLayout {
+        padding-left: 102px;
+        spacing: 4px;
+        alignment: start;
+        for c in Swatches.list: Rectangle {
+            width: 16px;
+            height: 16px;
+            border-radius: 5px;
+            background: c.c;
+            border-width: 1px;
+            border-color: sw.has-hover ? Pal.text : Pal.line;
+            sw := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    Ed.field(root.f.key, c.s, true);
+                }
+            }
+        }
+    }
+}
+
+component SubHead inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> hint;
+    padding-top: 6px;
+    spacing: 8px;
+    Rectangle {
+        width: 3px;
+        border-radius: 2px;
+        background: Pal.accent;
+    }
+    VerticalLayout {
+        spacing: 2px;
+        Text {
+            text: root.text;
+            color: Pal.text;
+            font-size: 13px;
+            font-weight: 650;
+        }
+        if root.hint != "": Text {
+            text: root.hint;
+            color: Pal.dim;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+    }
+}
+
+component PropCard inherits Rectangle {
+    in property <EdProp> p;
+    background: Pal.card2;
+    border-radius: 4px;
+    height: pcl.preferred-height;
+    pcl := VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            LineEdit {
+                text: root.p.label;
+                horizontal-stretch: 1;
+                min-width: 40px;
+                placeholder-text: T.tr("ed.prop.label", T.rev);
+                edited(t) => {
+                    Ed.set-prop(root.p.index, "label", t, false);
+                }
+            }
+            Badge {
+                y: (parent.height - self.height) / 2;
+                text: root.p.kind-name;
+                tint: Pal.accent2;
+            }
+            IconButton {
+                icon: Icons.trash;
+                tooltip: T.tr("ed.prop.remove", T.rev);
+                clicked => {
+                    Ed.remove-prop(root.p.index);
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Label {
+                text: T.tr("ed.prop.default", T.rev);
+                width: 70px;
+                vertical-alignment: center;
+            }
+            if root.p.kind == 0: Rectangle {
+                y: (parent.height - 24px) / 2;
+                width: 24px;
+                height: 24px;
+                border-radius: 4px;
+                background: root.p.swatch;
+                border-width: 1px;
+                border-color: Pal.line;
+            }
+            if root.p.kind == 0 || root.p.kind == 3: LineEdit {
+                text: root.p.value;
+                horizontal-stretch: 1;
+                min-width: 40px;
+                edited(t) => {
+                    Ed.set-prop(root.p.index, "value", t, false);
+                }
+            }
+            if root.p.kind == 1: HorizontalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                Toggle {
+                    y: (parent.height - self.height) / 2;
+                    checked: root.p.value == "true";
+                    toggled(b) => {
+                        Ed.set-prop(root.p.index, "value", b ? "true" : "false", true);
+                    }
+                }
+            }
+            if root.p.kind == 2: LineEdit {
+                text: root.p.value;
+                horizontal-stretch: 1;
+                min-width: 40px;
+                edited(t) => {
+                    Ed.set-prop(root.p.index, "value", t, false);
+                }
+            }
+        }
+        if root.p.kind == 2: HorizontalLayout {
+            spacing: 8px;
+            Label {
+                text: T.tr("ed.prop.range", T.rev);
+                width: 70px;
+                vertical-alignment: center;
+            }
+            LineEdit {
+                text: root.p.min;
+                horizontal-stretch: 1;
+                min-width: 30px;
+                edited(t) => {
+                    Ed.set-prop(root.p.index, "min", t, false);
+                }
+            }
+            Label {
+                text: "–";
+                vertical-alignment: center;
+            }
+            LineEdit {
+                text: root.p.max;
+                horizontal-stretch: 1;
+                min-width: 30px;
+                edited(t) => {
+                    Ed.set-prop(root.p.index, "max", t, false);
+                }
+            }
+        }
+    }
+}
+
+component AddButton inherits Rectangle {
+    in property <string> text;
+    callback clicked;
+    height: 30px;
+    border-radius: 8px;
+    background: ta.has-hover ? Pal.hover : Pal.card;
+    border-width: 1px;
+    border-color: Pal.line;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 6px;
+        Icon {
+            y: (parent.height - 14px) / 2;
+            width: 14px;
+            height: 14px;
+            d: Icons.plus;
+            color: Pal.accent2;
+        }
+        Text {
+            text: root.text;
+            color: Pal.text;
+            font-size: 12px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component EditorPage inherits Rectangle {
+    HorizontalLayout {
+        // ---------- Ebenen ----------
+        Rectangle {
+            width: 230px;
+            background: Pal.panel;
+            Rectangle {
+                x: parent.width - 1px;
+                width: 1px;
+                background: Pal.line;
+            }
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                Heading {
+                    text: T.tr("ed.layers", T.rev);
+                }
+                Rectangle {
+                    vertical-stretch: 1;
+                    if Ed.layers.length == 0: Text {
+                        text: Ed.has-theme ? T.tr("ed.no_layers", T.rev) : "";
+                        color: Pal.dim;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                        vertical-alignment: top;
+                    }
+                    lsv := ScrollView {
+                        VerticalLayout {
+                            width: lsv.visible-width;
+                            spacing: 3px;
+                            alignment: start;
+                            for l in Ed.layers: LayerRow {
+                                data: l;
+                                selected: l.index == Ed.sel;
+                                clicked => {
+                                    Ed.select(l.index);
+                                }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Button2 {
+                        compact: true;
+                        text: "↑";
+                        enabled: Ed.sel >= 0;
+                        clicked => {
+                            Ed.up();
+                        }
+                    }
+                    Button2 {
+                        compact: true;
+                        text: "↓";
+                        enabled: Ed.sel >= 0;
+                        clicked => {
+                            Ed.down();
+                        }
+                    }
+                    Button2 {
+                        compact: true;
+                        horizontal-stretch: 1;
+                        text: T.tr("ed.duplicate", T.rev);
+                        enabled: Ed.sel >= 0;
+                        clicked => {
+                            Ed.duplicate();
+                        }
+                    }
+                    IconButton {
+                        icon: Icons.trash;
+                        clicked => {
+                            Ed.delete();
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Pal.line;
+                }
+                Heading {
+                    text: T.tr("ed.add", T.rev);
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    VerticalLayout {
+                        spacing: 6px;
+                        AddButton {
+                            text: T.tr("ed.kind.text", T.rev);
+                            clicked => {
+                                Ed.add("text");
+                            }
+                        }
+                        AddButton {
+                            text: T.tr("ed.kind.sensor", T.rev);
+                            clicked => {
+                                Ed.add("sensor");
+                            }
+                        }
+                        AddButton {
+                            text: T.tr("ed.kind.clock", T.rev);
+                            clicked => {
+                                Ed.add("clock");
+                            }
+                        }
+                        AddButton {
+                            text: T.tr("ed.kind.image", T.rev);
+                            clicked => {
+                                Ed.add("image");
+                            }
+                        }
+                        AddButton {
+                            text: T.tr("ed.kind.video", T.rev);
+                            clicked => {
+                                Ed.add("video");
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 6px;
+                        AddButton {
+                            text: T.tr("ed.kind.ring", T.rev);
+                            clicked => {
+                                Ed.add("ring");
+                            }
+                        }
+                        AddButton {
+                            text: T.tr("ed.kind.bar", T.rev);
+                            clicked => {
+                                Ed.add("bar");
+                            }
+                        }
+                        AddButton {
+                            text: T.tr("ed.kind.graph", T.rev);
+                            clicked => {
+                                Ed.add("graph");
+                            }
+                        }
+                        AddButton {
+                            text: T.tr("ed.kind.rect", T.rev);
+                            clicked => {
+                                Ed.add("rect");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------- Leinwand ----------
+        keys := FocusScope {
+            horizontal-stretch: 1;
+            key-pressed(e) => {
+                if (!Ed.has-theme) {
+                    return reject;
+                }
+                if (e.text == Key.LeftArrow) {
+                    Ed.nudge(e.modifiers.shift ? -10 : -1, 0);
+                    return accept;
+                }
+                if (e.text == Key.RightArrow) {
+                    Ed.nudge(e.modifiers.shift ? 10 : 1, 0);
+                    return accept;
+                }
+                if (e.text == Key.UpArrow) {
+                    Ed.nudge(0, e.modifiers.shift ? -10 : -1);
+                    return accept;
+                }
+                if (e.text == Key.DownArrow) {
+                    Ed.nudge(0, e.modifiers.shift ? 10 : 1);
+                    return accept;
+                }
+                if (e.text == Key.Delete) {
+                    Ed.delete();
+                    return accept;
+                }
+                if (e.modifiers.control && (e.text == "z" || e.text == "Z")) {
+                    Ed.undo();
+                    return accept;
+                }
+                if (e.modifiers.control && (e.text == "y" || e.text == "Y")) {
+                    Ed.redo();
+                    return accept;
+                }
+                if (e.modifiers.control && (e.text == "s" || e.text == "S")) {
+                    Ed.save();
+                    return accept;
+                }
+                if (e.modifiers.control && (e.text == "d" || e.text == "D")) {
+                    Ed.duplicate();
+                    return accept;
+                }
+                return reject;
+            }
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+                // Werkzeugleiste
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button2 {
+                        compact: true;
+                        text: T.tr("ed.new", T.rev);
+                        icon: Icons.plus;
+                        clicked => {
+                            Ed.new-theme();
+                        }
+                    }
+                    Button2 {
+                        compact: true;
+                        text: T.tr("ed.open", T.rev);
+                        icon: Icons.folder;
+                        clicked => {
+                            Ed.open();
+                        }
+                    }
+                    Button2 {
+                        compact: true;
+                        text: T.tr("ed.save", T.rev);
+                        icon: Icons.save;
+                        enabled: Ed.has-theme;
+                        clicked => {
+                            Ed.save();
+                        }
+                    }
+                    Button2 {
+                        compact: true;
+                        text: T.tr("ed.save_as", T.rev);
+                        enabled: Ed.has-theme;
+                        clicked => {
+                            Ed.save-as();
+                        }
+                    }
+                    Rectangle {
+                        width: 1px;
+                        background: Pal.line;
+                    }
+                    IconButton {
+                        icon: Icons.undo;
+                        tooltip: T.tr("ed.undo", T.rev);
+                        clicked => {
+                            Ed.undo();
+                        }
+                    }
+                    IconButton {
+                        icon: Icons.redo;
+                        tooltip: T.tr("ed.redo", T.rev);
+                        clicked => {
+                            Ed.redo();
+                        }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    if Ed.has-theme: PrimaryButton {
+                        width: 170px;
+                        text: T.tr("ed.show", T.rev);
+                        clicked => {
+                            Ed.show();
+                        }
+                    }
+                }
+                // Name und Datei
+                if Ed.has-theme: HorizontalLayout {
+                    spacing: 8px;
+                    Text {
+                        text: (Ed.name != "" ? Ed.name : T.tr("ed.unnamed", T.rev)) + (Ed.dirty ? "  •" : "");
+                        color: Pal.text;
+                        font-size: 15px;
+                        font-weight: 650;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: Ed.file != "" ? Ed.file : T.tr("ed.not_saved", T.rev);
+                        color: Pal.dim;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: Ed.size-text;
+                        color: Pal.muted;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                }
+                // Leer: Einstieg
+                if !Ed.has-theme: Rectangle {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 14px;
+                        Text {
+                            text: T.tr("ed.empty_title", T.rev);
+                            color: Pal.text;
+                            font-size: 17px;
+                            font-weight: 650;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: T.tr("ed.empty_text", T.rev);
+                            color: Pal.muted;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 10px;
+                            PrimaryButton {
+                                width: 220px;
+                                text: T.tr("ed.start_template", T.rev);
+                                clicked => {
+                                    Ed.template();
+                                }
+                            }
+                            Button2 {
+                                height: 42px;
+                                text: T.tr("ed.start_blank", T.rev);
+                                icon: Icons.plus;
+                                clicked => {
+                                    Ed.new-theme();
+                                }
+                            }
+                            Button2 {
+                                height: 42px;
+                                text: T.tr("ed.open", T.rev);
+                                icon: Icons.folder;
+                                clicked => {
+                                    Ed.open();
+                                }
+                            }
+                        }
+                    }
+                }
+                // Leinwand
+                if Ed.has-theme: area := Rectangle {
+                    vertical-stretch: 1;
+                    background: Pal.black;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Pal.line;
+                    property <length> pad: 18px;
+                    property <length> aw: self.width - 2 * pad;
+                    property <length> ah: self.height - 2 * pad;
+                    property <length> dw: Math.min(aw, ah * Ed.aspect);
+                    property <length> dh: dw / Ed.aspect;
+                    property <length> ox: (self.width - dw) / 2;
+                    property <length> oy: (self.height - dh) / 2;
+                    Image {
+                        x: area.ox;
+                        y: area.oy;
+                        width: area.dw;
+                        height: area.dh;
+                        source: Ed.canvas;
+                        image-fit: fill;
+                    }
+                    // Auswahl
+                    if Ed.sel >= 0: Rectangle {
+                        x: area.ox + Ed.sel-x * area.dw;
+                        y: area.oy + Ed.sel-y * area.dh;
+                        width: Ed.sel-w * area.dw;
+                        height: Ed.sel-h * area.dh;
+                        border-width: 1.5px;
+                        border-color: Pal.accent2;
+                        Rectangle {
+                            x: parent.width - 6px;
+                            y: parent.height - 6px;
+                            width: 12px;
+                            height: 12px;
+                            border-radius: 3px;
+                            background: Pal.accent2;
+                            border-width: 2px;
+                            border-color: Pal.black;
+                        }
+                    }
+                    cta := TouchArea {
+                        x: area.ox;
+                        y: area.oy;
+                        width: area.dw;
+                        height: area.dh;
+                        property <bool> resizing;
+                        property <bool> on-handle: Ed.sel >= 0 && Math.abs(self.mouse-x - (Ed.sel-x + Ed.sel-w) * self.width) < 10px && Math.abs(self.mouse-y - (Ed.sel-y + Ed.sel-h) * self.height) < 10px;
+                        mouse-cursor: self.on-handle || self.resizing ? MouseCursor.nwse-resize : (Ed.sel >= 0 && self.pressed ? MouseCursor.move : MouseCursor.default);
+                        pointer-event(ev) => {
+                            if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                                keys.focus();
+                                self.resizing = self.on-handle;
+                                if (self.resizing) {
+                                    Ed.resize-start();
+                                } else {
+                                    Ed.press(self.mouse-x / self.width, self.mouse-y / self.height);
+                                }
+                            }
+                            if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.up) {
+                                self.resizing = false;
+                                Ed.release();
+                            }
+                        }
+                        moved => {
+                            if (self.pressed) {
+                                if (self.resizing) {
+                                    Ed.resize((self.mouse-x - self.pressed-x) / self.width, (self.mouse-y - self.pressed-y) / self.height);
+                                } else {
+                                    Ed.drag((self.mouse-x - self.pressed-x) / self.width, (self.mouse-y - self.pressed-y) / self.height);
+                                }
+                            }
+                        }
+                    }
+                }
+                if Ed.has-theme: HorizontalLayout {
+                    spacing: 10px;
+                    Label {
+                        text: T.tr("ed.hint", T.rev);
+                        font-size: 11px;
+                        color: Pal.dim;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                    }
+                    Label {
+                        text: T.tr("ed.snap", T.rev);
+                        vertical-alignment: center;
+                    }
+                    Toggle {
+                        y: (parent.height - self.height) / 2;
+                        checked <=> Ed.snap;
+                    }
+                }
+            }
+        }
+
+        // ---------- Eigenschaften ----------
+        Rectangle {
+            width: 320px;
+            background: Pal.panel;
+            Rectangle {
+                x: 0;
+                width: 1px;
+                background: Pal.line;
+            }
+            if Ed.has-theme: VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+                Segmented {
+                    options: [T.tr("ed.mode.simple", T.rev), T.tr("ed.mode.advanced", T.rev)];
+                    index: Ed.advanced ? 1 : 0;
+                    changed(i) => {
+                        Ed.advanced = i == 1;
+                    }
+                }
+                Text {
+                    text: Ed.fields-title;
+                    color: Pal.text;
+                    font-size: 14px;
+                    font-weight: 650;
+                }
+                if Ed.sel >= 0: HorizontalLayout {
+                    alignment: start;
+                    Button2 {
+                        compact: true;
+                        text: "← " + T.tr("ed.canvas_settings", T.rev);
+                        clicked => {
+                            Ed.select(-1);
+                        }
+                    }
+                }
+                if Ed.error != "": Rectangle {
+                    height: et.preferred-height + 16px;
+                    border-radius: 8px;
+                    background: Pal.bad.with-alpha(0.1);
+                    border-width: 1px;
+                    border-color: Pal.bad.with-alpha(0.4);
+                    et := Text {
+                        x: 10px;
+                        width: parent.width - 20px;
+                        text: Ed.error;
+                        color: Pal.bad;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+                }
+                fsv := ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        width: fsv.visible-width;
+                        padding-right: 8px;
+                        spacing: 10px;
+                        alignment: start;
+                        for f in Ed.fields: FieldRow {
+                            f: f;
+                        }
+                        if Ed.advanced && Ed.sel >= 0: SubHead {
+                            text: T.tr("ed.fx.title", T.rev);
+                            hint: T.tr("ed.fx.hint", T.rev);
+                        }
+                        if Ed.advanced && Ed.sel >= 0: VerticalLayout {
+                            spacing: 10px;
+                            for f in Ed.fx-fields: FieldRow {
+                                f: f;
+                            }
+                        }
+                        if Ed.advanced && Ed.sel < 0: SubHead {
+                            text: T.tr("ed.prop.title", T.rev);
+                            hint: T.tr("ed.prop.hint", T.rev);
+                        }
+                        if Ed.advanced && Ed.sel < 0: VerticalLayout {
+                            spacing: 6px;
+                            for p in Ed.props: PropCard {
+                                p: p;
+                            }
+                            HorizontalLayout {
+                                spacing: 4px;
+                                Button2 {
+                                    compact: true;
+                                    horizontal-stretch: 1;
+                                    text: "+ " + T.tr("ed.prop.kind.color", T.rev);
+                                    clicked => {
+                                        Ed.add-prop("color");
+                                    }
+                                }
+                                Button2 {
+                                    compact: true;
+                                    horizontal-stretch: 1;
+                                    text: "+ " + T.tr("ed.prop.kind.toggle", T.rev);
+                                    clicked => {
+                                        Ed.add-prop("toggle");
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 4px;
+                                Button2 {
+                                    compact: true;
+                                    horizontal-stretch: 1;
+                                    text: "+ " + T.tr("ed.prop.kind.slider", T.rev);
+                                    clicked => {
+                                        Ed.add-prop("slider");
+                                    }
+                                }
+                                Button2 {
+                                    compact: true;
+                                    horizontal-stretch: 1;
+                                    text: "+ " + T.tr("ed.prop.kind.text", T.rev);
+                                    clicked => {
+                                        Ed.add-prop("text");
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------- Auswahlliste ----------
+    if Ed.picker-open: Rectangle {
+        background: #000000aa;
+        TouchArea {
+            clicked => {
+                Ed.picker-open = false;
+            }
+        }
+        Rectangle {
+            width: 480px;
+            height: pl.preferred-height;
+            background: Pal.panel;
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: Pal.line;
+            drop-shadow-blur: 30px;
+            drop-shadow-color: #000000aa;
+            TouchArea { }
+            pl := VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                HorizontalLayout {
+                    Text {
+                        text: Ed.picker-title;
+                        color: Pal.text;
+                        font-size: 17px;
+                        font-weight: 650;
+                        horizontal-stretch: 1;
+                    }
+                    IconButton {
+                        icon: Icons.close;
+                        clicked => {
+                            Ed.picker-open = false;
+                        }
+                    }
+                }
+                LineEdit {
+                    placeholder-text: T.tr("ed.search", T.rev);
+                    text <=> Ed.picker-search;
+                    edited(t) => {
+                        Ed.picker-filter(t);
+                    }
+                }
+                psv := ScrollView {
+                    height: 380px;
+                    VerticalLayout {
+                        width: psv.visible-width;
+                        spacing: 3px;
+                        alignment: start;
+                        for it in Ed.picker-items: Rectangle {
+                            height: 40px;
+                            border-radius: 8px;
+                            background: it.value == Ed.picker-current ? Pal.card2 : (ita.has-hover ? Pal.hover : transparent);
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 12px;
+                                spacing: 10px;
+                                Text {
+                                    text: it.label;
+                                    color: Pal.text;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;
+                                }
+                                Text {
+                                    text: it.sub;
+                                    color: Pal.accent2;
+                                    font-size: 12px;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            ita := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    Ed.picker-choose(it.value);
+                                    Ed.picker-open = false;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

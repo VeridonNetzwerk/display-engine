@@ -1,0 +1,26 @@
+[package]
+name = "de-setup"
+description = "Display Engine: Installer und Deinstaller"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "display-engine-setup"
+path = "src/main.rs"
+
+[dependencies]
+de-core = { path = "../de-core" }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "unstable-winit-030"] }
+miniz_oxide = "0.8"
+rfd = "0.18"
+
+[build-dependencies]
+slint-build = "1.19"
+embed-resource = "3"
+miniz_oxide = "0.8"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Registry", "Win32_System_Com", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

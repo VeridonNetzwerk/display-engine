@@ -1,0 +1,15 @@
+id = "turzx-6.2-v3-usb"
+vendor = "TURZX"
+name = "6,2\" V3 USB"
+family = "turzx_usb"
+status = "ungeprueft"
+sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md"]
+notes = "Hersteller-Leinwand weicht laut TurzxOpenSource von der Ausgabegröße ab."
+
+[usb]
+vid = 0x1CBE
+pid = 0xC062
+
+[framebuffer]
+width = 480
+height = 1280

@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Probe: Ortssuche und Wetter für einen Suchtext; meldet nur, ob Windows einen Standort gibt.
+//! `cargo run -p de-ui --example weather_probe -- Berlin`
+fn main() {
+    let q = std::env::args().nth(1).unwrap_or_else(|| "Berlin".into());
+    unsafe {
+        let _ = windows::Win32::System::Com::CoInitializeEx(
+            None,
+            windows::Win32::System::Com::COINIT_MULTITHREADED,
+        );
+    }
+    println!(
+        "Windows-Standort verfügbar: {}",
+        de_ui::weather::locate().is_some()
+    );
+    let places = de_ui::weather::search(&q, true).expect("Suche");
+    for p in &places {
+        println!("{} ({:.2}, {:.2})", p.name, p.lat, p.lon);
+    }
+    if let Some(p) = places.first() {
+        let w = de_ui::weather::fetch(p).expect("Wetter");
+        de_sensors::weather::set(Some(w.clone()));
+        println!("{w:?}");
+        println!("{:?}", de_sensors::weather::text("weather.text", true));
+    }
+}

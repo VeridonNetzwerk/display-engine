@@ -1,0 +1,569 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Playlists, Profile, Autostart und virtuelle Displays.
+
+import { ScrollView, LineEdit, ComboBox } from "std-widgets.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Toggle, DSlider, Card, Badge, Label } from "theme.slint";
+
+export struct PlItem {
+    id: int,
+    name: string,
+    count: int,
+    // läuft auf irgendeinem Display
+    playing: bool,
+}
+
+export struct PlEntry {
+    title: string,
+    kind: string,
+    thumb: image,
+    has-thumb: bool,
+    missing: bool,
+    seconds: int,
+    // gerade auf dem gewählten Display
+    current: bool,
+}
+
+export struct PrItem {
+    name: string,
+    at: string,
+    summary: string,
+}
+
+export global Pl {
+    in property <[PlItem]> lists;
+    in-out property <int> open-id: -1;
+    in property <string> open-name;
+    in property <[PlEntry]> entries;
+    in-out property <bool> shuffle;
+    in property <string> total;
+    // Wiedergabe auf dem gewählten Display
+    in property <bool> np-active;
+    in property <string> np-name;
+    in property <string> np-pos;
+    in property <bool> np-paused;
+    callback create();
+    callback open(int);
+    callback close();
+    callback rename(string);
+    callback remove();
+    callback add-selected();
+    callback remove-entry(int);
+    callback move-entry(int, int);
+    callback seconds-changed(int, int);
+    callback shuffle-changed(bool);
+    callback play();
+    callback prev();
+    callback next();
+    callback pause-toggle();
+    callback stop();
+}
+
+export global Pr {
+    in property <[PrItem]> list;
+    in-out property <bool> autostart;
+    in property <string> autostart-error;
+    in-out property <string> new-name;
+    callback save(string);
+    callback apply(int);
+    callback remove(int);
+    callback set-time(int, string);
+    callback autostart-changed(bool);
+}
+
+export global Vd {
+    // Anzeigenamen der Katalogmodelle für „Virtuelles Display hinzufügen“
+    in property <[string]> models;
+    in-out property <int> model-index: 0;
+    in property <bool> can-add: true;
+    callback add(int);
+    callback remove(string);
+}
+
+// ---------------------------------------------------------------- Bibliothek: linke Spalte
+
+export component PlaylistSidebar inherits VerticalLayout {
+    spacing: 6px;
+    for p in Pl.lists: Rectangle {
+        height: 32px;
+        border-radius: 8px;
+        background: Pl.open-id == p.id ? Pal.accent.with-alpha(0.18) : ta.has-hover ? Pal.card2 : transparent;
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 8px;
+            spacing: 8px;
+            Text {
+                text: p.playing ? "▶" : "≡";
+                color: p.playing ? Pal.ok : Pal.dim;
+                vertical-alignment: center;
+                font-size: 12px;
+            }
+            Text {
+                text: p.name;
+                color: Pal.text;
+                font-size: 12px;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: p.count;
+                color: Pal.dim;
+                font-size: 11px;
+                vertical-alignment: center;
+            }
+        }
+        ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                if Pl.open-id == p.id {
+                    Pl.close();
+                } else {
+                    Pl.open(p.id);
+                }
+            }
+        }
+    }
+    Button2 {
+        text: T.tr("pl.new", T.rev);
+        icon: Icons.plus;
+        clicked => {
+            Pl.create();
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Bibliothek: offene Playlist
+
+component EntryRow inherits Rectangle {
+    in property <PlEntry> e;
+    in property <int> index;
+    in property <bool> last;
+    height: 46px;
+    border-radius: 8px;
+    background: e.current ? Pal.accent.with-alpha(0.14) : Pal.card2;
+    border-width: e.current ? 1px : 0px;
+    border-color: Pal.accent.with-alpha(0.6);
+    HorizontalLayout {
+        padding: 5px;
+        padding-right: 8px;
+        spacing: 10px;
+        Text {
+            width: 18px;
+            text: index + 1;
+            color: Pal.dim;
+            font-size: 11px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: 64px;
+            background: #000;
+            border-radius: 4px;
+            clip: true;
+            if e.has-thumb: Image {
+                width: parent.width;
+                height: parent.height;
+                source: e.thumb;
+                image-fit: cover;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: e.title;
+                color: e.missing ? Pal.bad : Pal.text;
+                font-size: 12px;
+                overflow: elide;
+            }
+            Text {
+                text: e.missing ? T.tr("pl.missing", T.rev) : e.kind;
+                color: e.missing ? Pal.bad : Pal.dim;
+                font-size: 10px;
+            }
+        }
+        Button2 {
+            compact: true;
+            text: "−";
+            clicked => {
+                Pl.seconds-changed(index, e.seconds <= 60 ? e.seconds - 5 : e.seconds <= 600 ? e.seconds - 30 : e.seconds - 300);
+            }
+        }
+        Text {
+            width: 58px;
+            text: e.seconds < 60 ? e.seconds + " s" : Math.mod(e.seconds, 60) == 0 ? (e.seconds / 60) + " min" : Math.floor(e.seconds / 60) + ":" + (Math.mod(e.seconds, 60) < 10 ? "0" : "") + Math.mod(e.seconds, 60) + " min";
+            color: Pal.text;
+            font-size: 12px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        Button2 {
+            compact: true;
+            text: "+";
+            clicked => {
+                Pl.seconds-changed(index, e.seconds < 60 ? e.seconds + 5 : e.seconds < 600 ? e.seconds + 30 : e.seconds + 300);
+            }
+        }
+        Button2 {
+            compact: true;
+            text: "↑";
+            enabled: index > 0;
+            clicked => {
+                Pl.move-entry(index, -1);
+            }
+        }
+        Button2 {
+            compact: true;
+            text: "↓";
+            enabled: !last;
+            clicked => {
+                Pl.move-entry(index, 1);
+            }
+        }
+        IconButton {
+            icon: Icons.close;
+            clicked => {
+                Pl.remove-entry(index);
+            }
+        }
+    }
+}
+
+export component PlaylistPanel inherits Rectangle {
+    in property <bool> has-selection;
+    in property <string> display-name;
+    property <string> nm: Pl.open-name;
+    changed nm => {
+        if name-edit.text != self.nm {
+            name-edit.text = self.nm;
+        }
+    }
+    background: Pal.card;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Pal.accent.with-alpha(0.5);
+    height: pl.preferred-height;
+    pl := VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 10px;
+            name-edit := LineEdit {
+                width: 220px;
+                text: Pl.open-name;
+                edited(t) => {
+                    Pl.rename(t);
+                }
+            }
+            Text {
+                text: Pl.total;
+                color: Pal.muted;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: T.tr("pl.shuffle", T.rev);
+                color: Pal.muted;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+            Toggle {
+                y: (parent.height - self.height) / 2;
+                checked <=> Pl.shuffle;
+                toggled(v) => {
+                    Pl.shuffle-changed(v);
+                }
+            }
+            IconButton {
+                icon: Icons.trash;
+                clicked => {
+                    Pl.remove();
+                }
+            }
+            IconButton {
+                icon: Icons.close;
+                clicked => {
+                    Pl.close();
+                }
+            }
+        }
+        if Pl.entries.length == 0: Label {
+            text: T.tr("pl.empty", T.rev);
+            wrap: word-wrap;
+        }
+        if Pl.entries.length > 0: ScrollView {
+            height: Math.min(Pl.entries.length * 52px, 260px);
+            VerticalLayout {
+                spacing: 6px;
+                for e[i] in Pl.entries: EntryRow {
+                    e: e;
+                    index: i;
+                    last: i == Pl.entries.length - 1;
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Button2 {
+                text: T.tr("pl.add_selected", T.rev);
+                icon: Icons.plus;
+                enabled: root.has-selection;
+                clicked => {
+                    Pl.add-selected();
+                }
+            }
+            Label {
+                text: root.has-selection ? "" : T.tr("pl.add_hint", T.rev);
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+            Label {
+                text: T.tr("pl.on", T.rev) + " " + root.display-name;
+                vertical-alignment: center;
+                font-size: 12px;
+            }
+            PrimaryButton {
+                width: 150px;
+                text: T.tr("pl.play", T.rev);
+                enabled: Pl.entries.length > 0;
+                clicked => {
+                    Pl.play();
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Fußleiste
+
+component SmallIcon inherits Rectangle {
+    in property <string> icon;
+    callback clicked;
+    width: 28px;
+    height: 28px;
+    border-radius: 4px;
+    background: ta.has-hover ? Pal.hover : transparent;
+    Icon {
+        d: root.icon;
+        color: Pal.text2;
+        width: 16px;
+        height: 16px;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component PlayerBar inherits HorizontalLayout {
+    horizontal-stretch: 0;
+    spacing: 2px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    Text {
+        text: T.tr(Pl.np-paused ? "pl.paused" : "pl.playlist", T.rev) + " „" + Pl.np-name + "“  " + Pl.np-pos;
+        color: Pl.np-paused ? Pal.warn : Pal.ok;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        width: 6px;
+    }
+    SmallIcon {
+        icon: Icons.prev;
+        clicked => {
+            Pl.prev();
+        }
+    }
+    SmallIcon {
+        icon: Pl.np-paused ? Icons.play : Icons.pause;
+        clicked => {
+            Pl.pause-toggle();
+        }
+    }
+    SmallIcon {
+        icon: Icons.next;
+        clicked => {
+            Pl.next();
+        }
+    }
+    SmallIcon {
+        icon: Icons.stop;
+        clicked => {
+            Pl.stop();
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Einstellungen
+
+export component StartupCard inherits VerticalLayout {
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 3px;
+            Text {
+                text: T.tr("set.autostart", T.rev);
+                color: Pal.text2;
+            }
+            Label {
+                text: T.tr("set.autostart_hint", T.rev);
+                wrap: word-wrap;
+                font-size: 11px;
+            }
+        }
+        Toggle {
+            y: (parent.height - self.height) / 2;
+            checked <=> Pr.autostart;
+            toggled(v) => {
+                Pr.autostart-changed(v);
+            }
+        }
+    }
+    if Pr.autostart-error != "": Text {
+        text: Pr.autostart-error;
+        color: Pal.bad;
+        font-size: 11px;
+        wrap: word-wrap;
+    }
+}
+
+export component ProfilesCard inherits VerticalLayout {
+    spacing: 8px;
+    Text {
+        text: T.tr("prof.title", T.rev);
+        color: Pal.text2;
+    }
+    Label {
+        text: T.tr("prof.hint", T.rev);
+        wrap: word-wrap;
+        font-size: 11px;
+    }
+    for p[i] in Pr.list: Rectangle {
+        border-radius: 8px;
+        background: Pal.card2;
+        height: pr.preferred-height;
+        pr := HorizontalLayout {
+            padding: 6px;
+            padding-left: 10px;
+            spacing: 8px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 1px;
+                Text {
+                    text: p.name;
+                    color: Pal.text;
+                    font-size: 12px;
+                    overflow: elide;
+                }
+                Text {
+                    text: p.summary;
+                    color: Pal.dim;
+                    font-size: 10px;
+                    overflow: elide;
+                }
+            }
+            LineEdit {
+                width: 70px;
+                placeholder-text: T.tr("prof.time", T.rev);
+                text: p.at;
+                accepted(t) => {
+                    Pr.set-time(i, t);
+                }
+                edited(t) => {
+                    if t == "" {
+                        Pr.set-time(i, t);
+                    }
+                }
+            }
+            Button2 {
+                compact: true;
+                text: T.tr("prof.apply", T.rev);
+                clicked => {
+                    Pr.apply(i);
+                }
+            }
+            IconButton {
+                icon: Icons.trash;
+                clicked => {
+                    Pr.remove(i);
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        LineEdit {
+            horizontal-stretch: 1;
+            placeholder-text: T.tr("prof.name", T.rev);
+            text <=> Pr.new-name;
+            accepted(t) => {
+                Pr.save(t);
+            }
+        }
+        Button2 {
+            text: T.tr("prof.save", T.rev);
+            icon: Icons.save;
+            clicked => {
+                Pr.save(Pr.new-name);
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Geräte
+
+export component AddVirtualCard inherits Rectangle {
+    background: Pal.card;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Pal.line;
+    height: av.preferred-height;
+    av := VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+        Text {
+            text: T.tr("vd.title", T.rev);
+            color: Pal.text;
+            font-size: 14px;
+            font-weight: 650;
+        }
+        Label {
+            text: T.tr("vd.text", T.rev);
+            wrap: word-wrap;
+            font-size: 12px;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            ComboBox {
+                width: 300px;
+                model: Vd.models;
+                current-index <=> Vd.model-index;
+            }
+            Button2 {
+                text: T.tr("vd.add", T.rev);
+                icon: Icons.plus;
+                enabled: Vd.can-add;
+                clicked => {
+                    Vd.add(Vd.model-index);
+                }
+            }
+        }
+        if !Vd.can-add: Label {
+            text: T.tr("vd.max", T.rev);
+            font-size: 11px;
+        }
+    }
+}

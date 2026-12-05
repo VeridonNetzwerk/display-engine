@@ -1,0 +1,1539 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Theme-Editor: hält das Theme, das gerade bearbeitet wird, zeichnet es mit Live-Werten und
+//! überträgt Ebenen und Felder ins Fenster. Die eigentliche Bearbeitung steckt in
+//! `de_theme::edit` (getestet ohne Oberfläche).
+
+use crate::{AppWindow, Ed, EdField, EdLayer, EdProp, PickItem};
+use de_theme::edit::{self, Field, FieldError, FieldKind, History};
+use de_theme::model::{Layer, PropKind, Rect, parse_color};
+use de_theme::{Package, Renderer};
+use de_ui::i18n::{self, Lang, t, tf};
+use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, Timer, VecModel};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+/// Eigene Vorlage (liegt im Repository unter `themes/systemmonitor`).
+const TEMPLATE: &str = include_str!("../../../themes/systemmonitor/theme.json");
+
+/// Breite des Vorschaubilds in `.detheme`.
+
+#[derive(Clone, Copy, PartialEq)]
+enum Drag {
+    None,
+    Move,
+    Resize,
+}
+
+#[derive(Default)]
+enum Picker {
+    #[default]
+    None,
+    Sensor,
+    Font,
+}
+
+pub struct Editor {
+    renderer: Option<Renderer>,
+    path: Option<PathBuf>,
+    /// Nach dem Schließen des Fensters freigegeben, beim Öffnen wieder geladen.
+    reopen: Option<PathBuf>,
+    dirty: bool,
+    sel: Option<usize>,
+    hist: History,
+    drag: Drag,
+    drag_base: Option<Rect>,
+    drag_recorded: bool,
+    hub: Option<de_sensors::Hub>,
+    values: de_sensors::Readings,
+    /// Alle Sensoren dieses PCs (beim ersten Öffnen der Auswahl gelesen).
+    all_sensors: Option<Vec<(String, String)>>,
+    fonts: Option<Vec<String>>,
+    picker: Picker,
+    error: String,
+    timer: Timer,
+    /// Start der Animationszeit und letztes Lesen der Sensoren.
+    started: Instant,
+    last_read: Option<Instant>,
+    videos: de_ui::theme_video::VideoLayers,
+}
+
+/// Takt des Editor-Timers; ohne Animation wird nur einmal pro Sekunde gezeichnet.
+const TICK_MS: u64 = 50;
+
+impl Default for Editor {
+    fn default() -> Self {
+        Self {
+            renderer: None,
+            path: None,
+            reopen: None,
+            dirty: false,
+            sel: None,
+            hist: History::default(),
+            drag: Drag::None,
+            drag_base: None,
+            drag_recorded: false,
+            hub: None,
+            values: Default::default(),
+            all_sensors: None,
+            fonts: None,
+            picker: Picker::None,
+            error: String::new(),
+            timer: Timer::default(),
+            started: Instant::now(),
+            last_read: None,
+            videos: Default::default(),
+        }
+    }
+}
+
+fn german() -> bool {
+    i18n::current() == Lang::De
+}
+
+pub(crate) fn to_image(img: &image::RgbaImage) -> Image {
+    let buf =
+        SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(img.as_raw(), img.width(), img.height());
+    Image::from_rgba8(buf)
+}
+
+fn sensor_label(id: &str) -> String {
+    let (de, en) = de_sensors::labels(id);
+    if german() { de } else { en }
+}
+
+fn kind_label(kind: &str) -> String {
+    t(&format!("ed.kind.{kind}"))
+}
+
+/// Ordner für eigene Themes: `Dokumente\Display Engine\Themes`. Mit eigenem
+/// Einstellungsordner (`DISPLAY_ENGINE_CONFIG_DIR`, portabel oder für Tests) liegt er dort.
+pub fn themes_dir() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("DISPLAY_ENGINE_CONFIG_DIR") {
+        return Some(PathBuf::from(p).join("Themes"));
+    }
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Com::CoTaskMemFree;
+        use windows::Win32::UI::Shell::{
+            FOLDERID_Documents, KF_FLAG_DEFAULT, SHGetKnownFolderPath,
+        };
+        unsafe {
+            let p = SHGetKnownFolderPath(&FOLDERID_Documents, KF_FLAG_DEFAULT, None).ok()?;
+            let s = p.to_string().ok();
+            CoTaskMemFree(Some(p.0 as *const _));
+            return s.map(|s| PathBuf::from(s).join("Display Engine").join("Themes"));
+        }
+    }
+    #[allow(unreachable_code)]
+    None
+}
+
+/// Dateiname aus einem Theme-Namen (ohne verbotene Zeichen).
+pub fn file_stem_for(name: &str) -> String {
+    let s: String = name
+        .chars()
+        .map(|c| {
+            if "<>:\"/\\|?*".contains(c) || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let s = s.trim().trim_end_matches('.').to_string();
+    if s.is_empty() {
+        "Theme".into()
+    } else {
+        s.chars().take(80).collect()
+    }
+}
+
+impl Editor {
+    pub fn has_theme(&self) -> bool {
+        self.renderer.is_some()
+    }
+
+    pub fn dirty(&self) -> bool {
+        self.renderer.is_some() && self.dirty
+    }
+
+    pub fn path(&self) -> Option<&Path> {
+        self.path.as_deref()
+    }
+
+    pub fn name(&self) -> String {
+        self.pkg()
+            .map(|p| p.theme.meta.name.clone())
+            .filter(|n| !n.trim().is_empty())
+            .unwrap_or_else(|| t("ed.unnamed"))
+    }
+
+    fn pkg(&self) -> Option<&Package> {
+        self.renderer.as_ref().map(|r| r.package())
+    }
+
+    /// Das offene Theme (für den Export).
+    pub fn package(&self) -> Option<&Package> {
+        self.pkg()
+    }
+
+    fn pkg_mut(&mut self) -> Option<&mut Package> {
+        self.renderer.as_mut().map(|r| r.package_mut())
+    }
+
+    // ------------------------------------------------------------ Laden & Neu
+
+    fn load(&mut self, pkg: Package, path: Option<PathBuf>, w: Option<&AppWindow>) {
+        self.reopen = None;
+        let mut r = Renderer::new(pkg, german());
+        r.clear_history();
+        self.renderer = Some(r);
+        self.path = path;
+        self.dirty = false;
+        self.sel = None;
+        self.hist.clear();
+        self.error.clear();
+        if let Some(w) = w {
+            self.read_sensors();
+            self.push_all(w);
+        }
+    }
+
+    /// Neues leeres Theme. `display`: Katalog-Kennung des Displays, für das es gemacht ist.
+    pub fn new_blank(&mut self, width: u32, height: u32, display: &str, w: Option<&AppWindow>) {
+        let mut theme = edit::blank(width, height, &t("ed.new_name"));
+        theme.meta.display = display.into();
+        let pkg = Package {
+            theme,
+            assets: BTreeMap::new(),
+        };
+        self.load(pkg, None, w);
+    }
+
+    /// „Gemacht für“: Display merken und die Leinwand auf seinen ganzen Bildspeicher setzen
+    /// (Ausrichtung wie bisher, quer oder hochkant). Ebenen sind Anteile und passen sich an.
+    fn made_for(&mut self, id: &str, w: &AppWindow) {
+        let sel = self.sel;
+        let Some(p) = self.pkg_mut() else { return };
+        let mut theme = p.theme.clone();
+        if edit::set_field(&mut theme, None, "display", id).is_err() {
+            return;
+        }
+        if let Some(m) = catalog().models().iter().find(|m| m.id == id) {
+            let (a, b) = (m.framebuffer.width, m.framebuffer.height);
+            let (long, short) = (a.max(b), a.min(b));
+            let landscape = theme.canvas.width >= theme.canvas.height;
+            let (cw, ch) = if landscape {
+                (long, short)
+            } else {
+                (short, long)
+            };
+            theme.canvas.width = cw;
+            theme.canvas.height = ch;
+        }
+        let before = std::mem::replace(&mut p.theme, theme);
+        self.hist.record(&before, sel, None);
+        self.push_header(w);
+        self.changed(w);
+        self.push_fields(w);
+    }
+
+    pub fn template(&mut self, w: Option<&AppWindow>) {
+        let mut files = BTreeMap::new();
+        files.insert("theme.json".to_string(), TEMPLATE.as_bytes().to_vec());
+        match Package::from_files(files) {
+            Ok(p) => self.load(p, None, w),
+            Err(e) => self.error = e.to_string(),
+        }
+    }
+
+    /// Öffnet `.detheme` oder einen Ordner mit `theme.json`. Gibt den Fehlertext zurück.
+    pub fn open(&mut self, path: &Path, w: Option<&AppWindow>) -> Result<(), String> {
+        let dir = if path
+            .file_name()
+            .is_some_and(|n| n.eq_ignore_ascii_case("theme.json"))
+        {
+            path.parent().unwrap_or(path)
+        } else {
+            path
+        };
+        let pkg = Package::load(dir).map_err(|e| e.to_string())?;
+        // Ordner-Themes werden beim Speichern zu einer neuen `.detheme`-Datei.
+        let file = (!dir.is_dir()).then(|| dir.to_path_buf());
+        self.load(pkg, file, w);
+        Ok(())
+    }
+
+    // ------------------------------------------------------------ Speichern
+
+    fn preview_png(&mut self) -> Option<Vec<u8>> {
+        let values = self.values.clone();
+        let img = self
+            .renderer
+            .as_mut()?
+            .redraw(&values, &de_theme::clock::now());
+        Some(de_theme::preview_png(&img))
+    }
+
+    /// Speichert nach `path` (`.detheme`). Ungenutzte Dateien fliegen vorher raus.
+    pub fn save_to(&mut self, path: &Path, w: Option<&AppWindow>) -> Result<(), String> {
+        let preview = self.preview_png();
+        let pkg = self.pkg_mut().ok_or_else(|| "kein Theme".to_string())?;
+        edit::prune_assets(pkg);
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let pkg = self.pkg().expect("geprüft");
+        pkg.save_with_preview(path, preview.as_deref())
+            .map_err(|e| e.to_string())?;
+        self.path = Some(path.to_path_buf());
+        self.dirty = false;
+        if let Some(w) = w {
+            self.push_header(w);
+        }
+        Ok(())
+    }
+
+    /// Freier Dateiname im Theme-Ordner für „Auf Display zeigen“ ohne vorheriges Speichern.
+    pub fn auto_path(&self) -> Option<PathBuf> {
+        let dir = themes_dir()?;
+        let stem = file_stem_for(&self.name());
+        (1..1000)
+            .map(|n| {
+                if n == 1 {
+                    dir.join(format!("{stem}.detheme"))
+                } else {
+                    dir.join(format!("{stem} ({n}).detheme"))
+                }
+            })
+            .find(|p| !p.exists())
+    }
+
+    // ------------------------------------------------------------ Sensoren & Zeichnen
+
+    fn read_sensors(&mut self) {
+        let Some(r) = &self.renderer else { return };
+        let ids = r.sensors();
+        let hub = self.hub.get_or_insert_with(de_sensors::Hub::new);
+        if !ids.is_empty() {
+            self.values = hub.read(&ids);
+        }
+    }
+
+    /// Einmal pro Sekunde, solange der Editor sichtbar ist: Werte lesen und neu zeichnen.
+    pub fn tick(&mut self, w: &AppWindow) {
+        if w.get_tab() != 4 || self.renderer.is_none() || !w.window().is_visible() {
+            return;
+        }
+        if self.drag != Drag::None {
+            return;
+        }
+        let due = self
+            .last_read
+            .is_none_or(|t| t.elapsed() >= Duration::from_secs(1));
+        let animated = self.renderer.as_ref().is_some_and(|r| r.animated());
+        if !due && !animated {
+            return;
+        }
+        if due {
+            self.read_sensors();
+            self.last_read = Some(Instant::now());
+        }
+        let values = self.values.clone();
+        let secs = self.started.elapsed().as_secs_f64();
+        let elapsed = self.started.elapsed();
+        if let Some(r) = self.renderer.as_mut() {
+            r.set_german(german());
+            r.set_anim_time(secs);
+            self.videos.sync(r);
+            self.videos.update(r, elapsed);
+            let img = if due {
+                r.render(&values, &de_theme::clock::now())
+            } else {
+                r.redraw(&values, &de_theme::clock::now())
+            };
+            w.global::<Ed>().set_canvas(to_image(&img));
+        }
+    }
+
+    pub fn start_timer(&self) {
+        self.timer.start(
+            slint::TimerMode::Repeated,
+            Duration::from_millis(TICK_MS),
+            || {
+                crate::app::with_app(|a| a.editor_tick());
+            },
+        );
+    }
+
+    pub fn stop_timer(&self) {
+        self.timer.stop();
+    }
+
+    fn redraw(&mut self, w: &AppWindow) {
+        let values = self.values.clone();
+        let secs = self.started.elapsed().as_secs_f64();
+        if let Some(r) = self.renderer.as_mut() {
+            r.set_german(german());
+            r.set_anim_time(secs);
+            self.videos.sync(r);
+            let img = r.redraw(&values, &de_theme::clock::now());
+            w.global::<Ed>().set_canvas(to_image(&img));
+        }
+    }
+
+    // ------------------------------------------------------------ Übertragen ins Fenster
+
+    /// Fenster geschlossen: Speicher freigeben. Ein gespeichertes Theme wird beim nächsten
+    /// Öffnen neu geladen; ungespeicherte Änderungen bleiben im Speicher.
+    pub fn suspend(&mut self) {
+        self.hub = None;
+        self.fonts = None;
+        self.all_sensors = None;
+        self.values.clear();
+        if self.renderer.is_some() && !self.dirty {
+            self.reopen = self.path.clone();
+            self.renderer = None;
+            self.hist.clear();
+        }
+    }
+
+    pub fn push_all(&mut self, w: &AppWindow) {
+        if self.renderer.is_none()
+            && let Some(p) = self.reopen.take()
+        {
+            let sel = self.sel;
+            if self.open(&p, None).is_ok() {
+                self.sel = sel.filter(|&i| self.pkg().is_some_and(|k| i < k.theme.layers.len()));
+                self.read_sensors();
+            }
+        }
+        let ed = w.global::<Ed>();
+        ed.set_has_theme(self.renderer.is_some());
+        self.push_header(w);
+        self.push_layers(w);
+        self.push_fields(w);
+        self.push_sel(w);
+        self.redraw(w);
+    }
+
+    fn push_header(&self, w: &AppWindow) {
+        let ed = w.global::<Ed>();
+        let Some(p) = self.pkg() else { return };
+        let c = &p.theme.canvas;
+        ed.set_aspect(c.width as f32 / c.height.max(1) as f32);
+        ed.set_size_text(format!("{} × {}", c.width, c.height).into());
+        ed.set_name(p.theme.meta.name.clone().into());
+        ed.set_file(
+            self.path
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default()
+                .into(),
+        );
+        ed.set_dirty(self.dirty);
+        ed.set_can_undo(self.hist.can_undo());
+        ed.set_can_redo(self.hist.can_redo());
+        ed.set_error(self.error.clone().into());
+    }
+
+    fn layer_title(l: &Layer) -> String {
+        match l {
+            Layer::Sensor { sensor, .. }
+            | Layer::Bar { sensor, .. }
+            | Layer::Ring { sensor, .. }
+            | Layer::Graph { sensor, .. } => sensor_label(sensor),
+            Layer::Clock { .. } => t(&format!("ed.opt.{}", edit::layer_detail(l))),
+            Layer::Text { text, .. } if text.trim().is_empty() => "–".into(),
+            _ => edit::layer_detail(l),
+        }
+    }
+
+    fn push_layers(&self, w: &AppWindow) {
+        let Some(p) = self.pkg() else {
+            w.global::<Ed>().set_layers(ModelRc::default());
+            return;
+        };
+        let (cw, ch) = (p.theme.canvas.width as f32, p.theme.canvas.height as f32);
+        // Oberste Ebene zuerst, wie in Bildprogrammen.
+        let rows: Vec<EdLayer> = p
+            .theme
+            .layers
+            .iter()
+            .enumerate()
+            .rev()
+            .map(|(i, l)| {
+                let r = edit::rect_of(l);
+                EdLayer {
+                    index: i as i32,
+                    title: if l.fx.name.trim().is_empty() {
+                        Self::layer_title(l)
+                    } else {
+                        l.fx.name.clone()
+                    }
+                    .into(),
+                    sub: format!(
+                        "{} × {} px",
+                        (r.w * cw).round() as i32,
+                        (r.h * ch).round() as i32
+                    )
+                    .into(),
+                    kind: kind_label(edit::kind_of(l)).into(),
+                }
+            })
+            .collect();
+        w.global::<Ed>()
+            .set_layers(ModelRc::new(VecModel::from(rows)));
+    }
+
+    fn ui_field(&self, f: Field) -> EdField {
+        let label = t(&format!("ed.f.{}", f.key));
+        let unit = match f.key {
+            "x" | "y" | "w" | "h" | "radius" | "thickness" | "size" => "px",
+            "refresh" => "ms",
+            "width" | "height" => "px",
+            "fx_opacity" | "fx_amount" | "audio_volume" => "%",
+            "fx_rotate" => "°",
+            "fx_period" => "s",
+            _ => "",
+        };
+        let props = self
+            .pkg()
+            .map(|p| p.theme.properties.as_slice())
+            .unwrap_or(&[]);
+        let kind = match f.kind {
+            FieldKind::Text => 0,
+            FieldKind::Number => 1,
+            FieldKind::Bool => 2,
+            FieldKind::Choice if f.key == "sensor" => 7,
+            FieldKind::Choice => 3,
+            FieldKind::Color => 4,
+            FieldKind::Image => 5,
+            FieldKind::Font => 6,
+            FieldKind::Video => 8,
+            FieldKind::Audio => 9,
+        };
+        let labels: Vec<slint::SharedString> = f
+            .options
+            .iter()
+            .map(|o| {
+                if f.key == "fx_anim" {
+                    t(&format!("ed.anim.{o}"))
+                } else if f.key == "display" {
+                    display_label(o)
+                } else if f.key.ends_with("_from") || f.key == "fx_show_if" {
+                    if o == edit::NO_LINK {
+                        t("ed.link.none")
+                    } else {
+                        props
+                            .iter()
+                            .find(|p| p.id == *o)
+                            .map(prop_title)
+                            .unwrap_or_else(|| o.clone())
+                    }
+                } else {
+                    t(&format!("ed.opt.{o}"))
+                }
+                .into()
+            })
+            .collect();
+        let index = f
+            .options
+            .iter()
+            .position(|o| *o == f.value)
+            .map_or(0, |i| i as i32);
+        let swatch = parse_color(&f.value)
+            .map(|[r, g, b, a]| slint::Color::from_argb_u8(a, r, g, b))
+            .unwrap_or(slint::Color::from_argb_u8(0, 0, 0, 0));
+        let shown = match kind {
+            7 => {
+                let v = self
+                    .values
+                    .get(&f.value)
+                    .zip(de_sensors::unit_of(&f.value))
+                    .map(|(v, u)| format!("  ·  {}", de_sensors::format(*v, u, german())))
+                    .unwrap_or_default();
+                format!("{}{v}", sensor_label(&f.value))
+            }
+            6 if f.value.starts_with("assets/") => {
+                format!(
+                    "{}: {}",
+                    t("ed.font_file"),
+                    f.value.trim_start_matches("assets/")
+                )
+            }
+            9 if f.value.is_empty() => t("ed.audio.none"),
+            5 | 8 | 9 => f.value.trim_start_matches("assets/").to_string(),
+            _ => f.value.clone(),
+        };
+        let options: Vec<slint::SharedString> = f.options.iter().map(|o| o.into()).collect();
+        EdField {
+            key: f.key.into(),
+            label: label.into(),
+            kind,
+            value: f.value.into(),
+            options: ModelRc::new(VecModel::from(options)),
+            labels: ModelRc::new(VecModel::from(labels)),
+            index,
+            swatch,
+            shown: shown.into(),
+            unit: unit.into(),
+        }
+    }
+
+    fn sensor_ids(&mut self) -> Vec<String> {
+        self.all_sensors_list()
+            .iter()
+            .map(|(id, _)| id.clone())
+            .collect()
+    }
+
+    fn all_sensors_list(&mut self) -> &Vec<(String, String)> {
+        if self.all_sensors.is_none() {
+            let hub = self.hub.get_or_insert_with(de_sensors::Hub::new);
+            let list = hub
+                .list()
+                .into_iter()
+                .map(|s| {
+                    let l = if german() { s.label_de } else { s.label_en };
+                    (s.id, l)
+                })
+                .collect();
+            self.all_sensors = Some(list);
+        }
+        self.all_sensors.as_ref().expect("gesetzt")
+    }
+
+    fn push_fields(&mut self, w: &AppWindow) {
+        let ed = w.global::<Ed>();
+        let Some(p) = self.pkg() else {
+            ed.set_fields(ModelRc::default());
+            return;
+        };
+        let theme = p.theme.clone();
+        let (title, fields) = match self.sel.and_then(|i| theme.layers.get(i)) {
+            Some(l) => {
+                let sensors = self.sensor_ids();
+                (
+                    kind_label(edit::kind_of(l)),
+                    edit::layer_fields(l, &theme.canvas, &sensors),
+                )
+            }
+            None => {
+                let mut f = edit::canvas_fields(&theme);
+                // „Gemacht für“ vor Breite und Höhe
+                let at = f.iter().position(|x| x.key == "width").unwrap_or(f.len());
+                f.insert(at, display_field(&theme));
+                (t("ed.theme_title"), f)
+            }
+        };
+        let rows: Vec<EdField> = fields.into_iter().map(|f| self.ui_field(f)).collect();
+        ed.set_fields_title(title.into());
+        ed.set_fields(ModelRc::new(VecModel::from(rows)));
+        let fx: Vec<EdField> = match self.sel.and_then(|i| theme.layers.get(i)) {
+            Some(e) => edit::fx_fields(e, &theme.properties)
+                .into_iter()
+                .map(|f| self.ui_field(f))
+                .collect(),
+            None => Vec::new(),
+        };
+        ed.set_fx_fields(ModelRc::new(VecModel::from(fx)));
+        let props: Vec<EdProp> = theme
+            .properties
+            .iter()
+            .enumerate()
+            .map(|(i, p)| ed_prop(i, p))
+            .collect();
+        ed.set_props(ModelRc::new(VecModel::from(props)));
+    }
+
+    /// Eigene Eigenschaft anlegen (`kind`: color, toggle, slider, text).
+    pub fn add_prop(&mut self, kind: &str, w: &AppWindow) {
+        let Some(p) = self.pkg_mut() else { return };
+        let mut theme = p.theme.clone();
+        let label = t(&format!("ed.prop.kind.{kind}"));
+        if edit::add_prop(&mut theme, kind, &label).is_none() {
+            return;
+        }
+        let before = std::mem::replace(&mut p.theme, theme);
+        self.hist.record(&before, self.sel, None);
+        self.changed(w);
+        self.push_fields(w);
+    }
+
+    pub fn remove_prop(&mut self, i: usize, w: &AppWindow) {
+        let Some(p) = self.pkg_mut() else { return };
+        let mut theme = p.theme.clone();
+        edit::remove_prop(&mut theme, i);
+        let before = std::mem::replace(&mut p.theme, theme);
+        self.hist.record(&before, self.sel, None);
+        self.changed(w);
+        self.push_fields(w);
+    }
+
+    pub fn set_prop(&mut self, i: usize, key: &str, value: &str, refresh: bool, w: &AppWindow) {
+        let Some(p) = self.pkg_mut() else { return };
+        let mut theme = p.theme.clone();
+        match edit::set_prop(&mut theme, i, key, value) {
+            Ok(()) => {
+                let before = std::mem::replace(&mut p.theme, theme);
+                self.hist.record(&before, self.sel, Some("prop"));
+                self.error.clear();
+                self.changed(w);
+                // Text und Zahlen beim Tippen nicht neu aufbauen (Cursor bliebe sonst nicht stehen).
+                if refresh {
+                    self.push_fields(w);
+                }
+            }
+            Err(e) => {
+                self.error = t(match e {
+                    FieldError::Color => "ed.err.prop_color",
+                    FieldError::Range => "ed.err.prop_range",
+                    _ => "ed.err.prop_number",
+                });
+                self.push_header(w);
+            }
+        }
+    }
+
+    fn push_sel(&self, w: &AppWindow) {
+        let ed = w.global::<Ed>();
+        let rect = self
+            .sel
+            .and_then(|i| self.pkg().and_then(|p| p.theme.layers.get(i)))
+            .map(|l| edit::rect_of(l));
+        match rect {
+            Some(r) => {
+                ed.set_sel(self.sel.map_or(-1, |i| i as i32));
+                ed.set_sel_x(r.x);
+                ed.set_sel_y(r.y);
+                ed.set_sel_w(r.w);
+                ed.set_sel_h(r.h);
+            }
+            None => ed.set_sel(-1),
+        }
+    }
+
+    fn changed(&mut self, w: &AppWindow) {
+        self.dirty = true;
+        self.redraw(w);
+        self.push_layers(w);
+        self.push_sel(w);
+        self.push_header(w);
+    }
+
+    // ------------------------------------------------------------ Bearbeiten
+
+    pub fn select(&mut self, idx: i32, w: &AppWindow) {
+        let n = self.pkg().map_or(0, |p| p.theme.layers.len());
+        self.sel = (idx >= 0 && (idx as usize) < n).then_some(idx as usize);
+        self.hist.seal();
+        self.error.clear();
+        self.push_fields(w);
+        self.push_sel(w);
+        self.push_header(w);
+    }
+
+    pub fn press(&mut self, fx: f32, fy: f32, w: &AppWindow) {
+        let Some(p) = self.pkg() else { return };
+        let hit = edit::layer_at(&p.theme, fx, fy);
+        // Die gewählte Ebene bleibt gegriffen, wenn der Punkt in ihr liegt (auch wenn eine
+        // andere darüber liegt). So lassen sich verdeckte Ebenen verschieben.
+        let keep = self.sel.filter(|&i| {
+            p.theme.layers.get(i).is_some_and(|l| {
+                let r = edit::rect_of(l);
+                fx >= r.x && fx <= r.x + r.w && fy >= r.y && fy <= r.y + r.h
+            })
+        });
+        let target = keep.or(hit);
+        if target != self.sel {
+            self.select(target.map_or(-1, |i| i as i32), w);
+        }
+        self.drag = if target.is_some() {
+            Drag::Move
+        } else {
+            Drag::None
+        };
+        self.drag_base = target.and_then(|i| self.pkg().map(|p| edit::rect_of(&p.theme.layers[i])));
+        self.drag_recorded = false;
+    }
+
+    pub fn resize_start(&mut self) {
+        self.drag = Drag::Resize;
+        self.drag_base = self.sel.and_then(|i| {
+            self.pkg()
+                .and_then(|p| p.theme.layers.get(i))
+                .map(|l| edit::rect_of(l))
+        });
+        self.drag_recorded = false;
+    }
+
+    pub fn drag_to(&mut self, dx: f32, dy: f32, snap: bool, w: &AppWindow) {
+        let (Some(base), Some(i)) = (self.drag_base, self.sel) else {
+            return;
+        };
+        if self.drag == Drag::None {
+            return;
+        }
+        if !self.drag_recorded {
+            if dx.abs() < 1e-4 && dy.abs() < 1e-4 {
+                return;
+            }
+            if let Some(p) = self.pkg() {
+                let before = p.theme.clone();
+                self.hist.record(&before, self.sel, None);
+            }
+            self.drag_recorded = true;
+        }
+        let mode = self.drag;
+        let Some(p) = self.pkg_mut() else { return };
+        let canvas = p.theme.canvas.clone();
+        let Some(l) = p.theme.layers.get_mut(i) else {
+            return;
+        };
+        *edit::rect_mut(l) = match mode {
+            Drag::Move => edit::moved(base, dx, dy, &canvas, snap),
+            _ => edit::resized(base, dx, dy, &canvas, snap),
+        };
+        self.dirty = true;
+        self.redraw(w);
+        self.push_sel(w);
+    }
+
+    pub fn release(&mut self, w: &AppWindow) {
+        let moved = self.drag_recorded;
+        self.drag = Drag::None;
+        self.drag_base = None;
+        self.drag_recorded = false;
+        self.hist.seal();
+        if moved {
+            self.push_fields(w);
+            self.push_layers(w);
+            self.push_header(w);
+        }
+    }
+
+    pub fn nudge(&mut self, dx: i32, dy: i32, w: &AppWindow) {
+        let Some(i) = self.sel else { return };
+        let Some(p) = self.pkg() else { return };
+        let before = p.theme.clone();
+        self.hist.record(&before, self.sel, Some("nudge"));
+        let Some(p) = self.pkg_mut() else { return };
+        let (cw, ch) = (p.theme.canvas.width as f32, p.theme.canvas.height as f32);
+        if let Some(l) = p.theme.layers.get_mut(i) {
+            let r = edit::rect_mut(l);
+            r.x = ((r.x * cw).round() + dx as f32) / cw;
+            r.y = ((r.y * ch).round() + dy as f32) / ch;
+        }
+        self.changed(w);
+        self.push_fields(w);
+    }
+
+    pub fn field(&mut self, key: &str, value: &str, refresh: bool, w: &AppWindow) {
+        if key == "display" && self.sel.is_none() {
+            self.made_for(value, w);
+            return;
+        }
+        let sel = self.sel;
+        let Some(p) = self.pkg_mut() else { return };
+        let mut theme = p.theme.clone();
+        match edit::set_field(&mut theme, sel, key, value) {
+            Ok(()) => {
+                let before = std::mem::replace(&mut p.theme, theme);
+                self.hist.record(&before, sel, Some(key));
+                self.error.clear();
+                let canvas_changed = matches!(key, "width" | "height");
+                if canvas_changed {
+                    self.push_header(w);
+                }
+                if matches!(key, "font" | "sensor" | "src") {
+                    // Neuer Sensor: Wert gleich lesen, damit die Vorschau stimmt.
+                    self.read_sensors();
+                }
+                self.changed(w);
+                if refresh || matches!(key, "fx_anim" | "fx_show_if") {
+                    self.push_fields(w);
+                }
+            }
+            Err(e) => {
+                let k = t(&format!("ed.f.{key}"));
+                let msg = match e {
+                    FieldError::Number => "ed.err.number",
+                    FieldError::Color => "ed.err.color",
+                    FieldError::Range => "ed.err.range",
+                    FieldError::Choice | FieldError::Unknown => "ed.err.choice",
+                };
+                self.error = tf(msg, &[("key", &k)]);
+                self.push_header(w);
+            }
+        }
+    }
+
+    fn record(&mut self) {
+        if let Some(p) = self.pkg() {
+            let before = p.theme.clone();
+            self.hist.record(&before, self.sel, None);
+        }
+    }
+
+    pub fn add(&mut self, kind: &str, w: &AppWindow) {
+        let Some(p) = self.pkg() else { return };
+        if p.theme.layers.len() >= de_theme::package::MAX_LAYERS {
+            self.error = t("ed.err.full");
+            self.push_header(w);
+            return;
+        }
+        let Some(layer) = edit::new_layer(kind, &p.theme.canvas) else {
+            return;
+        };
+        self.record();
+        let Some(p) = self.pkg_mut() else { return };
+        p.theme.layers.push(layer.into());
+        let i = p.theme.layers.len() - 1;
+        self.read_sensors();
+        self.changed(w);
+        self.select(i as i32, w);
+    }
+
+    pub fn add_image(&mut self, name: &str, bytes: Vec<u8>, w: &AppWindow) {
+        if image::guess_format(&bytes).is_err() {
+            self.error = t("ed.err.image");
+            self.push_header(w);
+            return;
+        }
+        self.record();
+        let Some(p) = self.pkg_mut() else { return };
+        match edit::add_image(p, name, bytes) {
+            Ok(i) => {
+                self.changed(w);
+                self.select(i as i32, w);
+            }
+            Err(e) => {
+                self.error = if e == "layers" {
+                    t("ed.err.full")
+                } else {
+                    t("ed.err.image")
+                };
+                self.push_header(w);
+            }
+        }
+    }
+
+    /// Neue Bild- oder Schriftdatei für das Feld `key` der gewählten Ebene.
+    /// Art der gewählten Ebene (`image`, `video`, …).
+    pub fn selected_kind(&self) -> Option<&'static str> {
+        let p = self.pkg()?;
+        Some(edit::kind_of(p.theme.layers.get(self.sel?)?))
+    }
+
+    pub fn add_video(&mut self, name: &str, bytes: Vec<u8>, w: &AppWindow) {
+        if bytes.is_empty() {
+            self.error = t("ed.err.video");
+            self.push_header(w);
+            return;
+        }
+        self.record();
+        let Some(p) = self.pkg_mut() else { return };
+        match edit::add_video(p, name, bytes, None) {
+            Ok(i) => {
+                self.changed(w);
+                self.select(i as i32, w);
+            }
+            Err(_) => {
+                self.error = t("ed.err.video");
+                self.push_header(w);
+            }
+        }
+    }
+
+    pub fn set_file_field(&mut self, key: &str, name: &str, bytes: Vec<u8>, w: &AppWindow) {
+        if key == "audio" {
+            if bytes.is_empty() || !de_theme::package::is_audio_name(name) {
+                self.error = t("ed.err.audio");
+                self.push_header(w);
+                return;
+            }
+            let Some(p) = self.pkg_mut() else { return };
+            match edit::import_asset(p, name, bytes) {
+                Ok(asset) => self.field("audio", &asset, true, w),
+                Err(_) => {
+                    self.error = t("ed.err.audio");
+                    self.push_header(w);
+                }
+            }
+            return;
+        }
+        let video = self.selected_kind() == Some("video");
+        if video && (bytes.is_empty() || !de_theme::package::is_video_name(name)) {
+            self.error = t("ed.err.video");
+            self.push_header(w);
+            return;
+        }
+        if key == "src" && !video && image::guess_format(&bytes).is_err() {
+            self.error = t("ed.err.image");
+            self.push_header(w);
+            return;
+        }
+        let Some(p) = self.pkg_mut() else { return };
+        match edit::import_asset(p, name, bytes) {
+            Ok(asset) => self.field(key, &asset, true, w),
+            Err(_) => {
+                self.error = t("ed.err.image");
+                self.push_header(w);
+            }
+        }
+    }
+
+    pub fn reorder(&mut self, up: bool, w: &AppWindow) {
+        let Some(i) = self.sel else { return };
+        self.record();
+        let Some(p) = self.pkg_mut() else { return };
+        let j = edit::reorder(&mut p.theme, i, up);
+        self.sel = Some(j);
+        self.changed(w);
+    }
+
+    pub fn duplicate(&mut self, w: &AppWindow) {
+        let Some(i) = self.sel else { return };
+        self.record();
+        let Some(p) = self.pkg_mut() else { return };
+        match edit::duplicate(&mut p.theme, i) {
+            Some(j) => {
+                self.changed(w);
+                self.select(j as i32, w);
+            }
+            None => {
+                self.error = t("ed.err.full");
+                self.push_header(w);
+            }
+        }
+    }
+
+    pub fn delete(&mut self, w: &AppWindow) {
+        let Some(i) = self.sel else { return };
+        self.record();
+        let Some(p) = self.pkg_mut() else { return };
+        if i < p.theme.layers.len() {
+            p.theme.layers.remove(i);
+        }
+        self.sel = None;
+        self.changed(w);
+        self.push_fields(w);
+    }
+
+    pub fn undo(&mut self, redo: bool, w: &AppWindow) {
+        let Some(r) = self.renderer.as_mut() else {
+            return;
+        };
+        let theme = &mut r.package_mut().theme;
+        let ok = if redo {
+            self.hist.redo(theme)
+        } else {
+            self.hist.undo(theme)
+        };
+        if !ok {
+            return;
+        }
+        let n = theme.layers.len();
+        self.sel = self.sel.filter(|&i| i < n);
+        self.error.clear();
+        self.changed(w);
+        self.push_fields(w);
+    }
+
+    // ------------------------------------------------------------ Auswahllisten
+
+    pub fn pick(&mut self, key: &str, w: &AppWindow) -> bool {
+        let ed = w.global::<Ed>();
+        let current = self
+            .sel
+            .and_then(|i| {
+                let p = self.pkg()?;
+                let sensors: Vec<String> = Vec::new();
+                edit::layer_fields(p.theme.layers.get(i)?, &p.theme.canvas, &sensors)
+                    .into_iter()
+                    .find(|f| f.key == key)
+                    .map(|f| f.value)
+            })
+            .unwrap_or_default();
+        match key {
+            "sensor" => {
+                self.picker = Picker::Sensor;
+                // Alle Werte einmal lesen, damit die Liste zeigt, was der PC gerade misst.
+                let ids = self.sensor_ids();
+                if let Some(hub) = self.hub.as_mut() {
+                    let all = hub.read(&ids);
+                    for (k, v) in all {
+                        self.values.entry(k).or_insert(v);
+                    }
+                }
+                ed.set_picker_title(t("ed.pick_sensor").into());
+            }
+            "font" => {
+                self.picker = Picker::Font;
+                if self.fonts.is_none() {
+                    self.fonts = Some(de_theme::font::families());
+                }
+                ed.set_picker_title(t("ed.pick_font").into());
+            }
+            _ => return false,
+        }
+        ed.set_picker_current(current.into());
+        ed.set_picker_search("".into());
+        self.picker_filter("", w);
+        ed.set_picker_open(true);
+        true
+    }
+
+    pub fn picker_filter(&mut self, text: &str, w: &AppWindow) {
+        let q = text.trim().to_lowercase();
+        let hit = |s: &str| q.is_empty() || s.to_lowercase().contains(&q);
+        let items: Vec<PickItem> = match self.picker {
+            Picker::Sensor => {
+                let values = self.values.clone();
+                let de = german();
+                self.all_sensors_list()
+                    .iter()
+                    .filter(|(id, l)| hit(id) || hit(l))
+                    .map(|(id, l)| PickItem {
+                        value: id.clone().into(),
+                        label: l.clone().into(),
+                        sub: values
+                            .get(id)
+                            .zip(de_sensors::unit_of(id))
+                            .map(|(v, u)| de_sensors::format(*v, u, de))
+                            .unwrap_or_else(|| t("ed.no_value"))
+                            .into(),
+                    })
+                    .collect()
+            }
+            Picker::Font => {
+                let mut v: Vec<PickItem> = self
+                    .pkg()
+                    .map(|p| {
+                        p.assets
+                            .keys()
+                            .filter(|k| {
+                                let l = k.to_lowercase();
+                                l.ends_with(".ttf") || l.ends_with(".otf")
+                            })
+                            .filter(|k| hit(k))
+                            .map(|k| PickItem {
+                                value: k.clone().into(),
+                                label: k.trim_start_matches("assets/").into(),
+                                sub: t("ed.font_file").into(),
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                v.push(PickItem {
+                    value: "__file__".into(),
+                    label: format!("{} …", t("dialog.pick_font")).into(),
+                    sub: "TTF / OTF".into(),
+                });
+                v.extend(
+                    self.fonts
+                        .iter()
+                        .flatten()
+                        .filter(|f| hit(f))
+                        .map(|f| PickItem {
+                            value: f.clone().into(),
+                            label: f.clone().into(),
+                            sub: "".into(),
+                        }),
+                );
+                v
+            }
+            Picker::None => Vec::new(),
+        };
+        w.global::<Ed>()
+            .set_picker_items(ModelRc::new(VecModel::from(items)));
+    }
+
+    /// Wert aus der Auswahlliste übernehmen. `false`, wenn eine Datei gewählt werden soll.
+    pub fn picker_choose(&mut self, value: &str, w: &AppWindow) -> bool {
+        if value == "__file__" {
+            return false;
+        }
+        let key = match self.picker {
+            Picker::Sensor => "sensor",
+            Picker::Font => "font",
+            Picker::None => return true,
+        };
+        self.picker = Picker::None;
+        self.field(key, value, true, w);
+        true
+    }
+}
+
+// ------------------------------------------------------------------ Dialoge & Rückrufe
+
+fn with_ed<R>(f: impl FnOnce(&mut Editor, &AppWindow) -> R) -> Option<R> {
+    crate::app::with_app(|a| {
+        let w = a.window.as_ref()?.clone_strong();
+        Some(f(&mut a.editor, &w))
+    })
+    .flatten()
+}
+
+/// Speichern-Dialog. Gibt den gewählten Pfad zurück (immer mit `.detheme`).
+fn ask_save_path(name: &str, current: Option<&Path>) -> Option<PathBuf> {
+    let mut d = rfd::FileDialog::new()
+        .set_title(t("dialog.save_theme"))
+        .add_filter(t("dialog.themes"), &de_core::library::THEME_EXTENSIONS)
+        .set_file_name(format!("{}.detheme", file_stem_for(name)));
+    let dir = current
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+        .or_else(themes_dir);
+    if let Some(dir) = dir {
+        let _ = std::fs::create_dir_all(&dir);
+        d = d.set_directory(dir);
+    }
+    let p = d.save_file()?;
+    Some(
+        if p.extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("detheme"))
+        {
+            p
+        } else {
+            p.with_extension("detheme")
+        },
+    )
+}
+
+/// Speichert; ohne Datei (oder mit `force_dialog`) fragt ein Dialog nach dem Ort.
+/// `true`, wenn gespeichert wurde.
+fn save(force_dialog: bool) -> bool {
+    let Some((name, path)) =
+        crate::app::with_app(|a| (a.editor.name(), a.editor.path().map(Path::to_path_buf)))
+    else {
+        return false;
+    };
+    let target = match path {
+        Some(p) if !force_dialog => p,
+        other => match ask_save_path(&name, other.as_deref()) {
+            Some(p) => p,
+            None => return false,
+        },
+    };
+    crate::app::with_app(|a| {
+        let w = a.window.as_ref().map(|w| w.clone_strong());
+        match a.editor.save_to(&target, w.as_ref()) {
+            Ok(()) => {
+                a.editor_saved(&target);
+                true
+            }
+            Err(e) => {
+                let msg = tf("ed.err.save", &[("err", &e)]);
+                rfd::MessageDialog::new()
+                    .set_title("Display Engine")
+                    .set_description(msg)
+                    .set_level(rfd::MessageLevel::Error)
+                    .show();
+                false
+            }
+        }
+    })
+    .unwrap_or(false)
+}
+
+/// Vor Neu/Öffnen/Beenden: bei ungespeicherten Änderungen fragen.
+/// `false` heißt: abbrechen.
+pub fn confirm_discard() -> bool {
+    let Some((dirty, name)) = crate::app::with_app(|a| (a.editor.dirty(), a.editor.name())) else {
+        return true;
+    };
+    if !dirty {
+        return true;
+    }
+    let r = rfd::MessageDialog::new()
+        .set_title(t("ed.ask_save_title"))
+        .set_description(tf("ed.ask_save_text", &[("name", &name)]))
+        .set_level(rfd::MessageLevel::Warning)
+        .set_buttons(rfd::MessageButtons::YesNoCancel)
+        .show();
+    match r {
+        rfd::MessageDialogResult::Yes => save(false),
+        rfd::MessageDialogResult::No => true,
+        _ => false,
+    }
+}
+
+fn pick_file(title: &str, filter: &str, ext: &[&str]) -> Option<(String, Vec<u8>)> {
+    let p = rfd::FileDialog::new()
+        .set_title(title)
+        .add_filter(filter, ext)
+        .pick_file()?;
+    let name = p.file_name()?.to_string_lossy().to_string();
+    let len = std::fs::metadata(&p).ok()?.len();
+    if len > de_theme::package::MAX_FILE_BYTES {
+        return Some((name, Vec::new()));
+    }
+    Some((name, std::fs::read(&p).ok()?))
+}
+
+fn pick_video() -> Option<(String, Vec<u8>)> {
+    pick_file(
+        &t("dialog.pick_video"),
+        &t("dialog.videos"),
+        &de_theme::package::VIDEO_EXTENSIONS,
+    )
+}
+
+fn pick_image() -> Option<(String, Vec<u8>)> {
+    pick_file(
+        &t("dialog.pick_image"),
+        &t("dialog.images"),
+        &["png", "jpg", "jpeg"],
+    )
+}
+
+fn pick_font() -> Option<(String, Vec<u8>)> {
+    pick_file(&t("dialog.pick_font"), &t("dialog.fonts"), &["ttf", "otf"])
+}
+
+pub fn wire(w: &AppWindow) {
+    let ed = w.global::<Ed>();
+    ed.on_new_theme(|| {
+        if confirm_discard() {
+            crate::app::with_app(|a| {
+                let (cw, ch) = a.editor_canvas_size();
+                let id = a.editor_display_id();
+                let w = a.window.as_ref().map(|w| w.clone_strong());
+                a.editor.new_blank(cw, ch, &id, w.as_ref());
+            });
+        }
+    });
+    ed.on_template(|| {
+        if confirm_discard() {
+            with_ed(|e, w| e.template(Some(w)));
+        }
+    });
+    ed.on_open(|| {
+        if !confirm_discard() {
+            return;
+        }
+        let Some(p) = rfd::FileDialog::new()
+            .set_title(t("dialog.open_theme"))
+            .add_filter(t("dialog.themes"), &["detheme", "json"])
+            .set_directory(themes_dir().filter(|d| d.exists()).unwrap_or_default())
+            .pick_file()
+        else {
+            return;
+        };
+        if let Some(Err(e)) = with_ed(|e, w| e.open(&p, Some(w))) {
+            rfd::MessageDialog::new()
+                .set_title("Display Engine")
+                .set_description(tf("ed.err.open", &[("err", &e)]))
+                .set_level(rfd::MessageLevel::Error)
+                .show();
+        }
+    });
+    ed.on_save(|| {
+        save(false);
+    });
+    ed.on_save_as(|| {
+        save(true);
+    });
+    ed.on_show(|| {
+        crate::app::with_app(|a| a.editor_show());
+    });
+    ed.on_undo(|| {
+        with_ed(|e, w| e.undo(false, w));
+    });
+    ed.on_redo(|| {
+        with_ed(|e, w| e.undo(true, w));
+    });
+    ed.on_add(|kind| {
+        if kind == "video" {
+            if let Some((name, bytes)) = pick_video() {
+                with_ed(|e, w| e.add_video(&name, bytes, w));
+            }
+        } else if kind == "image" {
+            if let Some((name, bytes)) = pick_image() {
+                with_ed(|e, w| e.add_image(&name, bytes, w));
+            }
+        } else {
+            with_ed(|e, w| e.add(&kind, w));
+        }
+    });
+    ed.on_select(|i| {
+        with_ed(|e, w| e.select(i, w));
+    });
+    ed.on_press(|x, y| {
+        with_ed(|e, w| e.press(x, y, w));
+    });
+    ed.on_drag(|dx, dy| {
+        with_ed(|e, w| {
+            let snap = w.global::<Ed>().get_snap();
+            e.drag_to(dx, dy, snap, w)
+        });
+    });
+    ed.on_resize_start(|| {
+        with_ed(|e, _| e.resize_start());
+    });
+    ed.on_resize(|dx, dy| {
+        with_ed(|e, w| {
+            let snap = w.global::<Ed>().get_snap();
+            e.drag_to(dx, dy, snap, w)
+        });
+    });
+    ed.on_release(|| {
+        with_ed(|e, w| e.release(w));
+    });
+    ed.on_nudge(|dx, dy| {
+        with_ed(|e, w| e.nudge(dx, dy, w));
+    });
+    ed.on_up(|| {
+        with_ed(|e, w| e.reorder(true, w));
+    });
+    ed.on_down(|| {
+        with_ed(|e, w| e.reorder(false, w));
+    });
+    ed.on_duplicate(|| {
+        with_ed(|e, w| e.duplicate(w));
+    });
+    ed.on_delete(|| {
+        with_ed(|e, w| e.delete(w));
+    });
+    ed.on_field(|key, value, refresh| {
+        with_ed(|e, w| e.field(&key, &value, refresh, w));
+    });
+    ed.on_add_prop(|kind| {
+        with_ed(|e, w| e.add_prop(&kind, w));
+    });
+    ed.on_remove_prop(|i| {
+        with_ed(|e, w| e.remove_prop(i.max(0) as usize, w));
+    });
+    ed.on_set_prop(|i, key, value, refresh| {
+        with_ed(|e, w| e.set_prop(i.max(0) as usize, &key, &value, refresh, w));
+    });
+    ed.on_pick(|key| {
+        if key == "audio" {
+            if let Some((name, bytes)) = pick_file(
+                &t("dialog.pick_audio"),
+                &t("dialog.audio"),
+                &de_theme::package::AUDIO_EXTENSIONS,
+            ) {
+                with_ed(|e, w| e.set_file_field("audio", &name, bytes, w));
+            }
+            return;
+        }
+        if key == "src" {
+            let video = with_ed(|e, _| e.selected_kind() == Some("video")).unwrap_or(false);
+            let picked = if video { pick_video() } else { pick_image() };
+            if let Some((name, bytes)) = picked {
+                with_ed(|e, w| e.set_file_field("src", &name, bytes, w));
+            }
+            return;
+        }
+        with_ed(|e, w| e.pick(&key, w));
+    });
+    ed.on_picker_filter(|text| {
+        with_ed(|e, w| e.picker_filter(&text, w));
+    });
+    ed.on_picker_choose(|value| {
+        let done = with_ed(|e, w| e.picker_choose(&value, w)).unwrap_or(true);
+        if !done && let Some((name, bytes)) = pick_font() {
+            with_ed(|e, w| e.set_file_field("font", &name, bytes, w));
+        }
+    });
+}
+
+/// Eingebauter Gerätekatalog (einmal gelesen).
+fn catalog() -> &'static de_devices::catalog::Catalog {
+    static C: std::sync::OnceLock<de_devices::catalog::Catalog> = std::sync::OnceLock::new();
+    C.get_or_init(de_devices::catalog::Catalog::builtin)
+}
+
+/// Auswahl „Gemacht für“: kein bestimmtes Display oder eines aus dem Katalog.
+fn display_field(theme: &de_theme::Theme) -> Field {
+    let mut options: Vec<String> = vec![edit::NO_LINK.into()];
+    options.extend(catalog().models().iter().map(|m| m.id.clone()));
+    let cur = &theme.meta.display;
+    if !cur.is_empty() && !options.contains(cur) {
+        options.push(cur.clone());
+    }
+    Field {
+        key: "display",
+        kind: FieldKind::Choice,
+        value: if cur.is_empty() {
+            edit::NO_LINK.into()
+        } else {
+            cur.clone()
+        },
+        options,
+    }
+}
+
+fn display_label(id: &str) -> String {
+    if id == edit::NO_LINK {
+        return t("ed.display.any");
+    }
+    match catalog().models().iter().find(|m| m.id == id) {
+        Some(m) => {
+            let (a, b) = (m.framebuffer.width, m.framebuffer.height);
+            format!("{} {}  ({} × {})", m.vendor, m.name, a.max(b), a.min(b))
+        }
+        None => id.to_string(),
+    }
+}
+
+/// Anzeigename einer eigenen Eigenschaft (Name oder Kennung).
+fn prop_title(p: &de_theme::model::UserProp) -> String {
+    if p.label.trim().is_empty() {
+        p.id.clone()
+    } else {
+        p.label.clone()
+    }
+}
+
+fn ed_prop(i: usize, p: &de_theme::model::UserProp) -> EdProp {
+    let (kind, min, max) = match &p.kind {
+        PropKind::Color { .. } => (0, 0.0, 0.0),
+        PropKind::Toggle { .. } => (1, 0.0, 0.0),
+        PropKind::Slider { min, max, .. } => (2, *min, *max),
+        PropKind::Text { .. } => (3, 0.0, 0.0),
+    };
+    let value = p.default_text();
+    let swatch = parse_color(&value)
+        .map(|[r, g, b, a]| slint::Color::from_argb_u8(a, r, g, b))
+        .unwrap_or(slint::Color::from_argb_u8(0, 0, 0, 0));
+    EdProp {
+        index: i as i32,
+        id: p.id.clone().into(),
+        label: p.label.clone().into(),
+        kind,
+        kind_name: t(&format!("ed.prop.kind.{}", edit::prop_kind_key(&p.kind))).into(),
+        value: value.into(),
+        min: fmt_num(min).into(),
+        max: fmt_num(max).into(),
+        swatch,
+    }
+}
+
+fn fmt_num(v: f64) -> String {
+    let s = format!("{v:.2}");
+    s.trim_end_matches('0').trim_end_matches('.').to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_names_from_theme_names() {
+        assert_eq!(file_stem_for("Mein Theme"), "Mein Theme");
+        assert_eq!(file_stem_for("CPU/GPU: 100%?"), "CPU_GPU_ 100%_");
+        assert_eq!(file_stem_for("  ...  "), "Theme");
+        assert_eq!(file_stem_for(""), "Theme");
+    }
+
+    #[test]
+    fn template_is_valid() {
+        let mut files = BTreeMap::new();
+        files.insert("theme.json".to_string(), TEMPLATE.as_bytes().to_vec());
+        assert!(Package::from_files(files).is_ok());
+    }
+}

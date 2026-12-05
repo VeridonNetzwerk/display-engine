@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Programmeinstellungen.
+
+use crate::store::{self, Loaded, StoreError};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    #[default]
+    De,
+    En,
+}
+
+/// Aussehen des Programms.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Appearance {
+    #[default]
+    Dark,
+    Light,
+    /// Wie in Windows eingestellt (hell oder dunkel für Apps).
+    System,
+}
+
+/// Woher der Ort für das Wetter kommt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WeatherMode {
+    /// Standort von Windows (wenn erlaubt), sonst der eingegebene Ort.
+    #[default]
+    Auto,
+    /// Nur der eingegebene Ort.
+    Manual,
+    /// Kein Wetter, kein Abruf.
+    Off,
+}
+
+/// Ein Ort für das Wetter (aus der Ortssuche).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WeatherPlace {
+    /// Anzeigename, z. B. „Berlin, Deutschland“.
+    pub name: String,
+    pub lat: f64,
+    pub lon: f64,
+}
+
+/// Erlaubte Höchst-Bildraten (Bilder pro Sekunde an die Displays).
+pub const FPS_CHOICES: [u32; 6] = [10, 15, 20, 24, 30, 60];
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub language: Language,
+    /// Fenster schließen lässt das Programm im Infobereich weiterlaufen.
+    pub close_to_tray: bool,
+    /// Zuletzt gewähltes Display (Gerätekennung oder `virtual:<modell>`).
+    pub selected_display: Option<String>,
+    /// Modell des virtuellen Displays (alte Einstellung, siehe `virtual_displays`).
+    pub virtual_model: String,
+    /// Virtuelle Displays (Modell-IDs). `None`: eines mit `virtual_model`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub virtual_displays: Option<Vec<String>>,
+    pub displays: BTreeMap<String, DisplaySettings>,
+    /// Farbausgleich als Standard je Modell (Katalog-Kennung).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub model_colors: BTreeMap<String, ColorCorrection>,
+    /// Der Rundgang beim ersten Start wurde gezeigt (oder übersprungen).
+    pub tour_done: bool,
+    pub appearance: Appearance,
+    /// Höchstens so viele Bilder pro Sekunde an jedes Display (Videos, GIFs, Animationen).
+    pub max_fps: u32,
+    /// Videos mit Hardware-Dekodierung (Media Foundation mit Hardware-Transformationen).
+    pub video_hardware: bool,
+    /// Programm mit hoher Priorität laufen lassen.
+    pub high_priority: bool,
+    /// Lautstärke für Ton aus Themes (0–100).
+    pub audio_volume: u8,
+    pub audio_muted: bool,
+    /// Ton stumm, solange eine andere Anwendung Ton abspielt.
+    pub audio_mute_others: bool,
+    /// Wetter: Ort automatisch, eingegeben oder aus.
+    pub weather_mode: WeatherMode,
+    /// Eingegebener Ort für das Wetter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weather_place: Option<WeatherPlace>,
+    /// Bibliothek und „Entdecken“: Vollansicht (ganzes Bild) statt Kacheln.
+    pub library_full_view: bool,
+    pub discover_full_view: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            language: Language::De,
+            close_to_tray: true,
+            selected_display: None,
+            virtual_model: "turzx-9.2-usb".into(),
+            virtual_displays: None,
+            displays: BTreeMap::new(),
+            model_colors: BTreeMap::new(),
+            tour_done: false,
+            appearance: Appearance::Dark,
+            max_fps: 30,
+            video_hardware: false,
+            high_priority: false,
+            audio_volume: 80,
+            audio_muted: false,
+            audio_mute_others: false,
+            weather_mode: WeatherMode::Auto,
+            weather_place: None,
+            library_full_view: false,
+            discover_full_view: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DisplaySettings {
+    /// Früher: Einbaulage (0, 90, 180 oder 270 Grad). Wird nicht mehr benutzt; die Ausrichtung
+    /// ergibt sich aus dem gezeigten Inhalt. Bleibt, damit alte Einstellungen lesbar sind.
+    pub rotation: u32,
+    /// 0–100 %.
+    pub brightness: u8,
+    /// Zuletzt gezeigter Bibliothekseintrag.
+    pub last_item: Option<u64>,
+    /// Laufende Playlist (hat Vorrang vor `last_item`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub playlist: Option<u64>,
+    /// Eigener Farbausgleich. `None`: Standard des Modells (falls gesetzt).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<ColorCorrection>,
+}
+
+/// Farbausgleich in Prozent: Verstärkung je Kanal, Sättigung, Gamma und Gamma je Kanal
+/// (100 = unverändert).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ColorCorrection {
+    pub red: u16,
+    pub green: u16,
+    pub blue: u16,
+    pub saturation: u16,
+    pub gamma: u16,
+    pub red_gamma: u16,
+    pub green_gamma: u16,
+    pub blue_gamma: u16,
+    /// Farbwärme: unter 100 kühler (weniger Rot), über 100 wärmer (weniger Blau). 40–160.
+    pub warmth: u16,
+    /// Farbton von Rot: über 100 mischt etwas Blau in rote Flächen (gegen „Rot wirkt orange“),
+    /// unter 100 etwas Grün (gegen „Rot wirkt pink“). 70–130.
+    pub red_hue: u16,
+}
+
+impl Default for ColorCorrection {
+    fn default() -> Self {
+        Self {
+            red: 100,
+            green: 100,
+            blue: 100,
+            saturation: 100,
+            gamma: 100,
+            red_gamma: 100,
+            green_gamma: 100,
+            blue_gamma: 100,
+            warmth: 100,
+            red_hue: 100,
+        }
+    }
+}
+
+impl ColorCorrection {
+    pub fn is_identity(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// In erlaubte Bereiche bringen (Kanäle 50–150, Sättigung 0–200, Gamma 50–200, Gamma je
+    /// Kanal 70–130).
+    pub fn clamped(self) -> Self {
+        Self {
+            red: self.red.clamp(50, 150),
+            green: self.green.clamp(50, 150),
+            blue: self.blue.clamp(50, 150),
+            saturation: self.saturation.min(200),
+            gamma: self.gamma.clamp(50, 200),
+            red_gamma: self.red_gamma.clamp(70, 130),
+            green_gamma: self.green_gamma.clamp(70, 130),
+            blue_gamma: self.blue_gamma.clamp(70, 130),
+            warmth: self.warmth.clamp(40, 160),
+            red_hue: self.red_hue.clamp(70, 130),
+        }
+    }
+}
+
+impl Default for DisplaySettings {
+    fn default() -> Self {
+        Self {
+            rotation: 90,
+            brightness: 80,
+            last_item: None,
+            playlist: None,
+            color: None,
+        }
+    }
+}
+
+impl Settings {
+    pub fn file(dir: &Path) -> PathBuf {
+        dir.join("settings.toml")
+    }
+
+    pub fn load(dir: &Path) -> Loaded<Settings> {
+        let mut l: Loaded<Settings> = store::load(&Self::file(dir));
+        for d in l.value.displays.values_mut() {
+            if ![0, 90, 180, 270].contains(&d.rotation) {
+                d.rotation = 0;
+            }
+            d.brightness = d.brightness.min(100);
+            d.color = d.color.map(ColorCorrection::clamped);
+        }
+        for c in l.value.model_colors.values_mut() {
+            *c = c.clamped();
+        }
+        l.value.max_fps = l.value.max_fps.clamp(5, 60);
+        l.value.audio_volume = l.value.audio_volume.min(100);
+        // Wiedergabelisten gibt es in der Oberfläche nicht mehr: keine startet von selbst.
+        for d in l.value.displays.values_mut() {
+            d.playlist = None;
+        }
+        l
+    }
+
+    pub fn save(&self, dir: &Path) -> Result<(), StoreError> {
+        store::save(&Self::file(dir), self)
+    }
+
+    /// Höchstens so viele virtuelle Displays.
+    pub const MAX_VIRTUAL: usize = 4;
+
+    /// Modell-IDs der virtuellen Displays.
+    pub fn virtual_list(&self) -> Vec<String> {
+        match &self.virtual_displays {
+            Some(v) => v.iter().take(Self::MAX_VIRTUAL).cloned().collect(),
+            None => vec![self.virtual_model.clone()],
+        }
+    }
+
+    pub fn display(&self, key: &str) -> DisplaySettings {
+        self.displays.get(key).cloned().unwrap_or_default()
+    }
+
+    /// Farbausgleich, der für ein Display gilt: eigener, sonst der des Modells.
+    pub fn color_for(&self, key: &str, model: Option<&str>) -> ColorCorrection {
+        self.display(key)
+            .color
+            .or_else(|| model.and_then(|m| self.model_colors.get(m).copied()))
+            .unwrap_or_default()
+    }
+
+    pub fn display_mut(&mut self, key: &str) -> &mut DisplaySettings {
+        self.displays.entry(key.to_string()).or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn color_falls_back_to_model_default() {
+        let mut s = Settings::default();
+        assert!(s.color_for("a", Some("m")).is_identity());
+        let warm = ColorCorrection {
+            blue: 80,
+            ..Default::default()
+        };
+        s.model_colors.insert("m".into(), warm);
+        // Ältere Einstellungen ohne Gamma je Kanal lesen sich als 100.
+        let old: ColorCorrection = toml::from_str(
+            "red = 90
+gamma = 110",
+        )
+        .unwrap();
+        assert_eq!((old.red, old.gamma, old.green_gamma), (90, 110, 100));
+        assert_eq!(s.color_for("a", Some("m")), warm);
+        s.display_mut("a").color = Some(ColorCorrection::default());
+        assert!(s.color_for("a", Some("m")).is_identity());
+        let t = toml::to_string(&s).unwrap();
+        let back: Settings = toml::from_str(&t).unwrap();
+        assert_eq!(back, s);
+    }
+
+    #[test]
+    fn virtual_list_falls_back_to_old_setting() {
+        let mut s = Settings::default();
+        assert_eq!(s.virtual_list(), ["turzx-9.2-usb"]);
+        s.virtual_displays = Some(vec![]);
+        assert!(s.virtual_list().is_empty());
+        s.virtual_displays = Some(vec!["a".into(); 9]);
+        assert_eq!(s.virtual_list().len(), Settings::MAX_VIRTUAL);
+        let t: Settings = toml::from_str("virtual_model = \"x\"").unwrap();
+        assert_eq!(t.virtual_list(), ["x"]);
+    }
+}

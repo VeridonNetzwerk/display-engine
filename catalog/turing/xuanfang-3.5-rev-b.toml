@@ -1,0 +1,16 @@
+id = "xuanfang-3.5-rev-b"
+vendor = "XuanFang"
+name = "3,5\" (Rev. B / Flagship)"
+family = "turing_rev_b"
+status = "ungeprueft"
+sources = ["https://github.com/mathoudebine/turing-smart-screen-python/blob/main/library/lcd/lcd_comm_rev_b.py", "https://github.com/mathoudebine/turing-smart-screen-python/wiki/Hardware-revisions"]
+notes = "Seriell (COM-Port). Mit Display Engine noch nie an einem Gerät gelaufen. Rückseiten-LEDs werden nicht angesteuert."
+usb_serial = ["2017-2-25"]
+
+[usb]
+vid = 0x1A86
+pid = 0x5722
+
+[framebuffer]
+width = 320
+height = 480

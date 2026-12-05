@@ -1,0 +1,16 @@
+id = "weact-3.5-a"
+vendor = "WeAct Studio"
+name = "Display FS 3,5\""
+family = "weact_a"
+status = "ungeprueft"
+sources = ["https://github.com/mathoudebine/turing-smart-screen-python/blob/main/library/lcd/lcd_comm_weact_a.py", "https://github.com/mathoudebine/turing-smart-screen-python/wiki/Hardware-revisions"]
+notes = "Seriell (COM-Port). Mit Display Engine noch nie an einem Gerät gelaufen. Der eingebaute Temperatur-/Feuchtesensor wird nicht gelesen."
+usb_serial = ["AB"]
+
+[usb]
+vid = 0x1A86
+pid = 0xFE0C
+
+[framebuffer]
+width = 320
+height = 480

@@ -1,0 +1,380 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Farbausgleich je Display, mit Standard je Modell.
+
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, DSlider, Label } from "theme.slint";
+
+export global Cc {
+    in-out property <bool> open: false;
+    in property <string> display-name;
+    in property <string> model-name;
+    // Werte in Prozent (Gamma: 100 = 1,0)
+    in-out property <float> red: 100;
+    in-out property <float> green: 100;
+    in-out property <float> blue: 100;
+    in-out property <float> saturation: 100;
+    in-out property <float> gamma: 100;
+    in-out property <float> red-gamma: 100;
+    in-out property <float> green-gamma: 100;
+    in-out property <float> blue-gamma: 100;
+    // Farbwärme (40–160) und Farbton von Rot (70–130), 100 = unverändert
+    in-out property <float> warmth: 100;
+    in-out property <float> red-hue: 100;
+    // Kalibrierung nach Auge: 0 aus, 1 Einleitung, 2 Gamma, 3 Gamma je Farbe, 4 Graustufen,
+    // 5 Farben und Stufen
+    in-out property <int> calib: 0;
+    in property <image> calib-preview;
+    callback calib-go(int);
+    callback calib-done();
+    callback calib-cancel();
+    // Display nutzt den Standard des Modells (keine eigenen Werte)
+    in property <bool> uses-default: true;
+    in property <bool> has-model-default: false;
+    callback changed();
+    callback reset();
+    callback save-default();
+    callback clear-default();
+}
+
+component ColorRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <color> tint: Pal.text2;
+    in property <float> minimum: 50;
+    in property <float> maximum: 150;
+    in property <string> shown;
+    in-out property <float> value;
+    spacing: 10px;
+    height: 30px;
+    Rectangle {
+        y: (parent.height - 10px) / 2;
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        background: root.tint;
+    }
+    Text {
+        width: 90px;
+        text: root.label;
+        color: Pal.text2;
+        vertical-alignment: center;
+    }
+    DSlider {
+        horizontal-stretch: 1;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        value <=> root.value;
+        released => {
+            Cc.changed();
+        }
+    }
+    Label {
+        width: 48px;
+        text: root.shown;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+component GammaRows inherits VerticalLayout {
+    spacing: 4px;
+    ColorRow {
+        label: T.tr("color.red", T.rev);
+        tint: #e5484d;
+        minimum: 70;
+        maximum: 130;
+        value <=> Cc.red-gamma;
+        shown: Math.round(Cc.red-gamma) / 100;
+    }
+    ColorRow {
+        label: T.tr("color.green", T.rev);
+        tint: #30a46c;
+        minimum: 70;
+        maximum: 130;
+        value <=> Cc.green-gamma;
+        shown: Math.round(Cc.green-gamma) / 100;
+    }
+    ColorRow {
+        label: T.tr("color.blue", T.rev);
+        tint: #3e63dd;
+        minimum: 70;
+        maximum: 130;
+        value <=> Cc.blue-gamma;
+        shown: Math.round(Cc.blue-gamma) / 100;
+    }
+}
+
+// Kalibrierung nach Auge in fünf Schritten. Jeder Schritt zeigt ein Testbild auf dem Display;
+// die Regler wirken sofort.
+component CalibCard inherits Rectangle {
+    out property <length> want-height: cl.preferred-height;
+    background: Pal.panel;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Pal.line;
+    drop-shadow-blur: 30px;
+    drop-shadow-color: #000000aa;
+    TouchArea { }
+    cl := VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 10px;
+            Text {
+                text: T.tr("color.cal.title", T.rev) + "  ·  " + Cc.display-name;
+                color: Pal.text;
+                font-size: 17px;
+                font-weight: 650;
+                overflow: elide;
+                horizontal-stretch: 1;
+                vertical-alignment: center;
+            }
+            IconButton {
+                icon: Icons.close;
+                clicked => {
+                    Cc.calib-cancel();
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            for x[i] in 5: Rectangle {
+                height: 4px;
+                border-radius: 2px;
+                background: i < Cc.calib ? Pal.accent : Pal.line;
+            }
+        }
+        Text {
+            text: T.tr("color.cal.s" + Cc.calib + ".title", T.rev);
+            color: Pal.text;
+            font-size: 14px;
+            font-weight: 650;
+            wrap: word-wrap;
+        }
+        Label {
+            text: T.tr("color.cal.s" + Cc.calib + ".text", T.rev);
+            wrap: word-wrap;
+        }
+        if Cc.calib >= 2: Rectangle {
+            height: 120px;
+            background: Pal.black;
+            border-radius: 4px;
+            clip: true;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: Cc.calib-preview;
+                image-fit: contain;
+            }
+        }
+        if Cc.calib >= 2: Label {
+            text: T.tr("color.cal.preview", T.rev);
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+        if Cc.calib == 2: ColorRow {
+            label: T.tr("color.gamma", T.rev);
+            minimum: 50;
+            maximum: 200;
+            value <=> Cc.gamma;
+            shown: Math.round(Cc.gamma) / 100;
+        }
+        if Cc.calib == 3: GammaRows { }
+        if Cc.calib == 4: VerticalLayout {
+            spacing: 4px;
+            ColorRow {
+                label: T.tr("color.red", T.rev);
+                tint: #e5484d;
+                value <=> Cc.red;
+                shown: Math.round(Cc.red) + " %";
+            }
+            ColorRow {
+                label: T.tr("color.green", T.rev);
+                tint: #30a46c;
+                value <=> Cc.green;
+                shown: Math.round(Cc.green) + " %";
+            }
+            ColorRow {
+                label: T.tr("color.blue", T.rev);
+                tint: #3e63dd;
+                value <=> Cc.blue;
+                shown: Math.round(Cc.blue) + " %";
+            }
+        }
+        if Cc.calib == 5: ColorRow {
+            label: T.tr("color.saturation", T.rev);
+            minimum: 0;
+            maximum: 200;
+            value <=> Cc.saturation;
+            shown: Math.round(Cc.saturation) + " %";
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Button2 {
+                text: Cc.calib == 1 ? T.tr("color.cal.cancel", T.rev) : T.tr("ta.back", T.rev);
+                clicked => {
+                    if Cc.calib == 1 {
+                        Cc.calib-cancel();
+                    } else {
+                        Cc.calib-go(Cc.calib - 1);
+                    }
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            PrimaryButton {
+                text: Cc.calib == 1 ? T.tr("color.cal.start", T.rev) : (Cc.calib == 5 ? T.tr("ta.finish", T.rev) : T.tr("ta.next", T.rev));
+                clicked => {
+                    if Cc.calib == 5 {
+                        Cc.calib-done();
+                    } else {
+                        Cc.calib-go(Cc.calib + 1);
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ColorDialog inherits Rectangle {
+    background: #000000aa;
+    TouchArea {
+        clicked => {
+            if Cc.calib == 0 {
+                Cc.open = false;
+            }
+        }
+    }
+    if Cc.calib > 0: CalibCard {
+        width: min(620px, root.width - 40px);
+        height: min(self.want-height, root.height - 40px);
+    }
+    if Cc.calib == 0: Rectangle {
+        width: 500px;
+        height: lay.preferred-height;
+        background: Pal.panel;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Pal.line;
+        drop-shadow-blur: 30px;
+        drop-shadow-color: #000000aa;
+        TouchArea { }
+        lay := VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            HorizontalLayout {
+                Text {
+                    text: T.tr("color.title", T.rev);
+                    color: Pal.text;
+                    font-size: 17px;
+                    font-weight: 650;
+                    horizontal-stretch: 1;
+                }
+                IconButton {
+                    icon: Icons.close;
+                    clicked => {
+                        Cc.open = false;
+                    }
+                }
+            }
+            Label {
+                text: T.tr("color.hint", T.rev);
+                wrap: word-wrap;
+                font-size: 12px;
+            }
+            HorizontalLayout {
+                alignment: start;
+                PrimaryButton {
+                    text: T.tr("color.calibrate", T.rev);
+                    icon: Icons.check;
+                    clicked => {
+                        Cc.calib-go(1);
+                    }
+                }
+            }
+            Text {
+                text: Cc.display-name + "  ·  " + (Cc.uses-default ? (Cc.has-model-default ? T.tr("color.uses_model", T.rev) : T.tr("color.uses_none", T.rev)) : T.tr("color.uses_own", T.rev));
+                color: Pal.accent2;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+            ColorRow {
+                label: T.tr("color.red", T.rev);
+                tint: #e5484d;
+                value <=> Cc.red;
+                shown: Math.round(Cc.red) + " %";
+            }
+            ColorRow {
+                label: T.tr("color.green", T.rev);
+                tint: #30a46c;
+                value <=> Cc.green;
+                shown: Math.round(Cc.green) + " %";
+            }
+            ColorRow {
+                label: T.tr("color.blue", T.rev);
+                tint: #3e63dd;
+                value <=> Cc.blue;
+                shown: Math.round(Cc.blue) + " %";
+            }
+            ColorRow {
+                label: T.tr("color.saturation", T.rev);
+                minimum: 0;
+                maximum: 200;
+                value <=> Cc.saturation;
+                shown: Math.round(Cc.saturation) + " %";
+            }
+            ColorRow {
+                label: T.tr("color.warmth", T.rev);
+                tint: #f59e0b;
+                minimum: 40;
+                maximum: 160;
+                value <=> Cc.warmth;
+                shown: Math.round(Cc.warmth) - 100;
+            }
+            ColorRow {
+                label: T.tr("color.red_hue", T.rev);
+                tint: #e5484d;
+                minimum: 70;
+                maximum: 130;
+                value <=> Cc.red-hue;
+                shown: Math.round(Cc.red-hue) - 100;
+            }
+            ColorRow {
+                label: T.tr("color.gamma", T.rev);
+                minimum: 50;
+                maximum: 200;
+                value <=> Cc.gamma;
+                shown: Math.round(Cc.gamma) / 100;
+            }
+            Text {
+                text: T.tr("color.channel_gamma", T.rev);
+                color: Pal.muted;
+                font-size: 12px;
+            }
+            GammaRows { }
+            HorizontalLayout {
+                spacing: 8px;
+                Button2 {
+                    text: T.tr("color.reset", T.rev);
+                    clicked => {
+                        Cc.reset();
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                if Cc.has-model-default: Button2 {
+                    text: T.tr("color.clear_default", T.rev);
+                    clicked => {
+                        Cc.clear-default();
+                    }
+                }
+                PrimaryButton {
+                    text: T.tr("color.save_default", T.rev) + " " + Cc.model-name;
+                    clicked => {
+                        Cc.save-default();
+                    }
+                }
+            }
+        }
+    }
+}

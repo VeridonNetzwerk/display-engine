@@ -1,0 +1,14 @@
+id = "turzx-2.8-usb"
+vendor = "TURZX"
+name = "2,8\" rund USB"
+family = "turzx_usb"
+status = "ungeprueft"
+sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md"]
+
+[usb]
+vid = 0x1CBE
+pid = 0x0028
+
+[framebuffer]
+width = 480
+height = 480

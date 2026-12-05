@@ -1,0 +1,15 @@
+id = "turzx-5.2-usb"
+vendor = "TURZX"
+name = "5,2\" USB"
+family = "turzx_usb"
+status = "ungeprueft"
+sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md"]
+notes = "Laut libre-panel (nach turing-monitor) zeigt dieses Modell keine PNG-Bilder, nur JPEG. Ungeprüft."
+
+[usb]
+vid = 0x1CBE
+pid = 0x0050
+
+[framebuffer]
+width = 720
+height = 1280

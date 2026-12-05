@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Uhrzeit und Datum nach festen Mustern, mit eigenen Monats- und Tagesnamen (DE/EN).
+
+use crate::model::ClockFormat;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LocalTime {
+    pub year: u16,
+    pub month: u8,
+    pub day: u8,
+    /// 0 = Sonntag
+    pub weekday: u8,
+    pub hour: u8,
+    pub minute: u8,
+    pub second: u8,
+}
+
+const DAYS_DE: [&str; 7] = [
+    "Sonntag",
+    "Montag",
+    "Dienstag",
+    "Mittwoch",
+    "Donnerstag",
+    "Freitag",
+    "Samstag",
+];
+const DAYS_EN: [&str; 7] = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+];
+const MONTHS_DE: [&str; 12] = [
+    "Januar",
+    "Februar",
+    "März",
+    "April",
+    "Mai",
+    "Juni",
+    "Juli",
+    "August",
+    "September",
+    "Oktober",
+    "November",
+    "Dezember",
+];
+const MONTHS_EN: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+
+pub fn format(t: &LocalTime, f: ClockFormat, de: bool) -> String {
+    let day = (if de { DAYS_DE } else { DAYS_EN })[(t.weekday % 7) as usize];
+    let month = (if de { MONTHS_DE } else { MONTHS_EN })[(t.month.clamp(1, 12) - 1) as usize];
+    match f {
+        ClockFormat::Time => format!("{:02}:{:02}", t.hour, t.minute),
+        ClockFormat::TimeSeconds => format!("{:02}:{:02}:{:02}", t.hour, t.minute, t.second),
+        ClockFormat::Weekday => day.to_string(),
+        ClockFormat::DateIso => format!("{}-{:02}-{:02}", t.year, t.month, t.day),
+        ClockFormat::WeekdayShort => day.chars().take(if de { 2 } else { 3 }).collect(),
+        ClockFormat::WeekdayShortEn => DAYS_EN[(t.weekday % 7) as usize][..3].to_string(),
+        ClockFormat::Year => t.year.to_string(),
+        ClockFormat::Month => format!("{:02}", t.month),
+        ClockFormat::Day => format!("{:02}", t.day),
+        ClockFormat::Hour => format!("{:02}", t.hour),
+        ClockFormat::Minute => format!("{:02}", t.minute),
+        ClockFormat::DateLong => {
+            if de {
+                format!("{day}, {}. {month}", t.day)
+            } else {
+                format!("{day}, {month} {}", t.day)
+            }
+        }
+        ClockFormat::DateShort => {
+            if de {
+                format!("{:02}.{:02}.{}", t.day, t.month, t.year)
+            } else {
+                format!("{}-{:02}-{:02}", t.year, t.month, t.day)
+            }
+        }
+    }
+}
+
+/// Aktuelle Ortszeit.
+#[cfg(windows)]
+pub fn now() -> LocalTime {
+    let s = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    LocalTime {
+        year: s.wYear,
+        month: s.wMonth as u8,
+        day: s.wDay as u8,
+        weekday: s.wDayOfWeek as u8,
+        hour: s.wHour as u8,
+        minute: s.wMinute as u8,
+        second: s.wSecond as u8,
+    }
+}
+
+#[cfg(not(windows))]
+pub fn now() -> LocalTime {
+    LocalTime {
+        year: 2026,
+        month: 1,
+        day: 1,
+        weekday: 4,
+        hour: 0,
+        minute: 0,
+        second: 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formats_all_patterns() {
+        let t = LocalTime {
+            year: 2026,
+            month: 11,
+            day: 29,
+            weekday: 0,
+            hour: 9,
+            minute: 5,
+            second: 7,
+        };
+        assert_eq!(format(&t, ClockFormat::Time, true), "09:05");
+        assert_eq!(format(&t, ClockFormat::TimeSeconds, true), "09:05:07");
+        assert_eq!(format(&t, ClockFormat::Weekday, true), "Sonntag");
+        assert_eq!(
+            format(&t, ClockFormat::DateLong, true),
+            "Sonntag, 29. November"
+        );
+        assert_eq!(
+            format(&t, ClockFormat::DateLong, false),
+            "Sunday, November 29"
+        );
+        assert_eq!(format(&t, ClockFormat::DateShort, true), "29.11.2026");
+        assert_eq!(format(&t, ClockFormat::DateShort, false), "2026-11-29");
+        assert_eq!(format(&t, ClockFormat::DateIso, true), "2026-11-29");
+        assert_eq!(format(&t, ClockFormat::Year, true), "2026");
+        assert_eq!(format(&t, ClockFormat::Month, true), "11");
+        assert_eq!(format(&t, ClockFormat::Day, false), "29");
+        assert_eq!(format(&t, ClockFormat::Hour, true), "09");
+        assert_eq!(format(&t, ClockFormat::Minute, true), "05");
+        assert_eq!(format(&t, ClockFormat::WeekdayShortEn, true).len(), 3);
+        assert_eq!(
+            format(&t, ClockFormat::WeekdayShort, true).chars().count(),
+            2
+        );
+    }
+}

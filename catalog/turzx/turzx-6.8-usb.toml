@@ -1,0 +1,14 @@
+id = "turzx-6.8-usb"
+vendor = "TURZX"
+name = "6,8\" USB"
+family = "turzx_usb"
+status = "ungeprueft"
+sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md"]
+
+[usb]
+vid = 0x1CBE
+pid = 0x0068
+
+[framebuffer]
+width = 1080
+height = 2320

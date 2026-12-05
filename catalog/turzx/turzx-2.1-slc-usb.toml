@@ -1,0 +1,14 @@
+id = "turzx-2.1-slc-usb"
+vendor = "TURZX"
+name = "2,1\" rund SLC USB"
+family = "turzx_usb"
+status = "ungeprueft"
+sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md"]
+
+[usb]
+vid = 0x1CBE
+pid = 0xB021
+
+[framebuffer]
+width = 480
+height = 480

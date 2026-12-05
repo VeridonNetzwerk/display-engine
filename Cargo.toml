@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+members = ["crates/de-convert", "crates/de-core", "crates/de-devices", "crates/de-media", "crates/de-render", "crates/de-sensors", "crates/de-setup", "crates/de-theme", "crates/de-ui", "crates/display-engine"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/VeridonNetzwerk/display-engine"
+rust-version = "1.90"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+thiserror = "2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+tiny-skia = "0.11"
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+
+# Auch der Entwickler-Build muss Videos flüssig zeigen: Bibliotheken voll, eigener Code
+# leicht optimiert (sonst etwa 1 Bild/s statt 30).
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"

@@ -1,0 +1,16 @@
+id = "weact-0.96-b"
+vendor = "WeAct Studio"
+name = "Display FS 0,96\""
+family = "weact_b"
+status = "ungeprueft"
+sources = ["https://github.com/mathoudebine/turing-smart-screen-python/blob/main/library/lcd/lcd_comm_weact_b.py", "https://github.com/mathoudebine/turing-smart-screen-python/wiki/Hardware-revisions"]
+notes = "Seriell (COM-Port). Mit Display Engine noch nie an einem Gerät gelaufen."
+usb_serial = ["AD"]
+
+[usb]
+vid = 0x1A86
+pid = 0xFE0C
+
+[framebuffer]
+width = 80
+height = 160

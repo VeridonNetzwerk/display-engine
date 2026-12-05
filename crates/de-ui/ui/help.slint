@@ -1,0 +1,552 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Testassistent für Geräte, Rundgang beim ersten Start und eingebaute Hilfe.
+
+import { ScrollView, LineEdit } from "std-widgets.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Badge, Label, Segmented, DSlider } from "theme.slint";
+
+export global Ta {
+    in property <bool> open;
+    // 0 Einleitung, 1–3 Fragen, 4 Ergebnis
+    in property <int> step;
+    in property <string> device;
+    in property <string> question;
+    in property <string> hint;
+    in property <[string]> options;
+    in property <int> picked: -1;
+    in property <int> ok-count;
+    in property <int> total: 3;
+    in property <string> summary;
+    in property <string> saved;
+    in property <bool> can-issue;
+    in property <bool> light-high: true;
+    in property <bool> sends-light: true;
+    in property <image> preview;
+    in property <bool> has-preview;
+    // Kurzname des Schritts: colors, tone, ruler, light
+    in property <string> step-name;
+    // Farbregler im Schritt „tone“ (Prozent, 100 = unverändert)
+    in-out property <float> warmth: 100;
+    in-out property <float> red-hue: 100;
+    in-out property <float> saturation: 100;
+    callback tone-changed();
+    callback start(string);
+    callback choose(int);
+    callback next();
+    callback back();
+    callback close();
+    callback save();
+    callback issue();
+    callback open-folder();
+    callback light(bool);
+    callback note(string);
+}
+
+/// Regler mit Bedeutung links und rechts; wirkt beim Loslassen sofort aufs Display.
+component ToneRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> low-text;
+    in property <string> high-text;
+    in property <float> minimum;
+    in property <float> maximum;
+    in-out property <float> value;
+    spacing: 8px;
+    height: 30px;
+    Text {
+        width: 110px;
+        text: root.label;
+        color: Pal.text2;
+        font-size: 12px;
+        vertical-alignment: center;
+    }
+    Label {
+        width: 52px;
+        text: root.low-text;
+        font-size: 11px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+    DSlider {
+        horizontal-stretch: 1;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        value <=> root.value;
+        released => {
+            Ta.tone-changed();
+        }
+    }
+    Label {
+        width: 52px;
+        text: root.high-text;
+        font-size: 11px;
+        vertical-alignment: center;
+    }
+}
+
+export global Hp {
+    in-out property <bool> help-open;
+    in-out property <int> topic;
+    in property <[string]> topics;
+    in property <string> topic-title;
+    in property <string> topic-text;
+    in property <bool> tour-open;
+    in property <int> tour-step;
+    in property <int> tour-total: 5;
+    in property <string> tour-title;
+    in property <string> tour-text;
+    callback show-topic(int);
+    callback tour-next();
+    callback tour-back();
+    callback tour-end();
+    callback tour-start();
+}
+
+component Choice inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked;
+    height: cl.preferred-height;
+    border-radius: 6px;
+    background: selected ? Pal.accent.with-alpha(0.18) : (ta.has-hover ? Pal.hover : Pal.card2);
+    border-width: 1px;
+    border-color: selected ? Pal.accent : Pal.line;
+    cl := HorizontalLayout {
+        padding: 10px;
+        spacing: 10px;
+        Rectangle {
+            width: 16px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 8px;
+            border-width: 2px;
+            border-color: root.selected ? Pal.accent : Pal.muted;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: root.selected ? Pal.accent : transparent;
+            }
+        }
+        Text {
+            text: root.text;
+            color: Pal.text;
+            font-size: 13px;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// Halbdurchsichtiger Hintergrund mit zentrierter Karte.
+component Overlay inherits Rectangle {
+    in property <length> card-width: 560px;
+    callback dismiss;
+    background: #000000aa;
+    TouchArea {
+        clicked => {
+            root.dismiss();
+        }
+    }
+    Rectangle {
+        width: root.card-width;
+        height: min(inner.preferred-height, root.height - 40px);
+        background: Pal.panel;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Pal.line;
+        drop-shadow-blur: 30px;
+        drop-shadow-color: #000000aa;
+        TouchArea { }
+        inner := VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            @children
+        }
+    }
+}
+
+export component AssistDialog inherits Overlay {
+    card-width: 580px;
+    dismiss => { }
+    HorizontalLayout {
+        spacing: 10px;
+        Icon {
+            d: Icons.check;
+            color: Pal.accent2;
+            width: 20px;
+            height: 20px;
+            y: (parent.height - self.height) / 2;
+        }
+        Text {
+            text: T.tr("ta.title", T.rev) + "  ·  " + Ta.device;
+            color: Pal.text;
+            font-size: 17px;
+            font-weight: 650;
+            overflow: elide;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+        }
+        IconButton {
+            icon: Icons.close;
+            clicked => {
+                Ta.close();
+            }
+        }
+    }
+    if Ta.step >= 1 && Ta.step <= Ta.total: HorizontalLayout {
+        spacing: 6px;
+        for x[i] in Ta.total: Rectangle {
+            height: 4px;
+            border-radius: 2px;
+            background: i < Ta.step ? Pal.accent : Pal.line;
+        }
+    }
+    if Ta.step == 0: VerticalLayout {
+        spacing: 10px;
+        Text {
+            text: T.tr("ta.intro", T.rev);
+            color: Pal.text;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+        Label {
+            text: T.tr("ta.intro_safe", T.rev);
+            wrap: word-wrap;
+        }
+    }
+    if Ta.step >= 1 && Ta.step <= Ta.total: VerticalLayout {
+        spacing: 10px;
+        Text {
+            text: Ta.question;
+            color: Pal.text;
+            font-size: 14px;
+            font-weight: 650;
+            wrap: word-wrap;
+        }
+        if Ta.has-preview: Rectangle {
+            height: 110px;
+            background: Pal.black;
+            border-radius: 4px;
+            clip: true;
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: Ta.preview;
+                image-fit: contain;
+            }
+        }
+        if Ta.hint != "": Label {
+            text: Ta.hint;
+            wrap: word-wrap;
+        }
+        if Ta.step-name == "tone": VerticalLayout {
+            spacing: 2px;
+            ToneRow {
+                label: T.tr("ta.tone.warmth", T.rev);
+                low-text: T.tr("ta.tone.cooler", T.rev);
+                high-text: T.tr("ta.tone.warmer", T.rev);
+                minimum: 40;
+                maximum: 160;
+                value <=> Ta.warmth;
+            }
+            ToneRow {
+                label: T.tr("ta.tone.red", T.rev);
+                low-text: T.tr("ta.tone.red_left", T.rev);
+                high-text: T.tr("ta.tone.red_right", T.rev);
+                minimum: 70;
+                maximum: 130;
+                value <=> Ta.red-hue;
+            }
+            ToneRow {
+                label: T.tr("color.saturation", T.rev);
+                low-text: T.tr("ta.tone.pale", T.rev);
+                high-text: T.tr("ta.tone.vivid", T.rev);
+                minimum: 50;
+                maximum: 150;
+                value <=> Ta.saturation;
+            }
+        }
+        if Ta.step-name == "light" && Ta.sends-light: HorizontalLayout {
+            alignment: start;
+            Segmented {
+                width: 220px;
+                options: [T.tr("ta.light_low", T.rev), T.tr("ta.light_high", T.rev)];
+                index: Ta.light-high ? 1 : 0;
+                changed(i) => {
+                    Ta.light(i == 1);
+                }
+            }
+        }
+        for o[i] in Ta.options: Choice {
+            text: o;
+            selected: Ta.picked == i;
+            clicked => {
+                Ta.choose(i);
+            }
+        }
+    }
+    if Ta.step > Ta.total: VerticalLayout {
+        spacing: 10px;
+        HorizontalLayout {
+            spacing: 10px;
+            Badge {
+                text: Ta.ok-count + " / " + Ta.total;
+                tint: Ta.ok-count == Ta.total ? Pal.ok : Pal.warn;
+                y: (parent.height - self.height) / 2;
+            }
+            Text {
+                text: Ta.summary;
+                color: Pal.text;
+                font-size: 14px;
+                font-weight: 650;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+            }
+        }
+        Label {
+            text: T.tr("ta.note_label", T.rev);
+        }
+        LineEdit {
+            placeholder-text: T.tr("ta.note_hint", T.rev);
+            edited(t) => {
+                Ta.note(t);
+            }
+        }
+        Label {
+            text: T.tr("ta.privacy", T.rev);
+            wrap: word-wrap;
+        }
+        Label {
+            text: T.tr("ta.calib_tip", T.rev);
+            wrap: word-wrap;
+        }
+        if Ta.saved != "": Text {
+            text: Ta.saved;
+            color: Pal.ok;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+        if !Ta.can-issue: Label {
+            text: T.tr("ta.no_repo", T.rev);
+            wrap: word-wrap;
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        if Ta.step >= 1 && Ta.step <= Ta.total: Button2 {
+            text: T.tr("ta.back", T.rev);
+            clicked => {
+                Ta.back();
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+        }
+        if Ta.step == 0: PrimaryButton {
+            min-width: 170px;
+            horizontal-stretch: 0;
+            text: T.tr("ta.begin", T.rev);
+            clicked => {
+                Ta.next();
+            }
+        }
+        if Ta.step >= 1 && Ta.step <= Ta.total: PrimaryButton {
+            min-width: 170px;
+            horizontal-stretch: 0;
+            text: Ta.step == Ta.total ? T.tr("ta.finish", T.rev) : T.tr("ta.next", T.rev);
+            enabled: Ta.picked >= 0;
+            clicked => {
+                Ta.next();
+            }
+        }
+        if Ta.step > Ta.total: Button2 {
+            text: T.tr("ta.save", T.rev);
+            icon: Icons.save;
+            clicked => {
+                Ta.save();
+            }
+        }
+        if Ta.step > Ta.total && Ta.saved != "": Button2 {
+            text: T.tr("ta.open_folder", T.rev);
+            icon: Icons.folder;
+            clicked => {
+                Ta.open-folder();
+            }
+        }
+        if Ta.step > Ta.total && Ta.can-issue: PrimaryButton {
+            min-width: 170px;
+            horizontal-stretch: 0;
+            text: T.tr("ta.issue", T.rev);
+            clicked => {
+                Ta.issue();
+            }
+        }
+        if Ta.step > Ta.total && !Ta.can-issue: PrimaryButton {
+            min-width: 140px;
+            horizontal-stretch: 0;
+            text: T.tr("ta.done", T.rev);
+            clicked => {
+                Ta.close();
+            }
+        }
+    }
+}
+
+// Rundgang: eine Karte unten in der Mitte, Schritt für Schritt.
+export component TourCard inherits Rectangle {
+    background: #00000066;
+    TouchArea { }
+    Rectangle {
+        y: parent.height - self.height - 70px;
+        width: 520px;
+        height: tl.preferred-height;
+        background: Pal.panel;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Pal.accent.with-alpha(0.6);
+        drop-shadow-blur: 30px;
+        drop-shadow-color: #000000aa;
+        tl := VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 10px;
+                Text {
+                    text: Hp.tour-title;
+                    color: Pal.text;
+                    font-size: 16px;
+                    font-weight: 650;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                }
+                Label {
+                    text: (Hp.tour-step + 1) + " / " + Hp.tour-total;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                text: Hp.tour-text;
+                color: Pal.text2;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Button2 {
+                    text: T.tr("tour.skip", T.rev);
+                    clicked => {
+                        Hp.tour-end();
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                if Hp.tour-step > 0: Button2 {
+                    text: T.tr("ta.back", T.rev);
+                    clicked => {
+                        Hp.tour-back();
+                    }
+                }
+                PrimaryButton {
+                    min-width: 140px;
+                    horizontal-stretch: 0;
+                    text: Hp.tour-step + 1 == Hp.tour-total ? T.tr("tour.done", T.rev) : T.tr("ta.next", T.rev);
+                    clicked => {
+                        Hp.tour-next();
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component HelpDialog inherits Overlay {
+    card-width: 760px;
+    dismiss => {
+        Hp.help-open = false;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        Text {
+            text: T.tr("help.title", T.rev);
+            color: Pal.text;
+            font-size: 17px;
+            font-weight: 650;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+        }
+        Button2 {
+            text: T.tr("help.tour", T.rev);
+            clicked => {
+                Hp.help-open = false;
+                Hp.tour-start();
+            }
+        }
+        IconButton {
+            icon: Icons.close;
+            clicked => {
+                Hp.help-open = false;
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        height: 440px;
+        VerticalLayout {
+            width: 210px;
+            spacing: 4px;
+            alignment: start;
+            for t[i] in Hp.topics: Rectangle {
+                height: 32px;
+                border-radius: 8px;
+                background: Hp.topic == i ? Pal.accent.with-alpha(0.18) : (tta.has-hover ? Pal.hover : transparent);
+                Text {
+                    x: 10px;
+                    width: parent.width - 20px;
+                    text: t;
+                    color: Hp.topic == i ? Pal.text : Pal.muted;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                tta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Hp.show-topic(i);
+                    }
+                }
+            }
+        }
+        Rectangle {
+            width: 1px;
+            background: Pal.line;
+        }
+        ScrollView {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                spacing: 10px;
+                alignment: start;
+                padding-right: 12px;
+                Text {
+                    text: Hp.topic-title;
+                    color: Pal.text;
+                    font-size: 15px;
+                    font-weight: 650;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: Hp.topic-text;
+                    color: Pal.text2;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

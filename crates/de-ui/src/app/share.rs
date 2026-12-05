@@ -1,0 +1,911 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! „Auf „Entdecken“ teilen“: Anmeldung mit GitHub (Gerätecode) und Upload an den
+//! Freigabe-Server (`store::SHARE_URL`). Öffentlich wird ein Theme erst, wenn es dort von Hand
+//! freigegeben wurde.
+//!
+//! Der GitHub-Schlüssel liegt in der Windows-Anmeldeinformationsverwaltung, nicht in einer
+//! Datei. Er erlaubt nur, das öffentliche Profil zu lesen (keine Berechtigungen angefordert).
+
+use super::*;
+use crate::{Sh, ShQ, ShSub};
+use de_ui::store;
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Lizenz aller Themes auf „Entdecken“ (wie auf dem Server). Eine für alle, damit niemand
+/// Lizenzen vergleichen muss: nutzen, ändern und weitergeben erlaubt, Urheber nennen.
+pub const LICENSE: &str = "CC-BY-4.0";
+/// Lesbare Fassung der Lizenz.
+pub const LICENSE_URL: &str = "https://creativecommons.org/licenses/by/4.0/deed.de";
+const CRED_TARGET: &str = "DisplayEngine/GitHub";
+const GITHUB: &str = "https://github.com";
+
+// Stufen des Dialogs (Sh.stage)
+const LOADING: i32 = 0;
+const SIGNED_OUT: i32 = 1;
+const CODE: i32 = 2;
+const FORM: i32 = 3;
+const UPLOADING: i32 = 4;
+const SENT: i32 = 5;
+const UNAVAILABLE: i32 = 6;
+
+#[derive(Default)]
+pub struct State {
+    item: Option<u64>,
+    token: Option<String>,
+    token_loaded: bool,
+    client_id: String,
+    max_upload: usize,
+    verify_url: String,
+    cancel: Option<Arc<AtomicBool>>,
+    /// Antworten aus dem Fragebogen (Schlüssel → Text), bleiben beim Wechsel der Kategorie.
+    answers: BTreeMap<String, String>,
+    /// Entwürfe je Bibliothekseintrag (einmal aus `share-drafts.json` gelesen).
+    drafts: Option<Drafts>,
+}
+
+/// Was im Formular steht, solange noch nicht hochgeladen wurde. Bleibt, bis das Theme gesendet
+/// oder aus der Bibliothek entfernt wurde.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Draft {
+    pub title: String,
+    pub description: String,
+    /// Schlüssel aus `store::CATEGORIES`
+    pub category: String,
+    /// Schlüssel aus `store::COLORS`, leer = keine Angabe
+    pub color: String,
+    pub answers: BTreeMap<String, String>,
+    pub original_author: String,
+}
+
+/// Entwürfe, Schlüssel ist die Nummer des Bibliothekseintrags.
+pub type Drafts = BTreeMap<u64, Draft>;
+
+const DRAFTS_FILE: &str = "share-drafts.json";
+
+pub fn load_drafts(dir: &std::path::Path) -> Drafts {
+    std::fs::read(dir.join(DRAFTS_FILE))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_drafts(dir: &std::path::Path, d: &Drafts) -> std::io::Result<()> {
+    let path = dir.join(DRAFTS_FILE);
+    if d.is_empty() {
+        return match std::fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        };
+    }
+    let tmp = dir.join(format!("{DRAFTS_FILE}.tmp"));
+    std::fs::write(&tmp, serde_json::to_vec_pretty(d)?)?;
+    std::fs::rename(tmp, path)
+}
+
+struct Mine {
+    login: String,
+    subs: Vec<(String, i32, String)>,
+}
+
+fn german() -> bool {
+    i18n::current() == Lang::De
+}
+
+/// Fehlermeldung des Servers in der Sprache des Programms.
+pub(super) fn server_message(body: &[u8], status: u16) -> String {
+    let v: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
+    let key = if german() { "message" } else { "message_en" };
+    let mut msg = v[key]
+        .as_str()
+        .map(str::to_string)
+        .unwrap_or_else(|| tf("sh.err.status", &[("0", &status.to_string())]));
+    if let Some(d) = v["details"].as_array() {
+        for x in d.iter().filter_map(Value::as_str).take(6) {
+            msg.push_str("\n• ");
+            msg.push_str(x);
+        }
+    }
+    msg
+}
+
+fn form_post(url: &str, form: &[(&str, &str)]) -> Result<Value, String> {
+    let body: String = form
+        .iter()
+        .map(|(k, v)| format!("{k}={}", store::pct(v)))
+        .collect::<Vec<_>>()
+        .join("&");
+    let (status, out) = store::request(
+        "POST",
+        url,
+        &[
+            ("Accept", "application/json"),
+            ("Content-Type", "application/x-www-form-urlencoded"),
+        ],
+        Some(body.as_bytes()),
+        64 * 1024,
+    )?;
+    if status != 200 {
+        return Err(tf("sh.err.status", &[("0", &status.to_string())]));
+    }
+    serde_json::from_slice(&out).map_err(|e| e.to_string())
+}
+
+/// Eigene Einreichungen laden. `Ok(None)`: Schlüssel ungültig.
+fn fetch_mine(token: &str) -> Result<Option<Mine>, String> {
+    let auth = format!("Bearer {token}");
+    let (status, body) = store::request(
+        "GET",
+        &format!("{}/api/submissions", store::share_url()),
+        &[("Authorization", &auth)],
+        None,
+        1024 * 1024,
+    )?;
+    if status == 401 {
+        return Ok(None);
+    }
+    if status != 200 {
+        return Err(server_message(&body, status));
+    }
+    let v: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
+    let subs = v["submissions"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .map(|s| {
+                    let st = match s["status"].as_str() {
+                        Some("approved") => 1,
+                        Some("rejected") => 2,
+                        _ => 0,
+                    };
+                    (
+                        s["title"].as_str().unwrap_or("").to_string(),
+                        st,
+                        s["reason"].as_str().unwrap_or("").to_string(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(Some(Mine {
+        login: v["login"].as_str().unwrap_or("").to_string(),
+        subs,
+    }))
+}
+
+// ------------------------------------------------------------ Anmeldeinformationen (Windows)
+
+#[cfg(windows)]
+fn cred_read() -> Option<String> {
+    use windows::Win32::Security::Credentials::{
+        CRED_TYPE_GENERIC, CREDENTIALW, CredFree, CredReadW,
+    };
+    use windows::core::HSTRING;
+    let mut p: *mut CREDENTIALW = std::ptr::null_mut();
+    // SAFETY: CredReadW füllt `p` bei Erfolg mit einem Zeiger, den wir mit CredFree freigeben.
+    unsafe {
+        CredReadW(&HSTRING::from(CRED_TARGET), CRED_TYPE_GENERIC, None, &mut p).ok()?;
+        let c = &*p;
+        let blob = std::slice::from_raw_parts(c.CredentialBlob, c.CredentialBlobSize as usize);
+        let s = String::from_utf8(blob.to_vec()).ok();
+        CredFree(p as *const _);
+        s.filter(|s| !s.is_empty())
+    }
+}
+
+#[cfg(windows)]
+fn cred_write(token: &str) {
+    use windows::Win32::Security::Credentials::{
+        CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC, CREDENTIALW, CredWriteW,
+    };
+    use windows::core::PWSTR;
+    let mut target: Vec<u16> = CRED_TARGET.encode_utf16().chain(Some(0)).collect();
+    let mut blob = token.as_bytes().to_vec();
+    let c = CREDENTIALW {
+        Type: CRED_TYPE_GENERIC,
+        TargetName: PWSTR(target.as_mut_ptr()),
+        CredentialBlobSize: blob.len() as u32,
+        CredentialBlob: blob.as_mut_ptr(),
+        Persist: CRED_PERSIST_LOCAL_MACHINE,
+        ..Default::default()
+    };
+    // SAFETY: Alle Zeiger zeigen auf Puffer, die bis nach dem Aufruf leben.
+    let _ = unsafe { CredWriteW(&c, 0) };
+}
+
+#[cfg(windows)]
+fn cred_delete() {
+    use windows::Win32::Security::Credentials::{CRED_TYPE_GENERIC, CredDeleteW};
+    use windows::core::HSTRING;
+    // SAFETY: nur ein Name wird übergeben.
+    let _ = unsafe { CredDeleteW(&HSTRING::from(CRED_TARGET), CRED_TYPE_GENERIC, None) };
+}
+
+#[cfg(not(windows))]
+fn cred_read() -> Option<String> {
+    None
+}
+#[cfg(not(windows))]
+fn cred_write(_token: &str) {}
+#[cfg(not(windows))]
+fn cred_delete() {}
+
+// ------------------------------------------------------------------------------- Ablauf
+
+impl App {
+    /// Rechte Spalte der Bibliothek: Dialog zum Teilen des gewählten Themes öffnen.
+    pub fn share_selected(&mut self) {
+        let Some(item) = self.selected.and_then(|id| self.library.get(id)) else {
+            return;
+        };
+        if item.kind != Kind::Theme {
+            return;
+        }
+        let (id, path) = (item.id, item.path.clone());
+        let draft = self.drafts().get(&id).cloned();
+        let theme = de_theme::Package::load_theme_only(&path).ok();
+        let Some(w) = &self.window else { return };
+        let g = w.global::<Sh>();
+        let name = theme
+            .as_ref()
+            .map(|t| t.meta.name.clone())
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| {
+                path.file_stem()
+                    .map(|s| s.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            });
+        g.set_theme_name(name.clone().into());
+        g.set_title(name.clone().into());
+        g.set_description("".into());
+        g.set_purpose(0);
+        // Kategorie vorschlagen (aus Stichwörtern des Themes und dem Namen).
+        let tags = theme
+            .as_ref()
+            .map(|t| t.meta.tags.clone())
+            .unwrap_or_default();
+        let guess = store::category_of("", &tags, &name);
+        g.set_category(
+            store::CATEGORIES
+                .iter()
+                .position(|c| c.0 == guess)
+                .unwrap_or(0) as i32,
+        );
+        g.set_categories(ModelRc::new(VecModel::from(
+            store::CATEGORIES
+                .iter()
+                .map(|c| SharedString::from(t(&format!("dc.cat.{}", c.0))))
+                .collect::<Vec<_>>(),
+        )));
+        g.set_colors(ModelRc::new(VecModel::from(
+            std::iter::once(t("sh.color.none"))
+                .chain(store::COLORS.iter().map(|c| t(&format!("col.{}", c.0))))
+                .map(SharedString::from)
+                .collect::<Vec<_>>(),
+        )));
+        g.set_color(0);
+        self.share.answers.clear();
+        // Stichwörter aus dem Editor gehen unverändert mit.
+        g.set_tags(tags.join(", ").into());
+        let origin = theme
+            .as_ref()
+            .map(|t| t.meta.origin.clone())
+            .unwrap_or_default();
+        g.set_origin(origin.into());
+        g.set_original_author("".into());
+        g.set_terms_open(false);
+        match self.thumbs.get(&id) {
+            Some(t) => {
+                g.set_preview(t.image.clone());
+                g.set_has_preview(true);
+            }
+            None => g.set_has_preview(false),
+        }
+        g.set_message("".into());
+        g.set_message_error(false);
+        // Gespeicherter Entwurf geht vor die Vorschläge.
+        if let Some(d) = draft {
+            g.set_title(d.title.into());
+            g.set_description(d.description.into());
+            if let Some(i) = store::CATEGORIES.iter().position(|c| c.0 == d.category) {
+                g.set_category(i as i32);
+            }
+            g.set_color(
+                store::COLORS
+                    .iter()
+                    .position(|c| c.0 == d.color)
+                    .map_or(0, |i| i as i32 + 1),
+            );
+            g.set_original_author(d.original_author.into());
+            self.share.answers = d.answers;
+        }
+        g.set_stage(LOADING);
+        g.set_open(true);
+        self.share.item = Some(id);
+        self.push_questions();
+        // Ab jetzt gibt es einen Entwurf.
+        self.share_save_draft();
+        self.auth_token();
+        self.share_refresh();
+    }
+
+    /// Entwürfe, beim ersten Zugriff gelesen. Einträge, die nicht mehr in der Bibliothek
+    /// sind, fallen dabei weg.
+    fn drafts(&mut self) -> &mut Drafts {
+        if self.share.drafts.is_none() {
+            let mut d = self.dir.as_deref().map(load_drafts).unwrap_or_default();
+            let n = d.len();
+            d.retain(|id, _| self.library.get(*id).is_some());
+            if d.len() != n
+                && let Some(dir) = &self.dir
+            {
+                let _ = save_drafts(dir, &d);
+            }
+            self.share.drafts = Some(d);
+        }
+        self.share.drafts.get_or_insert_with(Default::default)
+    }
+
+    fn write_drafts(&mut self) {
+        let Some(dir) = self.dir.clone() else { return };
+        let d = self.drafts().clone();
+        // Ein verlorener Entwurf ist ärgerlich, aber kein Grund, das Formular zu stören.
+        let _ = save_drafts(&dir, &d);
+    }
+
+    /// Formular als Entwurf zum geöffneten Theme ablegen (nur beim Teilen, nicht nach dem Senden).
+    fn share_save_draft(&mut self) {
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
+        let g = w.global::<Sh>();
+        let Some(id) = self.share.item else { return };
+        if g.get_purpose() != 0 || g.get_stage() == SENT || self.library.get(id).is_none() {
+            return;
+        }
+        let c = g.get_color();
+        let draft = Draft {
+            title: g.get_title().to_string(),
+            description: g.get_description().to_string(),
+            category: self.current_category().to_string(),
+            color: (c as usize)
+                .checked_sub(1)
+                .and_then(|i| store::COLORS.get(i))
+                .map(|c| c.0.to_string())
+                .unwrap_or_default(),
+            answers: self
+                .share
+                .answers
+                .iter()
+                .filter(|(_, v)| !v.trim().is_empty())
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+            original_author: g.get_original_author().to_string(),
+        };
+        if self.drafts().get(&id) != Some(&draft) {
+            self.drafts().insert(id, draft);
+            self.write_drafts();
+        }
+    }
+
+    /// Entwurf verwerfen (gesendet oder Theme entfernt).
+    pub(super) fn share_forget(&mut self, id: u64) {
+        if self.drafts().remove(&id).is_some() {
+            self.write_drafts();
+        }
+    }
+
+    /// Gespeicherte GitHub-Anmeldung (einmal aus der Anmeldeinformationsverwaltung gelesen).
+    pub(super) fn auth_token(&mut self) -> Option<String> {
+        if !self.share.token_loaded {
+            self.share.token = cred_read();
+            // Nur in Debug-Builds: Test-Anmeldung ohne GitHub.
+            #[cfg(debug_assertions)]
+            if let Ok(t) = std::env::var("DE_SHARE_TEST_TOKEN") {
+                self.share.token = Some(t);
+            }
+            self.share.token_loaded = true;
+        }
+        self.share.token.clone()
+    }
+
+    /// Nur anmelden, um in „Entdecken“ zu bewerten. Danach schließt sich der Dialog.
+    pub(super) fn vote_login(&mut self) {
+        let Some(w) = &self.window else { return };
+        let g = w.global::<Sh>();
+        g.set_purpose(1);
+        g.set_theme_name("".into());
+        g.set_has_preview(false);
+        g.set_message("".into());
+        g.set_message_error(false);
+        g.set_stage(LOADING);
+        g.set_open(true);
+        self.share.item = None;
+        self.auth_token();
+        self.share_refresh();
+    }
+
+    fn current_category(&self) -> &'static str {
+        let i = self
+            .window
+            .as_ref()
+            .map_or(0, |w| w.global::<Sh>().get_category());
+        store::CATEGORIES
+            .get(i.max(0) as usize)
+            .map_or("other", |c| c.0)
+    }
+
+    /// Fragen zur gewählten Kategorie anzeigen, mit schon gegebenen Antworten.
+    fn push_questions(&self) {
+        let Some(w) = &self.window else { return };
+        let cat = self.current_category();
+        let qs: Vec<ShQ> = store::questions(cat)
+            .iter()
+            .map(|k| ShQ {
+                key: (*k).into(),
+                label: t(&format!("sh.q.{cat}.{k}")).into(),
+                hint: t(&format!("sh.qh.{cat}.{k}")).into(),
+                value: self
+                    .share
+                    .answers
+                    .get(*k)
+                    .cloned()
+                    .unwrap_or_default()
+                    .into(),
+            })
+            .collect();
+        w.global::<Sh>()
+            .set_questions(ModelRc::new(VecModel::from(qs)));
+    }
+
+    fn share_answer(&mut self, i: usize, text: String) {
+        if let Some(k) = store::questions(self.current_category()).get(i) {
+            self.share.answers.insert((*k).to_string(), text);
+        }
+    }
+
+    /// Antworten zum Senden: nur die Fragen der gewählten Kategorie und die Farbe.
+    fn share_details(&self) -> BTreeMap<String, String> {
+        let cat = self.current_category();
+        let mut d: BTreeMap<String, String> = self
+            .share
+            .answers
+            .iter()
+            .filter(|(k, _)| store::questions(cat).contains(&k.as_str()))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let c = self
+            .window
+            .as_ref()
+            .map_or(0, |w| w.global::<Sh>().get_color());
+        if let Some(col) = (c as usize)
+            .checked_sub(1)
+            .and_then(|i| store::COLORS.get(i))
+        {
+            d.insert("color".into(), col.0.to_string());
+        }
+        store::clean_details(d)
+    }
+
+    /// Einstellungen des Servers und (falls angemeldet) eigene Einreichungen laden.
+    fn share_refresh(&mut self) {
+        let token = self.share.token.clone();
+        std::thread::spawn(move || {
+            let cfg = store::get(&format!("{}/api/config", store::share_url()), 64 * 1024)
+                .and_then(|b| serde_json::from_slice::<Value>(&b).map_err(|e| e.to_string()));
+            let mine = match (&cfg, &token) {
+                (Ok(_), Some(t)) => Some(fetch_mine(t)),
+                _ => None,
+            };
+            post(move |a| a.share_loaded(cfg, mine));
+        });
+    }
+
+    fn share_loaded(
+        &mut self,
+        cfg: Result<Value, String>,
+        mine: Option<Result<Option<Mine>, String>>,
+    ) {
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
+        let g = w.global::<Sh>();
+        let cfg = match cfg {
+            Ok(c) => c,
+            Err(e) => {
+                g.set_stage(UNAVAILABLE);
+                g.set_message(tf("sh.err.server", &[("0", &e)]).into());
+                return;
+            }
+        };
+        if !cfg["enabled"].as_bool().unwrap_or(false) {
+            g.set_stage(UNAVAILABLE);
+            g.set_message(t("sh.err.off").into());
+            return;
+        }
+        self.share.client_id = cfg["client_id"].as_str().unwrap_or("").to_string();
+        self.share.max_upload = cfg["max_upload"].as_u64().unwrap_or(25 << 20) as usize;
+        match mine {
+            Some(Ok(Some(m))) if g.get_purpose() == 1 => {
+                // Nur zum Bewerten angemeldet: fertig.
+                g.set_open(false);
+                self.show_toast(tf("vt.signed_in", &[("0", &m.login)]));
+                self.votes_reload();
+            }
+            Some(Ok(Some(m))) => self.share_show_mine(m),
+            Some(Ok(None)) => {
+                // Schlüssel wurde bei GitHub zurückgezogen.
+                cred_delete();
+                self.share.token = None;
+                g.set_stage(SIGNED_OUT);
+            }
+            Some(Err(e)) => {
+                g.set_stage(FORM);
+                g.set_message(e.into());
+                g.set_message_error(true);
+            }
+            None => g.set_stage(SIGNED_OUT),
+        }
+    }
+
+    fn share_show_mine(&mut self, m: Mine) {
+        let Some(w) = &self.window else { return };
+        let g = w.global::<Sh>();
+        g.set_login(m.login.into());
+        let rows: Vec<ShSub> = m
+            .subs
+            .into_iter()
+            .map(|(title, status, reason)| ShSub {
+                title: title.into(),
+                status,
+                reason: reason.into(),
+            })
+            .collect();
+        g.set_subs(ModelRc::new(VecModel::from(rows)));
+        if g.get_stage() != SENT {
+            g.set_stage(FORM);
+        }
+    }
+
+    fn share_login(&mut self) {
+        let client = self.share.client_id.clone();
+        if client.is_empty() {
+            return;
+        }
+        if let Some(w) = &self.window {
+            w.global::<Sh>().set_stage(LOADING);
+        }
+        std::thread::spawn(move || {
+            let r = form_post(
+                &format!("{GITHUB}/login/device/code"),
+                &[("client_id", &client), ("scope", "")],
+            );
+            post(move |a| a.share_code(r));
+        });
+    }
+
+    fn share_code(&mut self, r: Result<Value, String>) {
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
+        let g = w.global::<Sh>();
+        let v = match r {
+            Ok(v) if v["device_code"].is_string() => v,
+            Ok(v) => {
+                g.set_stage(SIGNED_OUT);
+                g.set_message(
+                    tf(
+                        "sh.err.login",
+                        &[("0", v["error_description"].as_str().unwrap_or("?"))],
+                    )
+                    .into(),
+                );
+                g.set_message_error(true);
+                return;
+            }
+            Err(e) => {
+                g.set_stage(SIGNED_OUT);
+                g.set_message(tf("sh.err.login", &[("0", &e)]).into());
+                g.set_message_error(true);
+                return;
+            }
+        };
+        let device = v["device_code"].as_str().unwrap_or("").to_string();
+        let mut interval = v["interval"].as_u64().unwrap_or(5).max(1);
+        let expires = v["expires_in"].as_u64().unwrap_or(900);
+        self.share.verify_url = v["verification_uri"]
+            .as_str()
+            .filter(|u| u.starts_with("https://github.com/"))
+            .unwrap_or("https://github.com/login/device")
+            .to_string();
+        g.set_code(v["user_code"].as_str().unwrap_or("").into());
+        g.set_copied(false);
+        g.set_message("".into());
+        g.set_stage(CODE);
+        help::open_external(&self.share.verify_url);
+        if let Some(c) = self.share.cancel.take() {
+            c.store(true, Ordering::Relaxed);
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.share.cancel = Some(cancel.clone());
+        let client = self.share.client_id.clone();
+        std::thread::spawn(move || {
+            let end = std::time::Instant::now() + std::time::Duration::from_secs(expires);
+            while std::time::Instant::now() < end {
+                std::thread::sleep(std::time::Duration::from_secs(interval));
+                if cancel.load(Ordering::Relaxed) {
+                    return;
+                }
+                let r = form_post(
+                    &format!("{GITHUB}/login/oauth/access_token"),
+                    &[
+                        ("client_id", &client),
+                        ("device_code", &device),
+                        ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+                    ],
+                );
+                match r {
+                    Ok(v) if v["access_token"].is_string() => {
+                        let tok = v["access_token"].as_str().unwrap_or("").to_string();
+                        post(move |a| a.share_token(tok));
+                        return;
+                    }
+                    Ok(v) => match v["error"].as_str() {
+                        Some("authorization_pending") => {}
+                        Some("slow_down") => interval += 5,
+                        _ => {
+                            let e = v["error_description"]
+                                .as_str()
+                                .or(v["error"].as_str())
+                                .unwrap_or("?")
+                                .to_string();
+                            post(move |a| a.share_login_failed(e));
+                            return;
+                        }
+                    },
+                    // Netzwerk kurz weg: weiter versuchen
+                    Err(_) => {}
+                }
+            }
+            post(|a| a.share_login_failed(t("sh.err.expired")));
+        });
+    }
+
+    fn share_login_failed(&mut self, e: String) {
+        let Some(w) = &self.window else { return };
+        let g = w.global::<Sh>();
+        if g.get_stage() == CODE {
+            g.set_stage(SIGNED_OUT);
+            g.set_message(tf("sh.err.login", &[("0", &e)]).into());
+            g.set_message_error(true);
+        }
+    }
+
+    fn share_token(&mut self, token: String) {
+        cred_write(&token);
+        self.share.token = Some(token);
+        self.share.cancel = None;
+        if let Some(w) = &self.window {
+            w.global::<Sh>().set_stage(LOADING);
+        }
+        self.share_refresh();
+    }
+
+    fn share_logout(&mut self) {
+        cred_delete();
+        self.share.token = None;
+        self.votes_reload();
+        if let Some(w) = &self.window {
+            let g = w.global::<Sh>();
+            g.set_login("".into());
+            g.set_subs(ModelRc::default());
+            g.set_message("".into());
+            g.set_stage(SIGNED_OUT);
+        }
+    }
+
+    fn share_close(&mut self) {
+        self.share_save_draft();
+        if let Some(c) = self.share.cancel.take() {
+            c.store(true, Ordering::Relaxed);
+        }
+        if let Some(w) = &self.window {
+            w.global::<Sh>().set_open(false);
+        }
+    }
+
+    fn share_submit(&mut self) {
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
+        let g = w.global::<Sh>();
+        let (Some(token), Some(item)) = (
+            self.share.token.clone(),
+            self.share.item.and_then(|id| self.library.get(id)),
+        ) else {
+            return;
+        };
+        let title = g.get_title().trim().to_string();
+        if title.is_empty() {
+            g.set_message(t("sh.err.title").into());
+            g.set_message_error(true);
+            return;
+        }
+        let origin = g.get_origin().trim().to_string();
+        let original = g.get_original_author().trim().to_string();
+        // Mit „Hochladen“ werden die Bedingungen angenommen (Lizenz, Rechte, Inhalt).
+        if !origin.is_empty() && original.is_empty() {
+            g.set_message(t("sh.err.ported").into());
+            g.set_message_error(true);
+            return;
+        }
+        let desc = g.get_description().trim().to_string();
+        let tags = g.get_tags().trim().to_string();
+        let category = self.current_category();
+        let details = serde_json::to_string(&self.share_details()).unwrap_or_default();
+        let path = item.path.clone();
+        let max = self.share.max_upload.max(1);
+        self.share_save_draft();
+        g.set_message("".into());
+        g.set_stage(UPLOADING);
+        std::thread::spawn(move || {
+            let r = (|| -> Result<(), String> {
+                let data = package_with_preview(&path)?;
+                if data.len() > max {
+                    return Err(tf("sh.err.size", &[("0", &(max >> 20).to_string())]));
+                }
+                let auth = format!("Bearer {token}");
+                let (title, desc, tags) =
+                    (store::pct(&title), store::pct(&desc), store::pct(&tags));
+                let (origin, original) = (store::pct(&origin), store::pct(&original));
+                let details = store::pct(&details);
+                let (status, body) = store::request(
+                    "POST",
+                    &format!("{}/api/submissions", store::share_url()),
+                    &[
+                        ("Authorization", &auth),
+                        ("Content-Type", "application/zip"),
+                        ("X-DE-Title", &title),
+                        ("X-DE-Description", &desc),
+                        ("X-DE-Tags", &tags),
+                        ("X-DE-Category", category),
+                        ("X-DE-Details", &details),
+                        ("X-DE-License", LICENSE),
+                        ("X-DE-Origin", &origin),
+                        ("X-DE-Original-Author", &original),
+                    ],
+                    Some(&data),
+                    256 * 1024,
+                )?;
+                if status == 201 {
+                    Ok(())
+                } else {
+                    Err(server_message(&body, status))
+                }
+            })();
+            post(move |a| a.share_sent(r));
+        });
+    }
+
+    fn share_sent(&mut self, r: Result<(), String>) {
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
+        let g = w.global::<Sh>();
+        match r {
+            Ok(()) => {
+                // Gesendet: Entwurf wird nicht mehr gebraucht.
+                if let Some(id) = self.share.item {
+                    self.share_forget(id);
+                }
+                g.set_stage(SENT);
+                g.set_message(t("sh.sent").into());
+                g.set_message_error(false);
+                self.share_refresh();
+            }
+            Err(e) => {
+                g.set_stage(FORM);
+                g.set_message(e.into());
+                g.set_message_error(true);
+            }
+        }
+    }
+}
+
+/// Theme-Datei mit frisch gerendertem Vorschaubild (wie im Editor) als Bytes.
+fn package_with_preview(path: &std::path::Path) -> Result<Vec<u8>, String> {
+    let mut pkg = de_theme::Package::load(path).map_err(|e| e.to_string())?;
+    // Auf „Entdecken“ steht jedes Theme unter derselben Lizenz; die Datei sagt es auch.
+    pkg.theme.meta.license = LICENSE.to_string();
+    let img = de_theme::Renderer::new(pkg.clone(), german())
+        .render(&Default::default(), &de_theme::clock::now());
+    // Volle Größe: „Entdecken“ zeigt das Bild auch groß (Vollansicht).
+    let png = de_theme::preview_png(&img);
+    let tmp = std::env::temp_dir().join(format!(
+        "display-engine-share-{}.detheme",
+        std::process::id()
+    ));
+    pkg.save_with_preview(&tmp, Some(&png))
+        .map_err(|e| e.to_string())?;
+    let data = std::fs::read(&tmp).map_err(|e| e.to_string());
+    let _ = std::fs::remove_file(&tmp);
+    data
+}
+
+pub fn wire(w: &AppWindow) {
+    let g = w.global::<Sh>();
+    g.on_sign_in(|| {
+        with_app(|a| a.share_login());
+    });
+    g.on_open_license(|| help::open_external(LICENSE_URL));
+    g.on_open_github(|| {
+        with_app(|a| {
+            if !a.share.verify_url.is_empty() {
+                help::open_external(&a.share.verify_url);
+            }
+        });
+    });
+    g.on_category_changed(|_| {
+        with_app(|a| a.push_questions());
+    });
+    g.on_answer(|i, text| {
+        with_app(|a| a.share_answer(i.max(0) as usize, text.to_string()));
+    });
+    g.on_logout(|| {
+        with_app(|a| a.share_logout());
+    });
+    g.on_submit(|| {
+        with_app(|a| a.share_submit());
+    });
+    g.on_close(|| {
+        with_app(|a| a.share_close());
+    });
+    g.on_changed(|| {
+        with_app(|a| a.share_save_draft());
+    });
+    g.on_again(|| {
+        with_app(|a| {
+            if let Some(w) = &a.window {
+                let g = w.global::<Sh>();
+                g.set_message("".into());
+                g.set_stage(FORM);
+            }
+        });
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drafts_round_trip_and_vanish_when_empty() {
+        let dir = std::env::temp_dir().join(format!("de-drafts-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(load_drafts(&dir).is_empty());
+        let mut d = Drafts::new();
+        d.insert(
+            7,
+            Draft {
+                title: "Neon Anime".into(),
+                category: "anime".into(),
+                color: "pink".into(),
+                answers: [("anime".to_string(), "Frieren".to_string())].into(),
+                ..Default::default()
+            },
+        );
+        save_drafts(&dir, &d).unwrap();
+        assert_eq!(load_drafts(&dir), d);
+        // Ohne Entwürfe keine Datei.
+        save_drafts(&dir, &Drafts::new()).unwrap();
+        assert!(!dir.join(DRAFTS_FILE).exists());
+        save_drafts(&dir, &Drafts::new()).unwrap();
+        // Kaputte Datei: leer statt Fehler.
+        std::fs::write(dir.join(DRAFTS_FILE), b"{kaputt").unwrap();
+        assert!(load_drafts(&dir).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

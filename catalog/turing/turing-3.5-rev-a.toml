@@ -1,0 +1,16 @@
+id = "turing-3.5-rev-a"
+vendor = "Turing"
+name = "Smart Screen 3,5\" (Rev. A)"
+family = "turing_rev_a"
+status = "ungeprueft"
+sources = ["https://github.com/mathoudebine/turing-smart-screen-python/blob/main/library/lcd/lcd_comm_rev_a.py", "https://github.com/mathoudebine/turing-smart-screen-python/wiki/Hardware-revisions"]
+notes = "Seriell (COM-Port). Mit Display Engine noch nie an einem Gerät gelaufen. Baugleiche UsbMonitor 5\"/7\" melden eine andere Größe und werden abgewiesen."
+usb_serial = ["USB35INCHIPSV2"]
+
+[usb]
+vid = 0x1A86
+pid = 0x5722
+
+[framebuffer]
+width = 320
+height = 480

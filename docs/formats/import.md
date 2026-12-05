@@ -1,0 +1,165 @@
+# Fremde Themes: was der Konverter wie umrechnet
+
+Diese Seite beschreibt, wie Display Engine fremde Theme-Formate in `.detheme` umwandelt
+([detheme.md](detheme.md)) und was beim Export nach Turing passiert. Alles, was nicht 1:1 geht,
+steht beim Umwandeln im Bericht.
+
+Quellen für die Formate sind die öffentlich lesbaren Projekte TurzxOpenSource,
+turing-smart-screen-python, libre-panel (`docs/THEMES.md`) und Bezel (Theme-Modell in
+`bezel-core`). Code daraus wurde nicht übernommen. Die Zuordnung habe ich an deren
+Beispieldateien geprüft (siehe [Phase 5](../phases/phase-5.md)).
+
+## Sicherheit
+
+- `.turtheme` und `.data` sind .NET-BinaryFormatter-Dateien (NRBF). Display Engine hat dafür
+  einen eigenen Leser, der **nur Daten liest und nichts ausführt**.
+  - Erlaubt sind nur Klassen aus dem Theme-Namensraum des Herstellers, `System.Drawing.*` und
+    die Listen ``List`1``, ``Queue`1`` und ``ObservableCollection`1``. Jede andere Klasse bricht
+    mit „unbekannte Klasse“ ab.
+  - Grenzen: 64 MB Datei, 200 000 Objekte, 1024 Felder je Objekt, 48 Ebenen Tiefe, 1 MB je
+    Text, 2 Mio. Feldelemente. Bilder höchstens 8192 × 8192.
+- `theme.yaml` höchstens 1 MB, Schriften höchstens 32 MB. Bilder nur aus dem Theme-Ordner,
+  Schriften nur aus dem Theme-Ordner oder `fonts/` von Turing. Pfade nach außen werden nicht
+  gelesen und als „verloren“ gemeldet.
+
+## TURZX `.turtheme`
+
+| Quelle | Display Engine | Hinweis |
+|---|---|---|
+| Hintergrundbild | Bild-Ebene, ganze Leinwand | |
+| Bild-Elemente | Bild-Ebene | |
+| Text | Text-Ebene | Schriftgröße pt × 96/72 |
+| Sensorwert | Sensorwert-Ebene | Einheit über `ShowUnit`, wie beim Hersteller als Buchstabe dahinter |
+| Balken | Balken-Ebene | |
+| Bogen (`ArchBar`) | Ring | Breite auf ungerade gerundet, Start = `startPer` × 3,6° |
+| Farben | `#RRGGBBAA` | ARGB, benannte .NET-Farben (Tabelle der 140 Webfarben), Systemfarben → Grau |
+| Pfadanimationen, `DataQueue`, `themePic` | – | verloren, mit Hinweis |
+| CPU-Temperatur, -Leistung | `cpu.temp`, `cpu.power` | angenähert: braucht den Treiber PawnIO |
+| Spiel-FPS (`FPS`) | `game.fps` | angenähert: Programm im Vordergrund, Adminrechte |
+| Wetter (`Weather`) | Text `{weather.text}` | angenähert: Open-Meteo, eigene Wortwahl |
+
+**Text:** Die Hersteller-App zeichnet Text mit GDI+ `DrawString` an `(posX, posY)`. Der
+Konverter setzt bei Text-Ebenen `gdi: true`; unter Windows zeichnet Display Engine sie dann
+selbst mit GDI+ (gleiche Schrift, Größe in Pixeln = pt × 96/72, Kantenglättung wie dort). Ohne
+GDI+ gilt eine Näherung: 1/6 Em Innenabstand, Grundlinie eine Windows-Oberlänge (OS/2
+`usWinAscent`) unter `posY`.
+
+**Hintergrundvideo:** Die Hersteller-App schneidet beim Umwandeln einen Ausschnitt aus dem Video
+(`crop.rect` in Pixeln des Quellvideos `SWith` × `SHeight`; bei `potritMode` im um 90° im
+Uhrzeigersinn gedrehten Video) und vergrößert ihn auf die Displaygröße. Der Konverter übernimmt
+das als `crop` der Video-Ebene.
+
+Geprüft mit einer echten `.turtheme` (9,2″, „Call of the Night“):
+- Text: im Vorschaubild der Datei (`themePic`, von der Hersteller-App gezeichnet) und in der
+  Vorschau von Display Engine liegen alle Textkanten auf denselben Pixeln.
+- Video: Der Ausschnitt (0, 0, 1656 × 414 von 1920 × 480) passt am besten zum Video, das die
+  Hersteller-App daraus erzeugt hat (verglichen mit dessen erstem Bild; versetzte Ausschnitte
+  passen schlechter). Andere Elementarten (Balken, Ringe, Diagramme) sind mit
+echten Dateien noch **ungeprüft**.
+
+## TURZX `.data` (alte 3,5″-Themes)
+
+- 72 dpi, also pt = px. Schrift Arial Bold.
+- Bögen: x + 30 − offsetX, Seitenlänge `archR`, Breite `archWidth`, Start `startPer` × 3,6° + 90°.
+- Balken ohne Höhe bekommen 13 px. Der CPU-Takt-Balken geht bis 8000 MHz.
+- Eigene Elemente mit festem Text (`valueStr`) werden zu Text-Ebenen.
+
+## turing-smart-screen-python `theme.yaml`
+
+- Größe aus `display.DISPLAY_SIZE` und `DISPLAY_ORIENTATION`.
+- Ohne Angabe gilt: `ANCHOR: lt`, `SHOW: False`, `CLOCKWISE: False`.
+- Text ohne `BACKGROUND_IMAGE` hat bei Turing einen Farbkasten (`BACKGROUND_COLOR`, sonst weiß).
+  Display Engine zeichnet ihn als Fläche mit geschätzter Breite (Zeichen × 0,62 Schriftgröße):
+  **angenähert**.
+- `RADIAL`: Rahmen = Mitte ± `RADIUS`, der Ring reicht von `RADIUS − WIDTH` bis `RADIUS`.
+  Startwinkel = Turing-Winkel + 90°.
+- `GPU.MEMORY` (alt): als Text ist das belegter VRAM. Als Balken oder Ring meint Turing Prozent;
+  das geht verloren.
+- Schriften aus `../../fonts/<FONT>` werden ins Theme eingebettet, wenn sie da sind.
+- Wetter, Ping, eigene Python-Sensoren und RGB-Licht: verloren.
+- Zahlen erscheinen im Format von Display Engine (deutsches Komma, Leerzeichen vor `%`).
+
+## libre-panel `theme.json`
+
+Erkannt an `"format": "libre-panel-theme/…"`. Geöffnet wird die `theme.json` selbst oder ihr
+Ordner.
+
+- Größe aus `display.width`/`height` (dort schon gedreht). Farben `#rgb`, `#rrggbb`,
+  `#rrggbbaa` und `@name` aus der `palette`.
+- Text, Uhr und Messwert: `x` ist je nach `align` linker Rand, Mitte oder rechter Rand, `y` die
+  Oberkante der Zeile, `font_size` in Pixeln.
+- Uhr: strftime-Muster werden auf die festen Muster von Display Engine abgebildet
+  (`%H:%M` → Uhrzeit, mit `%S` → mit Sekunden, `%A` → Wochentag, Datumsmuster → Datum lang
+  oder kurz). Alles außer `%H:%M`, `%H:%M:%S`, `%A` und rein numerischen Daten ist
+  **angenähert**.
+- Messwert: `{value…}{unit}` bzw. `:bytes` → Wert mit Einheit, sonst nur die Zahl. Text vor und
+  nach der Klammer wird Präfix und Suffix.
+- `gauge` → Ring. libre-panel zählt Grad im Uhrzeigersinn ab 3 Uhr, Display Engine ab 12 Uhr:
+  Start = Start + 90°, Umfang = Ende − Start. Dicke in Pixeln.
+- `bar` → Balken (`up`/`down` senkrecht), `graph` → Verlauf (`history` = Punkte), `rect` →
+  Fläche, `image` → Bild (nur aus dem Theme-Ordner).
+- Messwerte:
+
+  | libre-panel | Display Engine |
+  |---|---|
+  | `cpu.load`, `cpu.core.N.load`, `gpu.load`, `gpu.temp`, `gpu.power`, `mem.load`, `mem.used`, `mem.total`, `net.up`, `net.down` | gleich |
+  | `cpu.freq`, `gpu.freq` | `cpu.clock`, `gpu.clock` |
+  | `gpu.fan` (U/min), `gpu.fan.percent` | `gpu.fan.rpm`, `gpu.fan` |
+  | `gpu.mem.used`, `gpu.mem.total` | `gpu.vram.used`, `gpu.vram.total` |
+  | `sys.uptime` | `uptime` |
+  | `disk.load`/`used`/`total` | `disk.C.…` (**angenähert**: Laufwerk C:) |
+  | `cpu.temp`, Medien, Namen, Lüfter, Spiele-Berichte u. a. | verloren |
+
+- Schalter (`switches`) gelten mit ihrem Startwert: Was nur bei ausgeschaltetem Schalter sichtbar
+  wäre, fehlt. Bedingungen auf Messwerte (`needs`) entfallen, das Element ist immer sichtbar
+  (**angenähert**).
+- Verloren: `module`, `icon`, `fan`, `list`, `calendar`, `weather`, `analog`, `symbol`, `earth`
+  und weitere Sonderelemente, ausgeblendete Elemente.
+- Angenähert: Drehung, Leuchten, Schatten, Oberflächeneffekte, Umrandungen, Verläufe (eine
+  Farbe), Großschreibung, automatischer Wertebereich, Hintergrund-Verlauf und Lichtfeld.
+  Animationen gibt es nicht; Werte springen.
+- Die Schriften von libre-panel (Barlow, JetBrains Mono u. a.) liegen nicht im Theme. Sind sie
+  auf dem PC installiert, werden sie benutzt, sonst Segoe UI (**angenähert**).
+
+Geprüft an den 138 Beispiel-Themes von libre-panel: alle 138 lassen sich lesen.
+
+## Bezel `.bezeltheme` und `theme.json`
+
+Ein `.bezeltheme` ist ein Zip mit `theme.json` und `assets/…`. Erkannt wird `theme.json` an
+`schema`, `canvas` und `elements`.
+
+- Rahmen (`frame`) in Pixeln. Text steht bei Display Engine senkrecht mittig: Für `valign`
+  oben oder unten wird ein Streifen von 1,25 × Schriftgröße an den Rand gelegt.
+- `shape` → Fläche (Ellipse als abgerundetes Rechteck, nur bei Kreisen genau), `text` →
+  Text, Uhr oder Messwert, `bar` → Balken, `ring` → Ring (Winkel wie bei Display Engine ab
+  12 Uhr; gegen den Uhrzeigersinn wird **angenähert**), `graph` → Verlauf, `image` → Bild.
+- Verläufe: die erste Farbe. Hintergrund-Video: nur das Standbild, sonst nichts.
+- Messwerte: `cpu.usage` → `cpu.load`, `cpu.frequency` → `cpu.clock`, `gpu.usage` →
+  `gpu.load`, `gpu.temperature` → `gpu.temp`, `memory.percent`/`used`/`total` → `mem.…`,
+  `system.uptime` → `uptime`, `net.up`/`down` und `gpu.power` gleich. Verloren:
+  `cpu.temperature`, Hostname, Laufwerksdurchsatz.
+- Verloren: Zeiger (`needle`).
+
+Geprüft an den 6 Beispiel-Themes von Bezel: alle 6 lassen sich lesen.
+
+### Sicherheit beim Zip
+
+- Höchstens 512 Dateien, je Datei 32 MB, insgesamt 96 MB entpackt, `theme.json` höchstens
+  4 MB. Es wird nie mehr gelesen als erlaubt, egal was im Zip-Kopf steht.
+- Namen mit `..`, Laufwerksbuchstaben oder führendem `/` werden übersprungen. Entpackt wird nur
+  in den Speicher, nichts auf die Platte.
+
+## Export nach Turing
+
+`de theme export-turing` und der Konverter-Reiter schreiben einen Ordner:
+
+- `theme.yaml`. Die Größe ist die Turing-Größe mit dem ähnlichsten Seitenverhältnis
+  (1920 × 462 → 8,8″ quer, 1920 × 480).
+- `background.png` enthält alle festen Ebenen (Flächen, Bilder, Texte), die Hintergründe der
+  Balken und die Spuren der Ringe. Liegt ein fester Text über einem Wert, liegt er danach
+  darunter; das meldet der Bericht.
+- `preview.png`.
+- Jeder Turing-Wert kann nur einmal vorkommen. Weitere Ebenen mit demselben Wert und Werte, die
+  Turing nicht kennt (z. B. Verläufe), sind verloren.
+- Schriften aus dem Theme werden mitkopiert, sonst nimmt der Export Roboto von Turing.
+- Im Turing-Programm selbst ist der Export **noch ungeprüft**.

@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Konverter für fremde Theme-Formate.
+//!
+//! Jeder Import liefert ein `.detheme`-Paket und einen [`Report`], der für jedes Element sagt,
+//! ob es übernommen, angenähert oder verloren wurde – mit Grund. Fremde Dateien sind reine
+//! Daten: Es wird nichts ausgeführt und kein Objekt aus Typnamen der Datei erzeugt.
+//!
+//! | Format | Import | Export |
+//! |---|---|---|
+//! | TURZX `.turtheme` | ja | nein |
+//! | TURZX `.data` (alte 3,5″-Themes) | ja | nein |
+//! | turing-smart-screen-python `theme.yaml` | ja | ja |
+//! | libre-panel `theme.json` | ja | nein |
+//! | Bezel `.bezeltheme` / `theme.json` | ja | nein |
+
+mod colors;
+mod common;
+pub mod jsonthemes;
+pub mod nrbf;
+pub mod report;
+pub mod turing;
+pub mod turzx;
+pub mod vendor;
+
+pub use report::{Entry, Report, Status};
+
+use de_theme::Package;
+use std::path::Path;
+use thiserror::Error;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Turtheme,
+    TurzxData,
+    TuringYaml,
+    LibrePanel,
+    Bezel,
+}
+
+impl Format {
+    pub fn name(self) -> &'static str {
+        match self {
+            Format::Turtheme => "TURZX (.turtheme)",
+            Format::TurzxData => "TURZX 3,5″ (.data)",
+            Format::TuringYaml => "turing-smart-screen (theme.yaml)",
+            Format::LibrePanel => "libre-panel (theme.json)",
+            Format::Bezel => "Bezel (.bezeltheme)",
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct Imported {
+    pub package: Package,
+    pub report: Report,
+    pub format: Format,
+}
+
+#[derive(Debug, Error, PartialEq)]
+pub enum ConvertError {
+    #[error("Datei lässt sich nicht lesen: {0}")]
+    Io(String),
+    #[error("Format nicht erkannt")]
+    Unknown,
+    #[error("Datei ist zu groß")]
+    TooLarge,
+    #[error("Datei ist beschädigt ({0:?})")]
+    Nrbf(nrbf::NrbfError),
+    #[error("Kein Theme in der Datei")]
+    NotTheme,
+    #[error("Unerwarteter Inhalt „{0}“ – aus Sicherheitsgründen abgelehnt")]
+    UnknownClass(String),
+    #[error("Leinwandgröße {0}×{1} wird nicht unterstützt")]
+    Canvas(i64, i64),
+    #[error("Kein Hintergrundbild in der Datei")]
+    NoBackground,
+    #[error("YAML-Fehler: {0}")]
+    Yaml(String),
+    #[error("JSON-Fehler: {0}")]
+    Json(String),
+    #[error("Unbekannte Bildschirmgröße {0}")]
+    Size(String),
+    #[error("Ergebnis ist kein gültiges Theme: {0}")]
+    Theme(String),
+}
+
+impl ConvertError {
+    /// Meldung in der gewünschten Sprache.
+    pub fn message(&self, german: bool) -> String {
+        if german {
+            return self.to_string();
+        }
+        match self {
+            ConvertError::Io(e) => format!("cannot read the file: {e}"),
+            ConvertError::Unknown => "format not recognised".into(),
+            ConvertError::TooLarge => "file is too large".into(),
+            ConvertError::Nrbf(e) => format!("file is damaged ({e:?})"),
+            ConvertError::NotTheme => "no theme in the file".into(),
+            ConvertError::UnknownClass(c) => {
+                format!("unexpected content \"{c}\" – rejected for safety")
+            }
+            ConvertError::Canvas(w, h) => format!("canvas size {w}×{h} is not supported"),
+            ConvertError::NoBackground => "no background image in the file".into(),
+            ConvertError::Yaml(e) => format!("YAML error: {e}"),
+            ConvertError::Json(e) => format!("JSON error: {e}"),
+            ConvertError::Size(s) => format!("unknown display size {s}"),
+            ConvertError::Theme(e) => format!("result is not a valid theme: {e}"),
+        }
+    }
+}
+
+impl From<nrbf::NrbfError> for ConvertError {
+    fn from(e: nrbf::NrbfError) -> Self {
+        ConvertError::Nrbf(e)
+    }
+}
+
+/// Format an Endung bzw. Ordnerinhalt erkennen.
+pub fn detect(path: &Path) -> Option<Format> {
+    if path.is_dir() {
+        if path.join("theme.yaml").is_file() {
+            return Some(Format::TuringYaml);
+        }
+        return sniff_json(&path.join("theme.json"));
+    }
+    let ext = path.extension()?.to_string_lossy().to_ascii_lowercase();
+    match ext.as_str() {
+        "turtheme" => Some(Format::Turtheme),
+        "data" => Some(Format::TurzxData),
+        "yaml" | "yml" => Some(Format::TuringYaml),
+        "bezeltheme" => Some(Format::Bezel),
+        "json" => sniff_json(path),
+        _ => None,
+    }
+}
+
+/// JSON-Datei kurz ansehen: libre-panel, Bezel oder nichts davon.
+fn sniff_json(p: &Path) -> Option<Format> {
+    let m = std::fs::metadata(p).ok()?;
+    if !m.is_file() || m.len() > 4 * 1024 * 1024 {
+        return None;
+    }
+    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(p).ok()?).ok()?;
+    jsonthemes::sniff(&v)
+}
+
+/// Fremdes Theme lesen und umwandeln. Das Ergebnis ist geprüft.
+pub fn import(path: &Path) -> Result<Imported, ConvertError> {
+    let format = detect(path).ok_or(ConvertError::Unknown)?;
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "Theme".into());
+    let read = || -> Result<Vec<u8>, ConvertError> {
+        let len = std::fs::metadata(path)
+            .map_err(|e| ConvertError::Io(e.to_string()))?
+            .len();
+        if len > nrbf::MAX_INPUT as u64 {
+            return Err(ConvertError::TooLarge);
+        }
+        std::fs::read(path).map_err(|e| ConvertError::Io(e.to_string()))
+    };
+    let mut out = match format {
+        Format::Turtheme => turzx::import_turtheme_at(&read()?, &stem, Some(path))?,
+        Format::TurzxData => turzx::import_data(&read()?, &stem)?,
+        Format::TuringYaml => {
+            let p = if path.is_dir() {
+                path.join("theme.yaml")
+            } else {
+                path.to_path_buf()
+            };
+            turing::import(&p)?
+        }
+        Format::LibrePanel | Format::Bezel => jsonthemes::import(path)?,
+    };
+    // Umgewandelt: Beim Teilen wird nach dem ursprünglichen Urheber gefragt.
+    out.package.theme.meta.origin = format.name().to_string();
+    out.package
+        .validate()
+        .map_err(|e| ConvertError::Theme(e.to_string()))?;
+    Ok(out)
+}
+
+/// Theme als turing-smart-screen-Theme in den Ordner `dir` schreiben.
+pub fn export_turing(pkg: &Package, dir: &Path) -> Result<Report, ConvertError> {
+    turing::export(pkg, dir)
+}
+
+/// Beispielwerte für Vorschaubilder (überall gleich, damit Bilder vergleichbar sind).
+pub fn sample_values() -> de_sensors::Readings {
+    let mut v = de_sensors::Readings::new();
+    for (k, x) in [
+        ("cpu.load", 42.0),
+        ("cpu.clock", 4200.0),
+        ("cpu.temp", 62.0),
+        ("cpu.power", 65.0),
+        ("gpu.load", 63.0),
+        ("gpu.temp", 58.0),
+        ("gpu.clock", 1800.0),
+        ("gpu.fan", 40.0),
+        ("gpu.fan.rpm", 1400.0),
+        ("gpu.power", 120.0),
+        ("gpu.vram.used", 4.0e9),
+        ("gpu.vram.total", 8.0e9),
+        ("mem.load", 55.0),
+        ("mem.used", 8.8e9),
+        ("mem.total", 16.0e9),
+        ("disk.C.load", 71.0),
+        ("disk.C.used", 350.0e9),
+        ("disk.C.free", 150.0e9),
+        ("disk.C.total", 500.0e9),
+        ("net.up", 120_000.0),
+        ("net.down", 2_400_000.0),
+        ("uptime", 18_000.0),
+    ] {
+        v.insert(k.into(), x);
+    }
+    v
+}

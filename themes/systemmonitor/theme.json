@@ -1,0 +1,58 @@
+{
+  "format": "detheme",
+  "version": 1,
+  "meta": {
+    "name": "Systemmonitor",
+    "author": "Display Engine",
+    "license": "CC0-1.0",
+    "tags": ["sensoren", "uhr", "quer"]
+  },
+  "canvas": { "width": 1920, "height": 462, "background": "#0c0d18", "refresh_ms": 1000 },
+  "layers": [
+    { "type": "rect", "rect": { "x": 0.012, "y": 0.06, "w": 0.976, "h": 0.88 }, "color": "#151726", "radius": 0.06 },
+
+    { "type": "ring", "rect": { "x": 0.03, "y": 0.13, "w": 0.16, "h": 0.74 }, "sensor": "cpu.load",
+      "color": "#6d5bff", "background": "#ffffff14", "thickness": 0.06 },
+    { "type": "text", "rect": { "x": 0.03, "y": 0.33, "w": 0.16, "h": 0.12 }, "text": "CPU",
+      "style": { "size": 0.08, "color": "#8b8fa8", "align": "center", "bold": true } },
+    { "type": "sensor", "rect": { "x": 0.03, "y": 0.44, "w": 0.16, "h": 0.2 }, "sensor": "cpu.load",
+      "style": { "size": 0.15, "align": "center", "bold": true } },
+    { "type": "sensor", "rect": { "x": 0.03, "y": 0.62, "w": 0.16, "h": 0.1 }, "sensor": "cpu.clock",
+      "style": { "size": 0.06, "color": "#8b8fa8", "align": "center" } },
+
+    { "type": "ring", "rect": { "x": 0.21, "y": 0.13, "w": 0.16, "h": 0.74 }, "sensor": "gpu.load",
+      "color": "#22d3ee", "background": "#ffffff14", "thickness": 0.06 },
+    { "type": "text", "rect": { "x": 0.21, "y": 0.33, "w": 0.16, "h": 0.12 }, "text": "GPU",
+      "style": { "size": 0.08, "color": "#8b8fa8", "align": "center", "bold": true } },
+    { "type": "sensor", "rect": { "x": 0.21, "y": 0.44, "w": 0.16, "h": 0.2 }, "sensor": "gpu.load",
+      "style": { "size": 0.15, "align": "center", "bold": true } },
+    { "type": "sensor", "rect": { "x": 0.21, "y": 0.62, "w": 0.16, "h": 0.1 }, "sensor": "gpu.temp",
+      "style": { "size": 0.06, "color": "#8b8fa8", "align": "center" } },
+
+    { "type": "clock", "rect": { "x": 0.40, "y": 0.14, "w": 0.30, "h": 0.46 }, "format": "time",
+      "style": { "size": 0.42, "align": "center" } },
+    { "type": "clock", "rect": { "x": 0.40, "y": 0.60, "w": 0.30, "h": 0.16 }, "format": "date_long",
+      "style": { "size": 0.09, "color": "#22d3ee", "align": "center" } },
+
+    { "type": "text", "rect": { "x": 0.73, "y": 0.13, "w": 0.1, "h": 0.1 }, "text": "RAM",
+      "style": { "size": 0.07, "color": "#8b8fa8", "bold": true } },
+    { "type": "sensor", "rect": { "x": 0.83, "y": 0.13, "w": 0.14, "h": 0.1 }, "sensor": "mem.used",
+      "style": { "size": 0.07, "align": "right" } },
+    { "type": "bar", "rect": { "x": 0.73, "y": 0.25, "w": 0.24, "h": 0.05 }, "sensor": "mem.load",
+      "color": "#6d5bff", "radius": 0.025 },
+
+    { "type": "text", "rect": { "x": 0.73, "y": 0.36, "w": 0.1, "h": 0.1 }, "text": "VRAM",
+      "style": { "size": 0.07, "color": "#8b8fa8", "bold": true } },
+    { "type": "sensor", "rect": { "x": 0.83, "y": 0.36, "w": 0.14, "h": 0.1 }, "sensor": "gpu.vram.used",
+      "style": { "size": 0.07, "align": "right" } },
+    { "type": "bar", "rect": { "x": 0.73, "y": 0.48, "w": 0.24, "h": 0.05 }, "sensor": "gpu.vram.used",
+      "min": 0, "max": 17179869184, "color": "#22d3ee", "radius": 0.025 },
+
+    { "type": "text", "rect": { "x": 0.73, "y": 0.59, "w": 0.1, "h": 0.1 }, "text": "NETZ ↓",
+      "style": { "size": 0.07, "color": "#8b8fa8", "bold": true } },
+    { "type": "sensor", "rect": { "x": 0.83, "y": 0.59, "w": 0.14, "h": 0.1 }, "sensor": "net.down",
+      "style": { "size": 0.07, "align": "right" } },
+    { "type": "graph", "rect": { "x": 0.73, "y": 0.70, "w": 0.24, "h": 0.16 }, "sensor": "net.down",
+      "min": 0, "max": 12500000, "color": "#22d3ee", "points": 60 }
+  ]
+}

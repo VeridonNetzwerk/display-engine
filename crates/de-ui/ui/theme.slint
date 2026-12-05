@@ -1,0 +1,483 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Farben, Übersetzung und kleine Bedienelemente (eigene Gestaltung).
+
+export global Pal {
+    // Farben nach SpeedScan Manager; `light` schaltet auf das helle Schema.
+    in-out property <bool> light: false;
+    out property <color> header: Pal.light ? #e3e5e8 : #1e1f22;
+    out property <color> bg: Pal.light ? #ffffff : #313338;
+    out property <color> panel: Pal.light ? #f2f3f5 : #2b2d31;
+    out property <color> card: Pal.light ? #f2f3f5 : #2b2d31;
+    out property <color> card2: Pal.light ? #ebedef : #383a40;
+    out property <color> input: Pal.light ? #e3e5e8 : #1e1f22;
+    out property <color> hover: Pal.light ? #e0e1e5 : #3a3c42;
+    out property <color> selected: Pal.light ? #d4d7dc : #404249;
+    out property <color> line: Pal.light ? #d4d7dc : #3f4147;
+    out property <color> card-line: Pal.light ? #e0e1e5 : #3a3c42;
+    out property <color> btn: Pal.light ? #d4d7dc : #4e5058;
+    out property <color> btn-hover: Pal.light ? #c4c9ce : #6d6f78;
+    out property <color> btn-pressed: Pal.light ? #b5bac1 : #80848e;
+    out property <color> btn-text: Pal.light ? #060607 : #ffffff;
+    out property <color> popup: Pal.light ? #ffffff : #111214;
+    out property <color> text: Pal.light ? #060607 : #f2f3f5;
+    out property <color> text2: Pal.light ? #2e3338 : #dbdee1;
+    out property <color> muted: Pal.light ? #4e5058 : #b5bac1;
+    out property <color> dim: Pal.light ? #5c5e66 : #949ba4;
+    out property <color> accent: #5865f2;
+    out property <color> accent-hover: #4752c4;
+    out property <color> accent-pressed: #3c45a5;
+    out property <color> accent-b: #5865f2;
+    out property <color> accent2: Pal.light ? #4752c4 : #949cf7;
+    out property <color> ok: Pal.light ? #1a8b48 : #23a55a;
+    out property <color> info: Pal.light ? #0079b8 : #00a8fc;
+    out property <color> warn: Pal.light ? #b8860b : #f0b232;
+    out property <color> bad: #da373c;
+    // Hintergrund von Vorschauen: in beiden Schemata dunkel, wie ein Display.
+    out property <color> black: #111214;
+}
+
+// Übersetzung: T.tr("schluessel", T.rev). `rev` ändert sich beim Sprachwechsel.
+export global T {
+    in-out property <int> rev;
+    pure callback tr(string, int) -> string;
+}
+
+// Einfache Strich-Symbole, 24×24.
+export global Icons {
+    out property <string> plus: "M12 5 L12 19 M5 12 L19 12";
+    out property <string> folder: "M3 7 L3 18 L21 18 L21 9 L11 9 L9 6 L3 6 Z";
+    out property <string> gear: "M4 6 L20 6 M4 12 L20 12 M4 18 L20 18 M9 3.5 L9 8.5 M15 9.5 L15 14.5 M7 15.5 L7 20.5";
+    out property <string> refresh: "M20 11 A8 8 0 1 0 18 17 M20 5 L20 11 L14 11";
+    out property <string> trash: "M4 7 L20 7 M9 7 L9 4 L15 4 L15 7 M6 7 L7 20 L17 20 L18 7";
+    out property <string> monitor: "M3 8 L21 8 L21 16 L3 16 Z M8 20 L16 20";
+    out property <string> search: "M10.5 4 A6.5 6.5 0 1 0 10.51 4 M15.5 15.5 L20 20";
+    out property <string> sun: "M12 8 A4 4 0 1 0 12.01 8 M12 2 L12 4 M12 20 L12 22 M2 12 L4 12 M20 12 L22 12";
+    out property <string> check: "M5 12 L10 17 L19 7";
+    out property <string> warn: "M12 3 L22 20 L2 20 Z M12 9 L12 14 M12 17 L12 17.5";
+    out property <string> chevron: "M7 10 L12 15 L17 10";
+    out property <string> close: "M6 6 L18 18 M18 6 L6 18";
+    out property <string> globe: "M12 3 A9 9 0 1 0 12.01 3 M3 12 L21 12 M12 3 C8 7 8 17 12 21 M12 3 C16 7 16 17 12 21";
+    out property <string> image: "M3 5 L21 5 L21 19 L3 19 Z M3 16 L9 11 L13 15 L16 12 L21 17";
+    out property <string> save: "M5 4 L16 4 L20 8 L20 20 L4 20 L4 4 Z M8 4 L8 9 L15 9 L15 4 M8 20 L8 14 L16 14 L16 20";
+    out property <string> undo: "M9 6 L4 11 L9 16 M4 11 L15 11 A5 5 0 0 1 15 21 L11 21";
+    out property <string> redo: "M15 6 L20 11 L15 16 M20 11 L9 11 A5 5 0 0 0 9 21 L13 21";
+    out property <string> edit: "M4 20 L8 19 L19 8 L16 5 L5 16 Z M14 7 L17 10";
+    out property <string> play: "M8 5 L19 12 L8 19 Z";
+    out property <string> pause: "M8 5 L8 19 M16 5 L16 19";
+    out property <string> next: "M6 5 L15 12 L6 19 Z M18 5 L18 19";
+    out property <string> prev: "M18 5 L9 12 L18 19 Z M6 5 L6 19";
+    out property <string> stop: "M6 6 L18 6 L18 18 L6 18 Z";
+    out property <string> filter: "M4 5 L20 5 L14 12 L14 19 L10 17 L10 12 Z";
+    out property <string> more: "M5 12 L5.5 12 M12 12 L12.5 12 M19 12 L19.5 12";
+    out property <string> arrow-up: "M12 19 L12 5 M6 11 L12 5 L18 11";
+    out property <string> arrow-down: "M12 5 L12 19 M6 13 L12 19 L18 13";
+    out property <string> upload: "M12 16 L12 4 M7 9 L12 4 L17 9 M4 15 L4 20 L20 20 L20 15";
+    out property <string> move: "M12 3 L12 21 M3 12 L21 12 M9 6 L12 3 L15 6 M9 18 L12 21 L15 18 M6 9 L3 12 L6 15 M18 9 L21 12 L18 15";
+    out property <string> layers: "M12 4 L21 9 L12 14 L3 9 Z M3 14 L12 19 L21 14";
+    out property <string> copy: "M9 9 L20 9 L20 20 L9 20 Z M5 15 L4 15 L4 4 L15 4 L15 5";
+    out property <string> mirror: "M12 3 L12 21 M9 6 L3 12 L9 18 Z M15 6 L21 12 L15 18 Z";
+    out property <string> thumb-up: "M7 10 L7 20 L4 20 L4 10 Z M7 10 L11 3 A2 2 0 0 1 14 5 L13 9 L19 9 A2 2 0 0 1 21 11.3 L19.6 18.3 A2 2 0 0 1 17.6 20 L7 20";
+    out property <string> thumb-down: "M7 14 L7 4 L4 4 L4 14 Z M7 14 L11 21 A2 2 0 0 0 14 19 L13 15 L19 15 A2 2 0 0 0 21 12.7 L19.6 5.7 A2 2 0 0 0 17.6 4 L7 4";
+    out property <string> grid: "M4 4 L10 4 L10 10 L4 10 Z M14 4 L20 4 L20 10 L14 10 Z M4 14 L10 14 L10 20 L4 20 Z M14 14 L20 14 L20 20 L14 20 Z";
+    out property <string> rows: "M4 4 L20 4 L20 11 L4 11 Z M4 14 L20 14 L20 20 L4 20 Z";
+    out property <string> help: "M12 3 A9 9 0 1 0 12.01 3 M9.5 9.5 A2.5 2.5 0 1 1 12 12 L12 14 M12 17 L12 17.5";
+}
+
+export component Icon inherits Path {
+    in property <string> d;
+    in property <color> color: Pal.muted;
+    commands: d;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: color;
+    stroke-width: 1.8px;
+    fill: transparent;
+    width: 18px;
+    height: 18px;
+}
+
+// Hauptknopf: flach in der Akzentfarbe (wie SpeedScan Manager).
+export component PrimaryButton inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 38px;
+    min-width: pl.preferred-width;
+    border-radius: 4px;
+    background: !enabled ? Pal.card2 : ta.pressed ? Pal.accent-pressed : ta.has-hover ? Pal.accent-hover : Pal.accent;
+    animate background { duration: 90ms; }
+    pl := HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        spacing: 8px;
+        alignment: center;
+        if root.icon != "": Icon {
+            d: root.icon;
+            color: root.enabled ? white : Pal.dim;
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+        }
+        Text {
+            text: root.text;
+            color: root.enabled ? white : Pal.dim;
+            font-weight: 600;
+            font-size: 14px;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// Zweitknopf (grau, flach), optional mit Symbol.
+export component Button2 inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> enabled: true;
+    in property <bool> compact: false;
+    callback clicked;
+    height: compact ? 28px : 34px;
+    border-radius: 4px;
+    background: !enabled ? Pal.btn : ta.pressed ? Pal.btn-pressed : ta.has-hover ? Pal.btn-hover : Pal.btn;
+    animate background { duration: 90ms; }
+    min-width: lay.preferred-width;
+    horizontal-stretch: 0;
+    opacity: enabled ? 1.0 : 0.45;
+    lay := HorizontalLayout {
+        padding-left: root.compact ? 10px : 14px;
+        padding-right: root.compact ? 10px : 14px;
+        spacing: 7px;
+        alignment: center;
+        if root.icon != "": Icon {
+            d: root.icon;
+            color: Pal.btn-text;
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+        }
+        Text {
+            text: root.text;
+            color: Pal.btn-text;
+            font-size: 13px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// Quadratischer Symbolknopf (ohne Rahmen, Hintergrund nur beim Überfahren).
+export component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> tooltip;
+    in property <bool> active: false;
+    callback clicked;
+    width: 32px;
+    height: 32px;
+    horizontal-stretch: 0;
+    border-radius: 4px;
+    background: active ? Pal.selected : ta.has-hover ? Pal.hover : transparent;
+    Icon {
+        d: root.icon;
+        color: root.active || ta.has-hover ? Pal.text : Pal.muted;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// Segment-Auswahl („Füllen | Ganz | Strecken“).
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> index;
+    callback changed(int);
+    height: 30px;
+    border-radius: 4px;
+    background: Pal.input;
+    HorizontalLayout {
+        padding: 2px;
+        spacing: 2px;
+        for o[i] in root.options: Rectangle {
+            border-radius: 3px;
+            background: i == root.index ? Pal.accent : (sta.has-hover ? Pal.hover : transparent);
+            Text {
+                text: o;
+                font-size: 12px;
+                font-weight: i == root.index ? 600 : 400;
+                color: i == root.index ? white : Pal.muted;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            sta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.index = i;
+                    root.changed(i);
+                }
+            }
+        }
+    }
+}
+
+// Auswahlliste (wie in SpeedScan Manager): Feld mit Pfeil, darunter eine aufklappende Liste.
+export component Dropdown inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> index;
+    callback changed(int);
+    height: 32px;
+    border-radius: 4px;
+    background: dta.has-hover ? Pal.hover : Pal.input;
+    border-width: 1px;
+    border-color: Pal.line;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 8px;
+        spacing: 6px;
+        Text {
+            text: root.index >= 0 && root.index < root.options.length ? root.options[root.index] : "";
+            color: Pal.text;
+            font-size: 13px;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        Icon {
+            y: (parent.height - 16px) / 2;
+            width: 16px;
+            height: 16px;
+            d: Icons.chevron;
+            color: Pal.muted;
+        }
+    }
+    dta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            menu.show();
+        }
+    }
+    menu := PopupWindow {
+        x: 0;
+        y: root.height + 2px;
+        width: root.width;
+        height: root.options.length * 30px + 8px;
+        Rectangle {
+            background: Pal.popup;
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: Pal.line;
+            VerticalLayout {
+                padding: 4px;
+                for o[i] in root.options: Rectangle {
+                    height: 30px;
+                    border-radius: 3px;
+                    background: i == root.index ? Pal.selected : (ota.has-hover ? Pal.hover : transparent);
+                    Text {
+                        x: 8px;
+                        text: o;
+                        color: Pal.text;
+                        font-size: 13px;
+                        vertical-alignment: center;
+                        height: parent.height;
+                    }
+                    ota := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.index = i;
+                            root.changed(i);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Schalter (wie SpeedScan Manager: grün, wenn an).
+export component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    callback toggled(bool);
+    width: 40px;
+    height: 24px;
+    border-radius: 12px;
+    background: checked ? Pal.ok : #80848e;
+    animate background { duration: 120ms; }
+    Rectangle {
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        y: 3px;
+        x: root.checked ? root.width - 21px : 3px;
+        background: white;
+        animate x { duration: 120ms; }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+// Schieberegler. `changed` kommt bei jeder Bewegung, `released` beim Loslassen.
+export component DSlider inherits Rectangle {
+    in-out property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    callback changed(float);
+    callback released(float);
+    height: 22px;
+    min-width: 60px;
+    function set-from(px: length) {
+        root.value = Math.max(root.minimum, Math.min(root.maximum, Math.round(px / root.width * (root.maximum - root.minimum) + root.minimum)));
+        root.changed(root.value);
+    }
+    track := Rectangle {
+        y: (parent.height - 6px) / 2;
+        height: 6px;
+        border-radius: 3px;
+        background: Pal.btn;
+    }
+    Rectangle {
+        x: 0;
+        y: track.y;
+        height: 6px;
+        border-radius: 3px;
+        width: (root.value - root.minimum) / (root.maximum - root.minimum) * root.width;
+        background: Pal.accent;
+    }
+    Rectangle {
+        width: 10px;
+        height: 20px;
+        border-radius: 3px;
+        background: white;
+        x: (root.value - root.minimum) / (root.maximum - root.minimum) * root.width - 5px;
+        y: (parent.height - 20px) / 2;
+        drop-shadow-blur: 3px;
+        drop-shadow-color: #00000066;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.set-from(self.mouse-x);
+            }
+            if (e.kind == PointerEventKind.up) {
+                root.released(root.value);
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.set-from(self.mouse-x);
+            }
+        }
+    }
+}
+
+// Karte mit Titel (wie die Einstellungskarten in SpeedScan Manager). Mit `collapsible`
+// lässt sie sich wie ein Eigenschaftsabschnitt einklappen.
+export component Card inherits Rectangle {
+    in property <string> title;
+    in property <bool> collapsible: false;
+    in-out property <bool> collapsed: false;
+    background: Pal.card;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Pal.card-line;
+    VerticalLayout {
+        if root.title != "": Rectangle {
+            height: 40px;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 10px;
+                spacing: 8px;
+                Text {
+                    text: root.title;
+                    color: Pal.text;
+                    font-size: 13px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                if root.collapsible: Icon {
+                    y: (parent.height - self.height) / 2;
+                    width: 16px;
+                    height: 16px;
+                    d: root.collapsed ? "M10 7 L15 12 L10 17" : "M7 10 L12 15 L17 10";
+                }
+            }
+            if root.collapsible: TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.collapsed = !root.collapsed;
+                }
+            }
+            if !root.collapsed: Rectangle {
+                x: 14px;
+                y: parent.height - 1px;
+                width: parent.width - 28px;
+                height: 1px;
+                background: #393b41;
+            }
+        }
+        Rectangle {
+            clip: true;
+            height: root.collapsed ? 0px : body.preferred-height;
+            body := VerticalLayout {
+                padding: 14px;
+                padding-top: root.title != "" ? 12px : 14px;
+                spacing: 10px;
+                @children
+            }
+        }
+    }
+}
+
+// Kennzeichen (z. B. Prüfstatus).
+export component Badge inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: Pal.info;
+    height: 20px;
+    width: t.preferred-width + 14px;
+    border-radius: 4px;
+    background: tint.with-alpha(0.16);
+    t := Text {
+        text: root.text;
+        color: root.tint;
+        font-size: 11px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component Label inherits Text {
+    color: Pal.muted;
+    font-size: 12px;
+}
+
+// Abschnittsüberschrift in Seitenleisten (Großbuchstaben, wie SpeedScan Manager).
+export component SectionTitle inherits Text {
+    color: Pal.dim;
+    font-size: 11px;
+    font-weight: 700;
+}

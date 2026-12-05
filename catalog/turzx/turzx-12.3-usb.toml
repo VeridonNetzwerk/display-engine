@@ -1,0 +1,15 @@
+id = "turzx-12.3-usb"
+vendor = "TURZX"
+name = "12,3\" USB"
+family = "turzx_usb"
+status = "extern_bestaetigt"
+sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md", "https://github.com/syntensa/libre-panel/blob/main/docs/HARDWARE.md"]
+notes = "libre-panel meldet das Modell als von Besitzern bestätigt (dort quer 1920×720 beschrieben)."
+
+[usb]
+vid = 0x1CBE
+pid = 0x0123
+
+[framebuffer]
+width = 720
+height = 1920

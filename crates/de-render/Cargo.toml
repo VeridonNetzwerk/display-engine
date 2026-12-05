@@ -1,0 +1,12 @@
+[package]
+name = "de-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+image.workspace = true
+tiny-skia.workspace = true
+de-devices = { path = "../de-devices" }

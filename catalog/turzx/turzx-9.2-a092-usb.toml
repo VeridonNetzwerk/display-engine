@@ -1,0 +1,15 @@
+id = "turzx-9.2-a092-usb"
+vendor = "TURZX"
+name = "9,2\" (A092) USB"
+family = "turzx_usb"
+status = "ungeprueft"
+sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md"]
+notes = "Hersteller-Leinwand weicht laut TurzxOpenSource von der Ausgabegröße ab. Ob es sich wie das 0092 verhält, ist ungeprüft."
+
+[usb]
+vid = 0x1CBE
+pid = 0xA092
+
+[framebuffer]
+width = 464
+height = 1920

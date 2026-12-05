@@ -1,0 +1,783 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// „Entdecken“: Themes aus dem öffentlichen Theme-Repository durchsuchen und herunterladen.
+// Kostenlos, ohne Konto und ohne Bezahlung.
+
+import { ScrollView, LineEdit } from "std-widgets.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label, Badge } from "theme.slint";
+
+export struct DcItem {
+    id: string,
+    title: string,
+    author: string,
+    description: string,
+    tags: string,
+    // Name der Kategorie (übersetzt)
+    category: string,
+    display: string,
+    // Displaygrößen, für die es passt („8,8″ · 9,2″ · 1920 × 480“)
+    screen: string,
+    // nur die Zollgrößen bzw. die Auflösung, für die Kachel
+    screen-short: string,
+    size: string,
+    license: string,
+    // „Format · Urheber des Originals“, leer bei eigenen Themes.
+    ported: string,
+    preview: image,
+    has-preview: bool,
+    fits: bool,
+    // 0 neu, 1 lädt, 2 in der Bibliothek, 3 Fehler
+    state: int,
+    // Antworten aus dem Fragebogen, eine pro Zeile
+    details: string,
+    up: int,
+    down: int,
+    // eigene Stimme: 1, -1 oder 0
+    my-vote: int,
+    // Seitenverhältnis des Vorschaubilds (Breite / Höhe)
+    aspect: float,
+}
+
+// Eintrag der Seitenleiste: Kategorie oder Displaygröße mit Anzahl (Kennung leer = alle).
+export struct DcCat {
+    key: string,
+    label: string,
+    // zweite Zeile (Auflösung), leer: keine
+    sub: string,
+    count: int,
+    // Größe des gewählten Displays
+    mine: bool,
+    // Farbpunkt (Farbfilter)
+    swatch: color,
+    has-swatch: bool,
+}
+
+export global Dc {
+    in property <[DcItem]> items;
+    in property <[DcCat]> cats;
+    in-out property <string> category;
+    in property <[DcCat]> sizes;
+    // Größenklasse „480x1920“, „any“ oder leer (alle)
+    in-out property <string> size;
+    // Unterfilter der Kategorie (z. B. welcher Anime) und Farbe
+    in property <[DcCat]> subs;
+    in property <string> sub-title;
+    in-out property <string> sub;
+    in property <[DcCat]> colors;
+    in-out property <string> color;
+    // Mit GitHub angemeldet: Bewerten möglich
+    in property <bool> signed-in;
+    // false: Kacheln, true: Vollansicht (ganzes Vorschaubild in voller Breite)
+    in-out property <bool> full-view;
+    callback vote(string, int);
+    callback sign-in();
+    // 0 noch nicht geladen, 1 lädt, 2 fertig, 3 Fehler
+    in property <int> state;
+    in property <string> message;
+    in property <int> total;
+    in-out property <string> query;
+    in-out property <int> sort;
+    in-out property <string> selected;
+    callback opened();
+    callback refresh();
+    callback filter-changed();
+    callback download(string);
+    callback show-in-library(string);
+    callback open-repo();
+}
+
+component DcCard inherits Rectangle {
+    in property <DcItem> item;
+    in property <bool> active;
+    callback clicked;
+    callback activate;
+    width: 196px;
+    height: 196px;
+    border-radius: 6px;
+    background: Pal.card2;
+    border-width: root.active ? 2px : 1px;
+    border-color: root.active ? Pal.accent : (cta.has-hover ? Pal.btn-hover : Pal.card-line);
+    clip: true;
+    VerticalLayout {
+        Rectangle {
+            height: 140px;
+            background: Pal.black;
+            if root.item.has-preview: Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.item.preview;
+                image-fit: contain;
+            }
+            if !root.item.has-preview: Icon {
+                width: 36px;
+                height: 36px;
+                d: Icons.image;
+                color: Pal.dim;
+            }
+            if root.item.state == 2: Rectangle {
+                x: parent.width - 30px;
+                y: 6px;
+                width: 24px;
+                height: 24px;
+                border-radius: 12px;
+                background: Pal.ok;
+                Icon {
+                    width: 16px;
+                    height: 16px;
+                    d: Icons.check;
+                    color: white;
+                }
+            }
+            if !root.item.fits: Rectangle {
+                x: 6px;
+                y: 6px;
+                width: 24px;
+                height: 24px;
+                border-radius: 12px;
+                background: #000000aa;
+                Icon {
+                    width: 16px;
+                    height: 16px;
+                    d: Icons.warn;
+                    color: Pal.warn;
+                }
+            }
+        }
+        VerticalLayout {
+            padding: 8px;
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: 4px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.item.title;
+                    color: Pal.text;
+                    font-size: 13px;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+                if root.item.up > 0: Icon {
+                    y: 1px;
+                    width: 13px;
+                    height: 13px;
+                    d: Icons.thumb-up;
+                    color: root.item.my-vote == 1 ? Pal.accent2 : Pal.dim;
+                }
+                if root.item.up > 0: Text {
+                    text: root.item.up;
+                    color: Pal.dim;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.item.author;
+                    color: Pal.dim;
+                    font-size: 11px;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.item.screen-short;
+                    color: root.item.fits ? Pal.dim : Pal.warn;
+                    font-size: 11px;
+                }
+            }
+        }
+    }
+    cta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+        double-clicked => {
+            root.activate();
+        }
+    }
+}
+
+// Like/Dislike-Knopf mit Anzahl.
+component VoteButton inherits Rectangle {
+    in property <string> icon;
+    in property <int> count;
+    in property <bool> on;
+    in property <string> tip;
+    callback clicked;
+    height: 30px;
+    width: vl.preferred-width + 20px;
+    border-radius: 15px;
+    background: root.on ? Pal.accent.with-alpha(0.25) : (vta.has-hover ? Pal.btn-hover : Pal.card2);
+    border-width: 1px;
+    border-color: root.on ? Pal.accent : Pal.card-line;
+    vl := HorizontalLayout {
+        x: 10px;
+        spacing: 6px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+            d: root.icon;
+            color: root.on ? Pal.accent2 : Pal.text2;
+        }
+        Text {
+            text: root.count;
+            color: root.on ? Pal.text : Pal.text2;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+    vta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// Eintrag der Vollansicht: das ganze Vorschaubild so breit wie die Liste.
+component DcFull inherits Rectangle {
+    in property <DcItem> item;
+    in property <bool> active;
+    in property <length> max-image-height;
+    callback clicked;
+    callback activate;
+    property <length> img-h: min(root.max-image-height, (root.width - 2px) / max(0.05, root.item.aspect));
+    height: self.img-h + 44px;
+    border-radius: 6px;
+    background: Pal.card2;
+    border-width: root.active ? 2px : 1px;
+    border-color: root.active ? Pal.accent : (fta.has-hover ? Pal.btn-hover : Pal.card-line);
+    clip: true;
+    VerticalLayout {
+        Rectangle {
+            height: root.img-h;
+            background: Pal.black;
+            if root.item.has-preview: Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.item.preview;
+                image-fit: contain;
+            }
+            if !root.item.has-preview: Icon {
+                width: 36px;
+                height: 36px;
+                d: Icons.image;
+                color: Pal.dim;
+            }
+        }
+        HorizontalLayout {
+            height: 44px;
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 10px;
+            Text {
+                text: root.item.title;
+                color: Pal.text;
+                font-size: 14px;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.item.author;
+                color: Pal.dim;
+                font-size: 12px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if root.item.up > 0: Icon {
+                y: (parent.height - self.height) / 2;
+                width: 14px;
+                height: 14px;
+                d: Icons.thumb-up;
+                color: root.item.my-vote == 1 ? Pal.accent2 : Pal.dim;
+            }
+            if root.item.up > 0: Text {
+                text: root.item.up;
+                color: Pal.dim;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+            Text {
+                text: root.item.screen-short;
+                color: root.item.fits ? Pal.dim : Pal.warn;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+            if root.item.state == 2: Icon {
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                d: Icons.check;
+                color: Pal.ok;
+            }
+        }
+    }
+    fta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+        double-clicked => {
+            root.activate();
+        }
+    }
+}
+
+component DcCatRow inherits Rectangle {
+    in property <DcCat> cat;
+    in property <bool> active;
+    callback clicked;
+    height: root.cat.sub != "" ? 42px : 32px;
+    border-radius: 4px;
+    background: root.active ? Pal.accent.with-alpha(0.18) : (ta.has-hover ? Pal.hover : transparent);
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        Rectangle {
+            width: 3px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 1.5px;
+            background: root.active ? Pal.accent : transparent;
+        }
+        if root.cat.has-swatch: Rectangle {
+            width: 12px;
+            height: 12px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: #ffffff40;
+            background: root.cat.key == "colorful" ? @linear-gradient(90deg, #e5484d 0%, #f5d90a 50%, #3e63dd 100%) : root.cat.swatch;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: root.cat.label;
+                color: root.active ? Pal.text : Pal.text2;
+                font-size: 13px;
+                font-weight: root.active ? 600 : 400;
+                overflow: elide;
+            }
+            if root.cat.sub != "": Text {
+                text: root.cat.sub;
+                color: root.cat.mine ? Pal.accent2 : Pal.dim;
+                font-size: 11px;
+                overflow: elide;
+            }
+        }
+        Text {
+            text: root.cat.count;
+            color: Pal.dim;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component DiscoverPage inherits HorizontalLayout {
+    spacing: 12px;
+    vertical-stretch: 1;
+    // ---- Kategorien und Displaygrößen (wie die Seitenleiste in Wallpaper Engine) ----
+    Rectangle {
+        min-width: 160px;
+        preferred-width: 200px;
+        horizontal-stretch: 0;
+        background: Pal.panel;
+        border-radius: 6px;
+        ScrollView {
+            width: parent.width;
+            height: parent.height;
+            VerticalLayout {
+            padding: 10px;
+            spacing: 2px;
+            alignment: start;
+            Text {
+                text: T.tr("dc.categories", T.rev);
+                color: Pal.dim;
+                font-size: 11px;
+                font-weight: 600;
+                height: 24px;
+                vertical-alignment: center;
+            }
+            for c in Dc.cats: DcCatRow {
+                cat: c;
+                active: Dc.category == c.key;
+                clicked => {
+                    if Dc.category != c.key {
+                        Dc.sub = "";
+                    }
+                    Dc.category = c.key;
+                    Dc.filter-changed();
+                }
+            }
+            if Dc.subs.length > 0: Rectangle {
+                height: 12px;
+            }
+            if Dc.subs.length > 0: Text {
+                text: Dc.sub-title;
+                color: Pal.dim;
+                font-size: 11px;
+                font-weight: 600;
+                height: 24px;
+                vertical-alignment: center;
+            }
+            for c in Dc.subs: DcCatRow {
+                cat: c;
+                active: Dc.sub == c.key;
+                clicked => {
+                    Dc.sub = c.key;
+                    Dc.filter-changed();
+                }
+            }
+            Rectangle {
+                height: 12px;
+            }
+            Text {
+                text: T.tr("dc.sizes", T.rev);
+                color: Pal.dim;
+                font-size: 11px;
+                font-weight: 600;
+                height: 24px;
+                vertical-alignment: center;
+            }
+            for c in Dc.sizes: DcCatRow {
+                cat: c;
+                active: Dc.size == c.key;
+                clicked => {
+                    Dc.size = c.key;
+                    Dc.filter-changed();
+                }
+            }
+            if Dc.colors.length > 0: Rectangle {
+                height: 12px;
+            }
+            if Dc.colors.length > 0: Text {
+                text: T.tr("dc.colors", T.rev);
+                color: Pal.dim;
+                font-size: 11px;
+                font-weight: 600;
+                height: 24px;
+                vertical-alignment: center;
+            }
+            for c in Dc.colors: DcCatRow {
+                cat: c;
+                active: Dc.color == c.key;
+                clicked => {
+                    Dc.color = c.key;
+                    Dc.filter-changed();
+                }
+            }
+            }
+        }
+    }
+    // ---- Liste ----
+    VerticalLayout {
+        horizontal-stretch: 1;
+        spacing: 8px;
+        HorizontalLayout {
+            height: 34px;
+            spacing: 8px;
+            Rectangle {
+                min-width: 120px;
+                max-width: 270px;
+                horizontal-stretch: 1;
+                LineEdit {
+                    width: parent.width;
+                    height: parent.height;
+                    placeholder-text: T.tr("dc.search", T.rev);
+                    text <=> Dc.query;
+                    edited => {
+                        Dc.filter-changed();
+                    }
+                }
+            }
+            Dropdown {
+                width: 150px;
+                y: 1px;
+                options: [T.tr("dc.sort.new", T.rev), T.tr("dc.sort.name", T.rev), T.tr("dc.sort.author", T.rev), T.tr("dc.sort.popular", T.rev)];
+                index <=> Dc.sort;
+                changed(i) => {
+                    Dc.filter-changed();
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+            HorizontalLayout {
+                spacing: 2px;
+                IconButton {
+                    y: 1px;
+                    icon: Icons.grid;
+                    tooltip: T.tr("dc.view.tiles", T.rev);
+                    active: !Dc.full-view;
+                    clicked => {
+                        Dc.full-view = false;
+                        Dc.filter-changed();
+                    }
+                }
+                IconButton {
+                    y: 1px;
+                    icon: Icons.rows;
+                    tooltip: T.tr("dc.view.full", T.rev);
+                    active: Dc.full-view;
+                    clicked => {
+                        Dc.full-view = true;
+                        Dc.filter-changed();
+                    }
+                }
+            }
+            IconButton {
+                y: 1px;
+                icon: Icons.refresh;
+                tooltip: T.tr("dc.refresh", T.rev);
+                clicked => {
+                    if Dc.state != 1 {
+                        Dc.refresh();
+                    }
+                }
+            }
+            Button2 {
+                y: 1px;
+                text: T.tr("dc.share", T.rev);
+                icon: Icons.upload;
+                clicked => {
+                    Dc.open-repo();
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            background: Pal.panel;
+            border-radius: 6px;
+            if Dc.state == 1 || Dc.state == 3 || Dc.state == 0 || (Dc.state == 2 && Dc.items.length == 0): VerticalLayout {
+                alignment: center;
+                spacing: 10px;
+                padding: 40px;
+                HorizontalLayout {
+                    alignment: center;
+                    Icon {
+                        width: 42px;
+                        height: 42px;
+                        d: Dc.state == 3 ? Icons.warn : Icons.globe;
+                        color: Dc.state == 3 ? Pal.warn : Pal.dim;
+                    }
+                }
+                Text {
+                    text: Dc.state == 1 ? T.tr("dc.loading", T.rev) : Dc.state == 3 ? T.tr("dc.error", T.rev) : Dc.state == 0 ? T.tr("dc.idle", T.rev) : (Dc.total == 0 ? T.tr("dc.empty", T.rev) : T.tr("dc.no_match", T.rev));
+                    color: Pal.text;
+                    font-size: 15px;
+                    horizontal-alignment: center;
+                }
+                Label {
+                    text: Dc.message;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                    font-size: 12px;
+                }
+            }
+            if Dc.state == 2 && Dc.items.length > 0 && Dc.full-view: fv := ScrollView {
+                width: parent.width;
+                height: parent.height;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 12px;
+                    alignment: start;
+                    for it in Dc.items: DcFull {
+                        item: it;
+                        active: Dc.selected == it.id;
+                        // Hochkant-Themes nicht endlos hoch: höchstens 3/4 der sichtbaren Höhe.
+                        max-image-height: max(160px, fv.visible-height * 0.75);
+                        clicked => {
+                            Dc.selected = it.id;
+                        }
+                        activate => {
+                            Dc.selected = it.id;
+                            if it.state == 0 || it.state == 3 {
+                                Dc.download(it.id);
+                            }
+                        }
+                    }
+                }
+            }
+            if Dc.state == 2 && Dc.items.length > 0 && !Dc.full-view: sv := ScrollView {
+                width: parent.width;
+                height: parent.height;
+                property <int> cols: max(1, floor((self.visible-width - 12px) / 208px));
+                viewport-height: ceil(Dc.items.length / self.cols) * 208px + 12px;
+                for it[i] in Dc.items: DcCard {
+                    x: 12px + mod(i, sv.cols) * 208px;
+                    y: 12px + floor(i / sv.cols) * 208px;
+                    item: it;
+                    active: Dc.selected == it.id;
+                    clicked => {
+                        Dc.selected = it.id;
+                    }
+                    activate => {
+                        Dc.selected = it.id;
+                        if it.state == 0 || it.state == 3 {
+                            Dc.download(it.id);
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            height: 22px;
+            Label {
+                text: T.tr("dc.footer", T.rev);
+                font-size: 11px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+    // ---- Einzelheiten ----
+    Rectangle {
+        min-width: 240px;
+        preferred-width: 300px;
+        horizontal-stretch: 0;
+        background: Pal.panel;
+        border-radius: 6px;
+        for it in Dc.items: VerticalLayout {
+            visible: it.id == Dc.selected;
+            padding: 14px;
+            spacing: 10px;
+            Rectangle {
+                height: 160px;
+                background: Pal.black;
+                border-radius: 4px;
+                clip: true;
+                if it.has-preview: Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: it.preview;
+                    image-fit: contain;
+                }
+            }
+            Text {
+                text: it.title;
+                color: Pal.text;
+                font-size: 17px;
+                font-weight: 650;
+                wrap: word-wrap;
+            }
+            Text {
+                text: T.tr("dc.by", T.rev) + " " + it.author;
+                color: Pal.accent2;
+                font-size: 12px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                VoteButton {
+                    icon: Icons.thumb-up;
+                    count: it.up;
+                    on: it.my-vote == 1;
+                    tip: Dc.signed-in ? T.tr("vt.like", T.rev) : T.tr("vt.need_login", T.rev);
+                    clicked => {
+                        if Dc.signed-in {
+                            Dc.vote(it.id, 1);
+                        } else {
+                            Dc.sign-in();
+                        }
+                    }
+                }
+                VoteButton {
+                    icon: Icons.thumb-down;
+                    count: it.down;
+                    on: it.my-vote == -1;
+                    tip: Dc.signed-in ? T.tr("vt.dislike", T.rev) : T.tr("vt.need_login", T.rev);
+                    clicked => {
+                        if Dc.signed-in {
+                            Dc.vote(it.id, -1);
+                        } else {
+                            Dc.sign-in();
+                        }
+                    }
+                }
+                if !Dc.signed-in: Text {
+                    text: T.tr("vt.need_login", T.rev);
+                    color: Pal.dim;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
+            if !it.fits: HorizontalLayout {
+                spacing: 6px;
+                Icon {
+                    width: 16px;
+                    height: 16px;
+                    d: Icons.warn;
+                    color: Pal.warn;
+                }
+                Text {
+                    text: T.tr("dc.not_fitting", T.rev);
+                    color: Pal.warn;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+            Label {
+                text: it.description;
+                wrap: word-wrap;
+                font-size: 12px;
+            }
+            if it.details != "": Label {
+                text: it.details;
+                wrap: word-wrap;
+                font-size: 12px;
+                color: Pal.text2;
+            }
+            Label {
+                text: T.tr("dc.category", T.rev) + ": " + it.category + "\n" + T.tr("dc.made_for", T.rev) + ": " + it.display + "\n" + T.tr("dc.fits_sizes", T.rev) + ": " + it.screen + "\n" + T.tr("dc.size", T.rev) + ": " + it.size + "\n" + T.tr("dc.license", T.rev) + ": " + it.license + (it.ported != "" ? "\n" + T.tr("dc.ported", T.rev) + ": " + it.ported : "") + (it.tags != "" ? "\n" + T.tr("dc.tags", T.rev) + ": " + it.tags : "");
+                wrap: word-wrap;
+                font-size: 12px;
+            }
+            Rectangle {
+                vertical-stretch: 1;
+            }
+            if it.state == 0 || it.state == 3: PrimaryButton {
+                height: 34px;
+                text: it.state == 3 ? T.tr("dc.retry", T.rev) : T.tr("dc.download", T.rev);
+                icon: Icons.arrow-down;
+                clicked => {
+                    Dc.download(it.id);
+                }
+            }
+            if it.state == 1: Button2 {
+                height: 34px;
+                text: T.tr("dc.downloading", T.rev);
+                enabled: false;
+            }
+            if it.state == 2: Button2 {
+                height: 34px;
+                text: T.tr("dc.in_library", T.rev);
+                icon: Icons.check;
+                clicked => {
+                    Dc.show-in-library(it.id);
+                }
+            }
+        }
+        if Dc.selected == "": VerticalLayout {
+            alignment: center;
+            padding: 20px;
+            Label {
+                text: T.tr("dc.pick", T.rev);
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

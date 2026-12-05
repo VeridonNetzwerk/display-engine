@@ -1,0 +1,12 @@
+id = "turing-8.8-rev-c"
+vendor = "Turing"
+name = "Smart Screen 8,8\" (Rev. C)"
+family = "turing_rev_c"
+status = "ungeprueft"
+sources = ["https://github.com/mathoudebine/turing-smart-screen-python/blob/main/library/lcd/lcd_comm_rev_c.py", "https://github.com/mathoudebine/turing-smart-screen-python/wiki/Hardware-revisions"]
+notes = "Seriell (COM-Port). Mit Display Engine noch nie an einem Gerät gelaufen. Lage evtl. um 180° gedreht, dann Einbaulage ändern. Nur ganze Bilder."
+usb_serial = ["CT88INCH"]
+
+[framebuffer]
+width = 480
+height = 1920
