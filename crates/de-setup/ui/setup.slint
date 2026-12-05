@@ -952,6 +952,8 @@ export component SetupWindow inherits Window {
     // Treiber PawnIO mitinstallieren (empfohlen, an)
     in-out property <bool> pawnio: true;
     in-out property <bool> launch: true;
+    // Display Engine wird nach „Fertig“ gestartet (Virenscanner prüfen das manchmal lange)
+    in property <bool> starting;
     // 0 Formular, 1 läuft, 2 fertig
     in property <int> stage;
     in property <float> progress;
@@ -1209,10 +1211,13 @@ export component SetupWindow inherits Window {
                         FlatButton {
                             kind: 1;
                             min-w: 140px;
-                            glyph: "\u{E73E}";
-                            text: T.tr("done.finish", T.rev);
+                            glyph: root.starting ? "" : "\u{E73E}";
+                            enabled: !root.starting;
+                            text: root.starting ? T.tr("done.starting", T.rev) : T.tr("done.finish", T.rev);
                             clicked => {
-                                root.finish();
+                                if !root.starting {
+                                    root.finish();
+                                }
                             }
                         }
                     }

@@ -114,6 +114,7 @@ const TEXTS: &[(&str, &str, &str)] = &[
         "Start Display Engine now",
     ),
     ("done.finish", "Fertig", "Finish"),
+    ("done.starting", "Wird gestartet …", "Starting …"),
     (
         "done.title_un",
         "Deinstallation abgeschlossen",

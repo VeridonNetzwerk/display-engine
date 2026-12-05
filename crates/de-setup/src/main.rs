@@ -397,18 +397,35 @@ mod app {
                     return;
                 };
                 let dir = PathBuf::from(ui.get_dir().trim());
-                if ui.get_launch() && c.places.sandbox.is_none() {
-                    let _ = std::process::Command::new(dir.join(APP_EXE))
-                        .current_dir(&dir)
-                        .spawn();
+                if !(ui.get_launch() && c.places.sandbox.is_none()) {
+                    quit();
+                    return;
                 }
-                quit();
+                // Starten im Hintergrund: Prüft ein Virenscanner die neue Datei, hängt der
+                // Aufruf manchmal lange. Das Fenster bleibt dabei bedienbar und schließt,
+                // sobald das Programm gestartet ist.
+                ui.set_starting(true);
+                let started = std::thread::Builder::new()
+                    .name("app-start".into())
+                    .spawn(move || {
+                        let _ = std::process::Command::new(dir.join(APP_EXE))
+                            .current_dir(&dir)
+                            .spawn();
+                        let _ = slint::invoke_from_event_loop(quit);
+                    });
+                if started.is_err() {
+                    quit();
+                }
             }
         });
         let close = {
             let w = ui.as_weak();
             move || {
-                if w.upgrade().is_some_and(|u| u.get_stage() != 1) {
+                let Some(u) = w.upgrade() else { return };
+                if u.get_starting() {
+                    // Erst beenden, wenn das Programm gestartet ist; bis dahin nur ausblenden.
+                    let _ = u.hide();
+                } else if u.get_stage() != 1 {
                     quit();
                 }
             }
