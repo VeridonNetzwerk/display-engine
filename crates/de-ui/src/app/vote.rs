@@ -74,7 +74,9 @@ fn fetch(token: Option<String>) -> Result<Loaded, String> {
         votes,
         trend,
         mine,
-        signed_in: token.is_some() && v["login"].is_string(),
+        // `github_down`: Der Server konnte GitHub nicht fragen – angemeldet bleiben.
+        signed_in: token.is_some()
+            && (v["login"].is_string() || v["github_down"].as_bool() == Some(true)),
     })
 }
 

@@ -563,8 +563,9 @@ impl App {
             }
             Some(Ok(Some(m))) => self.share_show_mine(m),
             Some(Ok(None)) => {
-                // Schlüssel wurde bei GitHub zurückgezogen.
-                cred_delete();
+                // Der Server kennt den Schlüssel nicht (mehr). Gespeichert bleibt er trotzdem:
+                // Ein kurzer Fehler beim Prüfen darf nicht dauerhaft abmelden. Eine neue
+                // Anmeldung überschreibt ihn, „Abmelden“ löscht ihn.
                 self.share.token = None;
                 g.set_stage(SIGNED_OUT);
             }
