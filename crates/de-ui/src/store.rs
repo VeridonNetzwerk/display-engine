@@ -40,6 +40,8 @@ pub fn share_url() -> String {
 
 pub const MAX_INDEX: usize = 2 * 1024 * 1024;
 pub const MAX_PREVIEW: usize = 3 * 1024 * 1024;
+/// Größte Vorschau-Animation (GIF).
+pub const MAX_ANIM: usize = 4 * 1024 * 1024;
 pub const MAX_THEME: usize = 64 * 1024 * 1024;
 pub const MAX_ENTRIES: usize = 2000;
 
@@ -84,6 +86,8 @@ pub struct Entry {
     pub preview_size: Vec<u32>,
     /// Verkleinerte Vorschaubilder: Breite → relativer Pfad (`{"320": "previews/sized/x-320.jpg"}`).
     pub sized: std::collections::BTreeMap<String, String>,
+    /// Kurze Vorschau-Animation (GIF), relativ zur Liste (leer: keine).
+    pub anim: String,
 }
 
 impl Entry {
@@ -480,6 +484,9 @@ pub fn parse_index(bytes: &[u8]) -> Result<Vec<Entry>, String> {
             if e.preview_size.len() != 2 || e.preview_size.iter().any(|x| *x == 0 || *x > 16384) {
                 e.preview_size.clear();
             }
+            if !(safe_rel(&e.anim) && e.anim.to_ascii_lowercase().ends_with(".gif")) {
+                e.anim.clear();
+            }
             e.sized.retain(|w, p| {
                 w.parse::<u32>().is_ok_and(|w| (16..=8192).contains(&w)) && safe_rel(p)
             });
@@ -763,6 +770,20 @@ mod tests {
         assert!(wilson(40, 3) > wilson(1, 0));
         assert!(wilson(10, 0) > wilson(10, 5));
         assert_eq!(wilson(0, 0), 0.0);
+    }
+
+    #[test]
+    fn anim_path_must_be_safe_gif() {
+        let idx = |anim: &str| {
+            format!(
+                r#"{{"format":1,"themes":[{{"id":"a","file":"themes/a.detheme","sha256":"{}","anim":"{anim}"}}]}}"#,
+                "0".repeat(64)
+            )
+        };
+        let one = |anim: &str| parse_index(idx(anim).as_bytes()).unwrap()[0].anim.clone();
+        assert_eq!(one("previews/a.gif"), "previews/a.gif");
+        assert_eq!(one("../a.gif"), "");
+        assert_eq!(one("previews/a.png"), "");
     }
 
     #[test]

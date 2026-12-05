@@ -77,6 +77,11 @@ export global Dc {
     in-out property <string> query;
     in-out property <int> sort;
     in-out property <string> selected;
+    // Laufende Vorschau-Animation: Kennung und aktuelles Bild (nur eine zur Zeit)
+    in property <string> anim-id;
+    in property <image> anim-frame;
+    // Maus über einer Kachel (Kennung, an/aus)
+    callback hover(string, bool);
     // Nur Themes dieses Autors (leer: alle)
     in-out property <string> author;
     in-out property <bool> hide-installed;
@@ -106,6 +111,8 @@ export global Dc {
 // Knopf rechts unten auf Kachel und Vollansicht: Installieren / Lädt / Installiert (→ Entfernen).
 component InstallPill inherits Rectangle {
     in property <int> state;
+    // Kachel, auf der der Knopf liegt (Maus darüber zählt als über der Kachel)
+    in property <string> item-id;
     callback install;
     callback remove;
     property <bool> hov: pta.has-hover;
@@ -136,6 +143,9 @@ component InstallPill inherits Rectangle {
     }
     pta := TouchArea {
         mouse-cursor: root.state == 1 ? default : pointer;
+        changed has-hover => {
+            Dc.hover(root.item-id, self.has-hover);
+        }
         clicked => {
             if root.state == 2 {
                 root.remove();
@@ -165,7 +175,7 @@ component DcCard inherits Rectangle {
             if root.item.has-preview: Image {
                 width: parent.width;
                 height: parent.height;
-                source: root.item.preview;
+                source: Dc.anim-id == root.item.id ? Dc.anim-frame : root.item.preview;
                 image-fit: contain;
             }
             if !root.item.has-preview: Icon {
@@ -235,6 +245,9 @@ component DcCard inherits Rectangle {
     }
     cta := TouchArea {
         mouse-cursor: pointer;
+        changed has-hover => {
+            Dc.hover(root.item.id, self.has-hover);
+        }
         clicked => {
             root.clicked();
         }
@@ -246,6 +259,7 @@ component DcCard inherits Rectangle {
         x: parent.width - self.width - 6px;
         y: 140px - self.height - 6px;
         state: root.item.state;
+        item-id: root.item.id;
         install => {
             Dc.download(root.item.id);
         }
@@ -314,7 +328,7 @@ component DcFull inherits Rectangle {
             if root.item.has-preview: Image {
                 width: parent.width;
                 height: parent.height;
-                source: root.item.preview;
+                source: Dc.anim-id == root.item.id ? Dc.anim-frame : root.item.preview;
                 image-fit: contain;
             }
             if !root.item.has-preview: Icon {
@@ -372,6 +386,9 @@ component DcFull inherits Rectangle {
     }
     fta := TouchArea {
         mouse-cursor: pointer;
+        changed has-hover => {
+            Dc.hover(root.item.id, self.has-hover);
+        }
         clicked => {
             root.clicked();
         }
@@ -383,6 +400,7 @@ component DcFull inherits Rectangle {
         x: parent.width - self.width - 12px;
         y: root.img-h + (44px - self.height) / 2;
         state: root.item.state;
+        item-id: root.item.id;
         install => {
             Dc.download(root.item.id);
         }
@@ -836,7 +854,7 @@ export component DiscoverPage inherits HorizontalLayout {
                 if Dc.current.has-preview: Image {
                     width: parent.width;
                     height: parent.height;
-                    source: Dc.current.preview;
+                    source: Dc.anim-id == Dc.current.id ? Dc.anim-frame : Dc.current.preview;
                     image-fit: contain;
                 }
             }

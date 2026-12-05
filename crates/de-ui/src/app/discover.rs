@@ -19,6 +19,13 @@ const PAGE_FULL: usize = 8;
 const IMAGE_THREADS: usize = 4;
 /// Ähnliche Themes in der rechten Spalte.
 const SIMILAR: usize = 4;
+/// So viele Animationen bleiben im Speicher (nie auf der Platte).
+const ANIM_CACHE: usize = 3;
+/// Höchstens so viele Bilder je Animation.
+const ANIM_MAX_FRAMES: usize = 120;
+
+/// Bilder einer Vorschau-Animation mit Anzeigedauer (ms).
+type AnimFrames = Rc<Vec<(Image, u32)>>;
 
 #[derive(Default)]
 pub struct State {
@@ -48,6 +55,16 @@ pub struct State {
     /// Eigene Stimmen (1 Like, -1 Dislike), nur angemeldet.
     pub(super) my_votes: HashMap<String, i32>,
     pub(super) signed_in: bool,
+    /// Kachel unter der Maus (leer: keine). Abgespielt wird sie, sonst das gewählte Theme.
+    hover: String,
+    hover_leaving: bool,
+    /// Geladene Animationen (zuletzt benutzte hinten)
+    anims: Vec<(String, AnimFrames)>,
+    anim_loading: Option<String>,
+    /// Laufende Animation
+    anim_id: String,
+    anim_frame: usize,
+    anim_timer: Option<slint::Timer>,
 }
 
 fn themes_dir(dir: &Path) -> PathBuf {
@@ -483,6 +500,156 @@ impl App {
             .unwrap_or_default();
         self.show_toast(tf("dc.removed", &[("0", &title)]));
         self.push_discover();
+    }
+
+    // ------------------------------------------------------------ Vorschau-Animation
+
+    /// Maus über einer Kachel (`on`) oder weg. Weg erst kurz später, damit der Wechsel zwischen
+    /// Kachel und Knopf darauf nicht flackert.
+    fn discover_hover(&mut self, id: String, on: bool) {
+        if on {
+            self.discover.hover = id;
+            self.discover.hover_leaving = false;
+            self.discover_anim_update();
+        } else if self.discover.hover == id {
+            self.discover.hover_leaving = true;
+            slint::Timer::single_shot(std::time::Duration::from_millis(80), move || {
+                with_app(|a| {
+                    if a.discover.hover_leaving && a.discover.hover == id {
+                        a.discover.hover.clear();
+                        a.discover.hover_leaving = false;
+                        a.discover_anim_update();
+                    }
+                });
+            });
+        }
+    }
+
+    /// Welche Animation laufen soll: Kachel unter der Maus, sonst das gewählte Theme. Es läuft
+    /// immer höchstens eine.
+    fn discover_anim_update(&mut self) {
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
+        let g = w.global::<Dc>();
+        let target = if w.get_tab() != 1 {
+            String::new()
+        } else if !self.discover.hover.is_empty() {
+            self.discover.hover.clone()
+        } else {
+            g.get_selected().to_string()
+        };
+        let anim = self
+            .discover
+            .entries
+            .iter()
+            .find(|e| e.id == target)
+            .map(|e| e.anim.clone())
+            .filter(|a| !a.is_empty());
+        let Some(rel) = anim else {
+            self.discover_anim_stop();
+            return;
+        };
+        if self.discover.anim_id == target {
+            return;
+        }
+        if let Some(i) = self.discover.anims.iter().position(|(id, _)| *id == target) {
+            let hit = self.discover.anims.remove(i);
+            let frames = hit.1.clone();
+            self.discover.anims.push(hit);
+            self.discover_anim_start(target, frames);
+            return;
+        }
+        // Erst laden; bis dahin zeigt die Kachel das Standbild.
+        self.discover_anim_stop();
+        if self.discover.anim_loading.as_deref() == Some(target.as_str()) {
+            return;
+        }
+        self.discover.anim_loading = Some(target.clone());
+        let url = store::url_of(&rel);
+        std::thread::spawn(move || {
+            let frames = store::get(&url, store::MAX_ANIM).ok().and_then(|b| decode_gif(&b));
+            post(move |a| a.discover_anim_loaded(target, frames));
+        });
+    }
+
+    fn discover_anim_loaded(
+        &mut self,
+        id: String,
+        frames: Option<Vec<(SharedPixelBuffer<Rgba8Pixel>, u32)>>,
+    ) {
+        if self.discover.anim_loading.as_deref() == Some(id.as_str()) {
+            self.discover.anim_loading = None;
+        }
+        let Some(frames) = frames else { return };
+        let frames: AnimFrames = Rc::new(
+            frames
+                .into_iter()
+                .map(|(b, d)| (Image::from_rgba8(b), d))
+                .collect(),
+        );
+        self.discover.anims.retain(|(k, _)| *k != id);
+        self.discover.anims.push((id, frames));
+        while self.discover.anims.len() > ANIM_CACHE {
+            self.discover.anims.remove(0);
+        }
+        self.discover_anim_update();
+    }
+
+    fn discover_anim_start(&mut self, id: String, frames: AnimFrames) {
+        let Some(w) = &self.window else { return };
+        let g = w.global::<Dc>();
+        let Some((first, delay)) = frames.first().cloned() else {
+            return;
+        };
+        g.set_anim_frame(first);
+        g.set_anim_id(id.clone().into());
+        self.discover.anim_id = id;
+        self.discover.anim_frame = 0;
+        let timer = slint::Timer::default();
+        timer.start(
+            slint::TimerMode::Repeated,
+            std::time::Duration::from_millis(delay.clamp(30, 1000) as u64),
+            || {
+                with_app(|a| a.discover_anim_tick());
+            },
+        );
+        self.discover.anim_timer = Some(timer);
+    }
+
+    fn discover_anim_tick(&mut self) {
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
+        // Reiter gewechselt: anhalten.
+        if w.get_tab() != 1 {
+            self.discover_anim_stop();
+            return;
+        }
+        let Some(frames) = self
+            .discover
+            .anims
+            .iter()
+            .find(|(k, _)| *k == self.discover.anim_id)
+            .map(|(_, f)| f.clone())
+        else {
+            self.discover_anim_stop();
+            return;
+        };
+        self.discover.anim_frame = (self.discover.anim_frame + 1) % frames.len().max(1);
+        if let Some((img, _)) = frames.get(self.discover.anim_frame) {
+            w.global::<Dc>().set_anim_frame(img.clone());
+        }
+    }
+
+    fn discover_anim_stop(&mut self) {
+        self.discover.anim_timer = None;
+        if !self.discover.anim_id.is_empty() {
+            self.discover.anim_id.clear();
+            if let Some(w) = &self.window {
+                w.global::<Dc>().set_anim_id("".into());
+            }
+        }
     }
 
     fn discover_show(&mut self, id: String) {
@@ -1041,6 +1208,27 @@ fn similar<'a>(e: &Entry, all: &'a [Entry]) -> Vec<&'a Entry> {
     v.into_iter().take(SIMILAR).map(|(_, x)| x).collect()
 }
 
+/// GIF in Einzelbilder zerlegen (im Ladefaden). `None`, wenn kaputt, zu groß oder unbewegt.
+fn decode_gif(bytes: &[u8]) -> Option<Vec<(SharedPixelBuffer<Rgba8Pixel>, u32)>> {
+    use image::AnimationDecoder;
+    let dec = image::codecs::gif::GifDecoder::new(std::io::Cursor::new(bytes)).ok()?;
+    let mut out = Vec::new();
+    for f in dec.into_frames().take(ANIM_MAX_FRAMES + 1) {
+        let f = f.ok()?;
+        let (n, d) = f.delay().numer_denom_ms();
+        let ms = n.checked_div(d).unwrap_or(100);
+        let buf = f.into_buffer();
+        if buf.width() > 1024 || buf.height() > 1024 {
+            return None;
+        }
+        out.push((
+            SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(buf.as_raw(), buf.width(), buf.height()),
+            ms,
+        ));
+    }
+    (out.len() > 1 && out.len() <= ANIM_MAX_FRAMES).then_some(out)
+}
+
 pub fn wire(w: &AppWindow) {
     let g = w.global::<Dc>();
     g.on_opened(|| {
@@ -1056,7 +1244,13 @@ pub fn wire(w: &AppWindow) {
         with_app(|a| a.push_discover());
     });
     g.on_pick(|_| {
-        with_app(|a| a.push_discover());
+        with_app(|a| {
+            a.push_discover();
+            a.discover_anim_update();
+        });
+    });
+    g.on_hover(|id, on| {
+        with_app(|a| a.discover_hover(id.to_string(), on));
     });
     g.on_chip_remove(|k| {
         with_app(|a| a.discover_chip_remove(k.as_str()));
@@ -1092,6 +1286,23 @@ pub fn wire(w: &AppWindow) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_animation_plays_back_frame_by_frame() {
+        let mut theme = de_theme::edit::blank(800, 200, "Test");
+        theme
+            .layers
+            .push(de_theme::edit::new_layer("ring", &theme.canvas).unwrap().into());
+        let pkg = de_theme::Package {
+            theme,
+            assets: Default::default(),
+        };
+        let gif = super::super::share::preview_gif(&pkg).expect("Ring bewegt sich");
+        let frames = decode_gif(&gif).expect("lesbar");
+        assert_eq!(frames.len(), 36);
+        assert!(frames.iter().all(|(_, ms)| (70..=100).contains(ms)), "etwa 12 Bilder/s");
+        assert!(decode_gif(b"GIF89a kaputt").is_none());
+    }
 
     fn entry(display: &str, w: u32, h: u32) -> Entry {
         Entry {

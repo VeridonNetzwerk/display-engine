@@ -50,9 +50,10 @@ pub struct Package {
     pub assets: BTreeMap<String, Vec<u8>>,
 }
 
-/// Erlaubte Namen im Archiv: `theme.json`, `preview.png`, `assets/<name>` ohne Unterordner-Tricks.
+/// Erlaubte Namen im Archiv: `theme.json`, `preview.png`, `preview.gif` (kurze Vorschau-Animation
+/// fürs Teilen), `assets/<name>` ohne Unterordner-Tricks.
 pub fn safe_name(name: &str) -> bool {
-    if name == "theme.json" || name == "preview.png" {
+    if name == "theme.json" || name == "preview.png" || name == "preview.gif" {
         return true;
     }
     let Some(rest) = name.strip_prefix("assets/") else {
@@ -150,6 +151,7 @@ impl Package {
         let theme: Theme =
             serde_json::from_slice(&json).map_err(|e| ThemeError::Json(e.to_string()))?;
         files.remove("preview.png");
+        files.remove("preview.gif");
         let p = Package {
             theme,
             assets: files,
@@ -214,6 +216,16 @@ impl Package {
 
     /// Speichert als `.detheme` mit Vorschaubild (`preview.png`, PNG-Daten).
     pub fn save_with_preview(&self, path: &Path, preview: Option<&[u8]>) -> Result<(), ThemeError> {
+        self.save_with_previews(path, preview, None)
+    }
+
+    /// Wie `save_with_preview`, dazu optional eine kurze Animation (`preview.gif`, GIF-Daten).
+    pub fn save_with_previews(
+        &self,
+        path: &Path,
+        preview: Option<&[u8]>,
+        anim: Option<&[u8]>,
+    ) -> Result<(), ThemeError> {
         self.validate()?;
         let io = |e: std::io::Error| ThemeError::Io(e.to_string());
         let zerr = |e: zip::result::ZipError| ThemeError::Zip(e.to_string());
@@ -230,6 +242,13 @@ impl Package {
             if let Some(png) = preview {
                 z.start_file("preview.png", opt).map_err(zerr)?;
                 z.write_all(png).map_err(io)?;
+            }
+            if let Some(gif) = anim {
+                // GIF ist schon gepackt.
+                let stored = zip::write::SimpleFileOptions::default()
+                    .compression_method(zip::CompressionMethod::Stored);
+                z.start_file("preview.gif", stored).map_err(zerr)?;
+                z.write_all(gif).map_err(io)?;
             }
             for (name, data) in &self.assets {
                 z.start_file(name.as_str(), opt).map_err(zerr)?;

@@ -41,6 +41,7 @@ meta/<id>.json        ein Eintrag wie unten
 themes/<id>.detheme
 previews/<id>.png
 previews/sized/<id>-<Breite>.jpg   verkleinerte Vorschaubilder (320, 640, 1280 px), von tools/index.py
+previews/<id>.gif                  Vorschau-Animation (freiwillig), vom Server aus dem Upload genommen
 ```
 
 Einträge dürfen weitere Felder haben (der Server schreibt z. B. `submitted_by`);
@@ -88,6 +89,7 @@ Display Engine ignoriert sie.
 | `preview` | – | relativer Pfad zu einem PNG- oder JPEG-Vorschaubild |
 | `preview_size` | – | `[Breite, Höhe]` des Vorschaubilds, damit die Vollansicht den Platz kennt, bevor das Bild geladen ist |
 | `sized` | – | verkleinerte Vorschaubilder, Breite → relativer Pfad, z. B. `{"320": "previews/sized/nachtstadt-320.jpg"}`. Display Engine lädt nur das kleinste, das für die Kachel bzw. die Vollansicht breit genug ist (sonst `preview`), und nur für die sichtbare Seite. Gespeichert wird kein Bild. |
+| `anim` | – | kurze Vorschau-Animation (GIF, z. B. `previews/nachtstadt.gif`, höchstens 4 MB und 1024 px). Display Engine erzeugt sie beim Teilen selbst (etwa 3 s, 12 Bilder/s, lange Seite 640 px, Sensoren mit Beispielwerten) und legt sie als `preview.gif` in die hochgeladene Datei; der Server nimmt sie dort heraus. In „Entdecken“ läuft nur die Animation der Kachel unter der Maus, sonst die des gewählten Themes; Bilder bleiben nur im Speicher. |
 | `size` | – | Größe in Bytes (nur zur Anzeige) |
 | `added` | – | Datum `JJJJ-MM-TT`, für „Neueste zuerst“ |
 | `ported_from`, `original_author` | – | nur bei umgewandelten Themes: Ursprungsformat (z. B. `TURZX (.turtheme)`) und Urheber des Originals (je höchstens 100 Zeichen) |

@@ -22,7 +22,7 @@ de-media = { path = "../de-media" }
 de-sensors = { path = "../de-sensors" }
 de-theme = { path = "../de-theme" }
 de-convert = { path = "../de-convert" }
-image.workspace = true
+image = { workspace = true, features = ["gif"] }
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility"] }
 serde.workspace = true
 serde_json.workspace = true

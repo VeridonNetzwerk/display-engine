@@ -7,6 +7,7 @@ Ein `.detheme` ist eine ZIP-Datei mit:
 | `theme.json` | ja | Aufbau des Themes, siehe [Schema](detheme-1.schema.json) |
 | `assets/<name>` | nein | Bilder (PNG, JPEG) und Schriften (TTF, OTF), keine Unterordner |
 | `preview.png` | nein | Vorschaubild in voller Theme-Größe (lange Seite höchstens 1920 Pixel). Bibliothek und „Entdecken“ zeigen es, ohne das Theme zu laden; ältere, kleinere Vorschaubilder werden ignoriert und das Theme wird gerendert. |
+| `preview.gif` | nein | kurze Vorschau-Animation, nur in Dateien, die Display Engine zum Teilen hochlädt. Beim Laden wird sie übergangen; der Server legt sie getrennt ab. |
 
 Am einfachsten baust du ein Theme im **Editor** von Display Engine (Reiter „Editor“). Zum Bauen
 von Hand geht auch ein Ordner mit denselben Dateien. `de theme pack <ordner> <datei.detheme>`
