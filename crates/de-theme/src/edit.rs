@@ -274,16 +274,30 @@ pub fn add_image(pkg: &mut Package, file_name: &str, bytes: Vec<u8>) -> Result<u
         return Err("layers".into());
     }
     let src = import_asset(pkg, file_name, bytes)?;
+    add_image_layer(pkg, &src)
+}
+
+/// Neue Bildebene für eine Datei, die schon im Theme liegt (`assets/…`).
+pub fn add_image_layer(pkg: &mut Package, src: &str) -> Result<usize, String> {
+    if pkg.theme.layers.len() >= MAX_LAYERS {
+        return Err("layers".into());
+    }
+    let Some(bytes) = pkg.assets.get(src) else {
+        return Err("missing".into());
+    };
     let (cw, ch) = (
         pkg.theme.canvas.width as f32,
         pkg.theme.canvas.height as f32,
     );
     // Seitenverhältnis des Bildes übernehmen, höchstens halbe Leinwand.
-    let dims = image::ImageReader::new(std::io::Cursor::new(&pkg.assets[&src]))
+    let dims = image::ImageReader::new(std::io::Cursor::new(bytes))
         .with_guessed_format()
         .ok()
         .and_then(|r| r.into_dimensions().ok());
-    let (iw, ih) = dims.map_or((1.0, 1.0), |(w, h)| (w.max(1) as f32, h.max(1) as f32));
+    let Some((iw, ih)) = dims else {
+        return Err("image".into());
+    };
+    let (iw, ih) = (iw.max(1) as f32, ih.max(1) as f32);
     let scale = (cw * 0.5 / iw).min(ch * 0.5 / ih);
     let (w, h) = (iw * scale / cw, ih * scale / ch);
     pkg.theme.layers.push(
@@ -294,7 +308,7 @@ pub fn add_image(pkg: &mut Package, file_name: &str, bytes: Vec<u8>) -> Result<u
                 w,
                 h,
             },
-            src,
+            src: src.to_string(),
             cover: false,
         })
         .into(),
@@ -353,31 +367,40 @@ pub fn import_asset(pkg: &mut Package, file_name: &str, bytes: Vec<u8>) -> Resul
     Err("name".into())
 }
 
+/// Wie oft jede Datei des Themes benutzt wird (Bilder, Videos, Schriften, Musik).
+/// Dateien, die nicht vorkommen, benutzt niemand.
+pub fn asset_uses(pkg: &Package) -> std::collections::HashMap<String, usize> {
+    let mut uses = std::collections::HashMap::new();
+    let mut add = |s: &str| {
+        if pkg.assets.contains_key(s) {
+            *uses.entry(s.to_string()).or_insert(0) += 1;
+        }
+    };
+    for l in &pkg.theme.layers {
+        match &**l {
+            Layer::Image { src, .. } => add(src),
+            Layer::Video { src, poster, .. } => {
+                add(src);
+                if let Some(p) = poster {
+                    add(p);
+                }
+            }
+            _ => {}
+        }
+        if let Some(s) = style_of(l) {
+            add(&s.font);
+        }
+    }
+    if let Some(a) = &pkg.theme.audio {
+        add(&a.src);
+    }
+    uses
+}
+
 /// Entfernt Dateien, die keine Ebene mehr benutzt (vor dem Speichern).
 pub fn prune_assets(pkg: &mut Package) {
-    let used: std::collections::HashSet<String> = pkg
-        .theme
-        .layers
-        .iter()
-        .flat_map(|l| {
-            let mut v = Vec::new();
-            match &**l {
-                Layer::Image { src, .. } => v.push(src.clone()),
-                Layer::Video { src, poster, .. } => {
-                    v.push(src.clone());
-                    v.extend(poster.clone());
-                }
-                _ => {}
-            }
-            if let Some(s) = style_of(l) {
-                v.push(s.font.clone());
-            }
-            v
-        })
-        .collect();
-    let audio = pkg.theme.audio.as_ref().map(|a| a.src.clone());
-    pkg.assets
-        .retain(|k, _| used.contains(k) || audio.as_deref() == Some(k.as_str()));
+    let used = asset_uses(pkg);
+    pkg.assets.retain(|k, _| used.contains_key(k));
 }
 
 /// Oberste Ebene unter dem Punkt (Leinwandanteile). Später gezeichnete Ebenen liegen oben.

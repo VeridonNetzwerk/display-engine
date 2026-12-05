@@ -300,3 +300,25 @@ fn saved_theme_with_preview_loads_back() {
     let z = zip::ZipArchive::new(std::fs::File::open(&file).unwrap()).unwrap();
     assert!(z.file_names().any(|n| n == "preview.png"));
 }
+
+#[test]
+fn asset_uses_counts_layers_and_existing_asset_becomes_layer() {
+    let mut p = pkg();
+    let a = edit::import_asset(&mut p, "bild.png", png(40, 20)).unwrap();
+    let _unused = edit::import_asset(&mut p, "rest.png", png(2, 2)).unwrap();
+    assert!(edit::asset_uses(&p).is_empty(), "noch nichts benutzt");
+    let i = edit::add_image_layer(&mut p, &a).unwrap();
+    let j = edit::add_image_layer(&mut p, &a).unwrap();
+    assert_ne!(i, j);
+    let uses = edit::asset_uses(&p);
+    assert_eq!(uses.get(&a), Some(&2), "zwei Ebenen zeigen dasselbe Bild");
+    assert_eq!(uses.len(), 1);
+    // Seitenverhältnis des Bildes (2:1) bleibt in Pixeln erhalten.
+    let r = edit::rect_of(&p.theme.layers[i]);
+    let (w, h) = (r.w * 1920.0, r.h * 462.0);
+    assert!((w / h - 2.0).abs() < 0.01, "{w} × {h}");
+    assert!(edit::add_image_layer(&mut p, "assets/gibt-es-nicht.png").is_err());
+    edit::prune_assets(&mut p);
+    assert_eq!(p.assets.len(), 1);
+    p.validate().unwrap();
+}

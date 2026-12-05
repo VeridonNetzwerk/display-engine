@@ -224,6 +224,43 @@ fn snapshot_share_dialog() {
         f("visible", "Sichtbar", 2, "true"),
     ])));
     e.set_fx_fields(ModelRc::new(VecModel::from(vec![f("fx_opacity", "Deckkraft", 1, "100")])));
+    let asset = |name: &str, sub: &str, kind: &str, used: bool| crate::EdAsset {
+        key: format!("assets/{name}").into(),
+        name: name.into(),
+        sub: sub.into(),
+        kind: kind.into(),
+        used,
+    };
+    e.set_assets(ModelRc::new(VecModel::from(vec![
+        asset("hintergrund.png", "412 KB", "image", true),
+        asset("Orbitron.ttf", "38 KB", "font", true),
+        asset("alt.png", "unbenutzt", "image", false),
+    ])));
     w.set_tab(4);
     grab(&win, size, &dir.join("editor.png"));
+
+    // Datei im Ordner „Assets“ gewählt: Vorschau und Angaben
+    let mut img = image::RgbaImage::new(320, 80);
+    for (x, _, p) in img.enumerate_pixels_mut() {
+        *p = image::Rgba([(x * 255 / 320) as u8, 40, 200, 255]);
+    }
+    e.set_sel(-1);
+    e.set_asset_image(crate::editor::to_image(&img));
+    e.set_asset_aspect(4.0);
+    e.set_asset_has_image(true);
+    e.set_asset_unused(false);
+    let info = |l: &str, v: &str| crate::EdInfo {
+        label: l.into(),
+        value: v.into(),
+    };
+    e.set_asset_rows(ModelRc::new(VecModel::from(vec![
+        info("Name", "hintergrund.png"),
+        info("Art", "Bild"),
+        info("Größe", "1920 × 480 px"),
+        info("Dateigröße", "412 KB"),
+        info("Benutzt von", "1 Ebene(n)"),
+    ])));
+    e.set_fields_title("hintergrund.png".into());
+    e.set_asset_sel("assets/hintergrund.png".into());
+    grab(&win, size, &dir.join("editor-asset.png"));
 }

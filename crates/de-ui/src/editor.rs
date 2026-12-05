@@ -3,7 +3,7 @@
 //! überträgt Ebenen und Felder ins Fenster. Die eigentliche Bearbeitung steckt in
 //! `de_theme::edit` (getestet ohne Oberfläche).
 
-use crate::{AppWindow, Ed, EdField, EdLayer, EdProp, PickItem};
+use crate::{AppWindow, Ed, EdAsset, EdField, EdInfo, EdLayer, EdProp, PickItem};
 use de_theme::edit::{self, Field, FieldError, FieldKind, History};
 use de_theme::model::{Layer, PropKind, Rect, parse_color};
 use de_theme::{Package, Renderer};
@@ -25,12 +25,13 @@ enum Drag {
     Resize,
 }
 
-#[derive(Default)]
+#[derive(Default, PartialEq, Eq)]
 enum Picker {
     #[default]
     None,
     Sensor,
     Font,
+    Image,
 }
 
 pub struct Editor {
@@ -40,6 +41,8 @@ pub struct Editor {
     reopen: Option<PathBuf>,
     dirty: bool,
     sel: Option<usize>,
+    /// Gewählte Datei im Ordner „Assets“ (statt einer Ebene)
+    asset_sel: Option<String>,
     hist: History,
     drag: Drag,
     drag_base: Option<Rect>,
@@ -69,6 +72,7 @@ impl Default for Editor {
             reopen: None,
             dirty: false,
             sel: None,
+            asset_sel: None,
             hist: History::default(),
             drag: Drag::None,
             drag_base: None,
@@ -100,6 +104,34 @@ pub(crate) fn to_image(img: &image::RgbaImage) -> Image {
 fn sensor_label(id: &str) -> String {
     let (de, en) = de_sensors::labels(id);
     if german() { de } else { en }
+}
+
+/// Art einer Datei im Theme: `image`, `font`, `video`, `audio` oder `file`.
+pub fn asset_kind(name: &str) -> &'static str {
+    let l = name.to_lowercase();
+    let ext = l.rsplit_once('.').map_or("", |(_, e)| e);
+    if matches!(ext, "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp") {
+        "image"
+    } else if matches!(ext, "ttf" | "otf") {
+        "font"
+    } else if de_theme::package::is_video_name(&l) {
+        "video"
+    } else if de_theme::package::is_audio_name(&l) {
+        "audio"
+    } else {
+        "file"
+    }
+}
+
+/// Dateigröße lesbar (B, KB, MB).
+pub fn bytes_text(n: usize) -> String {
+    if n < 1024 {
+        format!("{n} B")
+    } else if n < 1024 * 1024 {
+        format!("{:.0} KB", n as f64 / 1024.0)
+    } else {
+        format!("{:.1} MB", n as f64 / (1024.0 * 1024.0))
+    }
 }
 
 fn kind_label(kind: &str) -> String {
@@ -192,6 +224,7 @@ impl Editor {
         self.path = path;
         self.dirty = false;
         self.sel = None;
+        self.asset_sel = None;
         self.hist.clear();
         self.error.clear();
         if let Some(w) = w {
@@ -291,6 +324,7 @@ impl Editor {
         self.dirty = false;
         if let Some(w) = w {
             self.push_header(w);
+            self.push_assets(w);
         }
         Ok(())
     }
@@ -413,9 +447,143 @@ impl Editor {
         ed.set_has_theme(self.renderer.is_some());
         self.push_header(w);
         self.push_layers(w);
+        self.push_assets(w);
         self.push_fields(w);
         self.push_sel(w);
         self.redraw(w);
+    }
+
+    /// Ordner „Assets“: alle Dateien im Theme, mit Art, Größe und ob sie benutzt werden.
+    fn push_assets(&mut self, w: &AppWindow) {
+        let ed = w.global::<Ed>();
+        let Some(p) = self.pkg() else {
+            ed.set_assets(ModelRc::default());
+            ed.set_asset_sel("".into());
+            return;
+        };
+        let uses = edit::asset_uses(p);
+        let rows: Vec<EdAsset> = p
+            .assets
+            .iter()
+            .map(|(k, v)| {
+                let used = uses.get(k).copied().unwrap_or(0);
+                EdAsset {
+                    key: k.clone().into(),
+                    name: k.trim_start_matches("assets/").into(),
+                    sub: if used == 0 {
+                        t("ed.asset.unused")
+                    } else {
+                        bytes_text(v.len())
+                    }
+                    .into(),
+                    kind: asset_kind(k).into(),
+                    used: used > 0,
+                }
+            })
+            .collect();
+        let gone = self
+            .asset_sel
+            .as_ref()
+            .is_some_and(|k| !p.assets.contains_key(k));
+        ed.set_assets(ModelRc::new(VecModel::from(rows)));
+        if gone {
+            self.asset_sel = None;
+            ed.set_asset_sel("".into());
+        } else if self.asset_sel.is_some() {
+            self.push_asset_detail(w);
+        }
+    }
+
+    /// Eigenschaften der gewählten Datei: Vorschau und Angaben.
+    fn push_asset_detail(&self, w: &AppWindow) {
+        let ed = w.global::<Ed>();
+        let Some((key, bytes, uses)) = self.asset_sel.as_ref().and_then(|k| {
+            let p = self.pkg()?;
+            let uses = edit::asset_uses(p).get(k).copied().unwrap_or(0);
+            Some((k.clone(), p.assets.get(k)?, uses))
+        }) else {
+            ed.set_asset_sel("".into());
+            return;
+        };
+        let kind = asset_kind(&key);
+        let name = key.trim_start_matches("assets/").to_string();
+        let mut rows = vec![
+            EdInfo {
+                label: t("ed.asset.name").into(),
+                value: name.clone().into(),
+            },
+            EdInfo {
+                label: t("ed.asset.kind").into(),
+                value: t(&format!("ed.asset.k.{kind}")).into(),
+            },
+        ];
+        let mut has_image = false;
+        if kind == "image"
+            && let Ok(img) = image::load_from_memory(bytes)
+        {
+            rows.push(EdInfo {
+                label: t("ed.asset.dims").into(),
+                value: format!("{} × {} px", img.width(), img.height()).into(),
+            });
+            // Vorschau verkleinert, damit große Bilder die Oberfläche nicht bremsen.
+            let small = img.thumbnail(640, 640).to_rgba8();
+            ed.set_asset_aspect(small.width() as f32 / small.height().max(1) as f32);
+            ed.set_asset_image(to_image(&small));
+            has_image = true;
+        }
+        rows.push(EdInfo {
+            label: t("ed.asset.bytes").into(),
+            value: bytes_text(bytes.len()).into(),
+        });
+        rows.push(EdInfo {
+            label: t("ed.asset.used").into(),
+            value: if uses == 0 {
+                t("ed.asset.unused")
+            } else {
+                tf("ed.asset.used_n", &[("n", &uses.to_string())])
+            }
+            .into(),
+        });
+        ed.set_asset_has_image(has_image);
+        ed.set_asset_unused(uses == 0);
+        ed.set_asset_rows(ModelRc::new(VecModel::from(rows)));
+        ed.set_fields_title(name.into());
+        ed.set_asset_sel(key.into());
+    }
+
+    /// Datei im Ordner „Assets“ wählen (hebt die Ebenenauswahl auf).
+    pub fn select_asset(&mut self, key: &str, w: &AppWindow) {
+        if !self.pkg().is_some_and(|p| p.assets.contains_key(key)) {
+            return;
+        }
+        self.sel = None;
+        self.hist.seal();
+        self.error.clear();
+        self.asset_sel = Some(key.to_string());
+        self.push_sel(w);
+        self.push_header(w);
+        self.push_asset_detail(w);
+    }
+
+    /// Gewähltes Bild aus „Assets“ als neue Bildebene einfügen.
+    pub fn asset_to_layer(&mut self, w: &AppWindow) {
+        let Some(key) = self.asset_sel.clone() else { return };
+        self.record();
+        let Some(p) = self.pkg_mut() else { return };
+        match edit::add_image_layer(p, &key) {
+            Ok(i) => {
+                self.changed(w);
+                self.select(i as i32, w);
+            }
+            Err(e) => {
+                self.error = if e == "layers" {
+                    t("ed.err.full")
+                } else {
+                    t("ed.err.image")
+                };
+                self.push_header(w);
+            }
+        }
     }
 
     fn push_header(&self, w: &AppWindow) {
@@ -720,6 +888,7 @@ impl Editor {
         self.dirty = true;
         self.redraw(w);
         self.push_layers(w);
+        self.push_assets(w);
         self.push_sel(w);
         self.push_header(w);
     }
@@ -729,6 +898,8 @@ impl Editor {
     pub fn select(&mut self, idx: i32, w: &AppWindow) {
         let n = self.pkg().map_or(0, |p| p.theme.layers.len());
         self.sel = (idx >= 0 && (idx as usize) < n).then_some(idx as usize);
+        self.asset_sel = None;
+        w.global::<Ed>().set_asset_sel("".into());
         self.hist.seal();
         self.error.clear();
         self.push_fields(w);
@@ -1071,6 +1242,10 @@ impl Editor {
                 }
                 ed.set_picker_title(t("ed.pick_sensor").into());
             }
+            "src" => {
+                self.picker = Picker::Image;
+                ed.set_picker_title(t("ed.pick_image").into());
+            }
             "font" => {
                 self.picker = Picker::Font;
                 if self.fonts.is_none() {
@@ -1146,10 +1321,50 @@ impl Editor {
                 );
                 v
             }
+            Picker::Image => {
+                let mut v: Vec<PickItem> = self
+                    .pkg()
+                    .map(|p| {
+                        p.assets
+                            .iter()
+                            .filter(|(k, _)| asset_kind(k) == "image")
+                            .filter(|(k, _)| hit(k))
+                            .map(|(k, b)| {
+                                let dims = image::ImageReader::new(std::io::Cursor::new(b))
+                                    .with_guessed_format()
+                                    .ok()
+                                    .and_then(|r| r.into_dimensions().ok());
+                                PickItem {
+                                    value: k.clone().into(),
+                                    label: k.trim_start_matches("assets/").into(),
+                                    sub: dims
+                                        .map(|(a, b)| format!("{a} × {b} px"))
+                                        .unwrap_or_default()
+                                        .into(),
+                                }
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                v.insert(
+                    0,
+                    PickItem {
+                        value: "__file__".into(),
+                        label: format!("{} …", t("dialog.pick_image")).into(),
+                        sub: "PNG / JPG".into(),
+                    },
+                );
+                v
+            }
             Picker::None => Vec::new(),
         };
         w.global::<Ed>()
             .set_picker_items(ModelRc::new(VecModel::from(items)));
+    }
+
+    /// Ist die offene Auswahlliste die für Bilder?
+    pub fn picking_image(&self) -> bool {
+        self.picker == Picker::Image
     }
 
     /// Wert aus der Auswahlliste übernehmen. `false`, wenn eine Datei gewählt werden soll.
@@ -1160,6 +1375,7 @@ impl Editor {
         let key = match self.picker {
             Picker::Sensor => "sensor",
             Picker::Font => "font",
+            Picker::Image => "src",
             Picker::None => return true,
         };
         self.picker = Picker::None;
@@ -1423,11 +1639,13 @@ pub fn wire(w: &AppWindow) {
         }
         if key == "src" {
             let video = with_ed(|e, _| e.selected_kind() == Some("video")).unwrap_or(false);
-            let picked = if video { pick_video() } else { pick_image() };
-            if let Some((name, bytes)) = picked {
-                with_ed(|e, w| e.set_file_field("src", &name, bytes, w));
+            if video {
+                if let Some((name, bytes)) = pick_video() {
+                    with_ed(|e, w| e.set_file_field("src", &name, bytes, w));
+                }
+                return;
             }
-            return;
+            // Bilder: erst die Bilder im Theme anbieten, dann eine neue Datei.
         }
         with_ed(|e, w| e.pick(&key, w));
     });
@@ -1435,10 +1653,24 @@ pub fn wire(w: &AppWindow) {
         with_ed(|e, w| e.picker_filter(&text, w));
     });
     ed.on_picker_choose(|value| {
+        let image = with_ed(|e, _| e.picking_image()).unwrap_or(false);
         let done = with_ed(|e, w| e.picker_choose(&value, w)).unwrap_or(true);
-        if !done && let Some((name, bytes)) = pick_font() {
+        if done {
+            return;
+        }
+        if image {
+            if let Some((name, bytes)) = pick_image() {
+                with_ed(|e, w| e.set_file_field("src", &name, bytes, w));
+            }
+        } else if let Some((name, bytes)) = pick_font() {
             with_ed(|e, w| e.set_file_field("font", &name, bytes, w));
         }
+    });
+    ed.on_select_asset(|key| {
+        with_ed(|e, w| e.select_asset(&key, w));
+    });
+    ed.on_asset_to_layer(|| {
+        with_ed(|e, w| e.asset_to_layer(w));
     });
 }
 
