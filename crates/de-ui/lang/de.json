@@ -869,5 +869,10 @@
   "ed.sg.system": "System",
   "ed.sg.all": "Alle",
   "ed.pick_none": "Nichts gefunden.",
-  "ed.layers_folder": "Ebenen"
+  "ed.layers_folder": "Ebenen",
+  "dc.install": "Installieren",
+  "dc.installed": "Installiert",
+  "dc.remove": "Entfernen",
+  "dc.installing": "Lädt …",
+  "dc.removed": "„{0}“ entfernt"
 }

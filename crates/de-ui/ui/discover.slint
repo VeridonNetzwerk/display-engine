@@ -97,8 +97,53 @@ export global Dc {
     callback refresh();
     callback filter-changed();
     callback download(string);
+    // Installiertes Theme wieder entfernen
+    callback remove(string);
     callback show-in-library(string);
     callback open-repo();
+}
+
+// Knopf rechts unten auf Kachel und Vollansicht: Installieren / Lädt / Installiert (→ Entfernen).
+component InstallPill inherits Rectangle {
+    in property <int> state;
+    callback install;
+    callback remove;
+    property <bool> hov: pta.has-hover;
+    height: 24px;
+    width: pll.preferred-width + 20px;
+    border-radius: 12px;
+    background: root.state == 2 ? (root.hov ? Pal.bad : #1f7a4d) : root.state == 1 ? Pal.btn : (root.hov ? Pal.accent-hover : Pal.accent);
+    drop-shadow-blur: 6px;
+    drop-shadow-color: #00000066;
+    pll := HorizontalLayout {
+        x: 10px;
+        spacing: 5px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            width: 13px;
+            height: 13px;
+            stroke-width: 2.2px;
+            d: root.state == 2 ? (root.hov ? Icons.trash : Icons.check) : root.state == 1 ? Icons.refresh : Icons.arrow-down;
+            color: white;
+        }
+        Text {
+            text: root.state == 2 ? (root.hov ? T.tr("dc.remove", T.rev) : T.tr("dc.installed", T.rev)) : root.state == 1 ? T.tr("dc.installing", T.rev) : root.state == 3 ? T.tr("dc.retry", T.rev) : T.tr("dc.install", T.rev);
+            color: white;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    pta := TouchArea {
+        mouse-cursor: root.state == 1 ? default : pointer;
+        clicked => {
+            if root.state == 2 {
+                root.remove();
+            } else if root.state != 1 {
+                root.install();
+            }
+        }
+    }
 }
 
 component DcCard inherits Rectangle {
@@ -128,20 +173,6 @@ component DcCard inherits Rectangle {
                 height: 36px;
                 d: Icons.image;
                 color: Pal.dim;
-            }
-            if root.item.state == 2: Rectangle {
-                x: parent.width - 30px;
-                y: 6px;
-                width: 24px;
-                height: 24px;
-                border-radius: 12px;
-                background: Pal.ok;
-                Icon {
-                    width: 16px;
-                    height: 16px;
-                    d: Icons.check;
-                    color: white;
-                }
             }
             if !root.item.fits: Rectangle {
                 x: 6px;
@@ -209,6 +240,17 @@ component DcCard inherits Rectangle {
         }
         double-clicked => {
             root.activate();
+        }
+    }
+    InstallPill {
+        x: parent.width - self.width - 6px;
+        y: 140px - self.height - 6px;
+        state: root.item.state;
+        install => {
+            Dc.download(root.item.id);
+        }
+        remove => {
+            Dc.remove(root.item.id);
         }
     }
 }
@@ -322,12 +364,9 @@ component DcFull inherits Rectangle {
                 font-size: 12px;
                 vertical-alignment: center;
             }
-            if root.item.state == 2: Icon {
-                y: (parent.height - self.height) / 2;
-                width: 16px;
-                height: 16px;
-                d: Icons.check;
-                color: Pal.ok;
+            // Platz für den Knopf
+            Rectangle {
+                width: 110px;
             }
         }
     }
@@ -338,6 +377,17 @@ component DcFull inherits Rectangle {
         }
         double-clicked => {
             root.activate();
+        }
+    }
+    InstallPill {
+        x: parent.width - self.width - 12px;
+        y: root.img-h + (44px - self.height) / 2;
+        state: root.item.state;
+        install => {
+            Dc.download(root.item.id);
+        }
+        remove => {
+            Dc.remove(root.item.id);
         }
     }
 }
@@ -921,7 +971,7 @@ export component DiscoverPage inherits HorizontalLayout {
             }
             if Dc.current.state == 0 || Dc.current.state == 3: PrimaryButton {
                 height: 34px;
-                text: Dc.current.state == 3 ? T.tr("dc.retry", T.rev) : T.tr("dc.download", T.rev);
+                text: Dc.current.state == 3 ? T.tr("dc.retry", T.rev) : T.tr("dc.install", T.rev);
                 icon: Icons.arrow-down;
                 clicked => {
                     Dc.download(Dc.current.id);
@@ -932,12 +982,24 @@ export component DiscoverPage inherits HorizontalLayout {
                 text: T.tr("dc.downloading", T.rev);
                 enabled: false;
             }
-            if Dc.current.state == 2: Button2 {
-                height: 34px;
-                text: T.tr("dc.in_library", T.rev);
-                icon: Icons.check;
-                clicked => {
-                    Dc.show-in-library(Dc.current.id);
+            if Dc.current.state == 2: HorizontalLayout {
+                spacing: 6px;
+                Button2 {
+                    height: 34px;
+                    horizontal-stretch: 1;
+                    text: T.tr("dc.in_library", T.rev);
+                    icon: Icons.check;
+                    clicked => {
+                        Dc.show-in-library(Dc.current.id);
+                    }
+                }
+                Button2 {
+                    height: 34px;
+                    text: T.tr("dc.remove", T.rev);
+                    icon: Icons.trash;
+                    clicked => {
+                        Dc.remove(Dc.current.id);
+                    }
                 }
             }
         }

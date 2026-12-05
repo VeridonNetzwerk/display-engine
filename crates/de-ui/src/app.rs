@@ -920,12 +920,19 @@ impl App {
 
     pub fn remove_selected(&mut self) {
         let Some(id) = self.selected else { return };
+        self.remove_item(id);
+    }
+
+    /// Eintrag aus der Bibliothek nehmen (Datei bleibt liegen).
+    pub(crate) fn remove_item(&mut self, id: u64) {
         self.library.remove(id);
         self.share_forget(id);
         self.forget_item_in_playlists(id);
         self.thumbs.remove(&id);
-        self.selected = None;
-        self.preview = None;
+        if self.selected == Some(id) {
+            self.selected = None;
+            self.preview = None;
+        }
         self.save_now();
         self.rebuild_tiles();
         self.push_selection();

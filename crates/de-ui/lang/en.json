@@ -869,5 +869,10 @@
   "ed.sg.system": "System",
   "ed.sg.all": "All",
   "ed.pick_none": "Nothing found.",
-  "ed.layers_folder": "Layers"
+  "ed.layers_folder": "Layers",
+  "dc.install": "Install",
+  "dc.installed": "Installed",
+  "dc.remove": "Remove",
+  "dc.installing": "Loading …",
+  "dc.removed": "Removed “{0}”"
 }

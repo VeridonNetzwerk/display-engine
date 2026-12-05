@@ -456,6 +456,35 @@ impl App {
         self.push_discover();
     }
 
+    /// Installiertes Theme entfernen: aus der Bibliothek nehmen und die heruntergeladene
+    /// Kopie löschen (nur die eigene Datei `<Themes>/<id>.detheme`).
+    fn discover_remove(&mut self, id: String) {
+        let Some(lib) = self.discover.in_library.remove(&id) else {
+            return;
+        };
+        let path = self.library.get(lib).map(|i| i.path.clone());
+        let own = self
+            .dir
+            .as_ref()
+            .map(|d| themes_dir(d).join(format!("{id}.detheme")));
+        self.remove_item(lib);
+        if let (Some(p), Some(own)) = (path, own)
+            && p == own
+        {
+            let _ = std::fs::remove_file(&p);
+        }
+        self.theme_meta.borrow_mut().clear();
+        let title = self
+            .discover
+            .entries
+            .iter()
+            .find(|e| e.id == id)
+            .map(|e| e.title.clone())
+            .unwrap_or_default();
+        self.show_toast(tf("dc.removed", &[("0", &title)]));
+        self.push_discover();
+    }
+
     fn discover_show(&mut self, id: String) {
         if let Some(lib) = self.discover.in_library.get(&id).copied() {
             if let Some(w) = &self.window {
@@ -1043,6 +1072,9 @@ pub fn wire(w: &AppWindow) {
     });
     g.on_download(|id| {
         with_app(|a| a.discover_download(id.to_string()));
+    });
+    g.on_remove(|id| {
+        with_app(|a| a.discover_remove(id.to_string()));
     });
     g.on_show_in_library(|id| {
         with_app(|a| a.discover_show(id.to_string()));
