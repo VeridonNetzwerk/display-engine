@@ -38,6 +38,19 @@ pub enum WeatherMode {
     Off,
 }
 
+/// Zuletzt benutzte Filter in „Entdecken“.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DiscoverFilters {
+    pub category: String,
+    pub sub: String,
+    /// Größenklasse („480x1920“, „any“), leer: alle
+    pub size: String,
+    pub color: String,
+    pub sort: i32,
+    pub hide_installed: bool,
+}
+
 /// Ein Ort für das Wetter (aus der Ortssuche).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -90,6 +103,9 @@ pub struct Settings {
     /// Bibliothek und „Entdecken“: Vollansicht (ganzes Bild) statt Kacheln.
     pub library_full_view: bool,
     pub discover_full_view: bool,
+    /// `None`: noch nie gefiltert, dann zeigt „Entdecken“ zuerst die eigene Displaygröße.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub discover_filters: Option<DiscoverFilters>,
 }
 
 impl Default for Settings {
@@ -114,6 +130,7 @@ impl Default for Settings {
             weather_place: None,
             library_full_view: false,
             discover_full_view: false,
+            discover_filters: None,
         }
     }
 }

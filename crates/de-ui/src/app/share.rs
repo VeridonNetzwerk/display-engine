@@ -326,6 +326,8 @@ impl App {
         g.set_open(true);
         self.share.item = Some(id);
         self.push_questions();
+        // Für die Vorschläge im Fragebogen: Liste von „Entdecken“ laden (ohne Bilder).
+        self.discover_load_quietly();
         // Ab jetzt gibt es einen Entwurf.
         self.share_save_draft();
         self.auth_token();
@@ -455,6 +457,7 @@ impl App {
                     .cloned()
                     .unwrap_or_default()
                     .into(),
+                ..Default::default()
             })
             .collect();
         w.global::<Sh>()
@@ -462,9 +465,32 @@ impl App {
     }
 
     fn share_answer(&mut self, i: usize, text: String) {
-        if let Some(k) = store::questions(self.current_category()).get(i) {
-            self.share.answers.insert((*k).to_string(), text);
+        let Some(k) = store::questions(self.current_category()).get(i) else {
+            return;
+        };
+        let sug = self.answer_suggestions(k, &text);
+        self.share.answers.insert((*k).to_string(), text.clone());
+        // Nur die eine Zeile ändern, sonst verliert das Eingabefeld den Fokus.
+        if let Some(w) = &self.window {
+            let m = w.global::<Sh>().get_questions();
+            if let Some(mut q) = m.row_data(i) {
+                q.value = text.into();
+                q.suggestions = ModelRc::new(VecModel::from(
+                    sug.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+                ));
+                m.set_row_data(i, q);
+            }
         }
+    }
+
+    /// Vorhandene Antworten auf dieselbe Frage (aus „Entdecken“), die zum Getippten passen;
+    /// häufigste zuerst. Leer, wenn schon genau so geschrieben.
+    fn answer_suggestions(&self, key: &str, text: &str) -> Vec<String> {
+        let typed = store::fold(text);
+        if typed.chars().count() < 2 {
+            return Vec::new();
+        }
+        answer_suggestions(self.discover_answers(key), &typed)
     }
 
     /// Antworten zum Senden: nur die Fragen der gewählten Kategorie und die Farbe.
@@ -815,6 +841,26 @@ impl App {
     }
 }
 
+/// Vorschläge aus (Antwort, Anzahl): ein Wort beginnt mit dem Getippten (schon mit `store::fold`), ist aber
+/// nicht genau dasselbe; höchstens 4, häufigste und dann am Anfang passende zuerst.
+fn answer_suggestions(known: Vec<(String, usize)>, typed: &str) -> Vec<String> {
+    let typed_key = typed.replace(' ', "");
+    let mut v: Vec<(bool, usize, String)> = known
+        .into_iter()
+        .filter_map(|(a, n)| {
+            let f = store::fold(&a);
+            if f.replace(' ', "") == typed_key {
+                return None;
+            }
+            // Am Anfang eines Wortes: „gen“ findet „Genshin“, aber nicht „Legends“.
+            let hit = f.starts_with(typed) || f.contains(&format!(" {typed}"));
+            hit.then(|| (f.starts_with(typed), n, a))
+        })
+        .collect();
+    v.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.cmp(&a.0)).then(a.2.cmp(&b.2)));
+    v.into_iter().take(4).map(|x| x.2).collect()
+}
+
 /// Theme-Datei mit frisch gerendertem Vorschaubild (wie im Editor) als Bytes.
 fn package_with_preview(path: &std::path::Path) -> Result<Vec<u8>, String> {
     let mut pkg = de_theme::Package::load(path).map_err(|e| e.to_string())?;
@@ -880,6 +926,22 @@ pub fn wire(w: &AppWindow) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn suggestions_match_and_skip_exact() {
+        let known = vec![
+            ("Genshin Impact".to_string(), 12),
+            ("Honkai Impact 3rd".to_string(), 3),
+            ("Apex Legends".to_string(), 7),
+        ];
+        assert_eq!(
+            answer_suggestions(known.clone(), &store::fold("impact")),
+            vec!["Genshin Impact", "Honkai Impact 3rd"]
+        );
+        assert_eq!(answer_suggestions(known.clone(), &store::fold("gen")), vec!["Genshin Impact"]);
+        // Schon genau so (auch anders geschrieben): kein Vorschlag mehr.
+        assert!(answer_suggestions(known, &store::fold("genshin-impact")).is_empty());
+    }
 
     #[test]
     fn drafts_round_trip_and_vanish_when_empty() {

@@ -40,6 +40,7 @@ index.json            wird aus meta/ gebaut
 meta/<id>.json        ein Eintrag wie unten
 themes/<id>.detheme
 previews/<id>.png
+previews/sized/<id>-<Breite>.jpg   verkleinerte Vorschaubilder (320, 640, 1280 px), von tools/index.py
 ```
 
 Einträge dürfen weitere Felder haben (der Server schreibt z. B. `submitted_by`);
@@ -85,6 +86,8 @@ Display Engine ignoriert sie.
 | `category` | – | eine von `gaming`, `anime`, `scifi`, `monitor`, `minimal`, `nature`, `vehicles`, `abstract`, `other`. Fehlt sie oder ist sie unbekannt, leitet Display Engine sie aus Stichwörtern und Titel ab (sonst `other`). „Entdecken“ zeigt die Kategorien links mit Anzahl. |
 | `details` | – | Antworten aus dem Fragebogen beim Teilen, z. B. `{"anime": "Naruto", "character": "Itachi", "color": "red"}`. Schlüssel je Kategorie: gaming `game`, `character`; anime `anime`, `character`; scifi `franchise`, `character`; monitor `hardware`; minimal und abstract `style`; nature `motif`; vehicles `brand`, `model`; other `subject`; bei allen `color` (`black`, `white`, `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`, `pink`, `colorful`). Höchstens 60 Zeichen, Unbekanntes fällt weg. Die erste Frage der Kategorie ist in „Entdecken“ ein Unterfilter, die Farbe ein eigener Filter; die Suche findet alle Antworten. |
 | `preview` | – | relativer Pfad zu einem PNG- oder JPEG-Vorschaubild |
+| `preview_size` | – | `[Breite, Höhe]` des Vorschaubilds, damit die Vollansicht den Platz kennt, bevor das Bild geladen ist |
+| `sized` | – | verkleinerte Vorschaubilder, Breite → relativer Pfad, z. B. `{"320": "previews/sized/nachtstadt-320.jpg"}`. Display Engine lädt nur das kleinste, das für die Kachel bzw. die Vollansicht breit genug ist (sonst `preview`), und nur für die sichtbare Seite. Gespeichert wird kein Bild. |
 | `size` | – | Größe in Bytes (nur zur Anzeige) |
 | `added` | – | Datum `JJJJ-MM-TT`, für „Neueste zuerst“ |
 | `ported_from`, `original_author` | – | nur bei umgewandelten Themes: Ursprungsformat (z. B. `TURZX (.turtheme)`) und Urheber des Originals (je höchstens 100 Zeichen) |

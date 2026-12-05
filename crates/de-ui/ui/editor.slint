@@ -8,7 +8,9 @@ export struct EdLayer {
     index: int,
     title: string,
     sub: string,
+    // Art (übersetzt) und Schlüssel (text, sensor, clock, …) für das Symbol
     kind: string,
+    key: string,
 }
 
 export struct EdField {
@@ -126,55 +128,56 @@ global Swatches {
     ];
 }
 
-component Heading inherits Text {
-    color: Pal.dim;
-    font-size: 11px;
-    font-weight: 650;
+// Symbol zur Art einer Ebene
+global Kinds {
+    pure public function icon(key: string) -> string {
+        return key == "text" ? Icons.k-text : key == "sensor" ? Icons.k-sensor : key == "clock" ? Icons.k-clock : key == "image" ? Icons.image : key == "video" ? Icons.k-video : key == "ring" ? Icons.k-ring : key == "bar" ? Icons.k-bar : key == "graph" ? Icons.k-graph : key == "rect" ? Icons.k-rect : key == "web" ? Icons.k-web : Icons.layers;
+    }
 }
 
-component LayerRow inherits Rectangle {
-    in property <EdLayer> data;
+// Zeile im Explorer (Baum): Einrückung, Symbol, Name, Art.
+component ExplorerRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> sub;
+    in property <int> depth;
     in property <bool> selected;
+    in property <bool> root-row;
     callback clicked;
-    height: 44px;
-    border-radius: 6px;
-    background: selected ? Pal.card2 : (ta.has-hover ? Pal.hover : transparent);
-    border-width: selected ? 1px : 0px;
-    border-color: Pal.accent.with-alpha(0.6);
+    height: 26px;
+    background: selected ? Pal.accent.with-alpha(0.28) : (ta.has-hover ? Pal.hover : transparent);
     HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 10px;
-        Rectangle {
-            y: (parent.height - 20px) / 2;
-            width: 62px;
-            height: 20px;
-            border-radius: 5px;
-            background: Pal.accent.with-alpha(0.14);
-            Text {
-                text: root.data.kind;
-                color: Pal.accent2;
-                font-size: 10px;
-                font-weight: 650;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                overflow: elide;
-            }
+        padding-left: 6px + root.depth * 16px;
+        padding-right: 8px;
+        spacing: 6px;
+        if root.root-row: Icon {
+            y: (parent.height - self.height) / 2;
+            width: 12px;
+            height: 12px;
+            d: Icons.tree-open;
+            color: Pal.dim;
         }
-        VerticalLayout {
-            alignment: center;
-            Text {
-                text: root.data.title;
-                color: Pal.text;
-                font-size: 12px;
-                overflow: elide;
-            }
-            if root.data.sub != "": Text {
-                text: root.data.sub;
-                color: Pal.dim;
-                font-size: 10px;
-                overflow: elide;
-            }
+        Icon {
+            y: (parent.height - self.height) / 2;
+            width: 15px;
+            height: 15px;
+            d: root.icon;
+            color: root.selected ? Pal.text : Pal.accent2;
+        }
+        Text {
+            text: root.title;
+            color: root.selected ? Pal.text : Pal.text2;
+            font-size: 12px;
+            font-weight: root.root-row ? 600 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        if root.sub != "": Text {
+            text: root.sub;
+            color: Pal.dim;
+            font-size: 10px;
+            vertical-alignment: center;
         }
     }
     ta := TouchArea {
@@ -185,16 +188,161 @@ component LayerRow inherits Rectangle {
     }
 }
 
+// Großer Knopf im Menüband: Symbol über der Beschriftung.
+component RibbonButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> active;
+    in property <bool> primary;
+    callback clicked;
+    width: max(52px, rbt.preferred-width + 14px);
+    height: 62px;
+    border-radius: 4px;
+    background: root.primary ? (ta.has-hover && root.enabled ? Pal.accent-hover : Pal.accent) : root.active ? Pal.selected : (ta.has-hover && root.enabled ? Pal.hover : transparent);
+    opacity: root.enabled ? 1.0 : 0.4;
+    VerticalLayout {
+        padding-top: 7px;
+        padding-bottom: 5px;
+        spacing: 4px;
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Icon {
+                width: 24px;
+                height: 24px;
+                d: root.icon;
+                color: root.primary ? white : (root.active || ta.has-hover ? Pal.text : Pal.text2);
+            }
+        }
+        rbt := Text {
+            text: root.text;
+            color: root.primary ? white : Pal.text2;
+            font-size: 11px;
+            horizontal-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// Gruppe im Menüband mit Beschriftung unten und Trennlinie rechts.
+component RibbonGroup inherits Rectangle {
+    in property <string> title;
+    width: rgl.preferred-width + 1px;
+    rgl := VerticalLayout {
+        padding-left: 6px;
+        padding-right: 7px;
+        spacing: 0px;
+        HorizontalLayout {
+            spacing: 2px;
+            alignment: start;
+            @children
+        }
+        Text {
+            height: 16px;
+            text: root.title;
+            color: Pal.dim;
+            font-size: 10px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    Rectangle {
+        x: parent.width - 1px;
+        y: 8px;
+        width: 1px;
+        height: parent.height - 16px;
+        background: Pal.line;
+    }
+}
+
+// Reiter des Menübands.
+component RibbonTab inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    callback clicked;
+    width: rtt.preferred-width + 24px;
+    height: 30px;
+    background: root.active ? Pal.panel : (ta.has-hover ? Pal.hover : transparent);
+    rtt := Text {
+        text: root.text;
+        color: root.active ? Pal.text : Pal.muted;
+        font-size: 12px;
+        font-weight: root.active ? 600 : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.active: Rectangle {
+        y: parent.height - 2px;
+        height: 2px;
+        background: Pal.accent;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// Überschrift eines Abschnitts im Eigenschaftenfenster (auf- und zuklappbar).
+component PropSection inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> open: true;
+    height: 26px;
+    background: ta.has-hover ? Pal.btn-hover : Pal.card2;
+    HorizontalLayout {
+        padding-left: 6px;
+        spacing: 4px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            width: 14px;
+            height: 14px;
+            d: root.open ? Icons.tree-open : Icons.tree-closed;
+            color: Pal.text2;
+        }
+        Text {
+            text: root.text;
+            color: Pal.text;
+            font-size: 12px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.open = !root.open;
+        }
+    }
+}
+
 component FieldRow inherits VerticalLayout {
     in property <EdField> f;
-    spacing: 6px;
+    spacing: 4px;
+    padding-left: 8px;
+    padding-right: 8px;
+    padding-top: 3px;
+    padding-bottom: 3px;
     HorizontalLayout {
-        spacing: 10px;
+        spacing: 8px;
         Label {
             text: root.f.label;
-            width: 92px;
+            width: 104px;
+            font-size: 12px;
             vertical-alignment: center;
             overflow: elide;
+        }
+        Rectangle {
+            width: 1px;
+            background: Pal.line;
         }
         if root.f.kind == 0 || root.f.kind == 1: HorizontalLayout {
             spacing: 6px;
@@ -305,7 +453,7 @@ component FieldRow inherits VerticalLayout {
         }
     }
     if root.f.kind == 4: HorizontalLayout {
-        padding-left: 102px;
+        padding-left: 121px;
         spacing: 4px;
         alignment: start;
         for c in Swatches.list: Rectangle {
@@ -321,33 +469,6 @@ component FieldRow inherits VerticalLayout {
                     Ed.field(root.f.key, c.s, true);
                 }
             }
-        }
-    }
-}
-
-component SubHead inherits HorizontalLayout {
-    in property <string> text;
-    in property <string> hint;
-    padding-top: 6px;
-    spacing: 8px;
-    Rectangle {
-        width: 3px;
-        border-radius: 2px;
-        background: Pal.accent;
-    }
-    VerticalLayout {
-        spacing: 2px;
-        Text {
-            text: root.text;
-            color: Pal.text;
-            font-size: 13px;
-            font-weight: 650;
-        }
-        if root.hint != "": Text {
-            text: root.hint;
-            color: Pal.dim;
-            font-size: 11px;
-            wrap: word-wrap;
         }
     }
 }
@@ -459,586 +580,772 @@ component PropCard inherits Rectangle {
     }
 }
 
-component AddButton inherits Rectangle {
-    in property <string> text;
-    callback clicked;
-    height: 30px;
-    border-radius: 8px;
-    background: ta.has-hover ? Pal.hover : Pal.card;
-    border-width: 1px;
-    border-color: Pal.line;
-    HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 6px;
-        Icon {
-            y: (parent.height - 14px) / 2;
-            width: 14px;
-            height: 14px;
-            d: Icons.plus;
-            color: Pal.accent2;
-        }
-        Text {
-            text: root.text;
-            color: Pal.text;
-            font-size: 12px;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.clicked();
-        }
-    }
-}
-
 export component EditorPage inherits Rectangle {
-    HorizontalLayout {
-        // ---------- Ebenen ----------
+    // Reiter des Menübands: 0 Start, 1 Einfügen, 2 Anordnen, 3 Ansicht
+    property <int> rtab: 0;
+    property <bool> open-main: true;
+    property <bool> open-fx: true;
+    property <bool> open-props: true;
+    VerticalLayout {
+        // ---------- Menüband (wie in Roblox Studio: Reiter, darunter Gruppen) ----------
         Rectangle {
-            width: 230px;
+            height: 30px;
+            background: Pal.bg;
+            HorizontalLayout {
+                padding-left: 8px;
+                alignment: start;
+                RibbonTab {
+                    text: T.tr("ed.tab.home", T.rev);
+                    active: root.rtab == 0;
+                    clicked => {
+                        root.rtab = 0;
+                    }
+                }
+                RibbonTab {
+                    text: T.tr("ed.tab.insert", T.rev);
+                    active: root.rtab == 1;
+                    clicked => {
+                        root.rtab = 1;
+                    }
+                }
+                RibbonTab {
+                    text: T.tr("ed.tab.arrange", T.rev);
+                    active: root.rtab == 2;
+                    clicked => {
+                        root.rtab = 2;
+                    }
+                }
+                RibbonTab {
+                    text: T.tr("ed.tab.view", T.rev);
+                    active: root.rtab == 3;
+                    clicked => {
+                        root.rtab = 3;
+                    }
+                }
+            }
+        }
+        Rectangle {
+            height: 82px;
             background: Pal.panel;
             Rectangle {
-                x: parent.width - 1px;
-                width: 1px;
+                y: parent.height - 1px;
+                height: 1px;
                 background: Pal.line;
             }
-            VerticalLayout {
-                padding: 16px;
-                spacing: 10px;
-                Heading {
-                    text: T.tr("ed.layers", T.rev);
-                }
-                Rectangle {
-                    vertical-stretch: 1;
-                    if Ed.layers.length == 0: Text {
-                        text: Ed.has-theme ? T.tr("ed.no_layers", T.rev) : "";
-                        color: Pal.dim;
-                        font-size: 12px;
-                        wrap: word-wrap;
-                        vertical-alignment: top;
+            HorizontalLayout {
+                padding-left: 6px;
+                padding-top: 2px;
+                alignment: start;
+                if root.rtab == 0: HorizontalLayout {
+                    alignment: start;
+                    RibbonGroup {
+                        title: T.tr("ed.grp.file", T.rev);
+                        RibbonButton {
+                            icon: Icons.plus;
+                            text: T.tr("ed.new", T.rev);
+                            clicked => {
+                                Ed.new-theme();
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.layers;
+                            text: T.tr("ed.template", T.rev);
+                            clicked => {
+                                Ed.template();
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.folder;
+                            text: T.tr("ed.open", T.rev);
+                            clicked => {
+                                Ed.open();
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.save;
+                            text: T.tr("ed.save", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.save();
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.copy;
+                            text: T.tr("ed.save_as", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.save-as();
+                            }
+                        }
                     }
-                    lsv := ScrollView {
-                        VerticalLayout {
-                            width: lsv.visible-width;
-                            spacing: 3px;
-                            alignment: start;
-                            for l in Ed.layers: LayerRow {
-                                data: l;
-                                selected: l.index == Ed.sel;
-                                clicked => {
-                                    Ed.select(l.index);
-                                }
+                    RibbonGroup {
+                        title: T.tr("ed.grp.edit", T.rev);
+                        RibbonButton {
+                            icon: Icons.undo;
+                            text: T.tr("ed.undo_short", T.rev);
+                            enabled: Ed.can-undo;
+                            clicked => {
+                                Ed.undo();
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.redo;
+                            text: T.tr("ed.redo_short", T.rev);
+                            enabled: Ed.can-redo;
+                            clicked => {
+                                Ed.redo();
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.copy;
+                            text: T.tr("ed.duplicate", T.rev);
+                            enabled: Ed.sel >= 0;
+                            clicked => {
+                                Ed.duplicate();
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.trash;
+                            text: T.tr("ed.delete", T.rev);
+                            enabled: Ed.sel >= 0;
+                            clicked => {
+                                Ed.delete();
+                            }
+                        }
+                    }
+                    RibbonGroup {
+                        title: T.tr("ed.grp.display", T.rev);
+                        RibbonButton {
+                            icon: Icons.monitor;
+                            text: T.tr("ed.show", T.rev);
+                            enabled: Ed.has-theme;
+                            primary: Ed.has-theme;
+                            clicked => {
+                                Ed.show();
                             }
                         }
                     }
                 }
-                HorizontalLayout {
-                    spacing: 6px;
-                    Button2 {
-                        compact: true;
-                        text: "↑";
-                        enabled: Ed.sel >= 0;
-                        clicked => {
-                            Ed.up();
-                        }
-                    }
-                    Button2 {
-                        compact: true;
-                        text: "↓";
-                        enabled: Ed.sel >= 0;
-                        clicked => {
-                            Ed.down();
-                        }
-                    }
-                    Button2 {
-                        compact: true;
-                        horizontal-stretch: 1;
-                        text: T.tr("ed.duplicate", T.rev);
-                        enabled: Ed.sel >= 0;
-                        clicked => {
-                            Ed.duplicate();
-                        }
-                    }
-                    IconButton {
-                        icon: Icons.trash;
-                        clicked => {
-                            Ed.delete();
-                        }
-                    }
-                }
-                Rectangle {
-                    height: 1px;
-                    background: Pal.line;
-                }
-                Heading {
-                    text: T.tr("ed.add", T.rev);
-                }
-                HorizontalLayout {
-                    spacing: 6px;
-                    VerticalLayout {
-                        spacing: 6px;
-                        AddButton {
+                if root.rtab == 1: HorizontalLayout {
+                    alignment: start;
+                    RibbonGroup {
+                        title: T.tr("ed.grp.basic", T.rev);
+                        RibbonButton {
+                            icon: Icons.k-text;
                             text: T.tr("ed.kind.text", T.rev);
+                            enabled: Ed.has-theme;
                             clicked => {
                                 Ed.add("text");
                             }
                         }
-                        AddButton {
-                            text: T.tr("ed.kind.sensor", T.rev);
-                            clicked => {
-                                Ed.add("sensor");
-                            }
-                        }
-                        AddButton {
-                            text: T.tr("ed.kind.clock", T.rev);
-                            clicked => {
-                                Ed.add("clock");
-                            }
-                        }
-                        AddButton {
+                        RibbonButton {
+                            icon: Icons.image;
                             text: T.tr("ed.kind.image", T.rev);
+                            enabled: Ed.has-theme;
                             clicked => {
                                 Ed.add("image");
                             }
                         }
-                        AddButton {
+                        RibbonButton {
+                            icon: Icons.k-video;
                             text: T.tr("ed.kind.video", T.rev);
+                            enabled: Ed.has-theme;
                             clicked => {
                                 Ed.add("video");
                             }
                         }
-                    }
-                    VerticalLayout {
-                        spacing: 6px;
-                        AddButton {
-                            text: T.tr("ed.kind.ring", T.rev);
-                            clicked => {
-                                Ed.add("ring");
-                            }
-                        }
-                        AddButton {
-                            text: T.tr("ed.kind.bar", T.rev);
-                            clicked => {
-                                Ed.add("bar");
-                            }
-                        }
-                        AddButton {
-                            text: T.tr("ed.kind.graph", T.rev);
-                            clicked => {
-                                Ed.add("graph");
-                            }
-                        }
-                        AddButton {
+                        RibbonButton {
+                            icon: Icons.k-rect;
                             text: T.tr("ed.kind.rect", T.rev);
+                            enabled: Ed.has-theme;
                             clicked => {
                                 Ed.add("rect");
                             }
                         }
                     }
+                    RibbonGroup {
+                        title: T.tr("ed.grp.live", T.rev);
+                        RibbonButton {
+                            icon: Icons.k-sensor;
+                            text: T.tr("ed.kind.sensor", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.add("sensor");
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.k-clock;
+                            text: T.tr("ed.kind.clock", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.add("clock");
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.k-ring;
+                            text: T.tr("ed.kind.ring", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.add("ring");
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.k-bar;
+                            text: T.tr("ed.kind.bar", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.add("bar");
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.k-graph;
+                            text: T.tr("ed.kind.graph", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.add("graph");
+                            }
+                        }
+                    }
+                }
+                if root.rtab == 2: HorizontalLayout {
+                    alignment: start;
+                    RibbonGroup {
+                        title: T.tr("ed.grp.order", T.rev);
+                        RibbonButton {
+                            icon: Icons.arrow-up;
+                            text: T.tr("ed.forward", T.rev);
+                            enabled: Ed.sel >= 0;
+                            clicked => {
+                                Ed.up();
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.arrow-down;
+                            text: T.tr("ed.backward", T.rev);
+                            enabled: Ed.sel >= 0;
+                            clicked => {
+                                Ed.down();
+                            }
+                        }
+                    }
+                    RibbonGroup {
+                        title: T.tr("ed.grp.place", T.rev);
+                        RibbonButton {
+                            icon: Icons.grid;
+                            text: T.tr("ed.snap", T.rev);
+                            active: Ed.snap;
+                            clicked => {
+                                Ed.snap = !Ed.snap;
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.k-rect;
+                            text: T.tr("ed.canvas_settings", T.rev);
+                            enabled: Ed.has-theme;
+                            active: Ed.has-theme && Ed.sel < 0;
+                            clicked => {
+                                Ed.select(-1);
+                            }
+                        }
+                    }
+                }
+                if root.rtab == 3: HorizontalLayout {
+                    alignment: start;
+                    RibbonGroup {
+                        title: T.tr("ed.grp.props", T.rev);
+                        RibbonButton {
+                            icon: Icons.rows;
+                            text: T.tr("ed.mode.simple", T.rev);
+                            active: !Ed.advanced;
+                            clicked => {
+                                Ed.advanced = false;
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.gear;
+                            text: T.tr("ed.mode.advanced", T.rev);
+                            active: Ed.advanced;
+                            clicked => {
+                                Ed.advanced = true;
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        // ---------- Leinwand ----------
-        keys := FocusScope {
-            horizontal-stretch: 1;
-            key-pressed(e) => {
-                if (!Ed.has-theme) {
+        HorizontalLayout {
+            vertical-stretch: 1;
+            // ---------- Arbeitsfläche ----------
+            keys := FocusScope {
+                horizontal-stretch: 1;
+                key-pressed(e) => {
+                    if (!Ed.has-theme) {
+                        return reject;
+                    }
+                    if (e.text == Key.LeftArrow) {
+                        Ed.nudge(e.modifiers.shift ? -10 : -1, 0);
+                        return accept;
+                    }
+                    if (e.text == Key.RightArrow) {
+                        Ed.nudge(e.modifiers.shift ? 10 : 1, 0);
+                        return accept;
+                    }
+                    if (e.text == Key.UpArrow) {
+                        Ed.nudge(0, e.modifiers.shift ? -10 : -1);
+                        return accept;
+                    }
+                    if (e.text == Key.DownArrow) {
+                        Ed.nudge(0, e.modifiers.shift ? 10 : 1);
+                        return accept;
+                    }
+                    if (e.text == Key.Delete) {
+                        Ed.delete();
+                        return accept;
+                    }
+                    if (e.modifiers.control && (e.text == "z" || e.text == "Z")) {
+                        Ed.undo();
+                        return accept;
+                    }
+                    if (e.modifiers.control && (e.text == "y" || e.text == "Y")) {
+                        Ed.redo();
+                        return accept;
+                    }
+                    if (e.modifiers.control && (e.text == "s" || e.text == "S")) {
+                        Ed.save();
+                        return accept;
+                    }
+                    if (e.modifiers.control && (e.text == "d" || e.text == "D")) {
+                        Ed.duplicate();
+                        return accept;
+                    }
                     return reject;
                 }
-                if (e.text == Key.LeftArrow) {
-                    Ed.nudge(e.modifiers.shift ? -10 : -1, 0);
-                    return accept;
+                VerticalLayout {
+                    // Reiter des offenen Themes (Name, ungespeichert, Datei)
+                    if Ed.has-theme: Rectangle {
+                        height: 30px;
+                        background: Pal.bg;
+                        HorizontalLayout {
+                            alignment: start;
+                            Rectangle {
+                                width: dtl.preferred-width;
+                                background: Pal.black;
+                                Rectangle {
+                                    height: 2px;
+                                    background: Pal.accent;
+                                }
+                                dtl := HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 14px;
+                                    spacing: 8px;
+                                    Icon {
+                                        y: (parent.height - self.height) / 2;
+                                        width: 14px;
+                                        height: 14px;
+                                        d: Icons.monitor;
+                                        color: Pal.accent2;
+                                    }
+                                    Text {
+                                        text: (Ed.name != "" ? Ed.name : T.tr("ed.unnamed", T.rev)) + (Ed.dirty ? " •" : "");
+                                        color: Pal.text;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                            Text {
+                                text: "  " + (Ed.file != "" ? Ed.file : T.tr("ed.not_saved", T.rev));
+                                color: Pal.dim;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                    // Leer: Einstieg
+                    if !Ed.has-theme: Rectangle {
+                        vertical-stretch: 1;
+                        background: Pal.black;
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 14px;
+                            padding: 24px;
+                            Text {
+                                text: T.tr("ed.empty_title", T.rev);
+                                color: Pal.text;
+                                font-size: 17px;
+                                font-weight: 650;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: T.tr("ed.empty_text", T.rev);
+                                color: Pal.muted;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                alignment: center;
+                                spacing: 10px;
+                                PrimaryButton {
+                                    width: 220px;
+                                    text: T.tr("ed.start_template", T.rev);
+                                    clicked => {
+                                        Ed.template();
+                                    }
+                                }
+                                Button2 {
+                                    height: 42px;
+                                    text: T.tr("ed.start_blank", T.rev);
+                                    icon: Icons.plus;
+                                    clicked => {
+                                        Ed.new-theme();
+                                    }
+                                }
+                                Button2 {
+                                    height: 42px;
+                                    text: T.tr("ed.open", T.rev);
+                                    icon: Icons.folder;
+                                    clicked => {
+                                        Ed.open();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Leinwand
+                    if Ed.has-theme: area := Rectangle {
+                        vertical-stretch: 1;
+                        background: Pal.black;
+                        property <length> pad: 24px;
+                        property <length> aw: self.width - 2 * pad;
+                        property <length> ah: self.height - 2 * pad;
+                        property <length> dw: Math.min(aw, ah * Ed.aspect);
+                        property <length> dh: dw / Ed.aspect;
+                        property <length> ox: (self.width - dw) / 2;
+                        property <length> oy: (self.height - dh) / 2;
+                        // Leeren Bereich anklicken: Auswahl aufheben (Leinwand-Einstellungen)
+                        TouchArea {
+                            clicked => {
+                                keys.focus();
+                                Ed.select(-1);
+                            }
+                        }
+                        Rectangle {
+                            x: area.ox - 1px;
+                            y: area.oy - 1px;
+                            width: area.dw + 2px;
+                            height: area.dh + 2px;
+                            border-width: 1px;
+                            border-color: Pal.line;
+                        }
+                        Image {
+                            x: area.ox;
+                            y: area.oy;
+                            width: area.dw;
+                            height: area.dh;
+                            source: Ed.canvas;
+                            image-fit: fill;
+                        }
+                        // Auswahl
+                        if Ed.sel >= 0: Rectangle {
+                            x: area.ox + Ed.sel-x * area.dw;
+                            y: area.oy + Ed.sel-y * area.dh;
+                            width: Ed.sel-w * area.dw;
+                            height: Ed.sel-h * area.dh;
+                            border-width: 1.5px;
+                            border-color: Pal.accent2;
+                            Rectangle {
+                                x: parent.width - 6px;
+                                y: parent.height - 6px;
+                                width: 12px;
+                                height: 12px;
+                                border-radius: 3px;
+                                background: Pal.accent2;
+                                border-width: 2px;
+                                border-color: Pal.black;
+                            }
+                        }
+                        cta := TouchArea {
+                            x: area.ox;
+                            y: area.oy;
+                            width: area.dw;
+                            height: area.dh;
+                            property <bool> resizing;
+                            property <bool> on-handle: Ed.sel >= 0 && Math.abs(self.mouse-x - (Ed.sel-x + Ed.sel-w) * self.width) < 10px && Math.abs(self.mouse-y - (Ed.sel-y + Ed.sel-h) * self.height) < 10px;
+                            mouse-cursor: self.on-handle || self.resizing ? MouseCursor.nwse-resize : (Ed.sel >= 0 && self.pressed ? MouseCursor.move : MouseCursor.default);
+                            pointer-event(ev) => {
+                                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                                    keys.focus();
+                                    self.resizing = self.on-handle;
+                                    if (self.resizing) {
+                                        Ed.resize-start();
+                                    } else {
+                                        Ed.press(self.mouse-x / self.width, self.mouse-y / self.height);
+                                    }
+                                }
+                                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.up) {
+                                    self.resizing = false;
+                                    Ed.release();
+                                }
+                            }
+                            moved => {
+                                if (self.pressed) {
+                                    if (self.resizing) {
+                                        Ed.resize((self.mouse-x - self.pressed-x) / self.width, (self.mouse-y - self.pressed-y) / self.height);
+                                    } else {
+                                        Ed.drag((self.mouse-x - self.pressed-x) / self.width, (self.mouse-y - self.pressed-y) / self.height);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // Statusleiste
+                    if Ed.has-theme: Rectangle {
+                        height: 26px;
+                        background: Pal.bg;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 14px;
+                            Text {
+                                text: T.tr("ed.hint", T.rev);
+                                font-size: 11px;
+                                color: Pal.dim;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: Ed.size-text;
+                                color: Pal.muted;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: T.tr("ed.snap", T.rev) + ": " + (Ed.snap ? T.tr("ed.on", T.rev) : T.tr("ed.off", T.rev));
+                                color: Pal.muted;
+                                font-size: 11px;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
                 }
-                if (e.text == Key.RightArrow) {
-                    Ed.nudge(e.modifiers.shift ? 10 : 1, 0);
-                    return accept;
-                }
-                if (e.text == Key.UpArrow) {
-                    Ed.nudge(0, e.modifiers.shift ? -10 : -1);
-                    return accept;
-                }
-                if (e.text == Key.DownArrow) {
-                    Ed.nudge(0, e.modifiers.shift ? 10 : 1);
-                    return accept;
-                }
-                if (e.text == Key.Delete) {
-                    Ed.delete();
-                    return accept;
-                }
-                if (e.modifiers.control && (e.text == "z" || e.text == "Z")) {
-                    Ed.undo();
-                    return accept;
-                }
-                if (e.modifiers.control && (e.text == "y" || e.text == "Y")) {
-                    Ed.redo();
-                    return accept;
-                }
-                if (e.modifiers.control && (e.text == "s" || e.text == "S")) {
-                    Ed.save();
-                    return accept;
-                }
-                if (e.modifiers.control && (e.text == "d" || e.text == "D")) {
-                    Ed.duplicate();
-                    return accept;
-                }
-                return reject;
             }
-            VerticalLayout {
-                padding: 16px;
-                spacing: 12px;
-                // Werkzeugleiste
-                HorizontalLayout {
-                    spacing: 8px;
-                    Button2 {
-                        compact: true;
-                        text: T.tr("ed.new", T.rev);
-                        icon: Icons.plus;
-                        clicked => {
-                            Ed.new-theme();
-                        }
-                    }
-                    Button2 {
-                        compact: true;
-                        text: T.tr("ed.open", T.rev);
-                        icon: Icons.folder;
-                        clicked => {
-                            Ed.open();
-                        }
-                    }
-                    Button2 {
-                        compact: true;
-                        text: T.tr("ed.save", T.rev);
-                        icon: Icons.save;
-                        enabled: Ed.has-theme;
-                        clicked => {
-                            Ed.save();
-                        }
-                    }
-                    Button2 {
-                        compact: true;
-                        text: T.tr("ed.save_as", T.rev);
-                        enabled: Ed.has-theme;
-                        clicked => {
-                            Ed.save-as();
+
+            // ---------- rechts: Explorer über Eigenschaften (wie in Roblox Studio) ----------
+            Rectangle {
+                width: 330px;
+                background: Pal.panel;
+                Rectangle {
+                    x: 0;
+                    width: 1px;
+                    background: Pal.line;
+                }
+                VerticalLayout {
+                    padding-left: 1px;
+                    // Explorer
+                    Rectangle {
+                        height: 28px;
+                        background: Pal.bg;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 4px;
+                            spacing: 2px;
+                            Text {
+                                text: T.tr("ed.explorer", T.rev);
+                                color: Pal.text;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            IconButton {
+                                y: (parent.height - self.height) / 2;
+                                width: 26px;
+                                height: 24px;
+                                icon: Icons.arrow-up;
+                                tooltip: T.tr("ed.forward", T.rev);
+                                clicked => {
+                                    Ed.up();
+                                }
+                            }
+                            IconButton {
+                                y: (parent.height - self.height) / 2;
+                                width: 26px;
+                                height: 24px;
+                                icon: Icons.arrow-down;
+                                tooltip: T.tr("ed.backward", T.rev);
+                                clicked => {
+                                    Ed.down();
+                                }
+                            }
+                            IconButton {
+                                y: (parent.height - self.height) / 2;
+                                width: 26px;
+                                height: 24px;
+                                icon: Icons.trash;
+                                tooltip: T.tr("ed.delete", T.rev);
+                                clicked => {
+                                    Ed.delete();
+                                }
+                            }
                         }
                     }
                     Rectangle {
-                        width: 1px;
-                        background: Pal.line;
-                    }
-                    IconButton {
-                        icon: Icons.undo;
-                        tooltip: T.tr("ed.undo", T.rev);
-                        clicked => {
-                            Ed.undo();
+                        height: 34%;
+                        lsv := ScrollView {
+                            VerticalLayout {
+                                width: lsv.visible-width;
+                                padding-top: 4px;
+                                alignment: start;
+                                if Ed.has-theme: ExplorerRow {
+                                    icon: Icons.monitor;
+                                    title: Ed.name != "" ? Ed.name : T.tr("ed.unnamed", T.rev);
+                                    sub: Ed.size-text;
+                                    depth: 0;
+                                    root-row: true;
+                                    selected: Ed.sel < 0;
+                                    clicked => {
+                                        Ed.select(-1);
+                                    }
+                                }
+                                for l in Ed.layers: ExplorerRow {
+                                    icon: Kinds.icon(l.key);
+                                    title: l.title;
+                                    sub: l.kind;
+                                    depth: 1;
+                                    selected: l.index == Ed.sel;
+                                    clicked => {
+                                        Ed.select(l.index);
+                                    }
+                                }
+                                if Ed.has-theme && Ed.layers.length == 0: HorizontalLayout {
+                                    padding-left: 28px;
+                                    padding-right: 8px;
+                                    Text {
+                                    text: T.tr("ed.no_layers", T.rev);
+                                    color: Pal.dim;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                    }
+                                }
+                            }
                         }
                     }
-                    IconButton {
-                        icon: Icons.redo;
-                        tooltip: T.tr("ed.redo", T.rev);
-                        clicked => {
-                            Ed.redo();
-                        }
-                    }
+                    // Eigenschaften
                     Rectangle {
-                        horizontal-stretch: 1;
-                    }
-                    if Ed.has-theme: PrimaryButton {
-                        width: 170px;
-                        text: T.tr("ed.show", T.rev);
-                        clicked => {
-                            Ed.show();
+                        height: 28px;
+                        background: Pal.bg;
+                        Rectangle {
+                            height: 1px;
+                            background: Pal.line;
                         }
-                    }
-                }
-                // Name und Datei
-                if Ed.has-theme: HorizontalLayout {
-                    spacing: 8px;
-                    Text {
-                        text: (Ed.name != "" ? Ed.name : T.tr("ed.unnamed", T.rev)) + (Ed.dirty ? "  •" : "");
-                        color: Pal.text;
-                        font-size: 15px;
-                        font-weight: 650;
-                        vertical-alignment: center;
-                    }
-                    Text {
-                        text: Ed.file != "" ? Ed.file : T.tr("ed.not_saved", T.rev);
-                        color: Pal.dim;
-                        font-size: 11px;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        horizontal-stretch: 1;
-                    }
-                    Text {
-                        text: Ed.size-text;
-                        color: Pal.muted;
-                        font-size: 11px;
-                        vertical-alignment: center;
-                    }
-                }
-                // Leer: Einstieg
-                if !Ed.has-theme: Rectangle {
-                    vertical-stretch: 1;
-                    VerticalLayout {
-                        alignment: center;
-                        spacing: 14px;
                         Text {
-                            text: T.tr("ed.empty_title", T.rev);
+                            x: 10px;
+                            width: parent.width - 20px;
+                            text: T.tr("ed.properties", T.rev) + (Ed.has-theme ? " – " + Ed.fields-title : "");
                             color: Pal.text;
-                            font-size: 17px;
-                            font-weight: 650;
-                            horizontal-alignment: center;
+                            font-size: 12px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            overflow: elide;
                         }
-                        Text {
-                            text: T.tr("ed.empty_text", T.rev);
-                            color: Pal.muted;
-                            horizontal-alignment: center;
+                    }
+                    if Ed.error != "": Rectangle {
+                        height: et.preferred-height + 16px;
+                        background: Pal.bad.with-alpha(0.1);
+                        et := Text {
+                            x: 10px;
+                            width: parent.width - 20px;
+                            text: Ed.error;
+                            color: Pal.bad;
+                            font-size: 12px;
                             wrap: word-wrap;
                         }
-                        HorizontalLayout {
-                            alignment: center;
-                            spacing: 10px;
-                            PrimaryButton {
-                                width: 220px;
-                                text: T.tr("ed.start_template", T.rev);
-                                clicked => {
-                                    Ed.template();
+                    }
+                    fsv := ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            width: fsv.visible-width;
+                            alignment: start;
+                            if Ed.has-theme: PropSection {
+                                text: Ed.sel >= 0 ? T.tr("ed.sec.layer", T.rev) : T.tr("ed.sec.canvas", T.rev);
+                                open <=> root.open-main;
+                            }
+                            if Ed.has-theme && root.open-main: VerticalLayout {
+                                for f in Ed.fields: FieldRow {
+                                    f: f;
                                 }
                             }
-                            Button2 {
-                                height: 42px;
-                                text: T.tr("ed.start_blank", T.rev);
-                                icon: Icons.plus;
-                                clicked => {
-                                    Ed.new-theme();
+                            if Ed.advanced && Ed.sel >= 0: PropSection {
+                                text: T.tr("ed.fx.title", T.rev);
+                                open <=> root.open-fx;
+                            }
+                            if Ed.advanced && Ed.sel >= 0 && root.open-fx: VerticalLayout {
+                                Text {
+                                    text: "  " + T.tr("ed.fx.hint", T.rev);
+                                    color: Pal.dim;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+                                for f in Ed.fx-fields: FieldRow {
+                                    f: f;
                                 }
                             }
-                            Button2 {
-                                height: 42px;
-                                text: T.tr("ed.open", T.rev);
-                                icon: Icons.folder;
-                                clicked => {
-                                    Ed.open();
+                            if Ed.has-theme && Ed.advanced && Ed.sel < 0: PropSection {
+                                text: T.tr("ed.prop.title", T.rev);
+                                open <=> root.open-props;
+                            }
+                            if Ed.has-theme && Ed.advanced && Ed.sel < 0 && root.open-props: VerticalLayout {
+                                padding: 8px;
+                                spacing: 6px;
+                                Text {
+                                    text: T.tr("ed.prop.hint", T.rev);
+                                    color: Pal.dim;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
                                 }
-                            }
-                        }
-                    }
-                }
-                // Leinwand
-                if Ed.has-theme: area := Rectangle {
-                    vertical-stretch: 1;
-                    background: Pal.black;
-                    border-radius: 8px;
-                    border-width: 1px;
-                    border-color: Pal.line;
-                    property <length> pad: 18px;
-                    property <length> aw: self.width - 2 * pad;
-                    property <length> ah: self.height - 2 * pad;
-                    property <length> dw: Math.min(aw, ah * Ed.aspect);
-                    property <length> dh: dw / Ed.aspect;
-                    property <length> ox: (self.width - dw) / 2;
-                    property <length> oy: (self.height - dh) / 2;
-                    Image {
-                        x: area.ox;
-                        y: area.oy;
-                        width: area.dw;
-                        height: area.dh;
-                        source: Ed.canvas;
-                        image-fit: fill;
-                    }
-                    // Auswahl
-                    if Ed.sel >= 0: Rectangle {
-                        x: area.ox + Ed.sel-x * area.dw;
-                        y: area.oy + Ed.sel-y * area.dh;
-                        width: Ed.sel-w * area.dw;
-                        height: Ed.sel-h * area.dh;
-                        border-width: 1.5px;
-                        border-color: Pal.accent2;
-                        Rectangle {
-                            x: parent.width - 6px;
-                            y: parent.height - 6px;
-                            width: 12px;
-                            height: 12px;
-                            border-radius: 3px;
-                            background: Pal.accent2;
-                            border-width: 2px;
-                            border-color: Pal.black;
-                        }
-                    }
-                    cta := TouchArea {
-                        x: area.ox;
-                        y: area.oy;
-                        width: area.dw;
-                        height: area.dh;
-                        property <bool> resizing;
-                        property <bool> on-handle: Ed.sel >= 0 && Math.abs(self.mouse-x - (Ed.sel-x + Ed.sel-w) * self.width) < 10px && Math.abs(self.mouse-y - (Ed.sel-y + Ed.sel-h) * self.height) < 10px;
-                        mouse-cursor: self.on-handle || self.resizing ? MouseCursor.nwse-resize : (Ed.sel >= 0 && self.pressed ? MouseCursor.move : MouseCursor.default);
-                        pointer-event(ev) => {
-                            if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
-                                keys.focus();
-                                self.resizing = self.on-handle;
-                                if (self.resizing) {
-                                    Ed.resize-start();
-                                } else {
-                                    Ed.press(self.mouse-x / self.width, self.mouse-y / self.height);
+                                for p in Ed.props: PropCard {
+                                    p: p;
                                 }
-                            }
-                            if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.up) {
-                                self.resizing = false;
-                                Ed.release();
-                            }
-                        }
-                        moved => {
-                            if (self.pressed) {
-                                if (self.resizing) {
-                                    Ed.resize((self.mouse-x - self.pressed-x) / self.width, (self.mouse-y - self.pressed-y) / self.height);
-                                } else {
-                                    Ed.drag((self.mouse-x - self.pressed-x) / self.width, (self.mouse-y - self.pressed-y) / self.height);
-                                }
-                            }
-                        }
-                    }
-                }
-                if Ed.has-theme: HorizontalLayout {
-                    spacing: 10px;
-                    Label {
-                        text: T.tr("ed.hint", T.rev);
-                        font-size: 11px;
-                        color: Pal.dim;
-                        wrap: word-wrap;
-                        horizontal-stretch: 1;
-                        vertical-alignment: center;
-                    }
-                    Label {
-                        text: T.tr("ed.snap", T.rev);
-                        vertical-alignment: center;
-                    }
-                    Toggle {
-                        y: (parent.height - self.height) / 2;
-                        checked <=> Ed.snap;
-                    }
-                }
-            }
-        }
-
-        // ---------- Eigenschaften ----------
-        Rectangle {
-            width: 320px;
-            background: Pal.panel;
-            Rectangle {
-                x: 0;
-                width: 1px;
-                background: Pal.line;
-            }
-            if Ed.has-theme: VerticalLayout {
-                padding: 16px;
-                spacing: 12px;
-                Segmented {
-                    options: [T.tr("ed.mode.simple", T.rev), T.tr("ed.mode.advanced", T.rev)];
-                    index: Ed.advanced ? 1 : 0;
-                    changed(i) => {
-                        Ed.advanced = i == 1;
-                    }
-                }
-                Text {
-                    text: Ed.fields-title;
-                    color: Pal.text;
-                    font-size: 14px;
-                    font-weight: 650;
-                }
-                if Ed.sel >= 0: HorizontalLayout {
-                    alignment: start;
-                    Button2 {
-                        compact: true;
-                        text: "← " + T.tr("ed.canvas_settings", T.rev);
-                        clicked => {
-                            Ed.select(-1);
-                        }
-                    }
-                }
-                if Ed.error != "": Rectangle {
-                    height: et.preferred-height + 16px;
-                    border-radius: 8px;
-                    background: Pal.bad.with-alpha(0.1);
-                    border-width: 1px;
-                    border-color: Pal.bad.with-alpha(0.4);
-                    et := Text {
-                        x: 10px;
-                        width: parent.width - 20px;
-                        text: Ed.error;
-                        color: Pal.bad;
-                        font-size: 12px;
-                        wrap: word-wrap;
-                    }
-                }
-                fsv := ScrollView {
-                    vertical-stretch: 1;
-                    VerticalLayout {
-                        width: fsv.visible-width;
-                        padding-right: 8px;
-                        spacing: 10px;
-                        alignment: start;
-                        for f in Ed.fields: FieldRow {
-                            f: f;
-                        }
-                        if Ed.advanced && Ed.sel >= 0: SubHead {
-                            text: T.tr("ed.fx.title", T.rev);
-                            hint: T.tr("ed.fx.hint", T.rev);
-                        }
-                        if Ed.advanced && Ed.sel >= 0: VerticalLayout {
-                            spacing: 10px;
-                            for f in Ed.fx-fields: FieldRow {
-                                f: f;
-                            }
-                        }
-                        if Ed.advanced && Ed.sel < 0: SubHead {
-                            text: T.tr("ed.prop.title", T.rev);
-                            hint: T.tr("ed.prop.hint", T.rev);
-                        }
-                        if Ed.advanced && Ed.sel < 0: VerticalLayout {
-                            spacing: 6px;
-                            for p in Ed.props: PropCard {
-                                p: p;
-                            }
-                            HorizontalLayout {
-                                spacing: 4px;
-                                Button2 {
-                                    compact: true;
-                                    horizontal-stretch: 1;
-                                    text: "+ " + T.tr("ed.prop.kind.color", T.rev);
-                                    clicked => {
-                                        Ed.add-prop("color");
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    Button2 {
+                                        compact: true;
+                                        horizontal-stretch: 1;
+                                        text: "+ " + T.tr("ed.prop.kind.color", T.rev);
+                                        clicked => {
+                                            Ed.add-prop("color");
+                                        }
+                                    }
+                                    Button2 {
+                                        compact: true;
+                                        horizontal-stretch: 1;
+                                        text: "+ " + T.tr("ed.prop.kind.toggle", T.rev);
+                                        clicked => {
+                                            Ed.add-prop("toggle");
+                                        }
                                     }
                                 }
-                                Button2 {
-                                    compact: true;
-                                    horizontal-stretch: 1;
-                                    text: "+ " + T.tr("ed.prop.kind.toggle", T.rev);
-                                    clicked => {
-                                        Ed.add-prop("toggle");
+                                HorizontalLayout {
+                                    spacing: 4px;
+                                    Button2 {
+                                        compact: true;
+                                        horizontal-stretch: 1;
+                                        text: "+ " + T.tr("ed.prop.kind.slider", T.rev);
+                                        clicked => {
+                                            Ed.add-prop("slider");
+                                        }
                                     }
-                                }
-                            }
-                            HorizontalLayout {
-                                spacing: 4px;
-                                Button2 {
-                                    compact: true;
-                                    horizontal-stretch: 1;
-                                    text: "+ " + T.tr("ed.prop.kind.slider", T.rev);
-                                    clicked => {
-                                        Ed.add-prop("slider");
-                                    }
-                                }
-                                Button2 {
-                                    compact: true;
-                                    horizontal-stretch: 1;
-                                    text: "+ " + T.tr("ed.prop.kind.text", T.rev);
-                                    clicked => {
-                                        Ed.add-prop("text");
+                                    Button2 {
+                                        compact: true;
+                                        horizontal-stretch: 1;
+                                        text: "+ " + T.tr("ed.prop.kind.text", T.rev);
+                                        clicked => {
+                                            Ed.add-prop("text");
+                                        }
                                     }
                                 }
                             }

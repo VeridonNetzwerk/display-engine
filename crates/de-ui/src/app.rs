@@ -321,6 +321,7 @@ impl App {
         w.set_lib_full_view(self.settings.library_full_view);
         w.global::<crate::Dc>()
             .set_full_view(self.settings.discover_full_view);
+        self.discover_restore_filters(&w);
         wire(&w);
         crate::editor::wire(&w);
         crate::converter::wire(&w);

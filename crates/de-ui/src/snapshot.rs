@@ -4,7 +4,7 @@
 //! `DE_SNAPSHOT_DIR=… cargo test -p de-ui --bin display-engine snapshot -- --ignored --test-threads=1`
 //! schreibt `share-form.png`, `share-terms.png` usw. dorthin.
 
-use crate::{AppWindow, Dc, DcItem, Sh, ShQ, T, TileData};
+use crate::{AppWindow, Dc, DcCat, DcItem, Ed, EdField, EdLayer, Sh, ShQ, T, TileData};
 use de_ui::i18n;
 use slint::Rgb8Pixel;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -67,7 +67,12 @@ fn snapshot_share_dialog() {
         key: k.into(),
         label: i18n::t(&format!("sh.q.anime.{k}")).into(),
         hint: i18n::t(&format!("sh.qh.anime.{k}")).into(),
-        value: "".into(),
+        value: if k == "anime" { "impact".into() } else { "".into() },
+        suggestions: if k == "anime" {
+            strings(&["Genshin Impact", "Honkai Impact 3rd"])
+        } else {
+            Default::default()
+        },
     });
     g.set_questions(ModelRc::new(VecModel::from(qs.to_vec())));
     g.set_origin("TURZX (.turtheme)".into());
@@ -148,9 +153,77 @@ fn snapshot_share_dialog() {
         })
         .collect();
     let d = w.global::<Dc>();
-    d.set_items(ModelRc::new(VecModel::from(items)));
+    d.set_items(ModelRc::new(VecModel::from(items.clone())));
     d.set_state(2);
-    d.set_full_view(true);
+    let chip = |k: &str, l: &str| DcCat {
+        key: k.into(),
+        label: l.into(),
+        ..Default::default()
+    };
+    d.set_chips(ModelRc::new(VecModel::from(vec![
+        chip("query", "Suche: frieren"),
+        chip("cat", "Anime"),
+        chip("size", "8,8″ · 9,2″"),
+    ])));
+    d.set_pages(4);
+    d.set_page(1);
+    d.set_current(items[0].clone());
+    d.set_has_current(true);
+    d.set_selected(items[0].id.clone());
+    d.set_similar(ModelRc::new(VecModel::from(items[1..].to_vec())));
     w.set_tab(1);
+    grab(&win, size, &dir.join("discover-tiles.png"));
+    d.set_full_view(true);
     grab(&win, size, &dir.join("discover-full.png"));
+
+    // Editor: Menüband, Leinwand, Explorer und Eigenschaften.
+    let e = w.global::<Ed>();
+    e.set_has_theme(true);
+    e.set_name("Neon Anime".into());
+    e.set_file("Neon Anime.detheme".into());
+    e.set_size_text("1920 × 480".into());
+    e.set_aspect(4.0);
+    e.set_canvas(pic(1280, 320, [255, 80, 200]));
+    let layers: Vec<EdLayer> = [
+        ("CPU-Last", "Sensor", "sensor"),
+        ("Uhrzeit", "Uhr", "clock"),
+        ("Titel", "Text", "text"),
+        ("Hintergrund", "Bild", "image"),
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, (t, k, key))| EdLayer {
+        index: (3 - i) as i32,
+        title: (*t).into(),
+        kind: (*k).into(),
+        key: (*key).into(),
+        ..Default::default()
+    })
+    .collect();
+    e.set_layers(ModelRc::new(VecModel::from(layers)));
+    e.set_sel(3);
+    e.set_sel_x(0.05);
+    e.set_sel_y(0.2);
+    e.set_sel_w(0.3);
+    e.set_sel_h(0.3);
+    e.set_fields_title("CPU-Last".into());
+    let f = |key: &str, label: &str, kind: i32, value: &str| EdField {
+        key: key.into(),
+        label: label.into(),
+        kind,
+        value: value.into(),
+        shown: value.into(),
+        swatch: slint::Color::from_rgb_u8(255, 255, 255),
+        ..Default::default()
+    };
+    e.set_fields(ModelRc::new(VecModel::from(vec![
+        f("sensor", "Sensor", 7, "CPU-Last"),
+        f("x", "X", 1, "96"),
+        f("y", "Y", 1, "96"),
+        f("color", "Farbe", 4, "#ffffff"),
+        f("visible", "Sichtbar", 2, "true"),
+    ])));
+    e.set_fx_fields(ModelRc::new(VecModel::from(vec![f("fx_opacity", "Deckkraft", 1, "100")])));
+    w.set_tab(4);
+    grab(&win, size, &dir.join("editor.png"));
 }

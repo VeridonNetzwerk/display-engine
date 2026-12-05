@@ -5,15 +5,37 @@ use super::*;
 use crate::{Dc, DcCat, DcItem};
 use de_devices::catalog::Catalog;
 use de_ui::store::{self, Entry};
+use de_core::settings::DiscoverFilters;
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use std::collections::HashSet;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// Themes pro Seite: Kacheln und Vollansicht. Nur die Bilder der sichtbaren Seite werden geladen.
+const PAGE_TILES: usize = 30;
+const PAGE_FULL: usize = 8;
+/// Gleichzeitige Downloads von Vorschaubildern.
+const IMAGE_THREADS: usize = 4;
+/// Ähnliche Themes in der rechten Spalte.
+const SIMILAR: usize = 4;
 
 #[derive(Default)]
 pub struct State {
     entries: Vec<Entry>,
-    previews: HashMap<String, Image>,
+    /// Geladene Vorschaubilder (nur sichtbare Seite und gewähltes Theme): Kennung →
+    /// (geladene Breite, 0 = Original; Bild). Wird nicht gespeichert.
+    previews: HashMap<String, (u32, Image)>,
+    /// Kennungen, deren Bild gerade geladen wird (von den Ladefäden gepflegt).
+    inflight: Arc<Mutex<HashSet<String>>>,
+    /// Jede neue Seite bekommt eine neue Nummer; ältere Ladefäden hören dann auf.
+    image_gen: Arc<AtomicU64>,
+    /// Kennungen auf der sichtbaren Seite
+    page_ids: Vec<String>,
+    /// Liste der sichtbaren Seite (für Bilder, die nachkommen)
+    items: Option<Rc<VecModel<DcItem>>>,
+    /// Bewertungen der letzten 30 Tage: Kennung → (Likes, Dislikes), für „Im Trend“
+    pub(super) trend: HashMap<String, (u32, u32)>,
     /// 0 nicht geladen, 1 lädt, 2 fertig, 3 Fehler
     state: i32,
     message: String,
@@ -149,6 +171,39 @@ impl App {
         }
     }
 
+    /// Liste laden, falls noch nicht geschehen (für Vorschläge beim Teilen). Bilder lädt das
+    /// nicht: die kommen erst, wenn „Entdecken“ zu sehen ist.
+    pub(super) fn discover_load_quietly(&mut self) {
+        if self.discover.state == 0 || self.discover.state == 3 {
+            self.discover_refresh();
+        }
+    }
+
+    /// Alle Antworten auf eine Frage mit Anzahl (gleiche Schreibweise zusammengefasst, die
+    /// häufigste Schreibweise gewinnt).
+    pub(super) fn discover_answers(&self, key: &str) -> Vec<(String, usize)> {
+        let mut by: HashMap<String, HashMap<String, usize>> = HashMap::new();
+        for e in &self.discover.entries {
+            if let Some(v) = e.details.get(key).map(|v| v.trim()).filter(|v| !v.is_empty()) {
+                *by.entry(store::fold_key(v))
+                    .or_default()
+                    .entry(v.to_string())
+                    .or_default() += 1;
+            }
+        }
+        by.into_values()
+            .map(|spellings| {
+                let n = spellings.values().sum();
+                let best = spellings
+                    .into_iter()
+                    .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
+                    .map(|x| x.0)
+                    .unwrap_or_default();
+                (best, n)
+            })
+            .collect()
+    }
+
     fn discover_refresh(&mut self) {
         if self.discover.state == 1 {
             return;
@@ -171,40 +226,6 @@ impl App {
                 self.discover.entries = v;
                 self.discover_scan_library();
                 self.votes_reload();
-                // Vorschaubilder nacheinander im Hintergrund holen.
-                let jobs: Vec<(String, String)> = self
-                    .discover
-                    .entries
-                    .iter()
-                    .filter(|e| {
-                        !e.preview.is_empty() && !self.discover.previews.contains_key(&e.id)
-                    })
-                    .map(|e| (e.id.clone(), store::url_of(&e.preview)))
-                    .collect();
-                if !jobs.is_empty() {
-                    std::thread::spawn(move || {
-                        for (id, url) in jobs {
-                            let Ok(bytes) = store::get(&url, store::MAX_PREVIEW) else {
-                                continue;
-                            };
-                            let Ok(img) = image::load_from_memory(&bytes) else {
-                                continue;
-                            };
-                            // Volle Größe (für die Vollansicht), nur sehr große verkleinert.
-                            let img =
-                                if img.width().max(img.height()) > de_theme::package::PREVIEW_MAX {
-                                    img.thumbnail(
-                                        de_theme::package::PREVIEW_MAX,
-                                        de_theme::package::PREVIEW_MAX,
-                                    )
-                                } else {
-                                    img
-                                }
-                                .to_rgba8();
-                            post(move |a| a.discover_preview(id, img));
-                        }
-                    });
-                }
             }
             Err(e) => {
                 self.discover.state = 3;
@@ -214,14 +235,136 @@ impl App {
         self.push_discover();
     }
 
-    fn discover_preview(&mut self, id: String, img: image::RgbaImage) {
+    /// Benötigte Bildbreite in Pixeln: Kachel und rechte Spalte (etwa 300 px) oder in der
+    /// Vollansicht die Breite der Liste.
+    fn discover_need_px(&self, full: bool) -> u32 {
+        let Some(w) = &self.window else { return 640 };
+        let s = w.window().scale_factor().max(0.5);
+        if full {
+            let win = w.window().size().width as f32;
+            (win - 560.0 * s).max(320.0) as u32
+        } else {
+            (300.0 * s) as u32
+        }
+    }
+
+    /// Bilder der sichtbaren Seite (und des gewählten Themes) laden, andere vergessen.
+    fn discover_images(&mut self) {
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
+        let g = w.global::<Dc>();
+        let selected = g.get_selected().to_string();
+        let mut wanted: Vec<String> = self.discover.page_ids.clone();
+        if !selected.is_empty() && !wanted.contains(&selected) {
+            wanted.push(selected);
+        }
+        self.discover
+            .previews
+            .retain(|id, _| wanted.iter().any(|w| w == id));
+        // Nur laden, solange „Entdecken“ zu sehen ist.
+        if w.get_tab() != 1 {
+            return;
+        }
+        let need = self.discover_need_px(g.get_full_view());
+        let inflight = self.discover.inflight.lock().map(|s| s.clone()).unwrap_or_default();
+        let jobs: Vec<(String, u32, String)> = wanted
+            .iter()
+            .filter(|id| !inflight.contains(*id))
+            .filter_map(|id| {
+                let e = self.discover.entries.iter().find(|e| &e.id == id)?;
+                let (step, rel) = e.preview_for(need)?;
+                // Schon da in dieser Größe oder größer (Original zählt als größte).
+                match self.discover.previews.get(id) {
+                    Some((have, _)) if *have == 0 || (step != 0 && *have >= step) => None,
+                    _ => Some((id.clone(), step, store::url_of(rel))),
+                }
+            })
+            .collect();
+        let generation = self.discover.image_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        if jobs.is_empty() {
+            return;
+        }
+        let queue = Arc::new(Mutex::new(jobs));
+        for _ in 0..IMAGE_THREADS {
+            let (queue, inflight, current) = (
+                queue.clone(),
+                self.discover.inflight.clone(),
+                self.discover.image_gen.clone(),
+            );
+            std::thread::spawn(move || {
+                loop {
+                    // Neue Seite gewählt: Rest dieser Seite nicht mehr laden.
+                    if current.load(Ordering::SeqCst) != generation {
+                        return;
+                    }
+                    let Some((id, step, url)) = queue.lock().ok().and_then(|mut q| q.pop()) else {
+                        return;
+                    };
+                    if let Ok(mut f) = inflight.lock() {
+                        f.insert(id.clone());
+                    }
+                    let img = store::get(&url, store::MAX_PREVIEW)
+                        .ok()
+                        .and_then(|b| image::load_from_memory(&b).ok())
+                        .map(|img| {
+                            // Sehr große Originale verkleinern.
+                            let max = de_theme::package::PREVIEW_MAX;
+                            if img.width().max(img.height()) > max {
+                                img.thumbnail(max, max)
+                            } else {
+                                img
+                            }
+                            .to_rgba8()
+                        });
+                    if let Ok(mut f) = inflight.lock() {
+                        f.remove(&id);
+                    }
+                    if let Some(img) = img {
+                        post(move |a| a.discover_image(id, step, img));
+                    }
+                }
+            });
+        }
+    }
+
+    /// Ein Bild ist da: nur die eine Kachel (und die rechte Spalte) neu zeichnen.
+    fn discover_image(&mut self, id: String, step: u32, img: image::RgbaImage) {
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
+        let g = w.global::<Dc>();
+        let selected = g.get_selected().to_string();
+        if !self.discover.page_ids.contains(&id) && selected != id {
+            return;
+        }
         let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
             img.as_raw(),
             img.width(),
             img.height(),
         );
-        self.discover.previews.insert(id, Image::from_rgba8(buf));
-        self.push_discover();
+        let image = Image::from_rgba8(buf);
+        let aspect = img.width() as f32 / img.height().max(1) as f32;
+        self.discover
+            .previews
+            .insert(id.clone(), (step, image.clone()));
+        let set = |it: &mut DcItem| {
+            it.preview = image.clone();
+            it.has_preview = true;
+            it.aspect = aspect;
+        };
+        if let Some(m) = &self.discover.items
+            && let Some(i) = (0..m.row_count()).find(|i| m.row_data(*i).is_some_and(|r| r.id == id))
+            && let Some(mut r) = m.row_data(i)
+        {
+            set(&mut r);
+            m.set_row_data(i, r);
+        }
+        if selected == id && g.get_has_current() {
+            let mut c = g.get_current();
+            set(&mut c);
+            g.set_current(c);
+        }
     }
 
     /// Schon heruntergeladene Themes in der Bibliothek finden.
@@ -322,10 +465,152 @@ impl App {
         }
     }
 
-    pub(super) fn push_discover(&self) {
-        let Some(w) = &self.window else { return };
+    /// Ein Eintrag für die Oberfläche.
+    fn dc_item(&self, e: &Entry, fits: bool) -> DcItem {
+        let state = if self.discover.downloading.contains(&e.id) {
+            1
+        } else if self.discover.in_library.contains_key(&e.id) {
+            2
+        } else if self.discover.failed.contains(&e.id) {
+            3
+        } else {
+            0
+        };
+        let preview = self.discover.previews.get(&e.id).map(|p| p.1.clone());
+        let votes = self.discover.votes.get(&e.id).copied().unwrap_or((0, 0));
+        DcItem {
+            id: e.id.clone().into(),
+            title: e.title.clone().into(),
+            author: e.author.clone().into(),
+            description: e.description.clone().into(),
+            tags: e.tags.join(", ").into(),
+            category: t(&format!("dc.cat.{}", e.category)).into(),
+            display: match (catalog().find(&e.display), class_of(e)) {
+                (Some(m), Some(c)) => format!("{} {} ({})", m.vendor, m.name, res_text(c)),
+                (Some(m), None) => format!("{} {}", m.vendor, m.name),
+                (None, Some(c)) => res_text(c),
+                (None, None) => t("ed.display.any"),
+            }
+            .into(),
+            screen_short: class_label(class_of(e)).0.into(),
+            screen: {
+                let (l, sub) = class_label(class_of(e));
+                if sub.is_empty() {
+                    l
+                } else {
+                    format!("{l} \u{b7} {sub}")
+                }
+            }
+            .into(),
+            size: size_text(e.size).into(),
+            license: e.license.clone().into(),
+            ported: if e.ported_from.is_empty() {
+                String::new()
+            } else {
+                format!("{} · {}", e.ported_from, e.original_author)
+            }
+            .into(),
+            has_preview: preview.is_some(),
+            // Seitenverhältnis aus der Liste, damit die Vollansicht nicht springt.
+            aspect: preview
+                .as_ref()
+                .map(|p| {
+                    let s = p.size();
+                    s.width as f32 / s.height.max(1) as f32
+                })
+                .or_else(|| e.preview_aspect())
+                .unwrap_or(4.0),
+            preview: preview.unwrap_or_default(),
+            fits,
+            state,
+            details: detail_lines(e).into(),
+            up: votes.0 as i32,
+            down: votes.1 as i32,
+            my_vote: self.discover.my_votes.get(&e.id).copied().unwrap_or(0),
+        }
+    }
+
+    /// Gespeicherte Filter in die Oberfläche (beim Öffnen des Fensters). Beim allerersten Mal
+    /// zeigt „Entdecken“ die Größe des eigenen Displays.
+    pub(super) fn discover_restore_filters(&self, w: &AppWindow) {
         let g = w.global::<Dc>();
-        let q = g.get_query().to_lowercase();
+        match &self.settings.discover_filters {
+            Some(f) => {
+                g.set_category(f.category.clone().into());
+                g.set_sub(f.sub.clone().into());
+                g.set_size(f.size.clone().into());
+                g.set_color(f.color.clone().into());
+                g.set_sort(f.sort.clamp(0, 4));
+                g.set_hide_installed(f.hide_installed);
+            }
+            None => {
+                let mine = self.current_model().as_ref().and_then(model_class);
+                g.set_size(mine.map(|c| class_key(Some(c))).unwrap_or_default().into());
+            }
+        }
+    }
+
+    /// Filter geändert: zur ersten Seite, Filter merken, neu zeigen.
+    fn discover_filter_changed(&mut self) {
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
+        let g = w.global::<Dc>();
+        g.set_page(0);
+        let f = DiscoverFilters {
+            category: g.get_category().into(),
+            sub: g.get_sub().into(),
+            size: g.get_size().into(),
+            color: g.get_color().into(),
+            sort: g.get_sort(),
+            hide_installed: g.get_hide_installed(),
+        };
+        let full = g.get_full_view();
+        if self.settings.discover_filters.as_ref() != Some(&f)
+            || self.settings.discover_full_view != full
+        {
+            self.settings.discover_filters = Some(f);
+            self.settings.discover_full_view = full;
+            self.schedule_save();
+        }
+        self.push_discover();
+    }
+
+    fn discover_chip_remove(&mut self, kind: &str) {
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
+        let g = w.global::<Dc>();
+        match kind {
+            "query" => g.set_query("".into()),
+            "cat" => {
+                g.set_category("".into());
+                g.set_sub("".into());
+            }
+            "sub" => g.set_sub("".into()),
+            "size" => g.set_size("".into()),
+            "color" => g.set_color("".into()),
+            "author" => g.set_author("".into()),
+            "installed" => g.set_hide_installed(false),
+            _ => {}
+        }
+        self.discover_filter_changed();
+    }
+
+    fn discover_reset(&mut self) {
+        for k in ["query", "cat", "size", "color", "author", "installed"] {
+            self.discover_chip_remove(k);
+        }
+    }
+
+    pub(super) fn push_discover(&mut self) {
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
+        let g = w.global::<Dc>();
+        let query = g.get_query().trim().to_string();
+        let author = g.get_author().to_string();
+        let hide_installed = g.get_hide_installed();
         let model = self.current_model();
         let full = self.full_size();
         let fits = |e: &Entry| -> bool {
@@ -343,19 +628,29 @@ impl App {
                 _ => e.display.is_empty() && e.width == 0,
             }
         };
+        // Suche: jedes Wort muss passen; Treffer im Titel zählen mehr.
+        let mut scores: HashMap<&str, u32> = HashMap::new();
         let base: Vec<&Entry> = self
             .discover
             .entries
             .iter()
+            .filter(|e| author.is_empty() || e.author == author)
+            .filter(|e| !(hide_installed && self.discover.in_library.contains_key(&e.id)))
             .filter(|e| {
-                q.is_empty()
-                    || e.title.to_lowercase().contains(&q)
-                    || e.author.to_lowercase().contains(&q)
-                    || e.tags.iter().any(|t| t.to_lowercase().contains(&q))
-                    || e.details.values().any(|v| v.to_lowercase().contains(&q))
-                    || e.details
-                        .get("color")
-                        .is_some_and(|c| t(&format!("col.{c}")).to_lowercase().contains(&q))
+                if query.is_empty() {
+                    return true;
+                }
+                let mut extra = vec![t(&format!("dc.cat.{}", e.category))];
+                if let Some(c) = e.details.get("color") {
+                    extra.push(t(&format!("col.{c}")));
+                }
+                match store::search_score(&query, &store::search_fields(e, &extra)) {
+                    Some(s) => {
+                        scores.insert(e.id.as_str(), s);
+                        true
+                    }
+                    None => false,
+                }
             })
             .collect();
         // Seitenleiste wie in Wallpaper Engine: jede Gruppe zählt mit den übrigen Filtern.
@@ -375,12 +670,13 @@ impl App {
             s.is_empty() || k == s || (k == "any" && s != "any")
         };
         let in_cat = |e: &Entry| cat.is_empty() || e.category == cat;
-        // Unterfilter: erste Frage der Kategorie (z. B. welcher Anime), ohne Groß/klein.
+        // Unterfilter: erste Frage der Kategorie (z. B. welcher Anime); gleiche Antworten in
+        // anderer Schreibweise („Genshin-Impact“, „genshin impact“) zählen zusammen.
         let sub_key = store::questions(&cat).first().copied().unwrap_or("");
         let sub_of = |e: &Entry| -> Option<String> {
             e.details
                 .get(sub_key)
-                .map(|v| v.trim().to_lowercase())
+                .map(|v| store::fold_key(v))
                 .filter(|v| !v.is_empty())
         };
         let in_sub = |e: &Entry| sub.is_empty() || sub_of(e).as_deref() == Some(sub.as_str());
@@ -433,6 +729,11 @@ impl App {
             groups.sort_by(|a, b| b.2.cmp(&a.2).then(a.0.cmp(&b.0)));
             groups.truncate(30);
         }
+        let sub_label = groups
+            .iter()
+            .find(|g| g.0 == sub)
+            .map(|g| g.1.clone())
+            .unwrap_or_else(|| sub.clone());
         let subs: Vec<DcCat> = if groups.is_empty() {
             Vec::new()
         } else {
@@ -461,11 +762,11 @@ impl App {
             .collect();
         let mut classes: Vec<Option<(u32, u32)>> = in_c.iter().map(|e| class_of(e)).collect();
         classes.extend(mine.map(Some));
-        if let Some((a, b)) = size.split_once('x') {
-            classes.push(store::size_class(
-                a.parse().unwrap_or(0),
-                b.parse().unwrap_or(0),
-            ));
+        let size_class = size.split_once('x').and_then(|(a, b)| {
+            store::size_class(a.parse().unwrap_or(0), b.parse().unwrap_or(0))
+        });
+        if size_class.is_some() {
+            classes.push(size_class);
         }
         classes.sort();
         classes.dedup();
@@ -557,91 +858,158 @@ impl App {
         }
         g.set_colors(ModelRc::new(VecModel::from(colors)));
 
+        // Aktive Filter als Chips.
+        let chip = |key: &str, label: String| DcCat {
+            key: key.into(),
+            label: label.into(),
+            ..Default::default()
+        };
+        let mut chips = Vec::new();
+        if !query.is_empty() {
+            chips.push(chip("query", tf("dc.chip.query", &[("0", &query)])));
+        }
+        if !cat.is_empty() {
+            chips.push(chip("cat", t(&format!("dc.cat.{cat}"))));
+        }
+        if !sub.is_empty() {
+            chips.push(chip("sub", sub_label));
+        }
+        if !size.is_empty() {
+            let label = if size == "any" {
+                t("dc.size.any")
+            } else {
+                class_label(size_class).0
+            };
+            chips.push(chip("size", label));
+        }
+        if !color.is_empty() {
+            chips.push(chip("color", t(&format!("col.{color}"))));
+        }
+        if !author.is_empty() {
+            chips.push(chip("author", tf("dc.chip.author", &[("0", &author)])));
+        }
+        if hide_installed {
+            chips.push(chip("installed", t("dc.hide_installed")));
+        }
+        g.set_chips(ModelRc::new(VecModel::from(chips)));
+
         let mut v: Vec<&Entry> = base
             .into_iter()
             .filter(|e| in_size(e, &size) && in_cat(e) && in_sub(e) && in_color(e))
             .collect();
         let votes = |e: &Entry| self.discover.votes.get(&e.id).copied().unwrap_or((0, 0));
+        let trend = |e: &Entry| self.discover.trend.get(&e.id).copied().unwrap_or((0, 0));
+        let popular = |e: &Entry| {
+            let (u, d) = votes(e);
+            store::wilson(u, d)
+        };
         match g.get_sort() {
             1 => v.sort_by_key(|e| e.title.to_lowercase()),
             2 => v.sort_by_key(|e| e.author.to_lowercase()),
             3 => v.sort_by(|a, b| {
-                let (x, y) = (votes(a), votes(b));
+                popular(b)
+                    .total_cmp(&popular(a))
+                    .then(votes(b).0.cmp(&votes(a).0))
+                    .then(b.added.cmp(&a.added))
+            }),
+            4 => v.sort_by(|a, b| {
+                let (x, y) = (trend(a), trend(b));
                 (y.0 as i64 - y.1 as i64)
                     .cmp(&(x.0 as i64 - x.1 as i64))
                     .then(y.0.cmp(&x.0))
+                    .then(popular(b).total_cmp(&popular(a)))
                     .then(b.added.cmp(&a.added))
             }),
             _ => v.sort_by(|a, b| b.added.cmp(&a.added)),
         }
-        let items: Vec<DcItem> = v
-            .iter()
-            .map(|e| {
-                let state = if self.discover.downloading.contains(&e.id) {
-                    1
-                } else if self.discover.in_library.contains_key(&e.id) {
-                    2
-                } else if self.discover.failed.contains(&e.id) {
-                    3
-                } else {
-                    0
-                };
-                let preview = self.discover.previews.get(&e.id).cloned();
-                DcItem {
-                    id: e.id.clone().into(),
-                    title: e.title.clone().into(),
-                    author: e.author.clone().into(),
-                    description: e.description.clone().into(),
-                    tags: e.tags.join(", ").into(),
-                    category: t(&format!("dc.cat.{}", e.category)).into(),
-                    display: match (catalog().find(&e.display), class_of(e)) {
-                        (Some(m), Some(c)) => {
-                            format!("{} {} ({})", m.vendor, m.name, res_text(c))
-                        }
-                        (Some(m), None) => format!("{} {}", m.vendor, m.name),
-                        (None, Some(c)) => res_text(c),
-                        (None, None) => t("ed.display.any"),
-                    }
-                    .into(),
-                    screen_short: class_label(class_of(e)).0.into(),
-                    screen: {
-                        let (l, sub) = class_label(class_of(e));
-                        if sub.is_empty() {
-                            l
-                        } else {
-                            format!("{l} \u{b7} {sub}")
-                        }
-                    }
-                    .into(),
-                    size: size_text(e.size).into(),
-                    license: e.license.clone().into(),
-                    ported: if e.ported_from.is_empty() {
-                        String::new()
-                    } else {
-                        format!("{} · {}", e.ported_from, e.original_author)
-                    }
-                    .into(),
-                    has_preview: preview.is_some(),
-                    aspect: preview.as_ref().map_or(4.0, |p| {
-                        let s = p.size();
-                        s.width as f32 / s.height.max(1) as f32
-                    }),
-                    preview: preview.unwrap_or_default(),
-                    fits: fits(e),
-                    state,
-                    details: detail_lines(e).into(),
-                    up: votes(e).0 as i32,
-                    down: votes(e).1 as i32,
-                    my_vote: self.discover.my_votes.get(&e.id).copied().unwrap_or(0),
-                }
-            })
-            .collect();
+        // Mit Suche: bester Treffer zuerst, bei Gleichstand die gewählte Sortierung.
+        if !query.is_empty() {
+            v.sort_by_key(|e| std::cmp::Reverse(scores.get(e.id.as_str()).copied().unwrap_or(0)));
+        }
+
+        // Seiten
+        let per = if g.get_full_view() { PAGE_FULL } else { PAGE_TILES };
+        let pages = v.len().div_ceil(per).max(1);
+        let page = (g.get_page().max(0) as usize).min(pages - 1);
+        g.set_page(page as i32);
+        g.set_pages(pages as i32);
+        let shown: Vec<&Entry> = v.iter().skip(page * per).take(per).copied().collect();
+        self.discover.page_ids = shown.iter().map(|e| e.id.clone()).collect();
+        let items: Vec<DcItem> = shown.iter().map(|e| self.dc_item(e, fits(e))).collect();
+
+        // Rechte Spalte: gewähltes Theme (auch außerhalb der Seite) und ähnliche.
+        let selected = g.get_selected().to_string();
+        match self.discover.entries.iter().find(|e| e.id == selected) {
+            Some(e) => {
+                g.set_current(self.dc_item(e, fits(e)));
+                g.set_has_current(true);
+                let sim: Vec<DcItem> = similar(e, &self.discover.entries)
+                    .into_iter()
+                    .map(|s| DcItem {
+                        id: s.id.clone().into(),
+                        title: s.title.clone().into(),
+                        author: s.author.clone().into(),
+                        ..Default::default()
+                    })
+                    .collect();
+                g.set_similar(ModelRc::new(VecModel::from(sim)));
+            }
+            None => {
+                g.set_has_current(false);
+                g.set_similar(ModelRc::new(VecModel::from(Vec::<DcItem>::new())));
+            }
+        }
+
         g.set_signed_in(self.discover.signed_in);
         g.set_total(self.discover.entries.len() as i32);
         g.set_state(self.discover.state);
         g.set_message(self.discover.message.clone().into());
-        g.set_items(ModelRc::new(VecModel::from(items)));
+        let model = Rc::new(VecModel::from(items));
+        g.set_items(ModelRc::from(model.clone()));
+        self.discover.items = Some(model);
+        self.discover_images();
     }
+}
+
+/// Ähnliche Themes: gleiche Antwort auf die erste Frage (z. B. derselbe Anime) zählt am meisten,
+/// dann Kategorie, Farbe, Displaygröße und Autor.
+fn similar<'a>(e: &Entry, all: &'a [Entry]) -> Vec<&'a Entry> {
+    let first = store::questions(&e.category).first().copied().unwrap_or("");
+    let key = |x: &Entry| {
+        x.details
+            .get(first)
+            .map(|v| store::fold_key(v))
+            .filter(|v| !v.is_empty())
+    };
+    let mine = key(e);
+    let class = class_of(e);
+    let mut v: Vec<(u32, &Entry)> = all
+        .iter()
+        .filter(|x| x.id != e.id)
+        .map(|x| {
+            let mut s = 0;
+            if x.category == e.category {
+                s += 2;
+                if mine.is_some() && key(x) == mine {
+                    s += 5;
+                }
+            }
+            if x.details.contains_key("color") && x.details.get("color") == e.details.get("color")
+            {
+                s += 1;
+            }
+            if class.is_some() && class_of(x) == class {
+                s += 1;
+            }
+            if !e.author.is_empty() && x.author == e.author {
+                s += 1;
+            }
+            (s, x)
+        })
+        .filter(|(s, _)| *s >= 3)
+        .collect();
+    v.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.added.cmp(&a.1.added)));
+    v.into_iter().take(SIMILAR).map(|(_, x)| x).collect()
 }
 
 pub fn wire(w: &AppWindow) {
@@ -653,15 +1021,19 @@ pub fn wire(w: &AppWindow) {
         with_app(|a| a.discover_refresh());
     });
     g.on_filter_changed(|| {
-        with_app(|a| {
-            // Ansicht (Kacheln / Vollansicht) merken.
-            let full = a.window.as_ref().map(|w| w.global::<Dc>().get_full_view());
-            if let Some(full) = full.filter(|f| *f != a.settings.discover_full_view) {
-                a.settings.discover_full_view = full;
-                a.schedule_save();
-            }
-            a.push_discover();
-        });
+        with_app(|a| a.discover_filter_changed());
+    });
+    g.on_page_changed(|| {
+        with_app(|a| a.push_discover());
+    });
+    g.on_pick(|_| {
+        with_app(|a| a.push_discover());
+    });
+    g.on_chip_remove(|k| {
+        with_app(|a| a.discover_chip_remove(k.as_str()));
+    });
+    g.on_reset_filters(|| {
+        with_app(|a| a.discover_reset());
     });
     g.on_vote(|id, v| {
         with_app(|a| a.vote(id.to_string(), v));
@@ -696,6 +1068,29 @@ mod tests {
             height: h,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn similar_prefers_same_answer() {
+        let mk = |id: &str, cat: &str, anime: &str, added: &str| Entry {
+            id: id.into(),
+            category: cat.into(),
+            added: added.into(),
+            details: if anime.is_empty() {
+                Default::default()
+            } else {
+                [("anime".to_string(), anime.to_string())].into()
+            },
+            ..Default::default()
+        };
+        let all = vec![
+            mk("a", "anime", "Frieren", "1"),
+            mk("b", "anime", "frieren", "2"),
+            mk("c", "anime", "Naruto", "3"),
+            mk("d", "gaming", "", "4"),
+        ];
+        let s: Vec<&str> = similar(&all[0], &all).iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(s, vec!["b"], "nur derselbe Anime reicht für ähnlich (gleiche Kategorie allein: 2)");
     }
 
     #[test]

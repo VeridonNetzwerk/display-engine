@@ -18,6 +18,8 @@ export struct ShQ {
     label: string,
     hint: string,
     value: string,
+    // Schon vorhandene Antworten anderer Themes, die zum Getippten passen
+    suggestions: [string],
 }
 
 export global Sh {
@@ -356,13 +358,43 @@ export component ShareDialog inherits Rectangle {
                                 }
                                 for q[i] in Sh.questions: Field {
                                     label: q.label;
-                                    LineEdit {
+                                    qle := LineEdit {
                                         text: q.value;
                                         placeholder-text: q.hint;
                                         enabled: Sh.stage == 3;
                                         edited(t) => {
                                             Sh.answer(i, t);
                                             Sh.changed();
+                                        }
+                                    }
+                                    // Gleiche Schreibweise wie andere Themes: dann filtert
+                                    // „Entdecken“ sie zusammen.
+                                    if q.suggestions.length > 0: VerticalLayout {
+                                        spacing: 0px;
+                                        Text {
+                                            text: T.tr("sh.suggest", T.rev);
+                                            color: Pal.dim;
+                                            font-size: 11px;
+                                        }
+                                        for s in q.suggestions: Rectangle {
+                                            height: 26px;
+                                            border-radius: 4px;
+                                            background: sga.has-hover ? Pal.hover : transparent;
+                                            Text {
+                                                x: 8px;
+                                                text: s;
+                                                color: Pal.accent2;
+                                                font-size: 12px;
+                                                vertical-alignment: center;
+                                            }
+                                            sga := TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => {
+                                                    qle.text = s;
+                                                    Sh.answer(i, s);
+                                                    Sh.changed();
+                                                }
+                                            }
                                         }
                                     }
                                 }

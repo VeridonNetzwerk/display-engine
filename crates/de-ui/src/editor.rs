@@ -480,6 +480,7 @@ impl Editor {
                     )
                     .into(),
                     kind: kind_label(edit::kind_of(l)).into(),
+                    key: edit::kind_of(l).into(),
                 }
             })
             .collect();

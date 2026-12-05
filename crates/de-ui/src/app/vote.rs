@@ -11,26 +11,34 @@ use serde_json::Value;
 /// Antwort von `GET /api/votes`: Zahlen je Theme, eigene Stimmen, ob die Anmeldung gilt.
 struct Loaded {
     votes: HashMap<String, (u32, u32)>,
+    /// letzte 30 Tage (fehlt bei älteren Servern)
+    trend: HashMap<String, (u32, u32)>,
     mine: HashMap<String, i32>,
     signed_in: bool,
 }
 
-fn counts(v: &Value) -> Option<(u32, u32)> {
-    let up = v.get(0)?.as_u64()?.min(u32::MAX as u64) as u32;
-    let down = v.get(1)?.as_u64()?.min(u32::MAX as u64) as u32;
+/// `[Likes, Dislikes, …]` ab Stelle `at` (0: alle, 2: letzte 30 Tage).
+fn counts(v: &Value, at: usize) -> Option<(u32, u32)> {
+    let up = v.get(at)?.as_u64()?.min(u32::MAX as u64) as u32;
+    let down = v.get(at + 1)?.as_u64()?.min(u32::MAX as u64) as u32;
     Some((up, down))
 }
 
-fn parse(v: &Value) -> (HashMap<String, (u32, u32)>, HashMap<String, i32>) {
-    let votes = v["votes"]
-        .as_object()
-        .map(|o| {
-            o.iter()
-                .filter(|(k, _)| store::valid_id(k))
-                .filter_map(|(k, x)| Some((k.clone(), counts(x)?)))
-                .collect()
-        })
-        .unwrap_or_default();
+type Counts = HashMap<String, (u32, u32)>;
+
+fn parse(v: &Value) -> (Counts, Counts, HashMap<String, i32>) {
+    let pick = |at: usize| -> Counts {
+        v["votes"]
+            .as_object()
+            .map(|o| {
+                o.iter()
+                    .filter(|(k, _)| store::valid_id(k))
+                    .filter_map(|(k, x)| Some((k.clone(), counts(x, at)?)))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let (votes, trend) = (pick(0), pick(2));
     let mine = v["mine"]
         .as_object()
         .map(|o| {
@@ -40,7 +48,7 @@ fn parse(v: &Value) -> (HashMap<String, (u32, u32)>, HashMap<String, i32>) {
                 .collect()
         })
         .unwrap_or_default();
-    (votes, mine)
+    (votes, trend, mine)
 }
 
 fn fetch(token: Option<String>) -> Result<Loaded, String> {
@@ -61,9 +69,10 @@ fn fetch(token: Option<String>) -> Result<Loaded, String> {
         return Err(server_message(&body, status));
     }
     let v: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
-    let (votes, mine) = parse(&v);
+    let (votes, trend, mine) = parse(&v);
     Ok(Loaded {
         votes,
+        trend,
         mine,
         signed_in: token.is_some() && v["login"].is_string(),
     })
@@ -88,6 +97,7 @@ impl App {
         // Server nicht erreichbar: Liste bleibt ohne Zahlen, Herunterladen geht weiter.
         if let Ok(l) = r {
             self.discover.votes = l.votes;
+            self.discover.trend = l.trend;
             self.discover.my_votes = l.mine;
             self.discover.signed_in = l.signed_in;
             self.push_discover();
@@ -175,13 +185,15 @@ mod tests {
     #[test]
     fn parses_votes_and_ignores_junk() {
         let v: Value = serde_json::json!({
-            "votes": { "a-theme": [3, 1], "../x": [1, 1], "b": "kaputt" },
+            "votes": { "a-theme": [3, 1, 2, 0], "old": [1, 1], "../x": [1, 1], "b": "kaputt" },
             "mine": { "a-theme": 1, "c": 7, "d": 0 },
             "login": "someone"
         });
-        let (votes, mine) = parse(&v);
-        assert_eq!(votes.len(), 1);
+        let (votes, trend, mine) = parse(&v);
+        assert_eq!(votes.len(), 2);
         assert_eq!(votes["a-theme"], (3, 1));
+        assert_eq!(trend.len(), 1, "ältere Server ohne Trend-Zahlen");
+        assert_eq!(trend["a-theme"], (2, 0));
         assert_eq!(mine["a-theme"], 1);
         assert_eq!(mine["c"], 1);
         assert!(!mine.contains_key("d"));

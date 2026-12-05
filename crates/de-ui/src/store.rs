@@ -79,6 +79,187 @@ pub struct Entry {
     /// Antworten aus dem Fragebogen beim Teilen (siehe [`QUESTIONS`], [`COLORS`]), z. B.
     /// `{"anime": "Naruto", "color": "red"}`. Unbekannte Schlüssel fallen weg.
     pub details: std::collections::BTreeMap<String, String>,
+    /// Größe des Vorschaubilds `[Breite, Höhe]` (leer: unbekannt), damit die Vollansicht den
+    /// Platz kennt, bevor das Bild da ist.
+    pub preview_size: Vec<u32>,
+    /// Verkleinerte Vorschaubilder: Breite → relativer Pfad (`{"320": "previews/sized/x-320.jpg"}`).
+    pub sized: std::collections::BTreeMap<String, String>,
+}
+
+impl Entry {
+    /// Seitenverhältnis des Vorschaubilds (Breite / Höhe), falls bekannt.
+    pub fn preview_aspect(&self) -> Option<f32> {
+        match self.preview_size[..] {
+            [w, h] if w > 0 && h > 0 => Some(w as f32 / h as f32),
+            _ => None,
+        }
+    }
+
+    /// Das kleinste Vorschaubild, das mindestens `need` Pixel breit ist (sonst das größte):
+    /// (Breite, relativer Pfad). Breite 0 heißt: das Original. `None`: kein Vorschaubild.
+    pub fn preview_for(&self, need: u32) -> Option<(u32, &str)> {
+        let full = self.preview_size.first().copied().unwrap_or(0);
+        let mut sized: Vec<(u32, &str)> = self
+            .sized
+            .iter()
+            .filter_map(|(w, p)| Some((w.parse().ok()?, p.as_str())))
+            .collect();
+        sized.sort();
+        if let Some(s) = sized.iter().find(|(w, _)| *w >= need) {
+            return Some(*s);
+        }
+        if self.preview.is_empty() {
+            return sized.last().copied();
+        }
+        // Das Original ist größer als jede Stufe (oder es gibt keine).
+        let _ = full;
+        Some((0, self.preview.as_str()))
+    }
+}
+
+/// Vergleichsform für Suche und Filter: klein, ä → ae, Akzente weg, Satzzeichen werden zu
+/// Leerzeichen (mehrere zusammengefasst). „Genshin-Impact“ und „genshin  impact“ werden gleich.
+pub fn fold(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut space = true;
+    for c in s.chars().flat_map(char::to_lowercase) {
+        let rep: &str = match c {
+            'ä' | 'æ' => "ae",
+            'ö' | 'ø' | 'œ' => "oe",
+            'ü' => "ue",
+            'ß' => "ss",
+            'à' | 'á' | 'â' | 'ã' | 'å' | 'ā' => "a",
+            'ç' | 'č' => "c",
+            'è' | 'é' | 'ê' | 'ë' | 'ē' => "e",
+            'ì' | 'í' | 'î' | 'ï' | 'ī' => "i",
+            'ñ' => "n",
+            'ò' | 'ó' | 'ô' | 'õ' | 'ō' => "o",
+            'ù' | 'ú' | 'û' | 'ū' => "u",
+            'ý' | 'ÿ' => "y",
+            'š' => "s",
+            'ž' => "z",
+            _ => "",
+        };
+        if !rep.is_empty() {
+            out.push_str(rep);
+            space = false;
+        } else if c.is_alphanumeric() {
+            out.push(c);
+            space = false;
+        } else if !space {
+            out.push(' ');
+            space = true;
+        }
+    }
+    if out.ends_with(' ') {
+        out.pop();
+    }
+    out
+}
+
+/// Schlüssel zum Zusammenfassen gleicher Antworten (ohne Leerzeichen): „Genshin Impact“,
+/// „genshin-impact“ und „GenshinImpact“ sind eins.
+pub fn fold_key(s: &str) -> String {
+    fold(s).replace(' ', "")
+}
+
+/// Abstand mit vertauschten Nachbarn als einem Fehler („freiren“ → „frieren“), höchstens
+/// `max + 1` (für Tippfehler in der Suche).
+fn edit_distance(a: &str, b: &str, max: usize) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    if a.len().abs_diff(b.len()) > max {
+        return max + 1;
+    }
+    let mut before: Vec<usize> = Vec::new();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for i in 0..a.len() {
+        let mut cur = vec![i + 1; b.len() + 1];
+        let mut best = cur[0];
+        for j in 0..b.len() {
+            let mut d = (prev[j] + usize::from(a[i] != b[j]))
+                .min(prev[j + 1] + 1)
+                .min(cur[j] + 1);
+            if i > 0 && j > 0 && a[i] == b[j - 1] && a[i - 1] == b[j] {
+                d = d.min(before[j - 1] + 1);
+            }
+            cur[j + 1] = d;
+            best = best.min(d);
+        }
+        if best > max {
+            return max + 1;
+        }
+        before = std::mem::replace(&mut prev, cur);
+    }
+    prev[b.len()]
+}
+
+/// Wie gut ein Suchwort (schon mit [`fold`]) zu einem Text (schon mit [`fold`]) passt:
+/// 3 ganzes Wort, 2 Wortanfang, 1 irgendwo darin oder mit kleinem Tippfehler, 0 gar nicht.
+fn token_match(token: &str, text: &str) -> u32 {
+    let mut best = 0;
+    for word in text.split(' ') {
+        if word == token {
+            return 3;
+        }
+        if word.starts_with(token) {
+            best = best.max(2);
+        } else if best < 1 && token.chars().count() >= 4 {
+            // Tippfehler: ein Zeichen bei kurzen, zwei bei langen Wörtern.
+            let max = if token.chars().count() >= 8 { 2 } else { 1 };
+            let prefix: String = word.chars().take(token.chars().count()).collect();
+            if edit_distance(token, word, max) <= max || edit_distance(token, &prefix, max) <= max
+            {
+                best = 1;
+            }
+        }
+    }
+    if best == 0 && token.chars().count() >= 3 && text.contains(token) {
+        best = 1;
+    }
+    best
+}
+
+/// Durchsuchbare Felder eines Eintrags mit Gewicht. `extra` sind übersetzte Namen (Kategorie,
+/// Farbe), damit „Rot“ oder „Natur“ auch findet.
+pub fn search_fields(e: &Entry, extra: &[String]) -> Vec<(String, u32)> {
+    let mut v = vec![(fold(&e.title), 10), (fold(&e.author), 4)];
+    v.extend(e.details.iter().filter(|(k, _)| *k != "color").map(|(_, x)| (fold(x), 6)));
+    v.extend(e.tags.iter().map(|x| (fold(x), 4)));
+    v.extend(extra.iter().map(|x| (fold(x), 3)));
+    v.push((fold(&e.original_author), 2));
+    v.push((fold(&e.description), 1));
+    v
+}
+
+/// Treffer für eine Suche: jedes Wort muss irgendwo passen. Größer ist besser; `None` passt nicht.
+pub fn search_score(query: &str, fields: &[(String, u32)]) -> Option<u32> {
+    let q = fold(query);
+    let mut total = 0;
+    for token in q.split(' ').filter(|t| !t.is_empty()) {
+        let best = fields
+            .iter()
+            .map(|(text, w)| token_match(token, text) * w)
+            .max()
+            .unwrap_or(0);
+        if best == 0 {
+            return None;
+        }
+        total += best;
+    }
+    Some(total)
+}
+
+/// Untere Grenze des Wilson-Intervalls (95 %): „Beliebt“ ohne dass 1 Like und 0 Dislikes vor
+/// 40 Likes und 3 Dislikes stehen.
+pub fn wilson(up: u32, down: u32) -> f64 {
+    let n = (up + down) as f64;
+    if n == 0.0 {
+        return 0.0;
+    }
+    let z = 1.96_f64;
+    let p = up as f64 / n;
+    (p + z * z / (2.0 * n) - z * ((p * (1.0 - p) + z * z / (4.0 * n)) / n).sqrt())
+        / (1.0 + z * z / n)
 }
 
 /// Fragebogen beim Teilen: je Kategorie die Fragen (Schlüssel), alle freiwillig. Die erste Frage
@@ -296,6 +477,12 @@ pub fn parse_index(bytes: &[u8]) -> Result<Vec<Entry>, String> {
             e.tags.iter_mut().for_each(|t| *t = clip(t, 30));
             e.category = category_of(&e.category, &e.tags, &e.title).to_string();
             e.details = clean_details(std::mem::take(&mut e.details));
+            if e.preview_size.len() != 2 || e.preview_size.iter().any(|x| *x == 0 || *x > 16384) {
+                e.preview_size.clear();
+            }
+            e.sized.retain(|w, p| {
+                w.parse::<u32>().is_ok_and(|w| (16..=8192).contains(&w)) && safe_rel(p)
+            });
             e
         })
         .take(MAX_ENTRIES)
@@ -539,6 +726,66 @@ pub fn pct(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fold_makes_spellings_equal() {
+        assert_eq!(fold("Genshin-Impact"), "genshin impact");
+        assert_eq!(fold("  genshin   IMPACT!"), "genshin impact");
+        assert_eq!(fold_key("Genshin Impact"), fold_key("genshin-impact"));
+        assert_eq!(fold("Pokémon Größe"), "pokemon groesse");
+        assert_eq!(fold("München"), fold("Muenchen"));
+        assert_eq!(fold("鬼滅の刃"), "鬼滅の刃");
+    }
+
+    #[test]
+    fn search_needs_every_word_and_forgives_typos() {
+        let e = Entry {
+            title: "Neon Frieren Monitor".into(),
+            author: "someone".into(),
+            details: [("anime".to_string(), "Sousou no Frieren".to_string())].into(),
+            description: "CPU und GPU in Rot".into(),
+            ..Default::default()
+        };
+        let f = search_fields(&e, &["Anime".into(), "Rot".into()]);
+        assert!(search_score("frieren", &f).is_some());
+        assert!(search_score("anime rot", &f).is_some());
+        assert!(search_score("frieren blau", &f).is_none());
+        assert!(search_score("Freiren", &f).is_some(), "Tippfehler");
+        assert!(search_score("monit", &f).is_some(), "Wortanfang");
+        assert!(search_score("xy", &f).is_none());
+        // Titel zählt mehr als Beschreibung.
+        assert!(search_score("neon", &f) > search_score("gpu", &f));
+        assert_eq!(search_score("", &f), Some(0));
+    }
+
+    #[test]
+    fn wilson_prefers_many_votes() {
+        assert!(wilson(40, 3) > wilson(1, 0));
+        assert!(wilson(10, 0) > wilson(10, 5));
+        assert_eq!(wilson(0, 0), 0.0);
+    }
+
+    #[test]
+    fn preview_size_steps() {
+        let e = Entry {
+            preview: "previews/a.png".into(),
+            preview_size: vec![1920, 480],
+            sized: [("320", "previews/sized/a-320.jpg"), ("640", "previews/sized/a-640.jpg")]
+                .map(|(a, b)| (a.to_string(), b.to_string()))
+                .into(),
+            ..Default::default()
+        };
+        assert_eq!(e.preview_for(200), Some((320, "previews/sized/a-320.jpg")));
+        assert_eq!(e.preview_for(321), Some((640, "previews/sized/a-640.jpg")));
+        assert_eq!(e.preview_for(1000), Some((0, "previews/a.png")));
+        assert_eq!(e.preview_aspect(), Some(4.0));
+        let old = Entry {
+            preview: "previews/b.png".into(),
+            ..Default::default()
+        };
+        assert_eq!(old.preview_for(100), Some((0, "previews/b.png")));
+        assert_eq!(Entry::default().preview_for(100), None);
+    }
 
     #[test]
     fn categories_from_field_or_tags() {

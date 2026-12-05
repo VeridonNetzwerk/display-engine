@@ -3,7 +3,7 @@
 // Kostenlos, ohne Konto und ohne Bezahlung.
 
 import { ScrollView, LineEdit } from "std-widgets.slint";
-import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label, Badge } from "theme.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label, Badge, Toggle } from "theme.slint";
 
 export struct DcItem {
     id: string,
@@ -77,6 +77,22 @@ export global Dc {
     in-out property <string> query;
     in-out property <int> sort;
     in-out property <string> selected;
+    // Nur Themes dieses Autors (leer: alle)
+    in-out property <string> author;
+    in-out property <bool> hide-installed;
+    // Aktive Filter als Chips (key = Art: cat, sub, size, color, author, query, installed)
+    in property <[DcCat]> chips;
+    callback chip-remove(string);
+    callback reset-filters();
+    // Seiten: nur die Bilder der sichtbaren Seite werden geladen.
+    in-out property <int> page;
+    in property <int> pages;
+    callback page-changed();
+    // Gewähltes Theme für die rechte Spalte (auch wenn es nicht auf der Seite steht)
+    in property <DcItem> current;
+    in property <bool> has-current;
+    in property <[DcItem]> similar;
+    callback pick(string);
     callback opened();
     callback refresh();
     callback filter-changed();
@@ -402,6 +418,29 @@ export component DiscoverPage inherits HorizontalLayout {
             padding: 10px;
             spacing: 2px;
             alignment: start;
+            HorizontalLayout {
+                height: 34px;
+                spacing: 8px;
+                padding-left: 4px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: T.tr("dc.hide_installed", T.rev);
+                    color: Pal.text2;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+                Toggle {
+                    y: (parent.height - self.height) / 2;
+                    checked <=> Dc.hide-installed;
+                    toggled => {
+                        Dc.filter-changed();
+                    }
+                }
+            }
+            Rectangle {
+                height: 8px;
+            }
             Text {
                 text: T.tr("dc.categories", T.rev);
                 color: Pal.dim;
@@ -505,7 +544,7 @@ export component DiscoverPage inherits HorizontalLayout {
             Dropdown {
                 width: 150px;
                 y: 1px;
-                options: [T.tr("dc.sort.new", T.rev), T.tr("dc.sort.name", T.rev), T.tr("dc.sort.author", T.rev), T.tr("dc.sort.popular", T.rev)];
+                options: [T.tr("dc.sort.new", T.rev), T.tr("dc.sort.name", T.rev), T.tr("dc.sort.author", T.rev), T.tr("dc.sort.popular", T.rev), T.tr("dc.sort.trend", T.rev)];
                 index <=> Dc.sort;
                 changed(i) => {
                     Dc.filter-changed();
@@ -556,6 +595,61 @@ export component DiscoverPage inherits HorizontalLayout {
                 }
             }
         }
+        if Dc.chips.length > 0: HorizontalLayout {
+            height: 26px;
+            spacing: 6px;
+            alignment: start;
+            for c in Dc.chips: Rectangle {
+                height: 26px;
+                width: chl.preferred-width;
+                border-radius: 13px;
+                background: cta2.has-hover ? Pal.accent.with-alpha(0.32) : Pal.accent.with-alpha(0.2);
+                border-width: 1px;
+                border-color: Pal.accent.with-alpha(0.6);
+                chl := HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 9px;
+                    spacing: 6px;
+                    Text {
+                        text: c.label;
+                        color: Pal.text;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        max-width: 220px;
+                    }
+                    Icon {
+                        y: (parent.height - self.height) / 2;
+                        width: 12px;
+                        height: 12px;
+                        d: Icons.close;
+                        color: Pal.text2;
+                    }
+                }
+                cta2 := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Dc.chip-remove(c.key);
+                    }
+                }
+            }
+            Rectangle {
+                height: 26px;
+                width: rtx.preferred-width + 12px;
+                rtx := Text {
+                    text: T.tr("dc.reset", T.rev);
+                    color: rta.has-hover ? Pal.text : Pal.accent2;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+                rta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Dc.reset-filters();
+                    }
+                }
+            }
+        }
         Rectangle {
             vertical-stretch: 1;
             background: Pal.panel;
@@ -600,9 +694,11 @@ export component DiscoverPage inherits HorizontalLayout {
                         max-image-height: max(160px, fv.visible-height * 0.75);
                         clicked => {
                             Dc.selected = it.id;
+                            Dc.pick(it.id);
                         }
                         activate => {
                             Dc.selected = it.id;
+                            Dc.pick(it.id);
                             if it.state == 0 || it.state == 3 {
                                 Dc.download(it.id);
                             }
@@ -614,7 +710,7 @@ export component DiscoverPage inherits HorizontalLayout {
                 width: parent.width;
                 height: parent.height;
                 property <int> cols: max(1, floor((self.visible-width - 12px) / 208px));
-                viewport-height: ceil(Dc.items.length / self.cols) * 208px + 12px;
+                content-height: ceil(Dc.items.length / self.cols) * 208px + 12px;
                 for it[i] in Dc.items: DcCard {
                     x: 12px + mod(i, sv.cols) * 208px;
                     y: 12px + floor(i / sv.cols) * 208px;
@@ -622,9 +718,11 @@ export component DiscoverPage inherits HorizontalLayout {
                     active: Dc.selected == it.id;
                     clicked => {
                         Dc.selected = it.id;
+                        Dc.pick(it.id);
                     }
                     activate => {
                         Dc.selected = it.id;
+                        Dc.pick(it.id);
                         if it.state == 0 || it.state == 3 {
                             Dc.download(it.id);
                         }
@@ -633,12 +731,40 @@ export component DiscoverPage inherits HorizontalLayout {
             }
         }
         HorizontalLayout {
-            height: 22px;
+            height: 28px;
+            spacing: 6px;
             Label {
+                horizontal-stretch: 1;
                 text: T.tr("dc.footer", T.rev);
                 font-size: 11px;
                 vertical-alignment: center;
                 overflow: elide;
+            }
+            if Dc.pages > 1: IconButton {
+                icon: Icons.chevron-left;
+                tooltip: T.tr("dc.page.prev", T.rev);
+                clicked => {
+                    if Dc.page > 0 {
+                        Dc.page -= 1;
+                        Dc.page-changed();
+                    }
+                }
+            }
+            if Dc.pages > 1: Text {
+                text: T.tr("dc.page", T.rev) + " " + (Dc.page + 1) + " / " + Dc.pages;
+                color: Pal.text2;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+            if Dc.pages > 1: IconButton {
+                icon: Icons.chevron-right;
+                tooltip: T.tr("dc.page.next", T.rev);
+                clicked => {
+                    if Dc.page + 1 < Dc.pages {
+                        Dc.page += 1;
+                        Dc.page-changed();
+                    }
+                }
             }
         }
     }
@@ -649,8 +775,7 @@ export component DiscoverPage inherits HorizontalLayout {
         horizontal-stretch: 0;
         background: Pal.panel;
         border-radius: 6px;
-        for it in Dc.items: VerticalLayout {
-            visible: it.id == Dc.selected;
+        if Dc.has-current: VerticalLayout {
             padding: 14px;
             spacing: 10px;
             Rectangle {
@@ -658,36 +783,43 @@ export component DiscoverPage inherits HorizontalLayout {
                 background: Pal.black;
                 border-radius: 4px;
                 clip: true;
-                if it.has-preview: Image {
+                if Dc.current.has-preview: Image {
                     width: parent.width;
                     height: parent.height;
-                    source: it.preview;
+                    source: Dc.current.preview;
                     image-fit: contain;
                 }
             }
             Text {
-                text: it.title;
+                text: Dc.current.title;
                 color: Pal.text;
                 font-size: 17px;
                 font-weight: 650;
                 wrap: word-wrap;
             }
             Text {
-                text: T.tr("dc.by", T.rev) + " " + it.author;
-                color: Pal.accent2;
+                text: T.tr("dc.by", T.rev) + " " + Dc.current.author;
+                color: ata.has-hover ? Pal.text : Pal.accent2;
                 font-size: 12px;
+                ata := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Dc.author = Dc.current.author;
+                        Dc.filter-changed();
+                    }
+                }
             }
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
                 VoteButton {
                     icon: Icons.thumb-up;
-                    count: it.up;
-                    on: it.my-vote == 1;
+                    count: Dc.current.up;
+                    on: Dc.current.my-vote == 1;
                     tip: Dc.signed-in ? T.tr("vt.like", T.rev) : T.tr("vt.need_login", T.rev);
                     clicked => {
                         if Dc.signed-in {
-                            Dc.vote(it.id, 1);
+                            Dc.vote(Dc.current.id, 1);
                         } else {
                             Dc.sign-in();
                         }
@@ -695,12 +827,12 @@ export component DiscoverPage inherits HorizontalLayout {
                 }
                 VoteButton {
                     icon: Icons.thumb-down;
-                    count: it.down;
-                    on: it.my-vote == -1;
+                    count: Dc.current.down;
+                    on: Dc.current.my-vote == -1;
                     tip: Dc.signed-in ? T.tr("vt.dislike", T.rev) : T.tr("vt.need_login", T.rev);
                     clicked => {
                         if Dc.signed-in {
-                            Dc.vote(it.id, -1);
+                            Dc.vote(Dc.current.id, -1);
                         } else {
                             Dc.sign-in();
                         }
@@ -713,7 +845,7 @@ export component DiscoverPage inherits HorizontalLayout {
                     vertical-alignment: center;
                 }
             }
-            if !it.fits: HorizontalLayout {
+            if !Dc.current.fits: HorizontalLayout {
                 spacing: 6px;
                 Icon {
                     width: 16px;
@@ -730,47 +862,86 @@ export component DiscoverPage inherits HorizontalLayout {
                 }
             }
             Label {
-                text: it.description;
+                text: Dc.current.description;
                 wrap: word-wrap;
                 font-size: 12px;
             }
-            if it.details != "": Label {
-                text: it.details;
+            if Dc.current.details != "": Label {
+                text: Dc.current.details;
                 wrap: word-wrap;
                 font-size: 12px;
                 color: Pal.text2;
             }
             Label {
-                text: T.tr("dc.category", T.rev) + ": " + it.category + "\n" + T.tr("dc.made_for", T.rev) + ": " + it.display + "\n" + T.tr("dc.fits_sizes", T.rev) + ": " + it.screen + "\n" + T.tr("dc.size", T.rev) + ": " + it.size + "\n" + T.tr("dc.license", T.rev) + ": " + it.license + (it.ported != "" ? "\n" + T.tr("dc.ported", T.rev) + ": " + it.ported : "") + (it.tags != "" ? "\n" + T.tr("dc.tags", T.rev) + ": " + it.tags : "");
+                text: T.tr("dc.category", T.rev) + ": " + Dc.current.category + "\n" + T.tr("dc.made_for", T.rev) + ": " + Dc.current.display + "\n" + T.tr("dc.fits_sizes", T.rev) + ": " + Dc.current.screen + "\n" + T.tr("dc.size", T.rev) + ": " + Dc.current.size + "\n" + T.tr("dc.license", T.rev) + ": " + Dc.current.license + (Dc.current.ported != "" ? "\n" + T.tr("dc.ported", T.rev) + ": " + Dc.current.ported : "") + (Dc.current.tags != "" ? "\n" + T.tr("dc.tags", T.rev) + ": " + Dc.current.tags : "");
                 wrap: word-wrap;
                 font-size: 12px;
+            }
+            if Dc.similar.length > 0: Text {
+                text: T.tr("dc.similar", T.rev);
+                color: Pal.dim;
+                font-size: 11px;
+                font-weight: 600;
+            }
+            for s in Dc.similar: Rectangle {
+                height: 30px;
+                border-radius: 4px;
+                background: sta.has-hover ? Pal.hover : transparent;
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    spacing: 6px;
+                    Text {
+                        text: s.title;
+                        color: Pal.text2;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: s.author;
+                        color: Pal.dim;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        max-width: 90px;
+                    }
+                }
+                sta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Dc.selected = s.id;
+                        Dc.pick(s.id);
+                    }
+                }
             }
             Rectangle {
                 vertical-stretch: 1;
             }
-            if it.state == 0 || it.state == 3: PrimaryButton {
+            if Dc.current.state == 0 || Dc.current.state == 3: PrimaryButton {
                 height: 34px;
-                text: it.state == 3 ? T.tr("dc.retry", T.rev) : T.tr("dc.download", T.rev);
+                text: Dc.current.state == 3 ? T.tr("dc.retry", T.rev) : T.tr("dc.download", T.rev);
                 icon: Icons.arrow-down;
                 clicked => {
-                    Dc.download(it.id);
+                    Dc.download(Dc.current.id);
                 }
             }
-            if it.state == 1: Button2 {
+            if Dc.current.state == 1: Button2 {
                 height: 34px;
                 text: T.tr("dc.downloading", T.rev);
                 enabled: false;
             }
-            if it.state == 2: Button2 {
+            if Dc.current.state == 2: Button2 {
                 height: 34px;
                 text: T.tr("dc.in_library", T.rev);
                 icon: Icons.check;
                 clicked => {
-                    Dc.show-in-library(it.id);
+                    Dc.show-in-library(Dc.current.id);
                 }
             }
         }
-        if Dc.selected == "": VerticalLayout {
+        if !Dc.has-current: VerticalLayout {
             alignment: center;
             padding: 20px;
             Label {
