@@ -160,6 +160,31 @@ fn class_label(c: Option<(u32, u32)>) -> (String, String) {
     }
 }
 
+/// Angezeigter Name einer Farbe: bekannte Schlüssel übersetzt, sonst wie eingegeben.
+pub(super) fn color_label(v: &str) -> String {
+    if store::COLORS.iter().any(|c| c.0 == v) {
+        t(&format!("col.{v}"))
+    } else {
+        v.to_string()
+    }
+}
+
+/// Gespeicherter Wert einer Farbe: passt sie zu einer bekannten Farbe (Schlüssel, Name oder
+/// Teil davon wie „Schwarz“ in „Schwarz / dunkel“), deren Schlüssel, sonst der Text.
+pub(super) fn color_key(v: &str) -> String {
+    let f = store::fold_key(v);
+    for (k, _) in store::COLORS {
+        let name = t(&format!("col.{k}"));
+        if f == store::fold_key(k)
+            || f == store::fold_key(&name)
+            || name.split('/').any(|p| store::fold_key(p) == f)
+        {
+            return (*k).to_string();
+        }
+    }
+    v.trim().to_string()
+}
+
 /// Antworten aus dem Fragebogen als Zeilen („Anime: Naruto“).
 fn detail_lines(e: &Entry) -> String {
     let mut keys: Vec<&str> = store::questions(&e.category).to_vec();
@@ -170,7 +195,7 @@ fn detail_lines(e: &Entry) -> String {
             let v = if *k == "color" {
                 store::detail_values(v)
                     .iter()
-                    .map(|c| t(&format!("col.{c}")))
+                    .map(|c| color_label(c))
                     .collect::<Vec<_>>()
                     .join(", ")
             } else {
@@ -861,7 +886,7 @@ impl App {
                 }
                 let mut extra = vec![t(&format!("dc.cat.{}", e.category))];
                 for c in e.values("color") {
-                    extra.push(t(&format!("col.{c}")));
+                    extra.push(color_label(&c));
                 }
                 match store::search_score(&query, &store::search_fields(e, &extra)) {
                     Some(s) => {
@@ -1067,6 +1092,36 @@ impl App {
                     ..Default::default()
                 });
             }
+        }
+        // Frei eingegebene Farben („Türkis-Grün“): häufigste Schreibweise, ohne Farbpunkt.
+        let mut free: Vec<(String, String, i32)> = Vec::new();
+        for e in &for_colors {
+            for v in e.values("color") {
+                if store::COLORS.iter().any(|c| c.0 == v) {
+                    continue;
+                }
+                let k = store::fold_key(&v);
+                match free.iter_mut().find(|f| f.0 == k) {
+                    Some(f) => f.2 += 1,
+                    None => free.push((k, v, 1)),
+                }
+            }
+        }
+        if !color.is_empty()
+            && !store::COLORS.iter().any(|c| c.0 == color)
+            && !free.iter().any(|f| f.0 == color)
+        {
+            free.push((color.clone(), color.clone(), 0));
+        }
+        free.sort_by(|a, b| b.2.cmp(&a.2).then(a.0.cmp(&b.0)));
+        free.truncate(20);
+        for (k, label, n) in free {
+            colors.push(DcCat {
+                key: k.into(),
+                label: label.into(),
+                count: n,
+                ..Default::default()
+            });
         }
         if !colors.is_empty() {
             colors.insert(

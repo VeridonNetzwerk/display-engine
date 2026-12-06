@@ -25,14 +25,6 @@ export struct ShQ {
     suggestions: [string],
 }
 
-// Eine Farbe im Fragebogen (mehrere wählbar).
-export struct ShColor {
-    key: string,
-    label: string,
-    rgb: color,
-    on: bool,
-}
-
 export global Sh {
     in-out property <bool> open;
     // 0 Theme teilen, 1 nur anmelden (zum Bewerten in „Entdecken“)
@@ -56,13 +48,13 @@ export global Sh {
     in property <[string]> categories;
     // Fragebogen zur Kategorie und Farben (Tags, mehrere je Frage)
     in-out property <[ShQ]> questions;
-    in property <[ShColor]> colors;
     callback category-changed(int);
     // Eingabe einer Frage geändert / Tag hinzufügen / Tag entfernen
     callback typed(int, string);
     callback add-tag(int, string);
     callback remove-tag(int, string);
-    callback toggle-color(int);
+    // Feld verlassen: Getipptes wird (kurz danach) zum Tag
+    callback commit-tag(int, string);
     // Fenster mit den Bedingungen (Lizenz, Rechte, Ablauf) offen
     in-out property <bool> terms-open;
     // Umgewandelt aus einem fremden Format (leer: eigenes Theme).
@@ -159,48 +151,6 @@ component SuggestChip inherits Rectangle {
         mouse-cursor: pointer;
         clicked => {
             root.pick();
-        }
-    }
-}
-
-// Farbe zum An- und Abwählen (mehrere möglich).
-component ColorChip inherits Rectangle {
-    in property <ShColor> c;
-    in property <bool> enabled: true;
-    callback toggle;
-    height: 26px;
-    min-width: ccl.preferred-width + 20px;
-    preferred-width: self.min-width;
-    max-width: self.min-width;
-    border-radius: 13px;
-    border-width: 1px;
-    border-color: root.c.on ? Pal.accent : cca.has-hover ? Pal.accent2 : Pal.line;
-    background: root.c.on ? Pal.accent : cca.has-hover ? Pal.hover : transparent;
-    ccl := HorizontalLayout {
-        x: 8px;
-        width: parent.width - 20px;
-        spacing: 6px;
-        Rectangle {
-            y: (parent.height - self.height) / 2;
-            width: 12px;
-            height: 12px;
-            border-radius: 6px;
-            border-width: 1px;
-            border-color: #00000040;
-            background: root.c.key == "colorful" ? @linear-gradient(90deg, #e5484d 0%, #f5d90a 50%, #3e63dd 100%) : root.c.rgb;
-        }
-        Text {
-            text: root.c.label;
-            color: root.c.on ? white : Pal.text2;
-            font-size: 12px;
-            vertical-alignment: center;
-        }
-    }
-    cca := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: pointer;
-        clicked => {
-            root.toggle();
         }
     }
 }
@@ -522,6 +472,11 @@ export component ShareDialog inherits Rectangle {
                                                         Sh.add-tag(i, self.text);
                                                         Sh.changed();
                                                     }
+                                                    changed has-focus => {
+                                                        if !self.has-focus && self.text != "" {
+                                                            Sh.commit-tag(i, self.text);
+                                                        }
+                                                    }
                                                 }
                                                 if qti.text == "": Text {
                                                     x: 6px;
@@ -542,20 +497,6 @@ export component ShareDialog inherits Rectangle {
                                             enabled: Sh.stage == 3;
                                             pick => {
                                                 Sh.add-tag(i, s);
-                                                Sh.changed();
-                                            }
-                                        }
-                                    }
-                                }
-                                Field {
-                                    label: T.tr("sh.f.color", T.rev);
-                                    FlexboxLayout {
-                                        spacing: 4px;
-                                        for c[ci] in Sh.colors: ColorChip {
-                                            c: c;
-                                            enabled: Sh.stage == 3;
-                                            toggle => {
-                                                Sh.toggle-color(ci);
                                                 Sh.changed();
                                             }
                                         }

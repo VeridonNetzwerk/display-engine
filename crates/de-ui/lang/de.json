@@ -875,5 +875,6 @@
   "dc.remove": "Entfernen",
   "dc.installing": "Lädt …",
   "dc.removed": "„{0}“ entfernt",
-  "sh.tag_more": "Weitere hinzufügen …"
+  "sh.tag_more": "Weitere hinzufügen …",
+  "sh.qh.color": "z. B. Rot, Blau, Bunt"
 }

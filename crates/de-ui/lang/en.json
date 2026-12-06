@@ -875,5 +875,6 @@
   "dc.remove": "Remove",
   "dc.installing": "Loading …",
   "dc.removed": "Removed “{0}”",
-  "sh.tag_more": "Add more …"
+  "sh.tag_more": "Add more …",
+  "sh.qh.color": "e.g. red, blue, colourful"
 }

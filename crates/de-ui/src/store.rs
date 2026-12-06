@@ -343,7 +343,7 @@ pub fn known_detail(key: &str) -> bool {
     key == "color" || QUESTIONS.iter().any(|(_, q)| q.contains(&key))
 }
 
-/// Antworten bereinigen: nur bekannte Schlüssel, Farben nur aus [`COLORS`], je Antwort höchstens
+/// Antworten bereinigen: nur bekannte Schlüssel, je Antwort höchstens
 /// 60 Zeichen und je Frage höchstens [`MAX_VALUES`] (doppelte fallen weg), leere fallen weg.
 pub fn clean_details(
     d: std::collections::BTreeMap<String, String>,
@@ -355,7 +355,6 @@ pub fn clean_details(
             let vals: Vec<String> = detail_values(&v)
                 .into_iter()
                 .map(|x| clip(&x, 60))
-                .filter(|x| k != "color" || COLORS.iter().any(|c| c.0 == x))
                 .filter(|x| seen.insert(fold_key(x)))
                 .take(MAX_VALUES)
                 .collect();
@@ -877,7 +876,7 @@ mod tests {
         assert_eq!(c.len(), 2);
         assert_eq!(c["anime"], "Naruto");
         assert_eq!(c["color"], "red");
-        let bad = [("color".to_string(), "lila-blassblau".to_string())].into();
+        let bad = [("evil".to_string(), "x".to_string())].into();
         assert!(clean_details(bad).is_empty());
         // Mehrere Antworten: doppelte (anders geschrieben) und falsche Farben fallen weg.
         let multi = [
@@ -890,7 +889,8 @@ mod tests {
         .into();
         let c = clean_details(multi);
         assert_eq!(c["anime"], "Naruto, one piece, Bleach");
-        assert_eq!(c["color"], "red, blue");
+        // Farben sind freier Text wie die übrigen Antworten (bekannte als Schlüssel).
+        assert_eq!(c["color"], "red, lila, blue");
         assert_eq!(detail_values(&c["anime"]).len(), 3);
         let many = [(
             "anime".to_string(),
