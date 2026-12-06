@@ -7,7 +7,7 @@
 //! Datei. Er erlaubt nur, das öffentliche Profil zu lesen (keine Berechtigungen angefordert).
 
 use super::*;
-use crate::{Sh, ShQ, ShSub};
+use crate::{Sh, ShColor, ShQ, ShSub};
 use de_ui::store;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -40,8 +40,11 @@ pub struct State {
     max_upload: usize,
     verify_url: String,
     cancel: Option<Arc<AtomicBool>>,
-    /// Antworten aus dem Fragebogen (Schlüssel → Text), bleiben beim Wechsel der Kategorie.
+    /// Antworten aus dem Fragebogen (Schlüssel → Tags, kommagetrennt), bleiben beim Wechsel
+    /// der Kategorie.
     answers: BTreeMap<String, String>,
+    /// Gewählte Farben (Schlüssel aus `store::COLORS`)
+    colors: Vec<String>,
     /// Entwürfe je Bibliothekseintrag (einmal aus `share-drafts.json` gelesen).
     drafts: Option<Drafts>,
 }
@@ -55,7 +58,7 @@ pub struct Draft {
     pub description: String,
     /// Schlüssel aus `store::CATEGORIES`
     pub category: String,
-    /// Schlüssel aus `store::COLORS`, leer = keine Angabe
+    /// Schlüssel aus `store::COLORS`, kommagetrennt, leer = keine Angabe
     pub color: String,
     pub answers: BTreeMap<String, String>,
     pub original_author: String,
@@ -280,13 +283,7 @@ impl App {
                 .map(|c| SharedString::from(t(&format!("dc.cat.{}", c.0))))
                 .collect::<Vec<_>>(),
         )));
-        g.set_colors(ModelRc::new(VecModel::from(
-            std::iter::once(t("sh.color.none"))
-                .chain(store::COLORS.iter().map(|c| t(&format!("col.{}", c.0))))
-                .map(SharedString::from)
-                .collect::<Vec<_>>(),
-        )));
-        g.set_color(0);
+        self.share.colors.clear();
         self.share.answers.clear();
         // Stichwörter aus dem Editor gehen unverändert mit.
         g.set_tags(tags.join(", ").into());
@@ -313,12 +310,10 @@ impl App {
             if let Some(i) = store::CATEGORIES.iter().position(|c| c.0 == d.category) {
                 g.set_category(i as i32);
             }
-            g.set_color(
-                store::COLORS
-                    .iter()
-                    .position(|c| c.0 == d.color)
-                    .map_or(0, |i| i as i32 + 1),
-            );
+            self.share.colors = store::detail_values(&d.color)
+                .into_iter()
+                .filter(|c| store::COLORS.iter().any(|x| x.0 == c))
+                .collect();
             g.set_original_author(d.original_author.into());
             self.share.answers = d.answers;
         }
@@ -326,6 +321,7 @@ impl App {
         g.set_open(true);
         self.share.item = Some(id);
         self.push_questions();
+        self.push_colors();
         // Für die Vorschläge im Fragebogen: Liste von „Entdecken“ laden (ohne Bilder).
         self.discover_load_quietly();
         // Ab jetzt gibt es einen Entwurf.
@@ -368,16 +364,11 @@ impl App {
         if g.get_purpose() != 0 || g.get_stage() == SENT || self.library.get(id).is_none() {
             return;
         }
-        let c = g.get_color();
         let draft = Draft {
             title: g.get_title().to_string(),
             description: g.get_description().to_string(),
             category: self.current_category().to_string(),
-            color: (c as usize)
-                .checked_sub(1)
-                .and_then(|i| store::COLORS.get(i))
-                .map(|c| c.0.to_string())
-                .unwrap_or_default(),
+            color: store::join_values(&self.share.colors),
             answers: self
                 .share
                 .answers
@@ -446,51 +437,143 @@ impl App {
         let cat = self.current_category();
         let qs: Vec<ShQ> = store::questions(cat)
             .iter()
-            .map(|k| ShQ {
-                key: (*k).into(),
-                label: t(&format!("sh.q.{cat}.{k}")).into(),
-                hint: t(&format!("sh.qh.{cat}.{k}")).into(),
-                value: self
-                    .share
-                    .answers
-                    .get(*k)
-                    .cloned()
-                    .unwrap_or_default()
-                    .into(),
-                ..Default::default()
+            .map(|k| {
+                let values = self.answer_values(k);
+                ShQ {
+                    key: (*k).into(),
+                    label: t(&format!("sh.q.{cat}.{k}")).into(),
+                    hint: t(&format!("sh.qh.{cat}.{k}")).into(),
+                    suggestions: strings(self.tag_suggestions(k, "", &values)),
+                    values: strings(values),
+                    ..Default::default()
+                }
             })
             .collect();
         w.global::<Sh>()
             .set_questions(ModelRc::new(VecModel::from(qs)));
     }
 
-    fn share_answer(&mut self, i: usize, text: String) {
+    /// Farben mit Auswahl anzeigen.
+    fn push_colors(&self) {
+        let Some(w) = &self.window else { return };
+        let cs: Vec<ShColor> = store::COLORS
+            .iter()
+            .map(|(k, rgb)| ShColor {
+                key: (*k).into(),
+                label: t(&format!("col.{k}")).into(),
+                rgb: slint::Color::from_rgb_u8((rgb >> 16) as u8, (rgb >> 8) as u8, *rgb as u8),
+                on: self.share.colors.iter().any(|c| c == k),
+            })
+            .collect();
+        w.global::<Sh>()
+            .set_colors(ModelRc::new(VecModel::from(cs)));
+    }
+
+    fn share_toggle_color(&mut self, i: usize) {
+        let Some((k, _)) = store::COLORS.get(i) else {
+            return;
+        };
+        if let Some(p) = self.share.colors.iter().position(|c| c == k) {
+            self.share.colors.remove(p);
+        } else {
+            self.share.colors.push((*k).to_string());
+        }
+        self.push_colors();
+    }
+
+    /// Gewählte Antworten (Tags) auf eine Frage.
+    fn answer_values(&self, key: &str) -> Vec<String> {
+        self.share
+            .answers
+            .get(key)
+            .map(|v| store::detail_values(v))
+            .unwrap_or_default()
+    }
+
+    /// Eine Frage neu anzeigen: Tags, Eingabe, Vorschläge. Nur die eine Zeile ändern, sonst
+    /// verliert das Eingabefeld den Fokus.
+    fn push_question_row(&self, i: usize, text: &str) {
+        let Some(w) = &self.window else { return };
         let Some(k) = store::questions(self.current_category()).get(i) else {
             return;
         };
-        let sug = self.answer_suggestions(k, &text);
-        self.share.answers.insert((*k).to_string(), text.clone());
-        // Nur die eine Zeile ändern, sonst verliert das Eingabefeld den Fokus.
-        if let Some(w) = &self.window {
-            let m = w.global::<Sh>().get_questions();
-            if let Some(mut q) = m.row_data(i) {
-                q.value = text.into();
-                q.suggestions = ModelRc::new(VecModel::from(
-                    sug.into_iter().map(SharedString::from).collect::<Vec<_>>(),
-                ));
-                m.set_row_data(i, q);
-            }
+        let values = self.answer_values(k);
+        let m = w.global::<Sh>().get_questions();
+        if let Some(mut q) = m.row_data(i) {
+            q.suggestions = strings(self.tag_suggestions(k, text, &values));
+            q.values = strings(values);
+            q.text = text.into();
+            m.set_row_data(i, q);
         }
     }
 
-    /// Vorhandene Antworten auf dieselbe Frage (aus „Entdecken“), die zum Getippten passen;
-    /// häufigste zuerst. Leer, wenn schon genau so geschrieben.
-    fn answer_suggestions(&self, key: &str, text: &str) -> Vec<String> {
+    /// Getippt: Komma macht aus dem Text davor einen Tag.
+    fn share_typed(&mut self, i: usize, text: String) {
+        let Some(k) = store::questions(self.current_category()).get(i) else {
+            return;
+        };
+        let mut rest = text.as_str();
+        if let Some(p) = text.rfind(',') {
+            let mut values = self.answer_values(k);
+            for part in store::detail_values(&text[..p]) {
+                add_tag(&mut values, &part);
+            }
+            self.share
+                .answers
+                .insert((*k).to_string(), store::join_values(&values));
+            rest = text[p + 1..].trim_start();
+            self.share_save_draft();
+        }
+        self.push_question_row(i, rest);
+    }
+
+    fn share_add_tag(&mut self, i: usize, tag: String) {
+        let Some(k) = store::questions(self.current_category()).get(i) else {
+            return;
+        };
+        let mut values = self.answer_values(k);
+        for part in store::detail_values(&tag) {
+            add_tag(&mut values, &part);
+        }
+        self.share
+            .answers
+            .insert((*k).to_string(), store::join_values(&values));
+        self.push_question_row(i, "");
+    }
+
+    fn share_remove_tag(&mut self, i: usize, tag: String) {
+        let Some(k) = store::questions(self.current_category()).get(i) else {
+            return;
+        };
+        let mut values = self.answer_values(k);
+        values.retain(|v| *v != tag);
+        self.share
+            .answers
+            .insert((*k).to_string(), store::join_values(&values));
+        let text = self
+            .window
+            .as_ref()
+            .and_then(|w| w.global::<Sh>().get_questions().row_data(i))
+            .map(|q| q.text.to_string())
+            .unwrap_or_default();
+        self.push_question_row(i, &text);
+    }
+
+    /// Vorschläge für eine Frage (aus „Entdecken“), ohne schon gewählte: ohne Eingabe die
+    /// häufigsten, beim Tippen die passenden.
+    fn tag_suggestions(&self, key: &str, text: &str, chosen: &[String]) -> Vec<String> {
+        let chosen: Vec<String> = chosen.iter().map(|c| store::fold_key(c)).collect();
+        let known: Vec<(String, usize)> = self
+            .discover_answers(key)
+            .into_iter()
+            .filter(|(a, _)| !chosen.contains(&store::fold_key(a)))
+            .collect();
         let typed = store::fold(text);
         if typed.chars().count() < 2 {
-            return Vec::new();
+            popular_answers(known)
+        } else {
+            answer_suggestions(known, &typed)
         }
-        answer_suggestions(self.discover_answers(key), &typed)
     }
 
     /// Antworten zum Senden: nur die Fragen der gewählten Kategorie und die Farbe.
@@ -503,15 +586,8 @@ impl App {
             .filter(|(k, _)| store::questions(cat).contains(&k.as_str()))
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
-        let c = self
-            .window
-            .as_ref()
-            .map_or(0, |w| w.global::<Sh>().get_color());
-        if let Some(col) = (c as usize)
-            .checked_sub(1)
-            .and_then(|i| store::COLORS.get(i))
-        {
-            d.insert("color".into(), col.0.to_string());
+        if !self.share.colors.is_empty() {
+            d.insert("color".into(), store::join_values(&self.share.colors));
         }
         store::clean_details(d)
     }
@@ -842,6 +918,31 @@ impl App {
     }
 }
 
+/// Häufigste Antworten (für Vorschläge ohne Eingabe), höchstens 8.
+fn popular_answers(mut known: Vec<(String, usize)>) -> Vec<String> {
+    known.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    known.into_iter().take(8).map(|x| x.0).collect()
+}
+
+/// Tag anhängen, außer er ist schon da (auch anders geschrieben) oder es sind schon genug.
+fn add_tag(values: &mut Vec<String>, tag: &str) {
+    let tag: String = tag.trim().chars().take(60).collect();
+    let key = store::fold_key(&tag);
+    if key.is_empty()
+        || values.len() >= store::MAX_VALUES
+        || values.iter().any(|v| store::fold_key(v) == key)
+    {
+        return;
+    }
+    values.push(tag);
+}
+
+fn strings(v: Vec<String>) -> ModelRc<SharedString> {
+    ModelRc::new(VecModel::from(
+        v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+    ))
+}
+
 /// Vorschläge aus (Antwort, Anzahl): ein Wort beginnt mit dem Getippten (schon mit `store::fold`), ist aber
 /// nicht genau dasselbe; höchstens 4, häufigste und dann am Anfang passende zuerst.
 fn answer_suggestions(known: Vec<(String, usize)>, typed: &str) -> Vec<String> {
@@ -896,7 +997,9 @@ const ANIM_MAX_BYTES: usize = 4 << 20;
 /// damit Balken, Ringe und Kurven in der Vorschau leben.
 fn demo_value(id: &str, t: f64) -> f64 {
     use de_sensors::Unit;
-    let phase = id.bytes().fold(0u32, |a, b| a.wrapping_mul(31).wrapping_add(b as u32)) as f64;
+    let phase = id
+        .bytes()
+        .fold(0u32, |a, b| a.wrapping_mul(31).wrapping_add(b as u32)) as f64;
     let w = (t * std::f64::consts::TAU / 3.0 + phase).sin();
     let total = id.ends_with(".total");
     match de_sensors::unit_of(id) {
@@ -944,8 +1047,10 @@ pub(crate) fn preview_gif(pkg: &de_theme::Package) -> Option<Vec<u8>> {
     let mut frames = Vec::with_capacity(ANIM_FRAMES as usize);
     for k in 0..ANIM_FRAMES {
         let t = k as f64 / ANIM_FPS as f64;
-        let values: de_sensors::Readings =
-            sensors.iter().map(|id| (id.clone(), demo_value(id, t))).collect();
+        let values: de_sensors::Readings = sensors
+            .iter()
+            .map(|id| (id.clone(), demo_value(id, t)))
+            .collect();
         r.set_anim_time(t);
         let img = r.redraw(&values, &time_after(&base, k / ANIM_FPS));
         let img = if scale < 1.0 {
@@ -987,8 +1092,17 @@ pub fn wire(w: &AppWindow) {
     g.on_category_changed(|_| {
         with_app(|a| a.push_questions());
     });
-    g.on_answer(|i, text| {
-        with_app(|a| a.share_answer(i.max(0) as usize, text.to_string()));
+    g.on_typed(|i, text| {
+        with_app(|a| a.share_typed(i.max(0) as usize, text.to_string()));
+    });
+    g.on_add_tag(|i, text| {
+        with_app(|a| a.share_add_tag(i.max(0) as usize, text.to_string()));
+    });
+    g.on_remove_tag(|i, text| {
+        with_app(|a| a.share_remove_tag(i.max(0) as usize, text.to_string()));
+    });
+    g.on_toggle_color(|i| {
+        with_app(|a| a.share_toggle_color(i.max(0) as usize));
     });
     g.on_logout(|| {
         with_app(|a| a.share_logout());
@@ -1019,9 +1133,11 @@ mod anim_tests {
 
     fn pkg_with(kind: &str) -> de_theme::Package {
         let mut theme = de_theme::edit::blank(800, 200, "Test");
-        theme
-            .layers
-            .push(de_theme::edit::new_layer(kind, &theme.canvas).unwrap().into());
+        theme.layers.push(
+            de_theme::edit::new_layer(kind, &theme.canvas)
+                .unwrap()
+                .into(),
+        );
         de_theme::Package {
             theme,
             assets: BTreeMap::new(),
@@ -1033,11 +1149,20 @@ mod anim_tests {
         let gif = preview_gif(&pkg_with("bar")).expect("Balken bewegt sich");
         assert!(gif.starts_with(b"GIF89a"));
         let dec = image::codecs::gif::GifDecoder::new(std::io::Cursor::new(&gif)).unwrap();
-        let frames = image::AnimationDecoder::into_frames(dec).collect_frames().unwrap();
+        let frames = image::AnimationDecoder::into_frames(dec)
+            .collect_frames()
+            .unwrap();
         assert_eq!(frames.len(), ANIM_FRAMES as usize);
         let (w, h) = frames[0].buffer().dimensions();
-        assert_eq!((w, h), (640, 160), "lange Seite 640, Seitenverhältnis bleibt");
-        assert!(preview_gif(&pkg_with("rect")).is_none(), "Rechteck steht still");
+        assert_eq!(
+            (w, h),
+            (640, 160),
+            "lange Seite 640, Seitenverhältnis bleibt"
+        );
+        assert!(
+            preview_gif(&pkg_with("rect")).is_none(),
+            "Rechteck steht still"
+        );
     }
 
     #[test]
@@ -1071,9 +1196,29 @@ mod tests {
             answer_suggestions(known.clone(), &store::fold("impact")),
             vec!["Genshin Impact", "Honkai Impact 3rd"]
         );
-        assert_eq!(answer_suggestions(known.clone(), &store::fold("gen")), vec!["Genshin Impact"]);
+        assert_eq!(
+            answer_suggestions(known.clone(), &store::fold("gen")),
+            vec!["Genshin Impact"]
+        );
         // Schon genau so (auch anders geschrieben): kein Vorschlag mehr.
         assert!(answer_suggestions(known, &store::fold("genshin-impact")).is_empty());
+    }
+
+    #[test]
+    fn tags_skip_duplicates_and_stop_at_max() {
+        let mut v = vec!["Genshin Impact".to_string()];
+        add_tag(&mut v, " genshin-impact ");
+        add_tag(&mut v, "");
+        add_tag(&mut v, "Honkai");
+        assert_eq!(v, ["Genshin Impact", "Honkai"]);
+        for i in 0..10 {
+            add_tag(&mut v, &format!("t{i}"));
+        }
+        assert_eq!(v.len(), store::MAX_VALUES);
+        assert_eq!(
+            popular_answers(vec![("a".into(), 1), ("b".into(), 5), ("c".into(), 5)]),
+            ["b", "c", "a"]
+        );
     }
 
     #[test]

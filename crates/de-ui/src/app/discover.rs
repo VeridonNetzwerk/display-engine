@@ -3,9 +3,9 @@
 
 use super::*;
 use crate::{Dc, DcCat, DcItem};
+use de_core::settings::DiscoverFilters;
 use de_devices::catalog::Catalog;
 use de_ui::store::{self, Entry};
-use de_core::settings::DiscoverFilters;
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use std::collections::HashSet;
 use std::path::Path;
@@ -168,7 +168,11 @@ fn detail_lines(e: &Entry) -> String {
         .filter_map(|k| {
             let v = e.details.get(*k)?;
             let v = if *k == "color" {
-                t(&format!("col.{v}"))
+                store::detail_values(v)
+                    .iter()
+                    .map(|c| t(&format!("col.{c}")))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             } else {
                 v.clone()
             };
@@ -201,10 +205,10 @@ impl App {
     pub(super) fn discover_answers(&self, key: &str) -> Vec<(String, usize)> {
         let mut by: HashMap<String, HashMap<String, usize>> = HashMap::new();
         for e in &self.discover.entries {
-            if let Some(v) = e.details.get(key).map(|v| v.trim()).filter(|v| !v.is_empty()) {
-                *by.entry(store::fold_key(v))
+            for v in e.values(key) {
+                *by.entry(store::fold_key(&v))
                     .or_default()
-                    .entry(v.to_string())
+                    .entry(v)
                     .or_default() += 1;
             }
         }
@@ -296,7 +300,12 @@ impl App {
             return;
         }
         let full = g.get_full_view();
-        let inflight = self.discover.inflight.lock().map(|s| s.clone()).unwrap_or_default();
+        let inflight = self
+            .discover
+            .inflight
+            .lock()
+            .map(|s| s.clone())
+            .unwrap_or_default();
         let jobs: Vec<(String, u32, String)> = wanted
             .iter()
             .filter(|id| !inflight.contains(*id))
@@ -580,7 +589,9 @@ impl App {
         self.discover.anim_loading = Some(target.clone());
         let url = store::url_of(&rel);
         std::thread::spawn(move || {
-            let frames = store::get(&url, store::MAX_ANIM).ok().and_then(|b| decode_gif(&b));
+            let frames = store::get(&url, store::MAX_ANIM)
+                .ok()
+                .and_then(|b| decode_gif(&b));
             post(move |a| a.discover_anim_loaded(target, frames));
         });
     }
@@ -849,7 +860,7 @@ impl App {
                     return true;
                 }
                 let mut extra = vec![t(&format!("dc.cat.{}", e.category))];
-                if let Some(c) = e.details.get("color") {
+                for c in e.values("color") {
                     extra.push(t(&format!("col.{c}")));
                 }
                 match store::search_score(&query, &store::search_fields(e, &extra)) {
@@ -881,16 +892,19 @@ impl App {
         // Unterfilter: erste Frage der Kategorie (z. B. welcher Anime); gleiche Antworten in
         // anderer Schreibweise („Genshin-Impact“, „genshin impact“) zählen zusammen.
         let sub_key = store::questions(&cat).first().copied().unwrap_or("");
-        let sub_of = |e: &Entry| -> Option<String> {
-            e.details
-                .get(sub_key)
-                .map(|v| store::fold_key(v))
-                .filter(|v| !v.is_empty())
+        // Mehrere Antworten: das Theme zählt bei jeder (z. B. zwei Animes).
+        let subs_of = |e: &Entry| -> Vec<(String, String)> {
+            let mut v: Vec<(String, String)> = e
+                .values(sub_key)
+                .into_iter()
+                .map(|x| (store::fold_key(&x), x))
+                .filter(|(k, _)| !k.is_empty())
+                .collect();
+            v.dedup_by(|a, b| a.0 == b.0);
+            v
         };
-        let in_sub = |e: &Entry| sub.is_empty() || sub_of(e).as_deref() == Some(sub.as_str());
-        let in_color = |e: &Entry| {
-            color.is_empty() || e.details.get("color").map(String::as_str) == Some(color.as_str())
-        };
+        let in_sub = |e: &Entry| sub.is_empty() || e.has_value(sub_key, &sub);
+        let in_color = |e: &Entry| color.is_empty() || e.has_value("color", &color);
 
         let for_cats: Vec<&Entry> = base
             .iter()
@@ -925,10 +939,11 @@ impl App {
         let mut groups: Vec<(String, String, i32)> = Vec::new();
         if !cat.is_empty() && !sub_key.is_empty() {
             for e in &for_subs {
-                let Some(k) = sub_of(e) else { continue };
-                match groups.iter_mut().find(|g| g.0 == k) {
-                    Some(g) => g.2 += 1,
-                    None => groups.push((k, e.details[sub_key].trim().to_string(), 1)),
+                for (k, label) in subs_of(e) {
+                    match groups.iter_mut().find(|g| g.0 == k) {
+                        Some(g) => g.2 += 1,
+                        None => groups.push((k, label, 1)),
+                    }
                 }
             }
             if !sub.is_empty() && !groups.iter().any(|g| g.0 == sub) {
@@ -970,9 +985,9 @@ impl App {
             .collect();
         let mut classes: Vec<Option<(u32, u32)>> = in_c.iter().map(|e| class_of(e)).collect();
         classes.extend(mine.map(Some));
-        let size_class = size.split_once('x').and_then(|(a, b)| {
-            store::size_class(a.parse().unwrap_or(0), b.parse().unwrap_or(0))
-        });
+        let size_class = size
+            .split_once('x')
+            .and_then(|(a, b)| store::size_class(a.parse().unwrap_or(0), b.parse().unwrap_or(0)));
         if size_class.is_some() {
             classes.push(size_class);
         }
@@ -1036,7 +1051,7 @@ impl App {
         for (k, rgb) in store::COLORS {
             let n = for_colors
                 .iter()
-                .filter(|e| e.details.get("color").map(String::as_str) == Some(*k))
+                .filter(|e| e.has_value("color", k))
                 .count();
             if n > 0 || color == *k {
                 colors.push(DcCat {
@@ -1136,7 +1151,11 @@ impl App {
         }
 
         // Seiten
-        let per = if g.get_full_view() { PAGE_FULL } else { PAGE_TILES };
+        let per = if g.get_full_view() {
+            PAGE_FULL
+        } else {
+            PAGE_TILES
+        };
         let pages = v.len().div_ceil(per).max(1);
         let page = (g.get_page().max(0) as usize).min(pages - 1);
         g.set_page(page as i32);
@@ -1183,13 +1202,15 @@ impl App {
 /// dann Kategorie, Farbe, Displaygröße und Autor.
 fn similar<'a>(e: &Entry, all: &'a [Entry]) -> Vec<&'a Entry> {
     let first = store::questions(&e.category).first().copied().unwrap_or("");
-    let key = |x: &Entry| {
-        x.details
-            .get(first)
+    let key = |x: &Entry| -> Vec<String> {
+        x.values(first)
+            .iter()
             .map(|v| store::fold_key(v))
             .filter(|v| !v.is_empty())
+            .collect()
     };
     let mine = key(e);
+    let my_colors = e.values("color");
     let class = class_of(e);
     let mut v: Vec<(u32, &Entry)> = all
         .iter()
@@ -1198,12 +1219,11 @@ fn similar<'a>(e: &Entry, all: &'a [Entry]) -> Vec<&'a Entry> {
             let mut s = 0;
             if x.category == e.category {
                 s += 2;
-                if mine.is_some() && key(x) == mine {
+                if key(x).iter().any(|k| mine.contains(k)) {
                     s += 5;
                 }
             }
-            if x.details.contains_key("color") && x.details.get("color") == e.details.get("color")
-            {
+            if x.values("color").iter().any(|c| my_colors.contains(c)) {
                 s += 1;
             }
             if class.is_some() && class_of(x) == class {
@@ -1234,7 +1254,11 @@ fn decode_gif(bytes: &[u8]) -> Option<Vec<(SharedPixelBuffer<Rgba8Pixel>, u32)>>
             return None;
         }
         out.push((
-            SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(buf.as_raw(), buf.width(), buf.height()),
+            SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
+                buf.as_raw(),
+                buf.width(),
+                buf.height(),
+            ),
             ms,
         ));
     }
@@ -1302,9 +1326,11 @@ mod tests {
     #[test]
     fn shared_animation_plays_back_frame_by_frame() {
         let mut theme = de_theme::edit::blank(800, 200, "Test");
-        theme
-            .layers
-            .push(de_theme::edit::new_layer("ring", &theme.canvas).unwrap().into());
+        theme.layers.push(
+            de_theme::edit::new_layer("ring", &theme.canvas)
+                .unwrap()
+                .into(),
+        );
         let pkg = de_theme::Package {
             theme,
             assets: Default::default(),
@@ -1312,7 +1338,10 @@ mod tests {
         let gif = super::super::share::preview_gif(&pkg).expect("Ring bewegt sich");
         let frames = decode_gif(&gif).expect("lesbar");
         assert_eq!(frames.len(), 36);
-        assert!(frames.iter().all(|(_, ms)| (70..=100).contains(ms)), "etwa 12 Bilder/s");
+        assert!(
+            frames.iter().all(|(_, ms)| (70..=100).contains(ms)),
+            "etwa 12 Bilder/s"
+        );
         assert!(decode_gif(b"GIF89a kaputt").is_none());
     }
 
@@ -1344,8 +1373,15 @@ mod tests {
             mk("c", "anime", "Naruto", "3"),
             mk("d", "gaming", "", "4"),
         ];
-        let s: Vec<&str> = similar(&all[0], &all).iter().map(|e| e.id.as_str()).collect();
-        assert_eq!(s, vec!["b"], "nur derselbe Anime reicht für ähnlich (gleiche Kategorie allein: 2)");
+        let s: Vec<&str> = similar(&all[0], &all)
+            .iter()
+            .map(|e| e.id.as_str())
+            .collect();
+        assert_eq!(
+            s,
+            vec!["b"],
+            "nur derselbe Anime reicht für ähnlich (gleiche Kategorie allein: 2)"
+        );
     }
 
     #[test]

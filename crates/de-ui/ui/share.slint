@@ -17,9 +17,20 @@ export struct ShQ {
     key: string,
     label: string,
     hint: string,
-    value: string,
-    // Schon vorhandene Antworten anderer Themes, die zum Getippten passen
+    // Gewählte Antworten (Tags, mehrere möglich)
+    values: [string],
+    // Gerade getippt, noch kein Tag (Enter oder Komma macht einen daraus)
+    text: string,
+    // Häufige Antworten anderer Themes; beim Tippen die passenden
     suggestions: [string],
+}
+
+// Eine Farbe im Fragebogen (mehrere wählbar).
+export struct ShColor {
+    key: string,
+    label: string,
+    rgb: color,
+    on: bool,
 }
 
 export global Sh {
@@ -43,12 +54,15 @@ export global Sh {
     // Nummer in CATEGORIES
     in-out property <int> category;
     in property <[string]> categories;
-    // Fragebogen zur Kategorie und Hauptfarbe (0 = keine Angabe, sonst COLORS[n-1])
-    in property <[ShQ]> questions;
-    in-out property <int> color;
-    in property <[string]> colors;
+    // Fragebogen zur Kategorie und Farben (Tags, mehrere je Frage)
+    in-out property <[ShQ]> questions;
+    in property <[ShColor]> colors;
     callback category-changed(int);
-    callback answer(int, string);
+    // Eingabe einer Frage geändert / Tag hinzufügen / Tag entfernen
+    callback typed(int, string);
+    callback add-tag(int, string);
+    callback remove-tag(int, string);
+    callback toggle-color(int);
     // Fenster mit den Bedingungen (Lizenz, Rechte, Ablauf) offen
     in-out property <bool> terms-open;
     // Umgewandelt aus einem fremden Format (leer: eigenes Theme).
@@ -64,6 +78,131 @@ export global Sh {
     callback again();
     // Formular geändert (Entwurf speichern)
     callback changed();
+}
+
+// Gewählter Tag mit × zum Entfernen.
+component TagChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback remove;
+    height: 26px;
+    min-width: tcl.preferred-width + 16px;
+    preferred-width: self.min-width;
+    max-width: self.min-width;
+    border-radius: 13px;
+    background: Pal.accent;
+    tcl := HorizontalLayout {
+        x: 10px;
+        width: parent.width - 16px;
+        spacing: 5px;
+        Text {
+            text: root.text;
+            color: white;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: 16px;
+            border-radius: 8px;
+            background: tra.has-hover ? #ffffff40 : transparent;
+            Text {
+                text: "×";
+                color: white;
+                font-size: 14px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            tra := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: pointer;
+                clicked => {
+                    root.remove();
+                }
+            }
+        }
+    }
+}
+
+// Vorschlag zum Anklicken: „+ Naruto“.
+component SuggestChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback pick;
+    height: 26px;
+    min-width: scl.preferred-width + 20px;
+    preferred-width: self.min-width;
+    max-width: self.min-width;
+    border-radius: 13px;
+    border-width: 1px;
+    border-color: sca.has-hover ? Pal.accent2 : Pal.line;
+    background: sca.has-hover ? Pal.hover : transparent;
+    scl := HorizontalLayout {
+        x: 10px;
+        width: parent.width - 20px;
+        spacing: 4px;
+        Text {
+            text: "+";
+            color: Pal.accent2;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        Text {
+            text: root.text;
+            color: Pal.text2;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+    sca := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.pick();
+        }
+    }
+}
+
+// Farbe zum An- und Abwählen (mehrere möglich).
+component ColorChip inherits Rectangle {
+    in property <ShColor> c;
+    in property <bool> enabled: true;
+    callback toggle;
+    height: 26px;
+    min-width: ccl.preferred-width + 20px;
+    preferred-width: self.min-width;
+    max-width: self.min-width;
+    border-radius: 13px;
+    border-width: 1px;
+    border-color: root.c.on ? Pal.accent : cca.has-hover ? Pal.accent2 : Pal.line;
+    background: root.c.on ? Pal.accent : cca.has-hover ? Pal.hover : transparent;
+    ccl := HorizontalLayout {
+        x: 8px;
+        width: parent.width - 20px;
+        spacing: 6px;
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 12px;
+            height: 12px;
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: #00000040;
+            background: root.c.key == "colorful" ? @linear-gradient(90deg, #e5484d 0%, #f5d90a 50%, #3e63dd 100%) : root.c.rgb;
+        }
+        Text {
+            text: root.c.label;
+            color: root.c.on ? white : Pal.text2;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+    cca := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => {
+            root.toggle();
+        }
+    }
 }
 
 component Field inherits VerticalLayout {
@@ -313,29 +452,14 @@ export component ShareDialog inherits Rectangle {
                                 }
                             }
                         }
-                        HorizontalLayout {
-                            spacing: 12px;
-                            Field {
-                                horizontal-stretch: 1;
-                                label: T.tr("sh.f.category", T.rev);
-                                Dropdown {
-                                    options: Sh.categories;
-                                    index <=> Sh.category;
-                                    changed(i) => {
-                                        Sh.category-changed(i);
-                                        Sh.changed();
-                                    }
-                                }
-                            }
-                            Field {
-                                horizontal-stretch: 1;
-                                label: T.tr("sh.f.color", T.rev);
-                                Dropdown {
-                                    options: Sh.colors;
-                                    index <=> Sh.color;
-                                    changed(i) => {
-                                        Sh.changed();
-                                    }
+                        Field {
+                            label: T.tr("sh.f.category", T.rev);
+                            Dropdown {
+                                options: Sh.categories;
+                                index <=> Sh.category;
+                                changed(i) => {
+                                    Sh.category-changed(i);
+                                    Sh.changed();
                                 }
                             }
                         }
@@ -358,42 +482,81 @@ export component ShareDialog inherits Rectangle {
                                 }
                                 for q[i] in Sh.questions: Field {
                                     label: q.label;
-                                    qle := LineEdit {
-                                        text: q.value;
-                                        placeholder-text: q.hint;
-                                        enabled: Sh.stage == 3;
-                                        edited(t) => {
-                                            Sh.answer(i, t);
-                                            Sh.changed();
-                                        }
-                                    }
-                                    // Gleiche Schreibweise wie andere Themes: dann filtert
-                                    // „Entdecken“ sie zusammen.
-                                    if q.suggestions.length > 0: VerticalLayout {
-                                        spacing: 0px;
-                                        Text {
-                                            text: T.tr("sh.suggest", T.rev);
-                                            color: Pal.dim;
-                                            font-size: 11px;
-                                        }
-                                        for s in q.suggestions: Rectangle {
-                                            height: 26px;
-                                            border-radius: 4px;
-                                            background: sga.has-hover ? Pal.hover : transparent;
-                                            Text {
-                                                x: 8px;
-                                                text: s;
-                                                color: Pal.accent2;
-                                                font-size: 12px;
-                                                vertical-alignment: center;
-                                            }
-                                            sga := TouchArea {
-                                                mouse-cursor: pointer;
-                                                clicked => {
-                                                    qle.text = s;
-                                                    Sh.answer(i, s);
+                                    // Gewählte Tags und Eingabe in einem Feld (bricht um)
+                                    Rectangle {
+                                        background: Pal.input;
+                                        border-radius: 4px;
+                                        border-width: 1px;
+                                        border-color: qti.has-focus ? Pal.accent : Pal.line;
+                                        height: qfl.preferred-height;
+                                        qfl := FlexboxLayout {
+                                            // Eingabe füllt den Rest der Zeile
+                                            alignment: stretch;
+                                            padding: 4px;
+                                            spacing: 4px;
+                                            for v in q.values: TagChip {
+                                                text: v;
+                                                enabled: Sh.stage == 3;
+                                                remove => {
+                                                    Sh.remove-tag(i, v);
                                                     Sh.changed();
                                                 }
+                                            }
+                                            Rectangle {
+                                                min-width: 160px;
+                                                horizontal-stretch: 1;
+                                                height: 26px;
+                                                qti := TextInput {
+                                                    x: 6px;
+                                                    width: parent.width - 12px;
+                                                    text <=> q.text;
+                                                    color: Pal.text;
+                                                    font-size: 13px;
+                                                    vertical-alignment: center;
+                                                    single-line: true;
+                                                    enabled: Sh.stage == 3;
+                                                    edited => {
+                                                        Sh.typed(i, self.text);
+                                                    }
+                                                    accepted => {
+                                                        Sh.add-tag(i, self.text);
+                                                        Sh.changed();
+                                                    }
+                                                }
+                                                if qti.text == "": Text {
+                                                    x: 6px;
+                                                    text: q.values.length == 0 ? q.hint : T.tr("sh.tag_more", T.rev);
+                                                    color: Pal.dim;
+                                                    font-size: 13px;
+                                                    vertical-alignment: center;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    // Antworten anderer Themes: gleiche Schreibweise, dann filtert
+                                    // „Entdecken“ sie zusammen.
+                                    if q.suggestions.length > 0: FlexboxLayout {
+                                        spacing: 4px;
+                                        for s in q.suggestions: SuggestChip {
+                                            text: s;
+                                            enabled: Sh.stage == 3;
+                                            pick => {
+                                                Sh.add-tag(i, s);
+                                                Sh.changed();
+                                            }
+                                        }
+                                    }
+                                }
+                                Field {
+                                    label: T.tr("sh.f.color", T.rev);
+                                    FlexboxLayout {
+                                        spacing: 4px;
+                                        for c[ci] in Sh.colors: ColorChip {
+                                            c: c;
+                                            enabled: Sh.stage == 3;
+                                            toggle => {
+                                                Sh.toggle-color(ci);
+                                                Sh.changed();
                                             }
                                         }
                                     }

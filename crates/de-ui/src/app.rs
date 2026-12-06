@@ -2027,7 +2027,11 @@ fn wire(w: &AppWindow) {
     w.global::<crate::Vw>().on_tile_done(|| {
         with_app(|a| {
             if let Some(w) = &a.window {
-                let px = w.global::<crate::Vw>().get_tile().round().clamp(90.0, 300.0) as u32;
+                let px = w
+                    .global::<crate::Vw>()
+                    .get_tile()
+                    .round()
+                    .clamp(90.0, 300.0) as u32;
                 if a.settings.tile_size != px {
                     a.settings.tile_size = px;
                     a.schedule_save();

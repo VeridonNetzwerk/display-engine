@@ -91,6 +91,19 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// Alle Antworten auf eine Frage (mehrere möglich, siehe [`detail_values`]).
+    pub fn values(&self, key: &str) -> Vec<String> {
+        self.details
+            .get(key)
+            .map(|v| detail_values(v))
+            .unwrap_or_default()
+    }
+
+    /// Hat eine Antwort auf `key`, die zu `folded` passt (schon mit [`fold_key`])?
+    pub fn has_value(&self, key: &str, folded: &str) -> bool {
+        self.values(key).iter().any(|v| fold_key(v) == folded)
+    }
+
     /// Seitenverhältnis des Vorschaubilds (Breite / Höhe), falls bekannt.
     pub fn preview_aspect(&self) -> Option<f32> {
         match self.preview_size[..] {
@@ -211,8 +224,7 @@ fn token_match(token: &str, text: &str) -> u32 {
             // Tippfehler: ein Zeichen bei kurzen, zwei bei langen Wörtern.
             let max = if token.chars().count() >= 8 { 2 } else { 1 };
             let prefix: String = word.chars().take(token.chars().count()).collect();
-            if edit_distance(token, word, max) <= max || edit_distance(token, &prefix, max) <= max
-            {
+            if edit_distance(token, word, max) <= max || edit_distance(token, &prefix, max) <= max {
                 best = 1;
             }
         }
@@ -227,7 +239,12 @@ fn token_match(token: &str, text: &str) -> u32 {
 /// Farbe), damit „Rot“ oder „Natur“ auch findet.
 pub fn search_fields(e: &Entry, extra: &[String]) -> Vec<(String, u32)> {
     let mut v = vec![(fold(&e.title), 10), (fold(&e.author), 4)];
-    v.extend(e.details.iter().filter(|(k, _)| *k != "color").map(|(_, x)| (fold(x), 6)));
+    v.extend(
+        e.details
+            .iter()
+            .filter(|(k, _)| *k != "color")
+            .map(|(_, x)| (fold(x), 6)),
+    );
     v.extend(e.tags.iter().map(|x| (fold(x), 4)));
     v.extend(extra.iter().map(|x| (fold(x), 3)));
     v.push((fold(&e.original_author), 2));
@@ -303,23 +320,48 @@ pub fn questions(category: &str) -> &'static [&'static str] {
         .map_or(&[], |(_, q)| q)
 }
 
+/// Höchstens so viele Antworten (Tags) je Frage.
+pub const MAX_VALUES: usize = 6;
+
+/// Mehrere Antworten auf eine Frage stehen kommagetrennt in einem Text („Naruto, One Piece“);
+/// so zeigen auch ältere Versionen sie als eine Zeile an.
+pub fn detail_values(v: &str) -> Vec<String> {
+    v.split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from)
+        .collect()
+}
+
+/// Antworten wieder zu einem Text zusammensetzen.
+pub fn join_values<S: AsRef<str>>(v: &[S]) -> String {
+    v.iter().map(AsRef::as_ref).collect::<Vec<_>>().join(", ")
+}
+
 /// Gültiger Antwort-Schlüssel (irgendeine Frage oder `color`).
 pub fn known_detail(key: &str) -> bool {
     key == "color" || QUESTIONS.iter().any(|(_, q)| q.contains(&key))
 }
 
-/// Antworten bereinigen: nur bekannte Schlüssel, Farbe nur aus [`COLORS`], höchstens 60 Zeichen,
-/// leere fallen weg.
+/// Antworten bereinigen: nur bekannte Schlüssel, Farben nur aus [`COLORS`], je Antwort höchstens
+/// 60 Zeichen und je Frage höchstens [`MAX_VALUES`] (doppelte fallen weg), leere fallen weg.
 pub fn clean_details(
     d: std::collections::BTreeMap<String, String>,
 ) -> std::collections::BTreeMap<String, String> {
     d.into_iter()
         .filter(|(k, _)| known_detail(k))
         .map(|(k, v)| {
-            let v = clip(v.trim(), 60);
-            (k, v)
+            let mut seen = std::collections::HashSet::new();
+            let vals: Vec<String> = detail_values(&v)
+                .into_iter()
+                .map(|x| clip(&x, 60))
+                .filter(|x| k != "color" || COLORS.iter().any(|c| c.0 == x))
+                .filter(|x| seen.insert(fold_key(x)))
+                .take(MAX_VALUES)
+                .collect();
+            (k, join_values(&vals))
         })
-        .filter(|(k, v)| !v.is_empty() && (k != "color" || COLORS.iter().any(|c| c.0 == v)))
+        .filter(|(_, v)| !v.is_empty())
         .take(8)
         .collect()
 }
@@ -791,9 +833,12 @@ mod tests {
         let e = Entry {
             preview: "previews/a.png".into(),
             preview_size: vec![1920, 480],
-            sized: [("320", "previews/sized/a-320.jpg"), ("640", "previews/sized/a-640.jpg")]
-                .map(|(a, b)| (a.to_string(), b.to_string()))
-                .into(),
+            sized: [
+                ("320", "previews/sized/a-320.jpg"),
+                ("640", "previews/sized/a-640.jpg"),
+            ]
+            .map(|(a, b)| (a.to_string(), b.to_string()))
+            .into(),
             ..Default::default()
         };
         assert_eq!(e.preview_for(200), Some((320, "previews/sized/a-320.jpg")));
@@ -834,6 +879,28 @@ mod tests {
         assert_eq!(c["color"], "red");
         let bad = [("color".to_string(), "lila-blassblau".to_string())].into();
         assert!(clean_details(bad).is_empty());
+        // Mehrere Antworten: doppelte (anders geschrieben) und falsche Farben fallen weg.
+        let multi = [
+            (
+                "anime".to_string(),
+                "Naruto, one piece ,naruto,, One-Piece, Bleach".to_string(),
+            ),
+            ("color".to_string(), "red, lila, blue".to_string()),
+        ]
+        .into();
+        let c = clean_details(multi);
+        assert_eq!(c["anime"], "Naruto, one piece, Bleach");
+        assert_eq!(c["color"], "red, blue");
+        assert_eq!(detail_values(&c["anime"]).len(), 3);
+        let many = [(
+            "anime".to_string(),
+            "a1, a2, a3, a4, a5, a6, a7, a8".to_string(),
+        )]
+        .into();
+        assert_eq!(
+            detail_values(&clean_details(many)["anime"]).len(),
+            MAX_VALUES
+        );
         assert_eq!(questions("anime")[0], "anime");
         assert!(questions("quatsch").is_empty());
     }

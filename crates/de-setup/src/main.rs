@@ -405,14 +405,15 @@ mod app {
                 // Aufruf manchmal lange. Das Fenster bleibt dabei bedienbar und schließt,
                 // sobald das Programm gestartet ist.
                 ui.set_starting(true);
-                let started = std::thread::Builder::new()
-                    .name("app-start".into())
-                    .spawn(move || {
-                        let _ = std::process::Command::new(dir.join(APP_EXE))
-                            .current_dir(&dir)
-                            .spawn();
-                        let _ = slint::invoke_from_event_loop(quit);
-                    });
+                let started =
+                    std::thread::Builder::new()
+                        .name("app-start".into())
+                        .spawn(move || {
+                            let _ = std::process::Command::new(dir.join(APP_EXE))
+                                .current_dir(&dir)
+                                .spawn();
+                            let _ = slint::invoke_from_event_loop(quit);
+                        });
                 if started.is_err() {
                     quit();
                 }

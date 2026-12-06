@@ -711,7 +711,7 @@
   "dc.size.any": "Beliebige Größe",
   "dc.size.mine": "Dein Display",
   "dc.fits_sizes": "Passt auf",
-  "sh.f.color": "Hauptfarbe",
+  "sh.f.color": "Farben",
   "sh.color.none": "Keine Angabe",
   "col.black": "Schwarz / dunkel",
   "col.white": "Weiß / hell",
@@ -874,5 +874,6 @@
   "dc.installed": "Installiert",
   "dc.remove": "Entfernen",
   "dc.installing": "Lädt …",
-  "dc.removed": "„{0}“ entfernt"
+  "dc.removed": "„{0}“ entfernt",
+  "sh.tag_more": "Weitere hinzufügen …"
 }

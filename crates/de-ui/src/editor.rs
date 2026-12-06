@@ -613,7 +613,9 @@ impl Editor {
 
     /// Gewähltes Bild aus „Assets“ als neue Bildebene einfügen.
     pub fn asset_to_layer(&mut self, w: &AppWindow) {
-        let Some(key) = self.asset_sel.clone() else { return };
+        let Some(key) = self.asset_sel.clone() else {
+            return;
+        };
         self.record();
         let Some(p) = self.pkg_mut() else { return };
         match edit::add_image_layer(p, &key) {
@@ -1329,7 +1331,10 @@ impl Editor {
                 let groups: Vec<PickItem> = SENSOR_GROUPS
                     .iter()
                     .filter_map(|g| {
-                        let n = found.iter().filter(|(id, _)| sensor_group(id) == *g).count();
+                        let n = found
+                            .iter()
+                            .filter(|(id, _)| sensor_group(id) == *g)
+                            .count();
                         (n > 0).then(|| PickItem {
                             value: (*g).into(),
                             label: t(&format!("ed.sg.{g}")).into(),
@@ -1345,8 +1350,10 @@ impl Editor {
                     if !group.is_empty() && group != g {
                         continue;
                     }
-                    let mut rows: Vec<&(String, String)> =
-                        found.iter().filter(|(id, _)| sensor_group(id) == g).collect();
+                    let mut rows: Vec<&(String, String)> = found
+                        .iter()
+                        .filter(|(id, _)| sensor_group(id) == g)
+                        .collect();
                     if rows.is_empty() {
                         continue;
                     }
@@ -1357,16 +1364,18 @@ impl Editor {
                         sub: "".into(),
                         header: true,
                     });
-                    v.extend(rows.into_iter().map(|(id, l)| PickItem {
-                        value: id.clone().into(),
-                        label: l.clone().into(),
-                        sub: values
-                            .get(id)
-                            .zip(de_sensors::unit_of(id))
-                            .map(|(v, u)| de_sensors::format(*v, u, de))
-                            .unwrap_or_else(|| t("ed.no_value"))
-                            .into(),
-                        header: false,
+                    v.extend(rows.into_iter().map(|(id, l)| {
+                        PickItem {
+                            value: id.clone().into(),
+                            label: l.clone().into(),
+                            sub: values
+                                .get(id)
+                                .zip(de_sensors::unit_of(id))
+                                .map(|(v, u)| de_sensors::format(*v, u, de))
+                                .unwrap_or_else(|| t("ed.no_value"))
+                                .into(),
+                            header: false,
+                        }
                     }));
                 }
                 v
@@ -1874,7 +1883,10 @@ mod tests {
         }
         let mut ids = vec!["cpu.core.10.load", "cpu.core.2.load", "cpu.core.1.load"];
         ids.sort_by_key(|id| sensor_order(id));
-        assert_eq!(ids, ["cpu.core.1.load", "cpu.core.2.load", "cpu.core.10.load"]);
+        assert_eq!(
+            ids,
+            ["cpu.core.1.load", "cpu.core.2.load", "cpu.core.10.load"]
+        );
     }
 
     #[test]

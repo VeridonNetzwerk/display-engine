@@ -711,7 +711,7 @@
   "dc.size.any": "Any size",
   "dc.size.mine": "Your display",
   "dc.fits_sizes": "Fits",
-  "sh.f.color": "Main colour",
+  "sh.f.color": "Colours",
   "sh.color.none": "Not specified",
   "col.black": "Black / dark",
   "col.white": "White / light",
@@ -874,5 +874,6 @@
   "dc.installed": "Installed",
   "dc.remove": "Remove",
   "dc.installing": "Loading …",
-  "dc.removed": "Removed “{0}”"
+  "dc.removed": "Removed “{0}”",
+  "sh.tag_more": "Add more …"
 }

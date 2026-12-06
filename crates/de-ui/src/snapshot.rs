@@ -4,7 +4,7 @@
 //! `DE_SNAPSHOT_DIR=… cargo test -p de-ui --bin display-engine snapshot -- --ignored --test-threads=1`
 //! schreibt `share-form.png`, `share-terms.png` usw. dorthin.
 
-use crate::{AppWindow, Dc, DcCat, DcItem, Ed, EdField, EdLayer, Sh, ShQ, T, TileData};
+use crate::{AppWindow, Dc, DcCat, DcItem, Ed, EdField, EdLayer, Sh, ShColor, ShQ, T, TileData};
 use de_ui::i18n;
 use slint::Rgb8Pixel;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -62,16 +62,38 @@ fn snapshot_share_dialog() {
     g.set_login("someone".into());
     g.set_categories(strings(&["Gaming", "Anime", "Sci-Fi"]));
     g.set_category(1);
-    g.set_colors(strings(&["Keine Angabe", "Rot"]));
+    g.set_colors(ModelRc::new(VecModel::from(
+        [
+            ("red", "Rot", 0xe5484du32, true),
+            ("blue", "Blau", 0x3e63dd, false),
+            ("pink", "Pink", 0xd6409f, true),
+        ]
+        .map(|(k, l, rgb, on)| ShColor {
+            key: k.into(),
+            label: l.into(),
+            rgb: slint::Color::from_rgb_u8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8),
+            on,
+        })
+        .to_vec(),
+    )));
     let qs = ["anime", "character"].map(|k| ShQ {
         key: k.into(),
         label: i18n::t(&format!("sh.q.anime.{k}")).into(),
         hint: i18n::t(&format!("sh.qh.anime.{k}")).into(),
-        value: if k == "anime" { "impact".into() } else { "".into() },
-        suggestions: if k == "anime" {
-            strings(&["Genshin Impact", "Honkai Impact 3rd"])
+        values: if k == "anime" {
+            strings(&["Genshin Impact", "Frieren"])
         } else {
             Default::default()
+        },
+        text: if k == "anime" {
+            "hon".into()
+        } else {
+            "".into()
+        },
+        suggestions: if k == "anime" {
+            strings(&["Honkai Impact 3rd", "Honkai: Star Rail"])
+        } else {
+            strings(&["Hu Tao", "Raiden Shogun", "Fern"])
         },
     });
     g.set_questions(ModelRc::new(VecModel::from(qs.to_vec())));
@@ -223,7 +245,12 @@ fn snapshot_share_dialog() {
         f("color", "Farbe", 4, "#ffffff"),
         f("visible", "Sichtbar", 2, "true"),
     ])));
-    e.set_fx_fields(ModelRc::new(VecModel::from(vec![f("fx_opacity", "Deckkraft", 1, "100")])));
+    e.set_fx_fields(ModelRc::new(VecModel::from(vec![f(
+        "fx_opacity",
+        "Deckkraft",
+        1,
+        "100",
+    )])));
     let asset = |name: &str, sub: &str, kind: &str, used: bool| crate::EdAsset {
         key: format!("assets/{name}").into(),
         name: name.into(),
