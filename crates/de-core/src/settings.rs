@@ -103,6 +103,8 @@ pub struct Settings {
     /// Bibliothek und „Entdecken“: Vollansicht (ganzes Bild) statt Kacheln.
     pub library_full_view: bool,
     pub discover_full_view: bool,
+    /// Kachelgröße (kleinste Kante in px) in Bibliothek und „Entdecken“.
+    pub tile_size: u32,
     /// `None`: noch nie gefiltert, dann zeigt „Entdecken“ zuerst die eigene Displaygröße.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub discover_filters: Option<DiscoverFilters>,
@@ -130,6 +132,7 @@ impl Default for Settings {
             weather_place: None,
             library_full_view: false,
             discover_full_view: false,
+            tile_size: 150,
             discover_filters: None,
         }
     }

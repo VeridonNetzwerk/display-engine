@@ -3,7 +3,7 @@
 // Kostenlos, ohne Konto und ohne Bezahlung.
 
 import { ScrollView, LineEdit } from "std-widgets.slint";
-import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label, Badge, Toggle } from "theme.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label, Badge, Toggle, Vw, TileSizeSlider } from "theme.slint";
 
 export struct DcItem {
     id: string,
@@ -156,92 +156,88 @@ component InstallPill inherits Rectangle {
     }
 }
 
+// Kachel wie in der Bibliothek: Bild füllt das Quadrat, Name unten im Bild.
 component DcCard inherits Rectangle {
     in property <DcItem> item;
     in property <bool> active;
     callback clicked;
     callback activate;
-    width: 196px;
-    height: 196px;
-    border-radius: 6px;
-    background: Pal.card2;
-    border-width: root.active ? 2px : 1px;
-    border-color: root.active ? Pal.accent : (cta.has-hover ? Pal.btn-hover : Pal.card-line);
+    background: Pal.black;
     clip: true;
+    if root.item.has-preview: Image {
+        width: parent.width;
+        height: parent.height;
+        source: Dc.anim-id == root.item.id ? Dc.anim-frame : root.item.preview;
+        image-fit: cover;
+    }
+    if !root.item.has-preview: Icon {
+        width: 28px;
+        height: 28px;
+        d: Icons.image;
+        color: Pal.dim;
+    }
+    // Abdunklung unten für Name und Autor
+    Rectangle {
+        y: parent.height - 60px;
+        height: 60px;
+        background: @linear-gradient(180deg, #00000000 0%, #000000d0 100%);
+    }
     VerticalLayout {
-        Rectangle {
-            height: 140px;
-            background: Pal.black;
-            if root.item.has-preview: Image {
-                width: parent.width;
-                height: parent.height;
-                source: Dc.anim-id == root.item.id ? Dc.anim-frame : root.item.preview;
-                image-fit: contain;
+        x: 8px;
+        height: self.preferred-height;
+        y: parent.height - self.height - 6px;
+        width: parent.width - 16px;
+        spacing: 1px;
+        Text {
+            text: root.item.title;
+            color: white;
+            font-size: 12px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 4px;
+            Text {
+                text: root.item.author;
+                color: #ffffffb0;
+                font-size: 10px;
+                overflow: elide;
             }
-            if !root.item.has-preview: Icon {
-                width: 36px;
-                height: 36px;
-                d: Icons.image;
-                color: Pal.dim;
+            if root.item.up > 0: Icon {
+                y: (parent.height - self.height) / 2;
+                width: 10px;
+                height: 10px;
+                d: Icons.thumb-up;
+                color: root.item.my-vote == 1 ? Pal.accent2 : #ffffffb0;
             }
-            if !root.item.fits: Rectangle {
-                x: 6px;
-                y: 6px;
-                width: 24px;
-                height: 24px;
-                border-radius: 12px;
-                background: #000000aa;
-                Icon {
-                    width: 16px;
-                    height: 16px;
-                    d: Icons.warn;
-                    color: Pal.warn;
-                }
+            if root.item.up > 0: Text {
+                text: root.item.up;
+                color: #ffffffb0;
+                font-size: 10px;
             }
         }
-        VerticalLayout {
-            padding: 8px;
-            spacing: 2px;
-            HorizontalLayout {
-                spacing: 4px;
-                Text {
-                    horizontal-stretch: 1;
-                    text: root.item.title;
-                    color: Pal.text;
-                    font-size: 13px;
-                    font-weight: 600;
-                    overflow: elide;
-                }
-                if root.item.up > 0: Icon {
-                    y: 1px;
-                    width: 13px;
-                    height: 13px;
-                    d: Icons.thumb-up;
-                    color: root.item.my-vote == 1 ? Pal.accent2 : Pal.dim;
-                }
-                if root.item.up > 0: Text {
-                    text: root.item.up;
-                    color: Pal.dim;
-                    font-size: 11px;
-                    vertical-alignment: center;
-                }
-            }
-            HorizontalLayout {
-                spacing: 6px;
-                Text {
-                    horizontal-stretch: 1;
-                    text: root.item.author;
-                    color: Pal.dim;
-                    font-size: 11px;
-                    overflow: elide;
-                }
-                Text {
-                    text: root.item.screen-short;
-                    color: root.item.fits ? Pal.dim : Pal.warn;
-                    font-size: 11px;
-                }
-            }
+    }
+    // Passt nicht zur Displaygröße
+    if !root.item.fits: Rectangle {
+        x: 6px;
+        y: 6px;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: Pal.warn;
+        Icon {
+            width: 14px;
+            height: 14px;
+            d: Icons.warn;
+            color: #1e1f22;
         }
+    }
+    // Rahmen: Auswahl in Akzentfarbe, sonst nur beim Überfahren
+    Rectangle {
+        border-width: root.active ? 3px : cta.has-hover ? 2px : 0px;
+        border-color: root.active ? Pal.accent : #ffffff70;
     }
     cta := TouchArea {
         mouse-cursor: pointer;
@@ -257,7 +253,7 @@ component DcCard inherits Rectangle {
     }
     InstallPill {
         x: parent.width - self.width - 6px;
-        y: 140px - self.height - 6px;
+        y: 6px;
         state: root.item.state;
         item-id: root.item.id;
         install => {
@@ -621,6 +617,9 @@ export component DiscoverPage inherits HorizontalLayout {
             Rectangle {
                 horizontal-stretch: 1;
             }
+            if !Dc.full-view: TileSizeSlider {
+                height: 34px;
+            }
             HorizontalLayout {
                 spacing: 2px;
                 IconButton {
@@ -777,11 +776,16 @@ export component DiscoverPage inherits HorizontalLayout {
             if Dc.state == 2 && Dc.items.length > 0 && !Dc.full-view: sv := ScrollView {
                 width: parent.width;
                 height: parent.height;
-                property <int> cols: max(1, floor((self.visible-width - 12px) / 208px));
-                content-height: ceil(Dc.items.length / self.cols) * 208px + 12px;
+                property <length> gap: 2px;
+                property <length> min-w: Vw.tile * 1px;
+                property <int> cols: Math.max(1, Math.floor((self.visible-width + gap) / (min-w + gap)));
+                property <length> tw: (self.visible-width - (cols - 1) * gap) / cols;
+                content-height: Math.ceil(Dc.items.length / cols) * (tw + gap);
                 for it[i] in Dc.items: DcCard {
-                    x: 12px + mod(i, sv.cols) * 208px;
-                    y: 12px + floor(i / sv.cols) * 208px;
+                    x: Math.mod(i, sv.cols) * (sv.tw + sv.gap);
+                    y: Math.floor(i / sv.cols) * (sv.tw + sv.gap);
+                    width: sv.tw;
+                    height: sv.tw;
                     item: it;
                     active: Dc.selected == it.id;
                     clicked => {

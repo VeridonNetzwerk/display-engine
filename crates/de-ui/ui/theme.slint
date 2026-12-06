@@ -494,3 +494,39 @@ export component SectionTitle inherits Text {
     font-size: 11px;
     font-weight: 700;
 }
+
+// Kachelgröße in Bibliothek und „Entdecken“ (kleinste Kantenlänge in px, gespeichert).
+export global Vw {
+    in-out property <float> tile: 150;
+    callback tile-done();
+}
+
+// Regler für die Kachelgröße (neben den Ansichtsknöpfen).
+export component TileSizeSlider inherits HorizontalLayout {
+    spacing: 6px;
+    width: 120px;
+    Icon {
+        y: (parent.height - self.height) / 2;
+        width: 12px;
+        height: 12px;
+        d: Icons.grid;
+        color: Pal.dim;
+    }
+    DSlider {
+        y: (parent.height - self.height) / 2;
+        horizontal-stretch: 1;
+        minimum: 90;
+        maximum: 300;
+        value <=> Vw.tile;
+        released => {
+            Vw.tile-done();
+        }
+    }
+    Icon {
+        y: (parent.height - self.height) / 2;
+        width: 17px;
+        height: 17px;
+        d: Icons.grid;
+        color: Pal.dim;
+    }
+}

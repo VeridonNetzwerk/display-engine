@@ -2,7 +2,7 @@
 // Hauptfenster von Display Engine.
 
 import { ScrollView, LineEdit, Palette } from "std-widgets.slint";
-import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, DSlider, Card, Badge, Label, SectionTitle } from "theme.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, DSlider, Card, Badge, Label, SectionTitle, Vw, TileSizeSlider } from "theme.slint";
 import { EditorPage, Ed, EdLayer, EdField, EdProp, EdAsset, EdInfo, PickItem } from "editor.slint";
 import { ConverterPage, Cv, CvEntry } from "converter.slint";
 import { Pl, PlItem, PlEntry, Pr, PrItem, Vd, AddVirtualCard } from "multi.slint";
@@ -12,7 +12,7 @@ import { St, SettingsDialog } from "settings.slint";
 import { Sh, ShareDialog } from "share.slint";
 import { Dc, DiscoverPage } from "discover.slint";
 
-export { T, Ed, EdLayer, EdField, EdProp, EdAsset, EdInfo, PickItem, Cv, CvEntry, Pl, PlItem, PlEntry, Pr, PrItem, Vd, Ta, Hp, Cc, St, Dc, Pal, Sh }
+export { T, Vw, Ed, EdLayer, EdField, EdProp, EdAsset, EdInfo, PickItem, Cv, CvEntry, Pl, PlItem, PlEntry, Pr, PrItem, Vd, Ta, Hp, Cc, St, Dc, Pal, Sh }
 
 export struct TileData {
     id: int,
@@ -876,6 +876,9 @@ export component AppWindow inherits Window {
                         font-size: 12px;
                         vertical-alignment: center;
                     }
+                    if !root.lib-full-view: TileSizeSlider {
+                        height: 32px;
+                    }
                     IconButton {
                         y: (parent.height - self.height) / 2;
                         icon: Icons.grid;
@@ -1127,7 +1130,7 @@ export component AppWindow inherits Window {
                     if root.tiles.length > 0 && !root.lib-full-view: grid := ScrollView {
                         horizontal-stretch: 1;
                         property <length> gap: 2px;
-                        property <length> min-w: 136px;
+                        property <length> min-w: Vw.tile * 1px;
                         property <int> cols: Math.max(1, Math.floor((self.visible-width + gap) / (min-w + gap)));
                         property <length> tw: (self.visible-width - (cols - 1) * gap) / cols;
                         content-height: Math.ceil(root.tiles.length / cols) * (tw + gap);

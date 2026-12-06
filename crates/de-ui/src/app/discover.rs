@@ -254,14 +254,26 @@ impl App {
 
     /// Benötigte Bildbreite in Pixeln: Kachel und rechte Spalte (etwa 300 px) oder in der
     /// Vollansicht die Breite der Liste.
-    fn discover_need_px(&self, full: bool) -> u32 {
+    /// Benötigte Bildbreite für einen Eintrag: Vollansicht so breit wie die Liste; Kachel füllt
+    /// ein Quadrat (breite Bilder brauchen also Kante × Seitenverhältnis), mindestens die rechte
+    /// Spalte (etwa 300 px).
+    fn discover_need_px(&self, full: bool, aspect: Option<f32>) -> u32 {
         let Some(w) = &self.window else { return 640 };
         let s = w.window().scale_factor().max(0.5);
         if full {
             let win = w.window().size().width as f32;
             (win - 560.0 * s).max(320.0) as u32
         } else {
-            (300.0 * s) as u32
+            let tile = w.global::<crate::Vw>().get_tile().max(90.0);
+            let a = aspect.unwrap_or(4.0).max(1.0);
+            ((tile * a).clamp(300.0, 2400.0) * s) as u32
+        }
+    }
+
+    /// Kachelgröße geändert: Bilder in passender Schärfe nachladen.
+    pub(super) fn discover_tile_resized(&mut self) {
+        if self.discover.state == 2 {
+            self.discover_images();
         }
     }
 
@@ -283,14 +295,14 @@ impl App {
         if w.get_tab() != 1 {
             return;
         }
-        let need = self.discover_need_px(g.get_full_view());
+        let full = g.get_full_view();
         let inflight = self.discover.inflight.lock().map(|s| s.clone()).unwrap_or_default();
         let jobs: Vec<(String, u32, String)> = wanted
             .iter()
             .filter(|id| !inflight.contains(*id))
             .filter_map(|id| {
                 let e = self.discover.entries.iter().find(|e| &e.id == id)?;
-                let (step, rel) = e.preview_for(need)?;
+                let (step, rel) = e.preview_for(self.discover_need_px(full, e.preview_aspect()))?;
                 // Schon da in dieser Größe oder größer (Original zählt als größte).
                 match self.discover.previews.get(id) {
                     Some((have, _)) if *have == 0 || (step != 0 && *have >= step) => None,

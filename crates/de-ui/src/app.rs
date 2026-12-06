@@ -319,6 +319,8 @@ impl App {
         w.set_language(lang_index(self.settings.language));
         w.set_close_to_tray(self.settings.close_to_tray);
         w.set_lib_full_view(self.settings.library_full_view);
+        w.global::<crate::Vw>()
+            .set_tile(self.settings.tile_size.clamp(90, 300) as f32);
         w.global::<crate::Dc>()
             .set_full_view(self.settings.discover_full_view);
         self.discover_restore_filters(&w);
@@ -692,6 +694,12 @@ impl App {
         }
     }
 
+    /// Enthält die Bibliothek mehr als eine Art (z. B. Themes und Videos)?
+    fn library_mixed(&self) -> bool {
+        let mut kinds = self.library.items.iter().map(|i| kind_index(i.kind));
+        kinds.next().is_some_and(|k| kinds.any(|x| x != k))
+    }
+
     fn tile_for(&self, id: u64) -> Option<TileData> {
         let item = self.library.get(id)?;
         let title = item.title();
@@ -704,7 +712,13 @@ impl App {
             has_thumb: thumb.is_some(),
             missing: self.missing.get(&id).copied().unwrap_or(false),
             on_display: self.on_display.get(&key) == Some(&id),
-            kind: kind_badge(item.kind).into(),
+            // Art nur zeigen, wenn die Bibliothek verschiedene Arten enthält.
+            kind: if self.library_mixed() {
+                kind_badge(item.kind)
+            } else {
+                String::new()
+            }
+            .into(),
             fit: self.item_fit(id).0,
             aspect: thumb.map_or(4.0, |t| {
                 let s = t.image.size();
@@ -2009,6 +2023,19 @@ fn wire(w: &AppWindow) {
     });
     w.on_filter_changed(|| {
         with_app(|a| a.filter_changed());
+    });
+    w.global::<crate::Vw>().on_tile_done(|| {
+        with_app(|a| {
+            if let Some(w) = &a.window {
+                let px = w.global::<crate::Vw>().get_tile().round().clamp(90.0, 300.0) as u32;
+                if a.settings.tile_size != px {
+                    a.settings.tile_size = px;
+                    a.schedule_save();
+                }
+            }
+            // Größere Kacheln brauchen eventuell schärfere Bilder.
+            a.discover_tile_resized();
+        });
     });
     w.on_view_changed(|| {
         with_app(|a| {
