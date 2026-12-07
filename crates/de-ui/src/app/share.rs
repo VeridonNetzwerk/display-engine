@@ -448,7 +448,7 @@ impl App {
                     key: k.into(),
                     label: label.into(),
                     hint: hint.into(),
-                    options: opts(self.tag_options(k, "", &values)),
+                    options: self.opts(k, self.tag_options(k, "", &values)),
                     values: strings(values.iter().map(|v| shown(k, v)).collect()),
                     ..Default::default()
                 }
@@ -477,7 +477,7 @@ impl App {
         let values = self.answer_values(k);
         let m = w.global::<Sh>().get_questions();
         if let Some(mut q) = m.row_data(i) {
-            q.options = opts(self.tag_options(k, text, &values));
+            q.options = self.opts(k, self.tag_options(k, text, &values));
             q.values = strings(values.iter().map(|v| shown(k, v)).collect());
             q.text = text.into();
             m.set_row_data(i, q);
@@ -533,6 +533,20 @@ impl App {
     /// Auswahlliste einer Frage: vorhandene Antworten (aus „Entdecken“) mit Anzahl, ohne schon
     /// gewählte. Ohne Eingabe die häufigsten; beim Tippen die passenden und, wenn es die Antwort
     /// noch nicht gibt, oben „neu anlegen“.
+    fn opts(&self, key: &str, v: Vec<(String, usize, bool)>) -> ModelRc<ShOpt> {
+        let likes = self.discover_likes(key);
+        ModelRc::new(VecModel::from(
+            v.into_iter()
+                .map(|(text, count, new)| ShOpt {
+                    likes: likes.get(&store::fold_key(&text)).copied().unwrap_or(0) as i32,
+                    text: text.into(),
+                    count: count as i32,
+                    new,
+                })
+                .collect::<Vec<_>>(),
+        ))
+    }
+
     fn tag_options(&self, key: &str, text: &str, chosen: &[String]) -> Vec<(String, usize, bool)> {
         let chosen: Vec<String> = chosen
             .iter()
@@ -944,24 +958,16 @@ fn tag_options(
         })
         .collect();
     hits.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.cmp(&b.2)));
-    let mut out: Vec<(String, usize, bool)> = Vec::new();
+    // Treffer zuerst, damit Enter den vorhandenen Eintrag nimmt; „neu anlegen“ danach.
+    let mut out: Vec<(String, usize, bool)> = hits
+        .into_iter()
+        .take(20)
+        .map(|(_, c, a)| (a, c, false))
+        .collect();
     if !exists && store::fold_key(&text).chars().count() > 0 {
         out.push((text.chars().take(60).collect(), 0, true));
     }
-    out.extend(hits.into_iter().take(20).map(|(_, c, a)| (a, c, false)));
     out
-}
-
-fn opts(v: Vec<(String, usize, bool)>) -> ModelRc<ShOpt> {
-    ModelRc::new(VecModel::from(
-        v.into_iter()
-            .map(|(text, count, new)| ShOpt {
-                text: text.into(),
-                count: count as i32,
-                new,
-            })
-            .collect::<Vec<_>>(),
-    ))
 }
 
 /// Häufigste Antworten (für Vorschläge ohne Eingabe), höchstens `n`; gleich häufige in der
@@ -1248,12 +1254,17 @@ mod tests {
             ("Nana".to_string(), 1),
             ("Bleach".to_string(), 2),
         ];
-        // Getippt: passende zuerst nach Anfang/Anzahl, oben „neu anlegen“, wenn es das noch nicht gibt.
+        // Getippt: passende zuerst nach Anfang/Anzahl (Enter nimmt den ersten Treffer), danach
+        // „neu anlegen“, wenn es das noch nicht gibt; ohne Treffer steht „neu“ allein oben.
         let o = tag_options(known.clone(), &[], "na", 12);
-        assert_eq!(o[0], ("na".to_string(), 0, true));
-        assert_eq!(o[1].0, "Naruto");
-        assert_eq!(o[2].0, "Nana");
+        assert_eq!(o[0].0, "Naruto");
+        assert_eq!(o[1].0, "Nana");
+        assert_eq!(o[2], ("na".to_string(), 0, true));
         assert_eq!(o.len(), 3);
+        assert_eq!(
+            tag_options(known.clone(), &[], "xy", 12)[0],
+            ("xy".to_string(), 0, true)
+        );
         // Genau vorhanden (anders geschrieben): kein „neu“.
         assert!(!tag_options(known.clone(), &[], "naRUTO", 12)[0].2);
         // Schon gewählt: nicht in der Liste und nicht neu.

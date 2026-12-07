@@ -227,6 +227,24 @@ impl App {
 
     /// Alle Antworten auf eine Frage mit Anzahl (gleiche Schreibweise zusammengefasst, die
     /// häufigste Schreibweise gewinnt).
+    /// Likes aller Themes mit dieser Antwort (wie bei Medal neben der Anzahl), je `fold_key`
+    /// der angezeigten Schreibweise (Farben übersetzt).
+    pub(super) fn discover_likes(&self, key: &str) -> HashMap<String, u32> {
+        let mut out: HashMap<String, u32> = HashMap::new();
+        for e in &self.discover.entries {
+            let likes = self.discover.votes.get(&e.id).map(|v| v.0).unwrap_or(0);
+            for v in e.values(key) {
+                let v = if key == "color" {
+                    color_label(&v)
+                } else {
+                    v.to_string()
+                };
+                *out.entry(store::fold_key(&v)).or_default() += likes;
+            }
+        }
+        out
+    }
+
     pub(super) fn discover_answers(&self, key: &str) -> Vec<(String, usize)> {
         let mut by: HashMap<String, HashMap<String, usize>> = HashMap::new();
         for e in &self.discover.entries {

@@ -910,5 +910,7 @@
   "set.about.license_title": "Lizenz und Credits",
   "set.about.gpl": "Lizenziert unter der GNU General Public License v3 oder neuer (GPL-3.0-or-later). Du darfst das Programm weitergeben und verändern, solange es unter denselben Bedingungen bleibt.",
   "set.about.project": "Projekt und Mitmachen",
-  "set.about.project_hint": "Quellcode, Fehlerberichte und Lizenztext."
+  "set.about.project_hint": "Quellcode, Fehlerberichte und Lizenztext.",
+  "sh.tag_likes": "Likes",
+  "sh.tag_like_one": "1 Like"
 }

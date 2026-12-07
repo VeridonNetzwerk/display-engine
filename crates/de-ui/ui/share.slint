@@ -12,10 +12,11 @@ export struct ShSub {
     reason: string,
 }
 
-// Eintrag der Auswahlliste: vorhandene Antwort mit Anzahl Themes, oder neu anlegen.
+// Eintrag der Auswahlliste: vorhandene Antwort mit Anzahl Themes und deren Likes, oder neu anlegen.
 export struct ShOpt {
     text: string,
     count: int,
+    likes: int,
     new: bool,
 }
 
@@ -273,7 +274,7 @@ component TagSearch inherits VerticalLayout {
                             overflow: elide;
                         }
                         Text {
-                            text: o.new ? T.tr("sh.tag_new_hint", T.rev) : o.count == 1 ? T.tr("sh.tag_one", T.rev) : o.count + " " + T.tr("sh.tag_many", T.rev);
+                            text: o.new ? T.tr("sh.tag_new_hint", T.rev) : (o.count == 1 ? T.tr("sh.tag_one", T.rev) : o.count + " " + T.tr("sh.tag_many", T.rev)) + "  ·  " + (o.likes == 1 ? T.tr("sh.tag_like_one", T.rev) : o.likes + " " + T.tr("sh.tag_likes", T.rev));
                             color: Pal.dim;
                             font-size: 11px;
                         }

@@ -79,19 +79,22 @@ fn snapshot_share_dialog() {
         options: ModelRc::new(VecModel::from(if k == "anime" {
             vec![
                 ShOpt {
-                    text: "hon".into(),
-                    count: 0,
-                    new: true,
-                },
-                ShOpt {
                     text: "Honkai Impact 3rd".into(),
                     count: 4,
+                    likes: 17,
                     new: false,
                 },
                 ShOpt {
                     text: "Honkai: Star Rail".into(),
                     count: 1,
+                    likes: 1,
                     new: false,
+                },
+                ShOpt {
+                    text: "hon".into(),
+                    count: 0,
+                    likes: 0,
+                    new: true,
                 },
             ]
         } else {
