@@ -3,7 +3,7 @@
 // Aussehen wie SpeedScan Manager).
 
 import { ScrollView, LineEdit } from "std-widgets.slint";
-import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Toggle, DSlider, Dropdown, Label, Spinner } from "theme.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Toggle, DSlider, Dropdown, Label, Spinner, Card } from "theme.slint";
 import { StartupCard, ProfilesCard } from "multi.slint";
 
 // Eine Kachel der Karte (256 × 256) an ihrer Stelle im Kartenfeld.
@@ -375,57 +375,56 @@ export component SettingsDialog inherits Rectangle {
                         // ===== Allgemein =====
                         if St.page == 0: VerticalLayout {
                             spacing: 16px;
-                            Heading {
-                                text: T.tr("set.h.look", T.rev);
-                            }
-                            SetRow {
-                                title: T.tr("set.language", T.rev);
-                                hint: T.tr("set.language_hint", T.rev);
-                                Dropdown {
-                                    width: 220px;
-                                    options: ["Deutsch", "English"];
-                                    index <=> root.language;
-                                    changed(i) => {
-                                        root.language-changed(i);
+                            Card {
+                                title: T.tr("set.h.look", T.rev);
+                                SetRow {
+                                    title: T.tr("set.language", T.rev);
+                                    hint: T.tr("set.language_hint", T.rev);
+                                    Dropdown {
+                                        width: 220px;
+                                        options: ["Deutsch", "English"];
+                                        index <=> root.language;
+                                        changed(i) => {
+                                            root.language-changed(i);
+                                        }
+                                    }
+                                }
+                                SetRow {
+                                    title: T.tr("set.appearance", T.rev);
+                                    hint: T.tr("set.appearance_hint", T.rev);
+                                    Dropdown {
+                                        width: 220px;
+                                        options: [T.tr("set.appearance.dark", T.rev), T.tr("set.appearance.light", T.rev), T.tr("set.appearance.system", T.rev)];
+                                        index <=> St.appearance;
+                                        changed(i) => {
+                                            St.appearance-changed(i);
+                                        }
                                     }
                                 }
                             }
-                            SetRow {
-                                title: T.tr("set.appearance", T.rev);
-                                hint: T.tr("set.appearance_hint", T.rev);
-                                Dropdown {
-                                    width: 220px;
-                                    options: [T.tr("set.appearance.dark", T.rev), T.tr("set.appearance.light", T.rev), T.tr("set.appearance.system", T.rev)];
-                                    index <=> St.appearance;
-                                    changed(i) => {
-                                        St.appearance-changed(i);
+                            Card {
+                                title: T.tr("set.h.start", T.rev);
+                                StartupCard { }
+                                SetRow {
+                                    title: T.tr("set.tray", T.rev);
+                                    hint: T.tr("set.tray_hint", T.rev);
+                                    control-width: 60px;
+                                    Toggle {
+                                        checked <=> root.close-to-tray;
+                                        toggled(v) => {
+                                            root.close-to-tray-changed(v);
+                                        }
                                     }
                                 }
-                            }
-                            Sep { }
-                            Heading {
-                                text: T.tr("set.h.start", T.rev);
-                            }
-                            StartupCard { }
-                            SetRow {
-                                title: T.tr("set.tray", T.rev);
-                                hint: T.tr("set.tray_hint", T.rev);
-                                control-width: 60px;
-                                Toggle {
-                                    checked <=> root.close-to-tray;
-                                    toggled(v) => {
-                                        root.close-to-tray-changed(v);
-                                    }
-                                }
-                            }
-                            SetRow {
-                                title: T.tr("set.priority", T.rev);
-                                hint: T.tr("set.priority_hint", T.rev);
-                                control-width: 60px;
-                                Toggle {
-                                    checked <=> St.high-priority;
-                                    toggled(v) => {
-                                        St.high-priority-changed(v);
+                                SetRow {
+                                    title: T.tr("set.priority", T.rev);
+                                    hint: T.tr("set.priority_hint", T.rev);
+                                    control-width: 60px;
+                                    Toggle {
+                                        checked <=> St.high-priority;
+                                        toggled(v) => {
+                                            St.high-priority-changed(v);
+                                        }
                                     }
                                 }
                             }
@@ -434,34 +433,33 @@ export component SettingsDialog inherits Rectangle {
                         // ===== Leistung =====
                         if St.page == 1: VerticalLayout {
                             spacing: 16px;
-                            Heading {
-                                text: T.tr("set.h.quality", T.rev);
-                            }
-                            SetRow {
-                                title: T.tr("set.fps", T.rev);
-                                hint: T.tr("set.fps_hint", T.rev);
-                                Dropdown {
-                                    width: 220px;
-                                    options: St.fps-options;
-                                    index <=> St.fps-index;
-                                    changed(i) => {
-                                        St.fps-changed(i);
+                            Card {
+                                title: T.tr("set.h.quality", T.rev);
+                                SetRow {
+                                    title: T.tr("set.fps", T.rev);
+                                    hint: T.tr("set.fps_hint", T.rev);
+                                    Dropdown {
+                                        width: 220px;
+                                        options: St.fps-options;
+                                        index <=> St.fps-index;
+                                        changed(i) => {
+                                            St.fps-changed(i);
+                                        }
                                     }
                                 }
                             }
-                            Sep { }
-                            Heading {
-                                text: T.tr("set.h.video", T.rev);
-                            }
-                            SetRow {
-                                title: T.tr("set.video_fw", T.rev);
-                                hint: T.tr("set.video_fw_hint", T.rev);
-                                Dropdown {
-                                    width: 220px;
-                                    options: [T.tr("set.video_fw.sw", T.rev), T.tr("set.video_fw.hw", T.rev)];
-                                    index <=> St.video-hw;
-                                    changed(i) => {
-                                        St.video-hw-changed(i);
+                            Card {
+                                title: T.tr("set.h.video", T.rev);
+                                SetRow {
+                                    title: T.tr("set.video_fw", T.rev);
+                                    hint: T.tr("set.video_fw_hint", T.rev);
+                                    Dropdown {
+                                        width: 220px;
+                                        options: [T.tr("set.video_fw.sw", T.rev), T.tr("set.video_fw.hw", T.rev)];
+                                        index <=> St.video-hw;
+                                        changed(i) => {
+                                            St.video-hw-changed(i);
+                                        }
                                     }
                                 }
                             }
@@ -470,57 +468,57 @@ export component SettingsDialog inherits Rectangle {
                         // ===== Audio =====
                         if St.page == 2: VerticalLayout {
                             spacing: 16px;
-                            Heading {
-                                text: T.tr("set.h.audio", T.rev);
-                            }
-                            Label {
-                                text: T.tr("set.audio_hint", T.rev);
-                                wrap: word-wrap;
-                                font-size: 12px;
-                            }
-                            SetRow {
-                                title: T.tr("set.volume", T.rev);
-                                hint: "";
-                                control-width: 280px;
-                                HorizontalLayout {
-                                    spacing: 10px;
-                                    width: 280px;
-                                    DSlider {
-                                        horizontal-stretch: 1;
-                                        minimum: 0;
-                                        maximum: 100;
-                                        value <=> St.volume;
-                                        released => {
+                            Card {
+                                title: T.tr("set.h.audio", T.rev);
+                                Label {
+                                    text: T.tr("set.audio_hint", T.rev);
+                                    wrap: word-wrap;
+                                    font-size: 12px;
+                                }
+                                SetRow {
+                                    title: T.tr("set.volume", T.rev);
+                                    hint: "";
+                                    control-width: 280px;
+                                    HorizontalLayout {
+                                        spacing: 10px;
+                                        width: 280px;
+                                        DSlider {
+                                            horizontal-stretch: 1;
+                                            minimum: 0;
+                                            maximum: 100;
+                                            value <=> St.volume;
+                                            released => {
+                                                St.audio-changed();
+                                            }
+                                        }
+                                        Label {
+                                            width: 40px;
+                                            text: Math.round(St.volume) + " %";
+                                            horizontal-alignment: right;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                                SetRow {
+                                    title: T.tr("set.mute", T.rev);
+                                    hint: "";
+                                    control-width: 60px;
+                                    Toggle {
+                                        checked <=> St.muted;
+                                        toggled(v) => {
                                             St.audio-changed();
                                         }
                                     }
-                                    Label {
-                                        width: 40px;
-                                        text: Math.round(St.volume) + " %";
-                                        horizontal-alignment: right;
-                                        vertical-alignment: center;
-                                    }
                                 }
-                            }
-                            SetRow {
-                                title: T.tr("set.mute", T.rev);
-                                hint: "";
-                                control-width: 60px;
-                                Toggle {
-                                    checked <=> St.muted;
-                                    toggled(v) => {
-                                        St.audio-changed();
-                                    }
-                                }
-                            }
-                            SetRow {
-                                title: T.tr("set.mute_others", T.rev);
-                                hint: T.tr("set.mute_others_hint", T.rev);
-                                control-width: 60px;
-                                Toggle {
-                                    checked <=> St.mute-others;
-                                    toggled(v) => {
-                                        St.audio-changed();
+                                SetRow {
+                                    title: T.tr("set.mute_others", T.rev);
+                                    hint: T.tr("set.mute_others_hint", T.rev);
+                                    control-width: 60px;
+                                    Toggle {
+                                        checked <=> St.mute-others;
+                                        toggled(v) => {
+                                            St.audio-changed();
+                                        }
                                     }
                                 }
                             }
@@ -557,129 +555,128 @@ export component SettingsDialog inherits Rectangle {
                                     St.sensors-refresh();
                                 }
                             }
-                            Heading {
-                                text: T.tr("set.h.cpu_sensors", T.rev);
-                            }
-                            SetRow {
-                                title: T.tr("set.cpu_driver", T.rev);
-                                hint: St.cpu-driver;
-                                control-width: 200px;
-                                if St.cpu-driver-checking: HorizontalLayout {
-                                    alignment: end;
-                                    spacing: 8px;
-                                    Spinner {
-                                        y: (parent.height - self.height) / 2;
-                                    }
-                                    Label {
-                                        text: T.tr("set.cpu_driver_checking_short", T.rev);
-                                        vertical-alignment: center;
-                                    }
-                                }
-                                if !St.cpu-driver-ok && !St.cpu-driver-checking: Button2 {
-                                    text: St.cpu-driver-busy ? "..." : St.cpu-driver-local ? T.tr("set.cpu_driver_install", T.rev) : T.tr("set.cpu_driver_get", T.rev);
-                                    icon: St.cpu-driver-local ? Icons.check : Icons.globe;
-                                    clicked => {
-                                        St.install-pawnio();
-                                    }
-                                }
-                                if St.cpu-driver-ok: Label {
-                                    text: T.tr("set.cpu_driver_ok", T.rev);
-                                    horizontal-alignment: right;
-                                }
-                            }
-                            Label {
-                                text: T.tr("set.cpu_driver_about", T.rev);
-                                wrap: word-wrap;
-                                font-size: 12px;
-                            }
-                            Label {
-                                text: T.tr("set.fps_about", T.rev);
-                                wrap: word-wrap;
-                                font-size: 12px;
-                            }
-                            Sep { }
-                            Heading {
-                                text: T.tr("set.h.weather", T.rev);
-                            }
-                            SetRow {
-                                title: T.tr("set.weather_mode", T.rev);
-                                hint: St.weather-state;
-                                Dropdown {
-                                    width: 220px;
-                                    options: [T.tr("set.weather_mode.auto", T.rev), T.tr("set.weather_mode.manual", T.rev), T.tr("set.weather_mode.off", T.rev)];
-                                    index <=> St.weather-mode;
-                                    changed(i) => {
-                                        St.weather-mode-changed(i);
-                                    }
-                                }
-                            }
-                            SetRow {
-                                title: T.tr("set.weather_place", T.rev);
-                                hint: St.weather-place == "" ? T.tr("set.weather_place_none", T.rev) : St.weather-place;
-                                control-width: 360px;
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    width: 360px;
-                                    LineEdit {
-                                        horizontal-stretch: 1;
-                                        placeholder-text: T.tr("set.weather_search", T.rev);
-                                        text <=> St.weather-query;
-                                        edited => {
-                                            St.weather-typed();
+                            Card {
+                                title: T.tr("set.h.cpu_sensors", T.rev);
+                                SetRow {
+                                    title: T.tr("set.cpu_driver", T.rev);
+                                    hint: St.cpu-driver;
+                                    control-width: 200px;
+                                    if St.cpu-driver-checking: HorizontalLayout {
+                                        alignment: end;
+                                        spacing: 8px;
+                                        Spinner {
+                                            y: (parent.height - self.height) / 2;
                                         }
-                                        accepted => {
-                                            St.weather-search();
+                                        Label {
+                                            text: T.tr("set.cpu_driver_checking_short", T.rev);
+                                            vertical-alignment: center;
                                         }
                                     }
-                                    Button2 {
-                                        text: St.weather-locating ? T.tr("set.weather_locating", T.rev) : T.tr("set.weather_here", T.rev);
-                                        icon: Icons.pin;
+                                    if !St.cpu-driver-ok && !St.cpu-driver-checking: Button2 {
+                                        text: St.cpu-driver-busy ? "..." : St.cpu-driver-local ? T.tr("set.cpu_driver_install", T.rev) : T.tr("set.cpu_driver_get", T.rev);
+                                        icon: St.cpu-driver-local ? Icons.check : Icons.globe;
                                         clicked => {
-                                            St.weather-locate();
+                                            St.install-pawnio();
+                                        }
+                                    }
+                                    if St.cpu-driver-ok: Label {
+                                        text: T.tr("set.cpu_driver_ok", T.rev);
+                                        horizontal-alignment: right;
+                                    }
+                                }
+                                Label {
+                                    text: T.tr("set.cpu_driver_about", T.rev);
+                                    wrap: word-wrap;
+                                    font-size: 12px;
+                                }
+                                Label {
+                                    text: T.tr("set.fps_about", T.rev);
+                                    wrap: word-wrap;
+                                    font-size: 12px;
+                                }
+                            }
+                            Card {
+                                title: T.tr("set.h.weather", T.rev);
+                                SetRow {
+                                    title: T.tr("set.weather_mode", T.rev);
+                                    hint: St.weather-state;
+                                    Dropdown {
+                                        width: 220px;
+                                        options: [T.tr("set.weather_mode.auto", T.rev), T.tr("set.weather_mode.manual", T.rev), T.tr("set.weather_mode.off", T.rev)];
+                                        index <=> St.weather-mode;
+                                        changed(i) => {
+                                            St.weather-mode-changed(i);
                                         }
                                     }
                                 }
-                            }
-                            for r[i] in St.weather-results: Rectangle {
-                                height: 30px;
-                                border-radius: 4px;
-                                background: wra.has-hover ? Pal.hover : transparent;
-                                wra := TouchArea {
-                                    clicked => {
-                                        St.weather-pick(i);
+                                SetRow {
+                                    title: T.tr("set.weather_place", T.rev);
+                                    hint: St.weather-place == "" ? T.tr("set.weather_place_none", T.rev) : St.weather-place;
+                                    control-width: 360px;
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        width: 360px;
+                                        LineEdit {
+                                            horizontal-stretch: 1;
+                                            placeholder-text: T.tr("set.weather_search", T.rev);
+                                            text <=> St.weather-query;
+                                            edited => {
+                                                St.weather-typed();
+                                            }
+                                            accepted => {
+                                                St.weather-search();
+                                            }
+                                        }
+                                        Button2 {
+                                            text: St.weather-locating ? T.tr("set.weather_locating", T.rev) : T.tr("set.weather_here", T.rev);
+                                            icon: Icons.pin;
+                                            clicked => {
+                                                St.weather-locate();
+                                            }
+                                        }
                                     }
+                                }
+                                for r[i] in St.weather-results: Rectangle {
+                                    height: 30px;
+                                    border-radius: 4px;
+                                    background: wra.has-hover ? Pal.hover : transparent;
+                                    wra := TouchArea {
+                                        clicked => {
+                                            St.weather-pick(i);
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        spacing: 8px;
+                                        Icon {
+                                            y: (parent.height - 16px) / 2;
+                                            width: 16px;
+                                            height: 16px;
+                                            d: Icons.globe;
+                                            color: Pal.text2;
+                                        }
+                                        Text {
+                                            text: r;
+                                            color: Pal.text;
+                                            font-size: 13px;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                                WeatherMap { }
+                                Label {
+                                    text: T.tr("set.weather_about", T.rev);
+                                    wrap: word-wrap;
+                                    font-size: 12px;
                                 }
                                 HorizontalLayout {
-                                    padding-left: 10px;
-                                    spacing: 8px;
-                                    Icon {
-                                        y: (parent.height - 16px) / 2;
-                                        width: 16px;
-                                        height: 16px;
-                                        d: Icons.globe;
-                                        color: Pal.text2;
-                                    }
-                                    Text {
-                                        text: r;
-                                        color: Pal.text;
-                                        font-size: 13px;
-                                        vertical-alignment: center;
-                                    }
-                                }
-                            }
-                            WeatherMap { }
-                            Label {
-                                text: T.tr("set.weather_about", T.rev);
-                                wrap: word-wrap;
-                                font-size: 12px;
-                            }
-                            HorizontalLayout {
-                                alignment: start;
-                                Button2 {
-                                    text: "Open-Meteo.com";
-                                    icon: Icons.globe;
-                                    clicked => {
-                                        St.open-url("open-meteo");
+                                    alignment: start;
+                                    Button2 {
+                                        text: "Open-Meteo.com";
+                                        icon: Icons.globe;
+                                        clicked => {
+                                            St.open-url("open-meteo");
+                                        }
                                     }
                                 }
                             }
@@ -687,82 +684,94 @@ export component SettingsDialog inherits Rectangle {
 
                         // ===== Über =====
                         if St.page == 4: VerticalLayout {
-                            spacing: 14px;
-                            HorizontalLayout {
-                                spacing: 16px;
+                            spacing: 16px;
+                            Card {
+                                HorizontalLayout {
+                                    spacing: 18px;
+                                    Image {
+                                        width: 72px;
+                                        height: 72px;
+                                        source: @image-url("icon.png");
+                                        image-rendering: smooth;
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 4px;
+                                        Text {
+                                            text: "Display Engine";
+                                            color: Pal.accent2;
+                                            font-size: 26px;
+                                            font-weight: 800;
+                                            font-italic: true;
+                                        }
+                                        Label {
+                                            text: "Display Engine " + T.tr("set.about.version", T.rev) + " " + root.version;
+                                            font-size: 13px;
+                                        }
+                                    }
+                                }
+                            }
+                            Card {
+                                title: T.tr("set.about.license_title", T.rev);
+                                Label {
+                                    text: T.tr("set.about", T.rev);
+                                    wrap: word-wrap;
+                                    font-size: 13px;
+                                    color: Pal.text2;
+                                }
+                                Label {
+                                    text: T.tr("set.about.gpl", T.rev);
+                                    wrap: word-wrap;
+                                    font-size: 13px;
+                                    color: Pal.text2;
+                                }
+                                Label {
+                                    text: T.tr("set.about.libs", T.rev);
+                                    wrap: word-wrap;
+                                    font-size: 12px;
+                                }
                                 Rectangle {
-                                    width: 64px;
-                                    height: 64px;
-                                    border-radius: 14px;
-                                    background: Pal.accent;
-                                    Icon {
-                                        width: 36px;
-                                        height: 36px;
-                                        d: Icons.monitor;
-                                        color: white;
-                                    }
+                                    height: 1px;
+                                    background: Pal.line;
                                 }
-                                VerticalLayout {
-                                    alignment: center;
-                                    spacing: 4px;
-                                    Text {
-                                        text: "Display Engine";
-                                        color: Pal.text;
-                                        font-size: 22px;
-                                        font-weight: 700;
-                                    }
-                                    Label {
-                                        text: T.tr("set.about.version", T.rev) + " " + root.version + "  ·  GPL-3.0-or-later";
-                                        font-size: 12px;
-                                    }
-                                }
-                            }
-                            Label {
-                                text: T.tr("set.about", T.rev);
-                                wrap: word-wrap;
-                                font-size: 13px;
-                            }
-                            HorizontalLayout {
-                                spacing: 8px;
-                                alignment: start;
-                                PrimaryButton {
-                                    text: "GitHub";
-                                    icon: Icons.globe;
-                                    clicked => {
-                                        St.open-url("project");
-                                    }
-                                }
-                                Button2 {
-                                    text: T.tr("set.about.issue", T.rev);
-                                    icon: Icons.warn;
-                                    clicked => {
-                                        St.open-url("issues");
-                                    }
-                                }
-                                Button2 {
-                                    text: T.tr("set.about.license", T.rev);
-                                    icon: Icons.check;
-                                    clicked => {
-                                        St.open-url("license");
+                                SetRow {
+                                    title: T.tr("set.about.project", T.rev);
+                                    hint: T.tr("set.about.project_hint", T.rev);
+                                    control-width: 360px;
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        alignment: end;
+                                        Button2 {
+                                            text: T.tr("set.about.issue", T.rev);
+                                            icon: Icons.warn;
+                                            clicked => {
+                                                St.open-url("issues");
+                                            }
+                                        }
+                                        Button2 {
+                                            text: T.tr("set.about.license", T.rev);
+                                            icon: Icons.check;
+                                            clicked => {
+                                                St.open-url("license");
+                                            }
+                                        }
+                                        PrimaryButton {
+                                            text: "GitHub";
+                                            icon: Icons.globe;
+                                            clicked => {
+                                                St.open-url("project");
+                                            }
+                                        }
                                     }
                                 }
                             }
-                            Sep { }
-                            Heading {
-                                text: T.tr("set.about.libs_title", T.rev);
-                            }
-                            Label {
-                                text: T.tr("set.about.libs", T.rev);
-                                wrap: word-wrap;
-                                font-size: 12px;
-                            }
-                            Heading {
-                                text: T.tr("set.about.privacy_title", T.rev);
-                            }
-                            Label {
-                                text: T.tr("set.about.privacy", T.rev);
-                                wrap: word-wrap;
-                                font-size: 12px;
+                            Card {
+                                title: T.tr("set.about.privacy_title", T.rev);
+                                Label {
+                                    text: T.tr("set.about.privacy", T.rev);
+                                    wrap: word-wrap;
+                                    font-size: 12px;
+                                }
                             }
                         }
                     }

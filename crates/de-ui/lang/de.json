@@ -556,8 +556,8 @@
   "set.about.license": "Lizenz",
   "set.about.libs_title": "VERWENDETE BIBLIOTHEKEN",
   "set.about.libs": "Slint (Oberfläche), image, tiny-skia, ab_glyph, ttf-parser (Bilder und Schrift), serde, serde_json, toml, zip (Dateien), windows-rs, webview2-com (Windows-Schnittstellen), rfd, tray-icon (Dialoge, Infobereich), chrono. Videos, Ton, Webseiten und Downloads nutzen Bestandteile von Windows (Media Foundation, WASAPI, WebView2, WinHTTP). CPU-Sensoren über den Treiber PawnIO mit den Modulen AMDFamily17 und IntelMSR (LGPL-2.1, unverändert eingebettet). Wetter von Open-Meteo.com (CC BY 4.0).",
-  "set.about.privacy_title": "DATENSCHUTZ",
-  "set.about.privacy": "Display Engine sendet nichts über dich. Ins Internet geht es nur, wenn du „Entdecken“ öffnest oder dort etwas herunterlädst (öffentliches GitHub-Repository), wenn ein Eintrag in deiner Bibliothek eine Webseite ist und solange ein Theme Wetter zeigt (Open-Meteo, nur gerundete Koordinaten).",
+  "set.about.privacy_title": "Datenschutz",
+  "set.about.privacy": "Display Engine sendet nichts über dich. Ins Internet geht es nur, wenn du „Entdecken“ öffnest oder dort etwas herunterlädst (öffentliches GitHub-Repository), wenn ein Eintrag in deiner Bibliothek eine Webseite ist und solange ein Theme Wetter zeigt (Open-Meteo, nur gerundete Koordinaten). Die Karte für den Wetter-Ort lädt Kacheln von OpenStreetMap, und die Ortssuche fragt Open-Meteo bzw. OpenStreetMap Nominatim – nur, wenn du die Seite „Sensoren“ öffnest oder suchst.",
   "dc.search": "Themes suchen …",
   "dc.sort.new": "Neueste zuerst",
   "dc.sort.name": "Nach Name",
@@ -906,5 +906,9 @@
   "tour.settings.title": "Einstellungen",
   "tour.settings.text": "Sprache, Aussehen, Bildrate, Ton, Sensoren und Wetter-Ort. Unter „Sensoren“ siehst du z. B., ob der Treiber für die CPU-Temperatur bereit ist, und wählst den Ort fürs Wetter auf einer Karte.",
   "tour.help.title": "Hilfe",
-  "tour.help.text": "Hier findest du Anleitungen zu jedem Thema und kannst diesen Rundgang jederzeit noch einmal starten. Viel Spaß mit deinem Display!"
+  "tour.help.text": "Hier findest du Anleitungen zu jedem Thema und kannst diesen Rundgang jederzeit noch einmal starten. Viel Spaß mit deinem Display!",
+  "set.about.license_title": "Lizenz und Credits",
+  "set.about.gpl": "Lizenziert unter der GNU General Public License v3 oder neuer (GPL-3.0-or-later). Du darfst das Programm weitergeben und verändern, solange es unter denselben Bedingungen bleibt.",
+  "set.about.project": "Projekt und Mitmachen",
+  "set.about.project_hint": "Quellcode, Fehlerberichte und Lizenztext."
 }

@@ -556,8 +556,8 @@
   "set.about.license": "License",
   "set.about.libs_title": "LIBRARIES USED",
   "set.about.libs": "Slint (interface), image, tiny-skia, ab_glyph, ttf-parser (pictures and text), serde, serde_json, toml, zip (files), windows-rs, webview2-com (Windows interfaces), rfd, tray-icon (dialogs, tray), chrono. Videos, sound, web pages and downloads use parts of Windows (Media Foundation, WASAPI, WebView2, WinHTTP). CPU sensors via the PawnIO driver with the modules AMDFamily17 and IntelMSR (LGPL-2.1, embedded unchanged). Weather from Open-Meteo.com (CC BY 4.0).",
-  "set.about.privacy_title": "PRIVACY",
-  "set.about.privacy": "Display Engine sends nothing about you. It only goes online when you open \"Discover\" or download something there (public GitHub repository), when an entry in your library is a web page, and while a theme shows weather (Open-Meteo, rounded coordinates only).",
+  "set.about.privacy_title": "Privacy",
+  "set.about.privacy": "Display Engine sends nothing about you. It only goes online when you open \"Discover\" or download something there (public GitHub repository), when an entry in your library is a web page, and while a theme shows weather (Open-Meteo, rounded coordinates only). The weather location map loads tiles from OpenStreetMap, and place search asks Open-Meteo or OpenStreetMap Nominatim – only when you open the Sensors page or search.",
   "dc.search": "Search themes …",
   "dc.sort.new": "Newest first",
   "dc.sort.name": "By name",
@@ -906,5 +906,9 @@
   "tour.settings.title": "Settings",
   "tour.settings.text": "Language, appearance, frame rate, sound, sensors and weather location. Under “Sensors” you see e.g. whether the CPU temperature driver is ready and pick the weather location on a map.",
   "tour.help.title": "Help",
-  "tour.help.text": "Guides for every topic, and you can restart this tour any time. Have fun with your display!"
+  "tour.help.text": "Guides for every topic, and you can restart this tour any time. Have fun with your display!",
+  "set.about.license_title": "License and credits",
+  "set.about.gpl": "Licensed under the GNU General Public License v3 or later (GPL-3.0-or-later). You may share and modify the program as long as it stays under the same terms.",
+  "set.about.project": "Project and contributing",
+  "set.about.project_hint": "Source code, bug reports and license text."
 }

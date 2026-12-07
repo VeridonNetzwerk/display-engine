@@ -325,14 +325,14 @@ export component Dropdown inherits Rectangle {
     }
 }
 
-// Schalter (wie SpeedScan Manager: grün, wenn an).
+// Schalter (wie SpeedScan Manager: Akzentfarbe mit Haken, wenn an; grau mit ✕, wenn aus).
 export component Toggle inherits Rectangle {
     in-out property <bool> checked;
     callback toggled(bool);
     width: 40px;
     height: 24px;
     border-radius: 12px;
-    background: checked ? Pal.ok : #80848e;
+    background: checked ? (tta.has-hover ? Pal.accent-hover : Pal.accent) : (tta.has-hover ? #8e929b : #80848e);
     animate background { duration: 120ms; }
     Rectangle {
         width: 18px;
@@ -342,8 +342,18 @@ export component Toggle inherits Rectangle {
         x: root.checked ? root.width - 21px : 3px;
         background: white;
         animate x { duration: 120ms; }
+        Path {
+            width: 10px;
+            height: 10px;
+            viewbox-width: 10;
+            viewbox-height: 10;
+            stroke: root.checked ? Pal.accent : #80848e;
+            stroke-width: 1.8px;
+            fill: transparent;
+            commands: root.checked ? "M1.5 5.2 L4 7.6 L8.6 2.6" : "M2.2 2.2 L7.8 7.8 M7.8 2.2 L2.2 7.8";
+        }
     }
-    TouchArea {
+    tta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
             root.checked = !root.checked;

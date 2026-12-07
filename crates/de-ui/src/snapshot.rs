@@ -366,6 +366,10 @@ fn snapshot_share_dialog() {
     st.set_map_my(150.0);
     st.set_weather_place("Potsdam, Deutschland".into());
     grab(&win, size, &dir.join("settings-sensors.png"));
+    st.set_page(0);
+    grab(&win, size, &dir.join("settings-general.png"));
+    st.set_page(4);
+    grab(&win, size, &dir.join("settings-about.png"));
 
     // Rundgang: Sprechblase unter, über und neben dem gezeigten Element
     w.set_settings_open(false);
