@@ -884,5 +884,9 @@
   "sh.tag_many": "themes",
   "sh.err.tag_pending": "“{1}” is still in the search field of “{0}”. Pick it from the list (or “Create”) or clear it.",
   "set.cpu_driver.checking": "Looking for PawnIO …",
-  "set.cpu_driver_checking_short": "Checking …"
+  "set.cpu_driver_checking_short": "Checking …",
+  "set.weather_here": "My location",
+  "set.weather_locating": "Locating …",
+  "set.weather.no_location": "Location not available. Allow desktop apps under Windows Privacy → Location, or search the place or click it on the map.",
+  "set.map_hint": "Drag to move · wheel to zoom · click to pick"
 }

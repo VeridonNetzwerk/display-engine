@@ -884,5 +884,9 @@
   "sh.tag_many": "Themes",
   "sh.err.tag_pending": "Bei „{0}“ steht noch „{1}“ im Suchfeld. Wähle es aus der Liste (oder „Neu anlegen“) oder lösche es.",
   "set.cpu_driver.checking": "PawnIO wird gesucht …",
-  "set.cpu_driver_checking_short": "Suche …"
+  "set.cpu_driver_checking_short": "Suche …",
+  "set.weather_here": "Mein Standort",
+  "set.weather_locating": "Suche …",
+  "set.weather.no_location": "Standort nicht verfügbar. In Windows unter Datenschutz → Standort den Zugriff für Desktop-Apps erlauben, oder den Ort suchen bzw. auf der Karte anklicken.",
+  "set.map_hint": "Ziehen verschiebt · Mausrad zoomt · Klick wählt den Ort"
 }

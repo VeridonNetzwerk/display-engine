@@ -768,12 +768,8 @@ export component AppWindow inherits Window {
                             root.tab = 2;
                         }
                     }
-                    // Editor: kein eigener Reiter, nur sichtbar, solange er offen ist.
-                    if root.tab == 4: TabBox {
-                        text: T.tr("tab.editor", T.rev);
-                        icon: Icons.edit;
-                        active: true;
-                    }
+                    // Editor: kein eigener Reiter (er öffnet sich über „Theme-Editor“; zurück geht es
+                    // über die Reiter).
                     Rectangle {
                         horizontal-stretch: 1;
                     }

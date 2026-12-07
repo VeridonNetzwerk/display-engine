@@ -240,6 +240,70 @@ pub fn parse_search(v: &Value) -> Vec<WeatherPlace> {
         .collect()
 }
 
+/// Ortsname zu Koordinaten (Nominatim von OpenStreetMap; eine Anfrage je Klick auf die Karte).
+pub fn reverse(lat: f64, lon: f64, german: bool) -> Result<String, String> {
+    let url = format!(
+        "https://nominatim.openstreetmap.org/reverse?lat={lat:.4}&lon={lon:.4}&format=jsonv2&zoom=10&accept-language={}",
+        if german { "de" } else { "en" }
+    );
+    let body = crate::store::get(&url, 128 * 1024)?;
+    let v: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
+    parse_reverse(&v).ok_or_else(|| "kein Ort".to_string())
+}
+
+/// „Ort, Land“ aus einer Nominatim-Antwort.
+pub fn parse_reverse(v: &Value) -> Option<String> {
+    let a = &v["address"];
+    let place = [
+        "city",
+        "town",
+        "village",
+        "municipality",
+        "hamlet",
+        "suburb",
+        "county",
+        "state",
+    ]
+    .iter()
+    .find_map(|k| a[*k].as_str().filter(|s| !s.is_empty()))?;
+    let mut parts = vec![place.to_string()];
+    if let Some(c) = a["country"]
+        .as_str()
+        .filter(|c| !c.is_empty() && *c != place)
+    {
+        parts.push(c.to_string());
+    }
+    Some(parts.join(", "))
+}
+
+/// Web-Mercator: Breite/Länge → Weltpixel bei Zoomstufe `z` (256er-Kacheln).
+pub fn to_px(lat: f64, lon: f64, z: u8) -> (f64, f64) {
+    let n = 256.0 * f64::from(1u32 << z);
+    let lat = lat.clamp(-85.05, 85.05).to_radians();
+    let x = (lon + 180.0) / 360.0 * n;
+    let y = (1.0 - (lat.tan() + 1.0 / lat.cos()).ln() / std::f64::consts::PI) / 2.0 * n;
+    (x, y)
+}
+
+/// Umkehrung von [`to_px`].
+pub fn from_px(x: f64, y: f64, z: u8) -> (f64, f64) {
+    let n = 256.0 * f64::from(1u32 << z);
+    let lon = x / n * 360.0 - 180.0;
+    let lat = (std::f64::consts::PI * (1.0 - 2.0 * y / n))
+        .sinh()
+        .atan()
+        .to_degrees();
+    (
+        lat,
+        lon.rem_euclid(360.0)
+            - if lon.rem_euclid(360.0) > 180.0 {
+                360.0
+            } else {
+                0.0
+            },
+    )
+}
+
 /// Standort von Windows (Breite, Länge). `None`, wenn die Standortdienste aus sind oder
 /// Desktop-Apps keinen Zugriff haben.
 #[cfg(windows)]
@@ -291,6 +355,20 @@ mod tests {
         let p = parse_search(&v);
         assert_eq!(p.len(), 1);
         assert_eq!(p[0].name, "Berlin, Deutschland");
+    }
+
+    #[test]
+    fn mercator_round_trip_and_reverse_names() {
+        let (x, y) = to_px(52.52, 13.405, 10);
+        let (lat, lon) = from_px(x, y, 10);
+        assert!((lat - 52.52).abs() < 1e-6 && (lon - 13.405).abs() < 1e-6);
+        assert_eq!(to_px(0.0, -180.0, 0), (0.0, 128.0));
+        let v: Value = serde_json::from_str(
+            r#"{"address":{"town":"Potsdam","state":"Brandenburg","country":"Deutschland"}}"#,
+        )
+        .unwrap();
+        assert_eq!(parse_reverse(&v).unwrap(), "Potsdam, Deutschland");
+        assert!(parse_reverse(&serde_json::json!({"error":"x"})).is_none());
     }
 
     #[test]

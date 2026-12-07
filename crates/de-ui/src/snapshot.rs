@@ -329,4 +329,41 @@ fn snapshot_share_dialog() {
     e.set_picker_open(true);
     grab(&win, size, &dir.join("editor-picker.png"));
     e.set_picker_open(false);
+
+    // Einstellungen → Sensoren mit Karte (Kacheln als Farbflächen, ohne Netz)
+    w.set_tab(0);
+    w.set_settings_open(true);
+    let st = w.global::<crate::St>();
+    st.set_page(5);
+    let tiles: Vec<crate::MapTile> = (0..12)
+        .map(|i| {
+            let shade = if (i + i / 4) % 2 == 0 {
+                [170, 211, 223, 255]
+            } else {
+                [242, 239, 233, 255]
+            };
+            let mut b = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::new(256, 256);
+            for p in b.make_mut_slice() {
+                *p = slint::Rgba8Pixel {
+                    r: shade[0],
+                    g: shade[1],
+                    b: shade[2],
+                    a: shade[3],
+                };
+            }
+            crate::MapTile {
+                img: slint::Image::from_rgba8(b),
+                x: (i % 4) as f32 * 256.0 - 60.0,
+                y: (i / 4) as f32 * 256.0 - 100.0,
+            }
+        })
+        .collect();
+    st.set_cpu_driver_checking(true);
+    st.set_cpu_driver(i18n::t("set.cpu_driver.checking").into());
+    st.set_map_tiles(ModelRc::new(VecModel::from(tiles)));
+    st.set_map_marker(true);
+    st.set_map_mx(300.0);
+    st.set_map_my(150.0);
+    st.set_weather_place("Potsdam, Deutschland".into());
+    grab(&win, size, &dir.join("settings-sensors.png"));
 }

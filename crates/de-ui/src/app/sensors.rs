@@ -2,10 +2,48 @@
 //! Einstellungsseite „Sensoren“: Zustand des PawnIO-Treibers, Ort für das Wetter.
 
 use super::*;
-use crate::St;
+use crate::{MapTile, St};
 use de_core::settings::{WeatherMode, WeatherPlace};
 use de_sensors::CpuDriver;
 use de_ui::weather::{self, Config};
+use slint::{Rgba8Pixel, SharedPixelBuffer};
+use std::collections::{HashMap, HashSet};
+
+/// Kartenkachel (Zoom, x, y).
+type TileKey = (u8, u32, u32);
+/// Höchstens so viele Kacheln laden gleichzeitig / bleiben im Speicher.
+const MAP_PARALLEL: usize = 4;
+const MAP_CACHE: usize = 400;
+
+/// Karte zum Wählen des Wetter-Orts (OpenStreetMap-Kacheln, nur im Speicher).
+pub struct MapState {
+    /// Mitte als Weltpixel bei `zoom`
+    center: (f64, f64),
+    zoom: u8,
+    size: (f64, f64),
+    tiles: HashMap<TileKey, Image>,
+    loading: HashSet<TileKey>,
+    failed: HashSet<TileKey>,
+    drag_from: Option<(f64, f64)>,
+    dragged: f64,
+    ready: bool,
+}
+
+impl Default for MapState {
+    fn default() -> Self {
+        Self {
+            center: weather::to_px(51.0, 10.0, 5),
+            zoom: 5,
+            size: (600.0, 320.0),
+            tiles: HashMap::new(),
+            loading: HashSet::new(),
+            failed: HashSet::new(),
+            drag_from: None,
+            dragged: 0.0,
+            ready: false,
+        }
+    }
+}
 
 #[derive(Default)]
 pub struct State {
@@ -21,6 +59,10 @@ pub struct State {
     installing: bool,
     /// Treiber wird gerade gesucht (eigener Faden, sichtbar in der Oberfläche).
     checking: bool,
+    map: MapState,
+    /// Zähler für die verzögerte Suche beim Tippen
+    typed: u64,
+    locating: bool,
 }
 
 /// Das offizielle PawnIO-Setup, das der Installer neben das Programm legt.
@@ -161,6 +203,7 @@ impl App {
             .map(|p| p.name.clone().into())
             .collect();
         g.set_weather_results(ModelRc::new(VecModel::from(names)));
+        self.push_map();
     }
 
     /// PawnIO installieren: mit dem mitgelieferten Setup (sichtbar, damit man sieht, was
@@ -241,7 +284,15 @@ impl App {
         let Some(p) = self.sensors.results.get(i.max(0) as usize).cloned() else {
             return;
         };
+        self.map_center_on(p.lat, p.lon, 11);
+        self.set_weather_place(p);
+    }
+
+    /// Ort übernehmen (Suche, Karte, eigener Standort). Ein gewählter Ort gilt dann auch:
+    /// Modus „nur eingegebener Ort“.
+    fn set_weather_place(&mut self, p: WeatherPlace) {
         self.settings.weather_place = Some(p);
+        self.settings.weather_mode = WeatherMode::Manual;
         self.sensors.results.clear();
         self.sensors.message = None;
         if let Some(w) = &self.window {
@@ -253,8 +304,251 @@ impl App {
     }
 }
 
+impl App {
+    /// Beim Tippen suchen, aber erst, wenn kurz nichts mehr kommt.
+    fn weather_typed(&mut self) {
+        self.sensors.typed += 1;
+        let n = self.sensors.typed;
+        slint::Timer::single_shot(std::time::Duration::from_millis(400), move || {
+            with_app(|a| {
+                if a.sensors.typed == n {
+                    a.weather_search();
+                }
+            });
+        });
+    }
+
+    /// Standort von Windows übernehmen (wenn erlaubt), mit Ortsname.
+    fn weather_locate(&mut self) {
+        if self.sensors.locating {
+            return;
+        }
+        self.sensors.locating = true;
+        let german = self.settings.language == Language::De;
+        std::thread::spawn(move || {
+            let r = weather::locate().map(|(lat, lon)| {
+                let name = weather::reverse(lat, lon, german)
+                    .unwrap_or_else(|_| format!("{lat:.3}, {lon:.3}"));
+                WeatherPlace { name, lat, lon }
+            });
+            post(move |a| {
+                a.sensors.locating = false;
+                match r {
+                    Some(p) => {
+                        a.map_center_on(p.lat, p.lon, 11);
+                        a.set_weather_place(p);
+                    }
+                    None => {
+                        a.sensors.message = Some(t("set.weather.no_location"));
+                        a.push_sensors();
+                    }
+                }
+            });
+        });
+        self.push_sensors();
+    }
+
+    // ------------------------------------------------------------ Karte
+
+    fn map_center_on(&mut self, lat: f64, lon: f64, zoom: u8) {
+        let m = &mut self.sensors.map;
+        m.zoom = zoom.clamp(2, 17);
+        m.center = weather::to_px(lat, lon, m.zoom);
+        m.ready = true;
+        self.push_map();
+    }
+
+    fn map_size(&mut self, w: f32, h: f32) {
+        self.sensors.map.size = (f64::from(w.max(50.0)), f64::from(h.max(50.0)));
+        if !self.sensors.map.ready {
+            self.sensors.map.ready = true;
+            if let Some(p) = self.settings.weather_place.clone() {
+                let m = &mut self.sensors.map;
+                m.zoom = 10;
+                m.center = weather::to_px(p.lat, p.lon, 10);
+            }
+        }
+        self.push_map();
+    }
+
+    fn map_drag_start(&mut self) {
+        self.sensors.map.drag_from = Some(self.sensors.map.center);
+        self.sensors.map.dragged = 0.0;
+    }
+
+    fn map_drag(&mut self, dx: f32, dy: f32) {
+        let m = &mut self.sensors.map;
+        let Some(from) = m.drag_from else { return };
+        let (dx, dy) = (f64::from(dx), f64::from(dy));
+        m.dragged = m.dragged.max(dx.hypot(dy));
+        let n = 256.0 * f64::from(1u32 << m.zoom);
+        m.center = ((from.0 - dx).rem_euclid(n), (from.1 - dy).clamp(0.0, n));
+        self.push_map();
+    }
+
+    /// Klick (nicht nach dem Ziehen): Ort dort wählen, Name kommt nach.
+    fn map_click(&mut self, x: f32, y: f32) {
+        let m = &self.sensors.map;
+        if m.dragged > 4.0 {
+            return;
+        }
+        let left = m.center.0 - m.size.0 / 2.0;
+        let top = m.center.1 - m.size.1 / 2.0;
+        let (lat, lon) = weather::from_px(left + f64::from(x), top + f64::from(y), m.zoom);
+        let coords = format!("{lat:.3}, {lon:.3}");
+        self.set_weather_place(WeatherPlace {
+            name: coords.clone(),
+            lat,
+            lon,
+        });
+        let german = self.settings.language == Language::De;
+        std::thread::spawn(move || {
+            let name = weather::reverse(lat, lon, german);
+            post(move |a| {
+                // Nur, wenn inzwischen kein anderer Ort gewählt wurde.
+                if let (Ok(name), Some(p)) = (name, a.settings.weather_place.clone())
+                    && p.name == coords
+                {
+                    a.set_weather_place(WeatherPlace { name, ..p });
+                }
+            });
+        });
+    }
+
+    /// Zoomen um einen Punkt im Kartenfeld (der Punkt bleibt unter der Maus).
+    fn map_zoom(&mut self, dir: i32, x: f32, y: f32) {
+        let m = &mut self.sensors.map;
+        let z = (i32::from(m.zoom) + dir.signum()).clamp(2, 17) as u8;
+        if z == m.zoom {
+            return;
+        }
+        let (x, y) = (f64::from(x), f64::from(y));
+        let left = m.center.0 - m.size.0 / 2.0;
+        let top = m.center.1 - m.size.1 / 2.0;
+        let (lat, lon) = weather::from_px(left + x, top + y, m.zoom);
+        let (px, py) = weather::to_px(lat, lon, z);
+        m.zoom = z;
+        m.center = (px - x + m.size.0 / 2.0, py - y + m.size.1 / 2.0);
+        self.push_map();
+    }
+
+    /// Sichtbare Kacheln und Markierung zeigen, fehlende laden.
+    fn push_map(&mut self) {
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
+        let g = w.global::<St>();
+        let m = &mut self.sensors.map;
+        let z = m.zoom;
+        let count = 1u32 << z;
+        let left = m.center.0 - m.size.0 / 2.0;
+        let top = m.center.1 - m.size.1 / 2.0;
+        let (tx0, ty0) = ((left / 256.0).floor() as i64, (top / 256.0).floor() as i64);
+        let (tx1, ty1) = (
+            ((left + m.size.0) / 256.0).floor() as i64,
+            ((top + m.size.1) / 256.0).floor() as i64,
+        );
+        let mut shown = Vec::new();
+        let mut want = Vec::new();
+        for ty in ty0..=ty1 {
+            if ty < 0 || ty >= i64::from(count) {
+                continue;
+            }
+            for tx in tx0..=tx1 {
+                let key = (z, tx.rem_euclid(i64::from(count)) as u32, ty as u32);
+                match m.tiles.get(&key) {
+                    Some(img) => shown.push(MapTile {
+                        img: img.clone(),
+                        x: (tx as f64 * 256.0 - left) as f32,
+                        y: (ty as f64 * 256.0 - top) as f32,
+                    }),
+                    None if !m.loading.contains(&key) && !m.failed.contains(&key) => want.push(key),
+                    None => {}
+                }
+            }
+        }
+        // Speicher begrenzen: bei Überlauf alles außer dem Sichtbaren vergessen.
+        if m.tiles.len() > MAP_CACHE {
+            let keep: HashSet<TileKey> = (ty0..=ty1)
+                .flat_map(|ty| (tx0..=tx1).map(move |tx| (tx, ty)))
+                .filter(|(_, ty)| *ty >= 0 && *ty < i64::from(count))
+                .map(|(tx, ty)| (z, tx.rem_euclid(i64::from(count)) as u32, ty as u32))
+                .collect();
+            m.tiles.retain(|k, _| keep.contains(k));
+        }
+        for key in want {
+            if m.loading.len() >= MAP_PARALLEL {
+                break;
+            }
+            m.loading.insert(key);
+            std::thread::spawn(move || {
+                let url = format!(
+                    "https://tile.openstreetmap.org/{}/{}/{}.png",
+                    key.0, key.1, key.2
+                );
+                let buf = de_ui::store::get(&url, 512 * 1024).ok().and_then(|b| {
+                    let img = image::load_from_memory(&b).ok()?.to_rgba8();
+                    Some(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
+                        img.as_raw(),
+                        img.width(),
+                        img.height(),
+                    ))
+                });
+                post(move |a| {
+                    let m = &mut a.sensors.map;
+                    m.loading.remove(&key);
+                    match buf {
+                        Some(b) => {
+                            m.tiles.insert(key, Image::from_rgba8(b));
+                        }
+                        None => {
+                            m.failed.insert(key);
+                        }
+                    }
+                    a.push_map();
+                });
+            });
+        }
+        let marker = self.settings.weather_place.as_ref().map(|p| {
+            let (px, py) = weather::to_px(p.lat, p.lon, z);
+            let n = 256.0 * f64::from(count);
+            // Nächste Kopie der Welt (beim Ziehen über die Datumsgrenze)
+            let px = px + ((left + m.size.0 / 2.0 - px) / n).round() * n;
+            ((px - left) as f32, (py - top) as f32)
+        });
+        g.set_map_tiles(ModelRc::new(VecModel::from(shown)));
+        g.set_map_marker(marker.is_some());
+        if let Some((x, y)) = marker {
+            g.set_map_mx(x);
+            g.set_map_my(y);
+        }
+        g.set_weather_locating(self.sensors.locating);
+    }
+}
+
 pub fn wire(w: &AppWindow) {
     let g = w.global::<St>();
+    g.on_weather_typed(|| {
+        with_app(|a| a.weather_typed());
+    });
+    g.on_weather_locate(|| {
+        with_app(|a| a.weather_locate());
+    });
+    g.on_map_size(|w, h| {
+        with_app(|a| a.map_size(w, h));
+    });
+    g.on_map_drag_start(|| {
+        with_app(|a| a.map_drag_start());
+    });
+    g.on_map_drag(|x, y| {
+        with_app(|a| a.map_drag(x, y));
+    });
+    g.on_map_click(|x, y| {
+        with_app(|a| a.map_click(x, y));
+    });
+    g.on_map_zoom(|d, x, y| {
+        with_app(|a| a.map_zoom(d, x, y));
+    });
     g.on_weather_mode_changed(|i| {
         with_app(|a| a.weather_mode_changed(i));
     });
