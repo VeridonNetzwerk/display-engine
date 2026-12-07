@@ -8,7 +8,7 @@
 
 use super::discover::{color_key, color_label};
 use super::*;
-use crate::{Sh, ShQ, ShSub};
+use crate::{Sh, ShOpt, ShQ, ShSub};
 use de_ui::store;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -448,7 +448,7 @@ impl App {
                     key: k.into(),
                     label: label.into(),
                     hint: hint.into(),
-                    suggestions: strings(self.tag_suggestions(k, "", &values)),
+                    options: opts(self.tag_options(k, "", &values)),
                     values: strings(values.iter().map(|v| shown(k, v)).collect()),
                     ..Default::default()
                 }
@@ -477,31 +477,16 @@ impl App {
         let values = self.answer_values(k);
         let m = w.global::<Sh>().get_questions();
         if let Some(mut q) = m.row_data(i) {
-            q.suggestions = strings(self.tag_suggestions(k, text, &values));
+            q.options = opts(self.tag_options(k, text, &values));
             q.values = strings(values.iter().map(|v| shown(k, v)).collect());
             q.text = text.into();
             m.set_row_data(i, q);
         }
     }
 
-    /// Getippt: Komma macht aus dem Text davor einen Tag.
+    /// Im Suchfeld getippt: Liste neu filtern. Ein Tag entsteht erst durch Auswahl.
     fn share_typed(&mut self, i: usize, text: String) {
-        let Some(k) = self.share_keys().get(i).copied() else {
-            return;
-        };
-        let mut rest = text.as_str();
-        if let Some(p) = text.rfind(',') {
-            let mut values = self.answer_values(k);
-            for part in store::detail_values(&text[..p]) {
-                add_tag(&mut values, &stored(k, &part));
-            }
-            self.share
-                .answers
-                .insert(k.to_string(), store::join_values(&values));
-            rest = text[p + 1..].trim_start();
-            self.share_save_draft();
-        }
-        self.push_question_row(i, rest);
+        self.push_question_row(i, &text);
     }
 
     fn share_add_tag(&mut self, i: usize, tag: String) {
@@ -509,46 +494,22 @@ impl App {
             return;
         };
         let mut values = self.answer_values(k);
-        for part in store::detail_values(&tag) {
-            add_tag(&mut values, &stored(k, &part));
-        }
+        // Komma gehört nie in einen Tag (es trennt sie beim Speichern).
+        add_tag(&mut values, &stored(k, &tag.replace(',', " ")));
         self.share
             .answers
             .insert(k.to_string(), store::join_values(&values));
         self.push_question_row(i, "");
     }
 
-    /// Feld verlassen, ohne Enter zu drücken: Das Getippte wird zum Tag. Kurz warten, denn ein
-    /// Klick auf einen Vorschlag nimmt den Fokus auch weg und ersetzt das Getippte.
-    fn share_commit_tag(&mut self, i: usize, text: String) {
-        slint::Timer::single_shot(std::time::Duration::from_millis(200), move || {
-            with_app(|a| {
-                let still = a
-                    .window
-                    .as_ref()
-                    .and_then(|w| w.global::<Sh>().get_questions().row_data(i))
-                    .is_some_and(|q| q.text == text.as_str());
-                if still {
-                    a.share_add_tag(i, text);
-                    a.share_save_draft();
-                }
-            });
-        });
-    }
-
-    /// Alles noch Getippte in allen Fragen zu Tags machen (vor dem Hochladen).
-    fn share_commit_all(&mut self) {
-        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
-            return;
-        };
+    /// Frage mit getipptem, aber nicht ausgewähltem Text (Bezeichnung, Text).
+    fn share_pending_tag(&self) -> Option<(String, String)> {
+        let w = self.window.as_ref()?;
         let m = w.global::<Sh>().get_questions();
-        for i in 0..m.row_count() {
-            if let Some(q) = m.row_data(i)
-                && !q.text.trim().is_empty()
-            {
-                self.share_add_tag(i, q.text.to_string());
-            }
-        }
+        (0..m.row_count())
+            .filter_map(|i| m.row_data(i))
+            .find(|q| !q.text.trim().is_empty())
+            .map(|q| (q.label.to_string(), q.text.trim().to_string()))
     }
 
     fn share_remove_tag(&mut self, i: usize, tag: String) {
@@ -569,9 +530,10 @@ impl App {
         self.push_question_row(i, &text);
     }
 
-    /// Vorschläge für eine Frage (aus „Entdecken“), ohne schon gewählte: ohne Eingabe die
-    /// häufigsten, beim Tippen die passenden.
-    fn tag_suggestions(&self, key: &str, text: &str, chosen: &[String]) -> Vec<String> {
+    /// Auswahlliste einer Frage: vorhandene Antworten (aus „Entdecken“) mit Anzahl, ohne schon
+    /// gewählte. Ohne Eingabe die häufigsten; beim Tippen die passenden und, wenn es die Antwort
+    /// noch nicht gibt, oben „neu anlegen“.
+    fn tag_options(&self, key: &str, text: &str, chosen: &[String]) -> Vec<(String, usize, bool)> {
         let chosen: Vec<String> = chosen
             .iter()
             .map(|c| store::fold_key(&shown(key, c)))
@@ -596,13 +558,7 @@ impl App {
                 }
             }
         }
-        known.retain(|(a, _)| !chosen.contains(&store::fold_key(a)));
-        let typed = store::fold(text);
-        if typed.chars().count() < 2 {
-            popular_answers(known, if key == "color" { 14 } else { 8 })
-        } else {
-            answer_suggestions(known, &typed)
-        }
+        tag_options(known, &chosen, text, if key == "color" { 14 } else { 12 })
     }
 
     /// Fragen der gewählten Kategorie und am Ende immer die Farben.
@@ -857,9 +813,13 @@ impl App {
         let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
             return;
         };
-        // Getipptes ohne Enter zählt auch (sonst ginge es stillschweigend verloren).
-        self.share_commit_all();
         let g = w.global::<Sh>();
+        // Getippt, aber nicht aus der Liste gewählt: nicht stillschweigend weglassen.
+        if let Some((label, text)) = self.share_pending_tag() {
+            g.set_message(tf("sh.err.tag_pending", &[("0", &label), ("1", &text)]).into());
+            g.set_message_error(true);
+            return;
+        }
         let (Some(token), Some(item)) = (
             self.share.token.clone(),
             self.share.item.and_then(|id| self.library.get(id)),
@@ -953,11 +913,63 @@ impl App {
     }
 }
 
+/// Auswahlliste aus (Antwort, Anzahl) bauen; `chosen` sind schon gewählte (mit `fold_key`).
+fn tag_options(
+    known: Vec<(String, usize)>,
+    chosen: &[String],
+    text: &str,
+    n: usize,
+) -> Vec<(String, usize, bool)> {
+    let text = text.trim().replace(',', " ");
+    let typed = store::fold(&text);
+    let exists = known
+        .iter()
+        .any(|(a, _)| store::fold_key(a) == store::fold_key(&text))
+        || chosen.contains(&store::fold_key(&text));
+    let rest: Vec<(String, usize)> = known
+        .into_iter()
+        .filter(|(a, _)| !chosen.contains(&store::fold_key(a)))
+        .collect();
+    if typed.is_empty() {
+        return popular_answers(rest, n)
+            .into_iter()
+            .map(|(a, c)| (a, c, false))
+            .collect();
+    }
+    let mut hits: Vec<(bool, usize, String)> = rest
+        .into_iter()
+        .filter_map(|(a, c)| {
+            let f = store::fold(&a);
+            f.contains(&typed).then(|| (f.starts_with(&typed), c, a))
+        })
+        .collect();
+    hits.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.cmp(&b.2)));
+    let mut out: Vec<(String, usize, bool)> = Vec::new();
+    if !exists && store::fold_key(&text).chars().count() > 0 {
+        out.push((text.chars().take(60).collect(), 0, true));
+    }
+    out.extend(hits.into_iter().take(20).map(|(_, c, a)| (a, c, false)));
+    out
+}
+
+fn opts(v: Vec<(String, usize, bool)>) -> ModelRc<ShOpt> {
+    ModelRc::new(VecModel::from(
+        v.into_iter()
+            .map(|(text, count, new)| ShOpt {
+                text: text.into(),
+                count: count as i32,
+                new,
+            })
+            .collect::<Vec<_>>(),
+    ))
+}
+
 /// Häufigste Antworten (für Vorschläge ohne Eingabe), höchstens `n`; gleich häufige in der
 /// gegebenen Reihenfolge.
-fn popular_answers(mut known: Vec<(String, usize)>, n: usize) -> Vec<String> {
+fn popular_answers(mut known: Vec<(String, usize)>, n: usize) -> Vec<(String, usize)> {
     known.sort_by_key(|k| std::cmp::Reverse(k.1));
-    known.into_iter().take(n).map(|x| x.0).collect()
+    known.truncate(n);
+    known
 }
 
 /// Antwort so, wie sie im Formular steht (Farben übersetzt).
@@ -995,26 +1007,6 @@ fn strings(v: Vec<String>) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(
         v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
     ))
-}
-
-/// Vorschläge aus (Antwort, Anzahl): ein Wort beginnt mit dem Getippten (schon mit `store::fold`), ist aber
-/// nicht genau dasselbe; höchstens 4, häufigste und dann am Anfang passende zuerst.
-fn answer_suggestions(known: Vec<(String, usize)>, typed: &str) -> Vec<String> {
-    let typed_key = typed.replace(' ', "");
-    let mut v: Vec<(bool, usize, String)> = known
-        .into_iter()
-        .filter_map(|(a, n)| {
-            let f = store::fold(&a);
-            if f.replace(' ', "") == typed_key {
-                return None;
-            }
-            // Am Anfang eines Wortes: „gen“ findet „Genshin“, aber nicht „Legends“.
-            let hit = f.starts_with(typed) || f.contains(&format!(" {typed}"));
-            hit.then(|| (f.starts_with(typed), n, a))
-        })
-        .collect();
-    v.sort_by(|a, b| b.1.cmp(&a.1).then(b.0.cmp(&a.0)).then(a.2.cmp(&b.2)));
-    v.into_iter().take(4).map(|x| x.2).collect()
 }
 
 /// Theme-Datei mit frisch gerendertem Vorschaubild (wie im Editor) als Bytes.
@@ -1152,9 +1144,6 @@ pub fn wire(w: &AppWindow) {
     g.on_add_tag(|i, text| {
         with_app(|a| a.share_add_tag(i.max(0) as usize, text.to_string()));
     });
-    g.on_commit_tag(|i, text| {
-        with_app(|a| a.share_commit_tag(i.max(0) as usize, text.to_string()));
-    });
     g.on_remove_tag(|i, text| {
         with_app(|a| a.share_remove_tag(i.max(0) as usize, text.to_string()));
     });
@@ -1240,25 +1229,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn suggestions_match_and_skip_exact() {
-        let known = vec![
-            ("Genshin Impact".to_string(), 12),
-            ("Honkai Impact 3rd".to_string(), 3),
-            ("Apex Legends".to_string(), 7),
-        ];
-        assert_eq!(
-            answer_suggestions(known.clone(), &store::fold("impact")),
-            vec!["Genshin Impact", "Honkai Impact 3rd"]
-        );
-        assert_eq!(
-            answer_suggestions(known.clone(), &store::fold("gen")),
-            vec!["Genshin Impact"]
-        );
-        // Schon genau so (auch anders geschrieben): kein Vorschlag mehr.
-        assert!(answer_suggestions(known, &store::fold("genshin-impact")).is_empty());
-    }
-
-    #[test]
     fn tags_skip_duplicates_and_stop_at_max() {
         let mut v = vec!["Genshin Impact".to_string()];
         add_tag(&mut v, " genshin-impact ");
@@ -1271,8 +1241,25 @@ mod tests {
         assert_eq!(v.len(), store::MAX_VALUES);
         assert_eq!(
             popular_answers(vec![("a".into(), 1), ("b".into(), 5), ("c".into(), 5)], 2),
-            ["b", "c"]
+            [("b".to_string(), 5), ("c".to_string(), 5)]
         );
+        let known = vec![
+            ("Naruto".to_string(), 3),
+            ("Nana".to_string(), 1),
+            ("Bleach".to_string(), 2),
+        ];
+        // Getippt: passende zuerst nach Anfang/Anzahl, oben „neu anlegen“, wenn es das noch nicht gibt.
+        let o = tag_options(known.clone(), &[], "na", 12);
+        assert_eq!(o[0], ("na".to_string(), 0, true));
+        assert_eq!(o[1].0, "Naruto");
+        assert_eq!(o[2].0, "Nana");
+        assert_eq!(o.len(), 3);
+        // Genau vorhanden (anders geschrieben): kein „neu“.
+        assert!(!tag_options(known.clone(), &[], "naRUTO", 12)[0].2);
+        // Schon gewählt: nicht in der Liste und nicht neu.
+        assert!(tag_options(known.clone(), &[store::fold_key("Naruto")], "naruto", 12).is_empty());
+        // Ohne Eingabe: häufigste.
+        assert_eq!(tag_options(known, &[], "", 2)[0].0, "Naruto");
     }
 
     #[test]

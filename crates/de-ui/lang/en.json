@@ -876,5 +876,11 @@
   "dc.installing": "Loading …",
   "dc.removed": "Removed “{0}”",
   "sh.tag_more": "Add more …",
-  "sh.qh.color": "e.g. red, blue, colourful"
+  "sh.qh.color": "e.g. red, blue, colourful",
+  "sh.tag_add": "Add",
+  "sh.tag_new": "Create:",
+  "sh.tag_new_hint": "Not used by any theme yet",
+  "sh.tag_one": "1 theme",
+  "sh.tag_many": "themes",
+  "sh.err.tag_pending": "“{1}” is still in the search field of “{0}”. Pick it from the list (or “Create”) or clear it."
 }

@@ -876,5 +876,11 @@
   "dc.installing": "Lädt …",
   "dc.removed": "„{0}“ entfernt",
   "sh.tag_more": "Weitere hinzufügen …",
-  "sh.qh.color": "z. B. Rot, Blau, Bunt"
+  "sh.qh.color": "z. B. Rot, Blau, Bunt",
+  "sh.tag_add": "Hinzufügen",
+  "sh.tag_new": "Neu anlegen:",
+  "sh.tag_new_hint": "Gibt es noch bei keinem Theme",
+  "sh.tag_one": "1 Theme",
+  "sh.tag_many": "Themes",
+  "sh.err.tag_pending": "Bei „{0}“ steht noch „{1}“ im Suchfeld. Wähle es aus der Liste (oder „Neu anlegen“) oder lösche es."
 }

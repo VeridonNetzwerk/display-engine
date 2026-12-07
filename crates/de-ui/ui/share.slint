@@ -12,6 +12,13 @@ export struct ShSub {
     reason: string,
 }
 
+// Eintrag der Auswahlliste: vorhandene Antwort mit Anzahl Themes, oder neu anlegen.
+export struct ShOpt {
+    text: string,
+    count: int,
+    new: bool,
+}
+
 // Eine Frage des Fragebogens (alle freiwillig).
 export struct ShQ {
     key: string,
@@ -21,9 +28,10 @@ export struct ShQ {
     values: [string],
     // Gerade getippt, noch kein Tag (Enter oder Komma macht einen daraus)
     text: string,
-    // Häufige Antworten anderer Themes; beim Tippen die passenden
-    suggestions: [string],
+    // Auswahlliste: häufige Antworten anderer Themes, beim Tippen die passenden
+    options: [ShOpt],
 }
+
 
 export global Sh {
     in-out property <bool> open;
@@ -53,8 +61,6 @@ export global Sh {
     callback typed(int, string);
     callback add-tag(int, string);
     callback remove-tag(int, string);
-    // Feld verlassen: Getipptes wird (kurz danach) zum Tag
-    callback commit-tag(int, string);
     // Fenster mit den Bedingungen (Lizenz, Rechte, Ablauf) offen
     in-out property <bool> terms-open;
     // Umgewandelt aus einem fremden Format (leer: eigenes Theme).
@@ -115,42 +121,171 @@ component TagChip inherits Rectangle {
     }
 }
 
-// Vorschlag zum Anklicken: „+ Naruto“.
-component SuggestChip inherits Rectangle {
+// Runder Knopf „+ Hinzufügen“ (wie bei Medal unter jeder Frage).
+component AddPill inherits Rectangle {
     in property <string> text;
     in property <bool> enabled: true;
-    callback pick;
-    height: 26px;
-    min-width: scl.preferred-width + 20px;
+    callback clicked;
+    height: 30px;
+    min-width: apl.preferred-width + 28px;
     preferred-width: self.min-width;
     max-width: self.min-width;
-    border-radius: 13px;
+    border-radius: 15px;
     border-width: 1px;
-    border-color: sca.has-hover ? Pal.accent2 : Pal.line;
-    background: sca.has-hover ? Pal.hover : transparent;
-    scl := HorizontalLayout {
-        x: 10px;
-        width: parent.width - 20px;
-        spacing: 4px;
+    border-color: apa.has-hover ? Pal.accent2 : Pal.line;
+    background: apa.has-hover ? Pal.hover : Pal.input;
+    apl := HorizontalLayout {
+        x: 14px;
+        width: parent.width - 28px;
+        spacing: 6px;
         Text {
             text: "+";
-            color: Pal.accent2;
-            font-size: 14px;
-            font-weight: 600;
+            color: Pal.text;
+            font-size: 16px;
             vertical-alignment: center;
         }
         Text {
             text: root.text;
-            color: Pal.text2;
-            font-size: 12px;
+            color: Pal.text;
+            font-size: 13px;
+            font-weight: 600;
             vertical-alignment: center;
         }
     }
-    sca := TouchArea {
+    apa := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
         clicked => {
-            root.pick();
+            root.clicked();
+        }
+    }
+}
+
+// Suchfeld mit Liste darunter: vorhandene Antworten (mit Anzahl) oder neu anlegen.
+// Ausgewählt wird nur aus der Liste (Klick oder Enter für den obersten Eintrag).
+component TagSearch inherits VerticalLayout {
+    in-out property <string> text;
+    in property <[ShOpt]> options;
+    in property <string> hint;
+    callback edited(string);
+    callback pick(string);
+    callback close();
+    spacing: 4px;
+    init => {
+        sti.focus();
+    }
+    Rectangle {
+        height: 34px;
+        border-radius: 17px;
+        background: Pal.input;
+        border-width: 1px;
+        border-color: sti.has-focus ? Pal.accent : Pal.line;
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 6px;
+            spacing: 8px;
+            Icon {
+                y: (parent.height - self.height) / 2;
+                width: 15px;
+                height: 15px;
+                d: Icons.search;
+                color: Pal.muted;
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                sti := TextInput {
+                    width: parent.width;
+                    text <=> root.text;
+                    color: Pal.text;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                    single-line: true;
+                    edited => {
+                        root.edited(self.text);
+                    }
+                    accepted => {
+                        if root.options.length > 0 {
+                            root.pick(root.options[0].text);
+                        }
+                    }
+                    key-pressed(e) => {
+                        if e.text == Key.Escape {
+                            root.close();
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+                if sti.text == "": Text {
+                    x: 0px;
+                    text: root.hint;
+                    color: Pal.dim;
+                    font-size: 13px;
+                    vertical-alignment: center;
+                }
+            }
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                width: 24px;
+                height: 24px;
+                border-radius: 12px;
+                background: sca.has-hover ? Pal.hover : transparent;
+                Text {
+                    text: "×";
+                    color: Pal.muted;
+                    font-size: 16px;
+                }
+                sca := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.close();
+                    }
+                }
+            }
+        }
+    }
+    if root.options.length > 0: Rectangle {
+        height: Math.min(root.options.length * 44px, 5.5 * 44px) + 2px;
+        background: Pal.input;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Pal.line;
+        clip: true;
+        ScrollView {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            VerticalLayout {
+                for o[oi] in root.options: Rectangle {
+                    height: 44px;
+                    background: ora.has-hover ? Pal.hover : (oi == 0 && root.text != "") ? Pal.accent.with-alpha(0.16) : transparent;
+                    VerticalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        alignment: center;
+                        spacing: 1px;
+                        Text {
+                            text: o.new ? T.tr("sh.tag_new", T.rev) + " „" + o.text + "“" : o.text;
+                            color: o.new ? Pal.accent2 : Pal.text;
+                            font-size: 13px;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: o.new ? T.tr("sh.tag_new_hint", T.rev) : o.count == 1 ? T.tr("sh.tag_one", T.rev) : o.count + " " + T.tr("sh.tag_many", T.rev);
+                            color: Pal.dim;
+                            font-size: 11px;
+                        }
+                    }
+                    ora := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.pick(o.text);
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -430,75 +565,52 @@ export component ShareDialog inherits Rectangle {
                                     wrap: word-wrap;
                                     font-size: 12px;
                                 }
-                                for q[i] in Sh.questions: Field {
-                                    label: q.label;
-                                    // Gewählte Tags und Eingabe in einem Feld (bricht um)
-                                    Rectangle {
-                                        background: Pal.input;
-                                        border-radius: 4px;
-                                        border-width: 1px;
-                                        border-color: qti.has-focus ? Pal.accent : Pal.line;
-                                        height: qfl.preferred-height;
-                                        qfl := FlexboxLayout {
-                                            // Eingabe füllt den Rest der Zeile
-                                            alignment: stretch;
-                                            padding: 4px;
-                                            spacing: 4px;
-                                            for v in q.values: TagChip {
-                                                text: v;
-                                                enabled: Sh.stage == 3;
-                                                remove => {
-                                                    Sh.remove-tag(i, v);
-                                                    Sh.changed();
-                                                }
-                                            }
-                                            Rectangle {
-                                                min-width: 160px;
-                                                horizontal-stretch: 1;
-                                                height: 26px;
-                                                qti := TextInput {
-                                                    x: 6px;
-                                                    width: parent.width - 12px;
-                                                    text <=> q.text;
-                                                    color: Pal.text;
-                                                    font-size: 13px;
-                                                    vertical-alignment: center;
-                                                    single-line: true;
-                                                    enabled: Sh.stage == 3;
-                                                    edited => {
-                                                        Sh.typed(i, self.text);
-                                                    }
-                                                    accepted => {
-                                                        Sh.add-tag(i, self.text);
-                                                        Sh.changed();
-                                                    }
-                                                    changed has-focus => {
-                                                        if !self.has-focus && self.text != "" {
-                                                            Sh.commit-tag(i, self.text);
-                                                        }
-                                                    }
-                                                }
-                                                if qti.text == "": Text {
-                                                    x: 6px;
-                                                    text: q.values.length == 0 ? q.hint : T.tr("sh.tag_more", T.rev);
-                                                    color: Pal.dim;
-                                                    font-size: 13px;
-                                                    vertical-alignment: center;
-                                                }
+                                for q[i] in Sh.questions: VerticalLayout {
+                                    property <bool> open: q.text != "";
+                                    spacing: 6px;
+                                    Text {
+                                        text: q.label;
+                                        color: Pal.muted;
+                                        font-size: 12px;
+                                        font-weight: 700;
+                                    }
+                                    if q.values.length > 0: FlexboxLayout {
+                                        spacing: 4px;
+                                        for v in q.values: TagChip {
+                                            text: v;
+                                            enabled: Sh.stage == 3;
+                                            remove => {
+                                                Sh.remove-tag(i, v);
+                                                Sh.changed();
                                             }
                                         }
                                     }
-                                    // Antworten anderer Themes: gleiche Schreibweise, dann filtert
-                                    // „Entdecken“ sie zusammen.
-                                    if q.suggestions.length > 0: FlexboxLayout {
-                                        spacing: 4px;
-                                        for s in q.suggestions: SuggestChip {
-                                            text: s;
+                                    if !open: HorizontalLayout {
+                                        alignment: start;
+                                        AddPill {
+                                            text: T.tr("sh.tag_add", T.rev);
                                             enabled: Sh.stage == 3;
-                                            pick => {
-                                                Sh.add-tag(i, s);
-                                                Sh.changed();
+                                            clicked => {
+                                                Sh.typed(i, "");
+                                                open = true;
                                             }
+                                        }
+                                    }
+                                    if open: TagSearch {
+                                        text <=> q.text;
+                                        options: q.options;
+                                        hint: q.hint;
+                                        edited(t) => {
+                                            Sh.typed(i, t);
+                                        }
+                                        pick(t) => {
+                                            Sh.add-tag(i, t);
+                                            Sh.changed();
+                                            open = false;
+                                        }
+                                        close => {
+                                            Sh.typed(i, "");
+                                            open = false;
                                         }
                                     }
                                 }

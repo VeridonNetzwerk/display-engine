@@ -4,7 +4,7 @@
 //! `DE_SNAPSHOT_DIR=… cargo test -p de-ui --bin display-engine snapshot -- --ignored --test-threads=1`
 //! schreibt `share-form.png`, `share-terms.png` usw. dorthin.
 
-use crate::{AppWindow, Dc, DcCat, DcItem, Ed, EdField, EdLayer, Sh, ShQ, T, TileData};
+use crate::{AppWindow, Dc, DcCat, DcItem, Ed, EdField, EdLayer, Sh, ShOpt, ShQ, T, TileData};
 use de_ui::i18n;
 use slint::Rgb8Pixel;
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
@@ -76,11 +76,27 @@ fn snapshot_share_dialog() {
         } else {
             "".into()
         },
-        suggestions: if k == "anime" {
-            strings(&["Honkai Impact 3rd", "Honkai: Star Rail"])
+        options: ModelRc::new(VecModel::from(if k == "anime" {
+            vec![
+                ShOpt {
+                    text: "hon".into(),
+                    count: 0,
+                    new: true,
+                },
+                ShOpt {
+                    text: "Honkai Impact 3rd".into(),
+                    count: 4,
+                    new: false,
+                },
+                ShOpt {
+                    text: "Honkai: Star Rail".into(),
+                    count: 1,
+                    new: false,
+                },
+            ]
         } else {
-            strings(&["Hu Tao", "Raiden Shogun", "Fern"])
-        },
+            vec![]
+        })),
     });
     g.set_questions(ModelRc::new(VecModel::from(qs.to_vec())));
     g.set_origin("TURZX (.turtheme)".into());
