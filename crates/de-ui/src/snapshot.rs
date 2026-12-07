@@ -366,4 +366,26 @@ fn snapshot_share_dialog() {
     st.set_map_my(150.0);
     st.set_weather_place("Potsdam, Deutschland".into());
     grab(&win, size, &dir.join("settings-sensors.png"));
+
+    // Rundgang: Sprechblase unter, über und neben dem gezeigten Element
+    w.set_settings_open(false);
+    let hp = w.global::<crate::Hp>();
+    hp.set_tour_total(13);
+    hp.set_tour_open(true);
+    hp.set_tour_spot(true);
+    for (name, step, key, rect) in [
+        ("tour-tabs", 2, "tabs", (16.0, 58.0, 344.0, 30.0)),
+        ("tour-show", 8, "show", (1000.0, 776.0, 190.0, 32.0)),
+        ("tour-tiles", 4, "tiles", (16.0, 140.0, 950.0, 620.0)),
+    ] {
+        hp.set_tour_step(step);
+        hp.set_tour_key(key.into());
+        hp.set_tour_title(i18n::t(&format!("tour.{key}.title")).into());
+        hp.set_tour_text(i18n::t(&format!("tour.{key}.text")).into());
+        hp.set_spot_x(rect.0);
+        hp.set_spot_y(rect.1);
+        hp.set_spot_w(rect.2);
+        hp.set_spot_h(rect.3);
+        grab(&win, size, &dir.join(format!("{name}.png")));
+    }
 }

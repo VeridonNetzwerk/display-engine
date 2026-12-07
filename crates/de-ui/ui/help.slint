@@ -93,6 +93,14 @@ export global Hp {
     in property <int> tour-total: 5;
     in property <string> tour-title;
     in property <string> tour-text;
+    // Schlüssel des Schritts; mit `tour-spot` zeigt die Karte auf ein Element
+    in property <string> tour-key;
+    in property <bool> tour-spot;
+    // Lage des Elements im Fenster (melden die Zeitgeber in app.slint)
+    in-out property <length> spot-x;
+    in-out property <length> spot-y;
+    in-out property <length> spot-w;
+    in-out property <length> spot-h;
     callback show-topic(int);
     callback tour-next();
     callback tour-back();
@@ -398,23 +406,114 @@ export component AssistDialog inherits Overlay {
     }
 }
 
-// Rundgang: eine Karte unten in der Mitte, Schritt für Schritt.
+// Rundgang wie in SpeedScan Manager: Fenster abdunkeln, das gemeinte Element hervorheben und
+// daneben eine Sprechblase mit Erklärung. Tasten: Enter/→ weiter, ← zurück, Esc beenden.
 export component TourCard inherits Rectangle {
-    background: #00000066;
+    property <length> pad: 6px;
+    property <bool> has: Hp.tour-spot && Hp.spot-w > 0px;
+    property <length> sx: Hp.spot-x - self.absolute-position.x - pad;
+    property <length> sy: Hp.spot-y - self.absolute-position.y - pad;
+    property <length> sw: Hp.spot-w + 2 * pad;
+    property <length> sh: Hp.spot-h + 2 * pad;
+    property <brush> dim: #000000b0;
     TouchArea { }
-    Rectangle {
-        y: parent.height - self.height - 70px;
-        width: 520px;
-        height: tl.preferred-height;
+    if !root.has: Rectangle {
+        background: root.dim;
+    }
+    // Abdunklung mit Loch (vier Flächen um das Element)
+    if root.has: Rectangle {
+        Rectangle {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: Math.max(0px, root.sy);
+            background: root.dim;
+        }
+        Rectangle {
+            x: 0;
+            y: root.sy + root.sh;
+            width: parent.width;
+            height: Math.max(0px, parent.height - root.sy - root.sh);
+            background: root.dim;
+        }
+        Rectangle {
+            x: 0;
+            y: root.sy;
+            width: Math.max(0px, root.sx);
+            height: root.sh;
+            background: root.dim;
+        }
+        Rectangle {
+            x: root.sx + root.sw;
+            y: root.sy;
+            width: Math.max(0px, parent.width - root.sx - root.sw);
+            height: root.sh;
+            background: root.dim;
+        }
+        // Leuchtender Rahmen
+        Rectangle {
+            x: root.sx - 4px;
+            y: root.sy - 4px;
+            width: root.sw + 8px;
+            height: root.sh + 8px;
+            border-radius: 12px;
+            border-width: 6px;
+            border-color: Pal.accent.with-alpha(0.25);
+        }
+        Rectangle {
+            x: root.sx;
+            y: root.sy;
+            width: root.sw;
+            height: root.sh;
+            border-radius: 8px;
+            border-width: 2.5px;
+            border-color: Pal.accent;
+        }
+    }
+    // Sprechblase: unter dem Element, sonst darüber, sonst daneben
+    bubble := Rectangle {
+        property <bool> below: root.has && root.sy + root.sh + 16px + self.height < root.height - 8px;
+        property <bool> above: root.has && !self.below && root.sy - self.height - 16px > 8px;
+        property <bool> left-side: root.has && !self.below && !self.above && root.sx > self.width + 24px;
+        width: 400px;
+        height: bl.preferred-height;
+        x: !root.has ? (root.width - self.width) / 2
+            : self.left-side ? root.sx - self.width - 16px
+            : (self.below || self.above) ? Math.clamp(root.sx + root.sw / 2 - self.width / 2, 12px, root.width - self.width - 12px)
+            : Math.min(root.sx + root.sw + 16px, root.width - self.width - 12px);
+        y: !root.has ? (root.height - self.height) / 2
+            : self.below ? root.sy + root.sh + 14px
+            : self.above ? root.sy - self.height - 14px
+            : Math.clamp(root.sy + root.sh / 2 - self.height / 2, 12px, root.height - self.height - 12px);
+        animate x, y { duration: 180ms; easing: ease-out; }
         background: Pal.panel;
         border-radius: 8px;
         border-width: 1px;
-        border-color: Pal.accent.with-alpha(0.6);
+        border-color: Pal.accent;
         drop-shadow-blur: 30px;
         drop-shadow-color: #000000aa;
-        tl := VerticalLayout {
-            padding: 20px;
-            spacing: 12px;
+        // Pfeil zum Element
+        if bubble.below || bubble.above: Rectangle {
+            x: Math.clamp(root.sx + root.sw / 2 - bubble.x - 7px, 16px, bubble.width - 30px);
+            y: bubble.below ? -7px : bubble.height - 7px;
+            width: 14px;
+            height: 14px;
+            background: Pal.panel;
+            border-width: 1px;
+            border-color: Pal.accent;
+            transform-rotation: 45deg;
+        }
+        // Kante unter dem Pfeil wieder füllen
+        if bubble.below || bubble.above: Rectangle {
+            x: Math.clamp(root.sx + root.sw / 2 - bubble.x - 10px, 13px, bubble.width - 33px);
+            y: bubble.below ? 1px : bubble.height - 8px;
+            width: 20px;
+            height: 7px;
+            background: Pal.panel;
+        }
+        bl := VerticalLayout {
+            padding: 18px;
+            spacing: 10px;
             HorizontalLayout {
                 spacing: 10px;
                 Text {
@@ -436,6 +535,18 @@ export component TourCard inherits Rectangle {
                 font-size: 13px;
                 wrap: word-wrap;
             }
+            // Fortschritt
+            HorizontalLayout {
+                spacing: 4px;
+                alignment: start;
+                for d[di] in Hp.tour-total: Rectangle {
+                    width: di == Hp.tour-step ? 16px : 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: di <= Hp.tour-step ? Pal.accent : Pal.btn;
+                    animate width { duration: 150ms; }
+                }
+            }
             HorizontalLayout {
                 spacing: 8px;
                 Button2 {
@@ -454,7 +565,7 @@ export component TourCard inherits Rectangle {
                     }
                 }
                 PrimaryButton {
-                    min-width: 140px;
+                    min-width: 120px;
                     horizontal-stretch: 0;
                     text: Hp.tour-step + 1 == Hp.tour-total ? T.tr("tour.done", T.rev) : T.tr("ta.next", T.rev);
                     clicked => {
@@ -462,6 +573,28 @@ export component TourCard inherits Rectangle {
                     }
                 }
             }
+        }
+    }
+    fs := FocusScope {
+        width: 0;
+        height: 0;
+        init => {
+            self.focus();
+        }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                Hp.tour-end();
+                return accept;
+            }
+            if e.text == Key.Return || e.text == Key.RightArrow || e.text == " " {
+                Hp.tour-next();
+                return accept;
+            }
+            if e.text == Key.LeftArrow {
+                Hp.tour-back();
+                return accept;
+            }
+            reject
         }
     }
 }

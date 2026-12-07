@@ -29,7 +29,11 @@ const TOPICS: [&str; 8] = [
     "cli",
 ];
 
-const TOUR: [&str; 5] = ["welcome", "library", "show", "tabs", "devices"];
+/// Schritte des Rundgangs; außer `welcome` zeigt jeder auf ein Element (siehe app.slint).
+const TOUR: [&str; 13] = [
+    "welcome", "picker", "tabs", "search", "tiles", "add", "editor", "props", "show", "discover",
+    "devices", "settings", "help",
+];
 
 pub struct Assist {
     key: String,
@@ -468,14 +472,26 @@ impl App {
                 g.set_tour_step(s as i32);
                 g.set_tour_title(t(&format!("tour.{}.title", TOUR[s])).into());
                 g.set_tour_text(t(&format!("tour.{}.text", TOUR[s])).into());
+                g.set_tour_key(TOUR[s].into());
+                g.set_tour_spot(TOUR[s] != "welcome");
             }
             None => g.set_tour_open(false),
+        }
+    }
+
+    /// Bibliothek zeigen, Dialoge schließen (der Rundgang zeigt auf deren Elemente).
+    fn tour_prepare(&mut self) {
+        if let Some(w) = &self.window {
+            w.set_tab(0);
+            w.set_settings_open(false);
+            w.global::<Hp>().set_help_open(false);
         }
     }
 
     /// Rundgang beim ersten Start.
     pub(super) fn maybe_start_tour(&mut self) {
         if !self.settings.tour_done {
+            self.tour_prepare();
             self.tour_step = Some(0);
             self.push_help();
         }
@@ -492,14 +508,8 @@ impl App {
             return;
         }
         self.tour_step = Some(n as usize);
-        // Der Rundgang zeigt die passende Seite.
-        if let Some(w) = &self.window {
-            match TOUR[n as usize] {
-                "library" | "show" => w.set_tab(0),
-                "devices" => w.set_tab(3),
-                _ => {}
-            }
-        }
+        // Der Rundgang zeigt alles auf der Bibliothek (dort liegen die Elemente).
+        self.tour_prepare();
         self.push_help();
     }
 
@@ -581,6 +591,7 @@ pub fn wire(w: &AppWindow) {
     });
     hp.on_tour_start(|| {
         with_app(|a| {
+            a.tour_prepare();
             a.tour_step = Some(0);
             if let Some(w) = &a.window {
                 w.set_tab(0);

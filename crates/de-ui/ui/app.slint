@@ -743,7 +743,7 @@ export component AppWindow inherits Window {
                 HorizontalLayout {
                     height: 30px;
                     spacing: 4px;
-                    TabBox {
+                    tlib := TabBox {
                         text: T.tr("tab.library", T.rev);
                         icon: Icons.image;
                         active: root.tab == 0;
@@ -751,7 +751,7 @@ export component AppWindow inherits Window {
                             root.tab = 0;
                         }
                     }
-                    TabBox {
+                    tdc := TabBox {
                         text: T.tr("tab.discover", T.rev);
                         icon: Icons.globe;
                         active: root.tab == 1;
@@ -760,7 +760,7 @@ export component AppWindow inherits Window {
                             Dc.opened();
                         }
                     }
-                    TabBox {
+                    tcv := TabBox {
                         text: T.tr("tab.converter", T.rev);
                         icon: Icons.refresh;
                         active: root.tab == 2;
@@ -773,7 +773,7 @@ export component AppWindow inherits Window {
                     Rectangle {
                         horizontal-stretch: 1;
                     }
-                    TabBox {
+                    tdev := TabBox {
                         small: true;
                         text: T.tr("tab.devices", T.rev);
                         icon: Icons.monitor;
@@ -782,7 +782,7 @@ export component AppWindow inherits Window {
                             root.tab = 3;
                         }
                     }
-                    TabBox {
+                    thelp := TabBox {
                         small: true;
                         text: T.tr("help.title", T.rev);
                         icon: Icons.help;
@@ -791,7 +791,7 @@ export component AppWindow inherits Window {
                             Hp.help-open = !Hp.help-open;
                         }
                     }
-                    TabBox {
+                    tset := TabBox {
                         small: true;
                         text: T.tr("set.title", T.rev);
                         icon: Icons.gear;
@@ -811,8 +811,66 @@ export component AppWindow inherits Window {
             if root.tab == 0: VerticalLayout {
                 vertical-stretch: 1;
                 spacing: 8px;
+                // Rundgang: Lage des gezeigten Elements melden (es kann sich verschieben).
+                Timer {
+                    interval: 50ms;
+                    running: Hp.tour-open;
+                    triggered => {
+                        if Hp.tour-key == "picker" {
+                            Hp.spot-x = pick.absolute-position.x;
+                            Hp.spot-y = pick.absolute-position.y;
+                            Hp.spot-w = pick.width;
+                            Hp.spot-h = pick.height;
+                        } else if Hp.tour-key == "tabs" {
+                            Hp.spot-x = tlib.absolute-position.x;
+                            Hp.spot-y = tlib.absolute-position.y;
+                            Hp.spot-w = tcv.absolute-position.x + tcv.width - tlib.absolute-position.x;
+                            Hp.spot-h = tlib.height;
+                        } else if Hp.tour-key == "search" {
+                            Hp.spot-x = searchrow.absolute-position.x;
+                            Hp.spot-y = searchrow.absolute-position.y;
+                            Hp.spot-w = searchrow.width;
+                            Hp.spot-h = searchrow.height;
+                        } else if Hp.tour-key == "tiles" {
+                            Hp.spot-x = tilearea.absolute-position.x;
+                            Hp.spot-y = tilearea.absolute-position.y;
+                            Hp.spot-w = tilearea.width;
+                            Hp.spot-h = tilearea.height;
+                        } else if Hp.tour-key == "add" {
+                            Hp.spot-x = openbtn.absolute-position.x;
+                            Hp.spot-y = openbtn.absolute-position.y;
+                            Hp.spot-w = more.absolute-position.x + more.width - openbtn.absolute-position.x;
+                            Hp.spot-h = openbtn.height;
+                        } else if Hp.tour-key == "editor" {
+                            Hp.spot-x = edbtn.absolute-position.x;
+                            Hp.spot-y = edbtn.absolute-position.y;
+                            Hp.spot-w = edbtn.width;
+                            Hp.spot-h = edbtn.height;
+                        } else if Hp.tour-key == "discover" {
+                            Hp.spot-x = tdc.absolute-position.x;
+                            Hp.spot-y = tdc.absolute-position.y;
+                            Hp.spot-w = tdc.width;
+                            Hp.spot-h = tdc.height;
+                        } else if Hp.tour-key == "devices" {
+                            Hp.spot-x = tdev.absolute-position.x;
+                            Hp.spot-y = tdev.absolute-position.y;
+                            Hp.spot-w = tdev.width;
+                            Hp.spot-h = tdev.height;
+                        } else if Hp.tour-key == "settings" {
+                            Hp.spot-x = tset.absolute-position.x;
+                            Hp.spot-y = tset.absolute-position.y;
+                            Hp.spot-w = tset.width;
+                            Hp.spot-h = tset.height;
+                        } else if Hp.tour-key == "help" {
+                            Hp.spot-x = thelp.absolute-position.x;
+                            Hp.spot-y = thelp.absolute-position.y;
+                            Hp.spot-w = thelp.width;
+                            Hp.spot-h = thelp.height;
+                        }
+                    }
+                }
                 // Suche, Filter, Sortierung
-                HorizontalLayout {
+                searchrow := HorizontalLayout {
                     height: 34px;
                     spacing: 8px;
                     Rectangle {
@@ -1006,7 +1064,7 @@ export component AppWindow inherits Window {
                     }
                 }
                 // Filter links (einblendbar) und Kacheln
-                HorizontalLayout {
+                tilearea := HorizontalLayout {
                     vertical-stretch: 1;
                     spacing: 10px;
                     if root.filters-open: Rectangle {
@@ -1152,7 +1210,7 @@ export component AppWindow inherits Window {
                 HorizontalLayout {
                     height: 34px;
                     spacing: 8px;
-                    PrimaryButton {
+                    edbtn := PrimaryButton {
                         height: 32px;
                         min-width: 150px;
                         preferred-width: 240px;
@@ -1162,7 +1220,7 @@ export component AppWindow inherits Window {
                             root.tab = 4;
                         }
                     }
-                    Button2 {
+                    openbtn := Button2 {
                         min-width: 150px;
                         preferred-width: 240px;
                         height: 32px;
@@ -1427,9 +1485,27 @@ export component AppWindow inherits Window {
         }
 
         // ================= rechte Spalte (nur Bibliothek) =================
-        if root.tab == 0: Rectangle {
+        if root.tab == 0: rightcol := Rectangle {
             width: 340px;
             background: Pal.panel;
+            // Rundgang: Lage des gezeigten Elements melden (es kann sich verschieben).
+            Timer {
+                interval: 50ms;
+                running: Hp.tour-open;
+                triggered => {
+                    if Hp.tour-key == "props" {
+                        Hp.spot-x = rightcol.absolute-position.x;
+                        Hp.spot-y = rightcol.absolute-position.y;
+                        Hp.spot-w = rightcol.width;
+                        Hp.spot-h = rightcol.height;
+                    } else if Hp.tour-key == "show" {
+                        Hp.spot-x = showbtn.absolute-position.x;
+                        Hp.spot-y = showbtn.absolute-position.y;
+                        Hp.spot-w = showbtn.width;
+                        Hp.spot-h = showbtn.height;
+                    }
+                }
+            }
             VerticalLayout {
                 padding: 10px;
                 padding-bottom: 12px;
@@ -1907,7 +1983,7 @@ export component AppWindow inherits Window {
                 // Anzeigen / Schließen
                 HorizontalLayout {
                     spacing: 8px;
-                    PrimaryButton {
+                    showbtn := PrimaryButton {
                         height: 32px;
                         horizontal-stretch: 1;
                         text: T.tr("props.show", T.rev);
