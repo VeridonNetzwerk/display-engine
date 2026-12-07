@@ -882,5 +882,7 @@
   "sh.tag_new_hint": "Not used by any theme yet",
   "sh.tag_one": "1 theme",
   "sh.tag_many": "themes",
-  "sh.err.tag_pending": "“{1}” is still in the search field of “{0}”. Pick it from the list (or “Create”) or clear it."
+  "sh.err.tag_pending": "“{1}” is still in the search field of “{0}”. Pick it from the list (or “Create”) or clear it.",
+  "set.cpu_driver.checking": "Looking for PawnIO …",
+  "set.cpu_driver_checking_short": "Checking …"
 }

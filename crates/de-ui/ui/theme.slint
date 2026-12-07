@@ -530,3 +530,31 @@ export component TileSizeSlider inherits HorizontalLayout {
         color: Pal.dim;
     }
 }
+
+// Drehender Kreisbogen: zeigt, dass gerade etwas läuft.
+export component Spinner inherits Rectangle {
+    in property <color> tint: Pal.accent2;
+    width: 16px;
+    height: 16px;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M12 3 A9 9 0 0 1 21 12";
+        stroke: root.tint;
+        stroke-width: 2.4px;
+        fill: transparent;
+        transform-rotation: (animation-tick() / 1ms) * 0.36deg;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M12 3 A9 9 0 1 1 11.99 3";
+        stroke: root.tint.with-alpha(0.2);
+        stroke-width: 2.4px;
+        fill: transparent;
+    }
+}

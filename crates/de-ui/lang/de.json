@@ -882,5 +882,7 @@
   "sh.tag_new_hint": "Gibt es noch bei keinem Theme",
   "sh.tag_one": "1 Theme",
   "sh.tag_many": "Themes",
-  "sh.err.tag_pending": "Bei „{0}“ steht noch „{1}“ im Suchfeld. Wähle es aus der Liste (oder „Neu anlegen“) oder lösche es."
+  "sh.err.tag_pending": "Bei „{0}“ steht noch „{1}“ im Suchfeld. Wähle es aus der Liste (oder „Neu anlegen“) oder lösche es.",
+  "set.cpu_driver.checking": "PawnIO wird gesucht …",
+  "set.cpu_driver_checking_short": "Suche …"
 }

@@ -19,6 +19,8 @@ pub struct State {
     message: Option<String>,
     /// PawnIO-Setup läuft gerade.
     installing: bool,
+    /// Treiber wird gerade gesucht (eigener Faden, sichtbar in der Oberfläche).
+    checking: bool,
 }
 
 /// Das offizielle PawnIO-Setup, das der Installer neben das Programm legt.
@@ -61,12 +63,21 @@ impl App {
     }
 
     pub(super) fn push_sensors(&mut self) {
-        let Some(w) = &self.window else { return };
+        let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
+            return;
+        };
         let g = w.global::<St>();
-        let driver = *self
-            .sensors
-            .driver
-            .get_or_insert_with(de_sensors::cpu_driver);
+        // Noch nicht geprüft: Prüfung anstoßen und solange „wird gesucht“ zeigen, statt kurz
+        // „nicht installiert“ aufblitzen zu lassen.
+        let Some(driver) = self.sensors.driver else {
+            g.set_cpu_driver(t("set.cpu_driver.checking").into());
+            g.set_cpu_driver_checking(true);
+            g.set_cpu_driver_ok(false);
+            g.set_cpu_driver_busy(false);
+            self.check_driver();
+            return self.push_weather();
+        };
+        g.set_cpu_driver_checking(false);
         let key = match driver {
             CpuDriver::Missing => "set.cpu_driver.missing",
             CpuDriver::NeedsAdmin => "set.cpu_driver.admin",
@@ -82,6 +93,40 @@ impl App {
         g.set_cpu_driver_local(pawnio_setup().is_some());
         g.set_cpu_driver_busy(self.sensors.installing);
         g.set_cpu_driver_ok(driver == CpuDriver::Ready);
+        self.push_weather();
+    }
+
+    /// PawnIO suchen (im Hintergrund, mindestens kurz sichtbar).
+    fn check_driver(&mut self) {
+        if self.sensors.checking {
+            return;
+        }
+        self.sensors.checking = true;
+        std::thread::spawn(|| {
+            let t0 = std::time::Instant::now();
+            let d = de_sensors::cpu_driver();
+            if let Some(rest) = std::time::Duration::from_millis(700).checked_sub(t0.elapsed()) {
+                std::thread::sleep(rest);
+            }
+            post(move |a| {
+                a.sensors.checking = false;
+                a.sensors.driver = Some(d);
+                a.push_sensors();
+            });
+        });
+    }
+
+    /// Seite „Sensoren“ geöffnet: Treiber neu suchen (man sieht, dass geprüft wird).
+    fn sensors_opened(&mut self) {
+        if !self.sensors.installing {
+            self.sensors.driver = None;
+        }
+        self.push_sensors();
+    }
+
+    fn push_weather(&mut self) {
+        let Some(w) = &self.window else { return };
+        let g = w.global::<St>();
         g.set_weather_mode(mode_index(self.settings.weather_mode));
         g.set_weather_place(
             self.settings
@@ -224,5 +269,8 @@ pub fn wire(w: &AppWindow) {
     });
     g.on_sensors_refresh(|| {
         with_app(|a| a.push_sensors());
+    });
+    g.on_sensors_opened(|| {
+        with_app(|a| a.sensors_opened());
     });
 }

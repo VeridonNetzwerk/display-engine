@@ -747,7 +747,22 @@ impl App {
             .iter()
             .filter_map(|(_, id)| self.tile_for(*id))
             .collect();
-        self.tiles.set_vec(tiles);
+        // Gleiche Kacheln in gleicher Reihenfolge (z. B. nach „Anzeigen“): nur geänderte Zeilen
+        // ersetzen. Ein neues Modell würde die Liste nach oben springen lassen.
+        let same = tiles.len() == self.tiles.row_count()
+            && tiles
+                .iter()
+                .enumerate()
+                .all(|(i, t)| self.tiles.row_data(i).is_some_and(|o| o.id == t.id));
+        if same {
+            for (i, t) in tiles.into_iter().enumerate() {
+                if self.tiles.row_data(i).as_ref() != Some(&t) {
+                    self.tiles.set_row_data(i, t);
+                }
+            }
+        } else {
+            self.tiles.set_vec(tiles);
+        }
         if let Some(w) = &self.window {
             w.set_library_count(self.library.items.len() as i32);
         }

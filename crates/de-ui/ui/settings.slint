@@ -3,7 +3,7 @@
 // Aussehen wie SpeedScan Manager).
 
 import { ScrollView, LineEdit } from "std-widgets.slint";
-import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Toggle, DSlider, Dropdown, Label } from "theme.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Toggle, DSlider, Dropdown, Label, Spinner } from "theme.slint";
 import { StartupCard, ProfilesCard } from "multi.slint";
 
 export global St {
@@ -32,6 +32,9 @@ export global St {
     // PawnIO-Setup liegt neben dem Programm (installierte Version)
     in property <bool> cpu-driver-local;
     in property <bool> cpu-driver-busy;
+    // PawnIO wird gerade gesucht
+    in property <bool> cpu-driver-checking: true;
+    callback sensors-opened();
     callback install-pawnio();
     // 0 automatisch, 1 nur eingegebener Ort, 2 aus
     in-out property <int> weather-mode: 0;
@@ -411,6 +414,9 @@ export component SettingsDialog inherits Rectangle {
                         // ===== Sensoren =====
                         if St.page == 5: VerticalLayout {
                             spacing: 16px;
+                            init => {
+                                St.sensors-opened();
+                            }
                             Timer {
                                 interval: 2s;
                                 running: St.page == 5;
@@ -425,7 +431,18 @@ export component SettingsDialog inherits Rectangle {
                                 title: T.tr("set.cpu_driver", T.rev);
                                 hint: St.cpu-driver;
                                 control-width: 200px;
-                                if !St.cpu-driver-ok: Button2 {
+                                if St.cpu-driver-checking: HorizontalLayout {
+                                    alignment: end;
+                                    spacing: 8px;
+                                    Spinner {
+                                        y: (parent.height - self.height) / 2;
+                                    }
+                                    Label {
+                                        text: T.tr("set.cpu_driver_checking_short", T.rev);
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                if !St.cpu-driver-ok && !St.cpu-driver-checking: Button2 {
                                     text: St.cpu-driver-busy ? "..." : St.cpu-driver-local ? T.tr("set.cpu_driver_install", T.rev) : T.tr("set.cpu_driver_get", T.rev);
                                     icon: St.cpu-driver-local ? Icons.check : Icons.globe;
                                     clicked => {
