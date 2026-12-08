@@ -113,7 +113,7 @@ component Choice inherits Rectangle {
     in property <bool> selected;
     callback clicked;
     height: cl.preferred-height;
-    border-radius: 6px;
+    border-radius: 10px;
     background: selected ? Pal.accent.with-alpha(0.18) : (ta.has-hover ? Pal.hover : Pal.card2);
     border-width: 1px;
     border-color: selected ? Pal.accent : Pal.line;
@@ -240,7 +240,7 @@ export component AssistDialog inherits Overlay {
         if Ta.has-preview: Rectangle {
             height: 110px;
             background: Pal.black;
-            border-radius: 4px;
+            border-radius: 8px;
             clip: true;
             Image {
                 width: parent.width;

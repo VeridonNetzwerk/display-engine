@@ -248,7 +248,7 @@ component TagSearch inherits VerticalLayout {
     if root.options.length > 0: Rectangle {
         height: Math.min(root.options.length * 44px, 5.5 * 44px) + 2px;
         background: Pal.input;
-        border-radius: 6px;
+        border-radius: 10px;
         border-width: 1px;
         border-color: Pal.line;
         clip: true;
@@ -385,7 +385,7 @@ export component ShareDialog inherits Rectangle {
                             width: 220px;
                             height: 124px;
                             background: Pal.black;
-                            border-radius: 4px;
+                            border-radius: 8px;
                             clip: true;
                             if Sh.has-preview: Image {
                                 width: parent.width;
@@ -472,7 +472,7 @@ export component ShareDialog inherits Rectangle {
                             alignment: start;
                             Rectangle {
                                 background: Pal.input;
-                                border-radius: 6px;
+                                border-radius: 10px;
                                 width: ct.preferred-width + 36px;
                                 height: 56px;
                                 // Auswählbar, damit man den Code auch markieren kann.
@@ -552,7 +552,7 @@ export component ShareDialog inherits Rectangle {
                         // ---- Fragebogen: freiwillig, macht das Theme in „Entdecken“ auffindbar ----
                         if Sh.questions.length > 0: Rectangle {
                             background: Pal.card2;
-                            border-radius: 6px;
+                            border-radius: 10px;
                             VerticalLayout {
                                 padding: 12px;
                                 spacing: 8px;

@@ -1012,5 +1012,7 @@
   "rt.err.profile": "Bitte ein Profil wählen.",
   "rt.err.exe": "Bitte ein Programm angeben.",
   "rt.err.time": "Uhrzeit bitte als HH:MM, z. B. 22:00.",
-  "rt.err.days": "Bitte mindestens einen Wochentag wählen."
+  "rt.err.days": "Bitte mindestens einen Wochentag wählen.",
+  "set.accent": "Akzentfarbe",
+  "set.accent_hint": "Farbe für Knöpfe, Auswahl und Hervorhebungen."
 }

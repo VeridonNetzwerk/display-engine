@@ -1012,5 +1012,7 @@
   "rt.err.profile": "Please pick a profile.",
   "rt.err.exe": "Please enter a program.",
   "rt.err.time": "Please enter times as HH:MM, e.g. 22:00.",
-  "rt.err.days": "Please pick at least one weekday."
+  "rt.err.days": "Please pick at least one weekday.",
+  "set.accent": "Accent color",
+  "set.accent_hint": "Color for buttons, selection and highlights."
 }

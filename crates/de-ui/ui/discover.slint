@@ -192,6 +192,7 @@ component DcCard inherits Rectangle {
     callback clicked;
     callback activate;
     background: Pal.black;
+    border-radius: 10px;
     clip: true;
     if root.item.has-preview: Image {
         width: parent.width;
@@ -372,7 +373,7 @@ component DcFull inherits Rectangle {
     callback activate;
     property <length> img-h: min(root.max-image-height, (root.width - 2px) / max(0.05, root.item.aspect));
     height: self.img-h + 44px;
-    border-radius: 6px;
+    border-radius: 10px;
     background: Pal.card2;
     border-width: root.active ? 2px : 1px;
     border-color: root.active ? Pal.accent : (fta.has-hover ? Pal.btn-hover : Pal.card-line);
@@ -471,7 +472,7 @@ component DcCatRow inherits Rectangle {
     in property <bool> active;
     callback clicked;
     height: root.cat.sub != "" ? 42px : 32px;
-    border-radius: 4px;
+    border-radius: 8px;
     background: root.active ? Pal.accent.with-alpha(0.18) : (ta.has-hover ? Pal.hover : transparent);
     HorizontalLayout {
         padding-left: 10px;
@@ -534,7 +535,7 @@ export component DiscoverPage inherits HorizontalLayout {
         preferred-width: 200px;
         horizontal-stretch: 0;
         background: Pal.panel;
-        border-radius: 6px;
+        border-radius: 10px;
         ScrollView {
             width: parent.width;
             height: parent.height;
@@ -799,7 +800,7 @@ export component DiscoverPage inherits HorizontalLayout {
         if Dc.head-kind > 0: Rectangle {
             height: 68px;
             background: Pal.panel;
-            border-radius: 6px;
+            border-radius: 10px;
             HorizontalLayout {
                 padding: 12px;
                 spacing: 12px;
@@ -866,7 +867,7 @@ export component DiscoverPage inherits HorizontalLayout {
         Rectangle {
             vertical-stretch: 1;
             background: Pal.panel;
-            border-radius: 6px;
+            border-radius: 10px;
             if Dc.state == 1 || Dc.state == 3 || Dc.state == 0 || (Dc.state == 2 && Dc.items.length == 0): VerticalLayout {
                 alignment: center;
                 spacing: 10px;
@@ -922,7 +923,7 @@ export component DiscoverPage inherits HorizontalLayout {
             if Dc.state == 2 && Dc.items.length > 0 && !Dc.full-view: sv := ScrollView {
                 width: parent.width;
                 height: parent.height;
-                property <length> gap: 2px;
+                property <length> gap: 8px;
                 property <length> min-w: Vw.tile * 1px;
                 property <int> cols: Math.max(1, Math.floor((self.visible-width + gap) / (min-w + gap)));
                 property <length> tw: (self.visible-width - (cols - 1) * gap) / cols;
@@ -992,14 +993,14 @@ export component DiscoverPage inherits HorizontalLayout {
         preferred-width: 300px;
         horizontal-stretch: 0;
         background: Pal.panel;
-        border-radius: 6px;
+        border-radius: 10px;
         if Dc.has-current: VerticalLayout {
             padding: 14px;
             spacing: 10px;
             Rectangle {
                 height: 160px;
                 background: Pal.black;
-                border-radius: 4px;
+                border-radius: 8px;
                 clip: true;
                 if Dc.current.has-preview && !(Dc.live-id == Dc.current.id && Dc.live-state == 2): Image {
                     width: parent.width;
@@ -1087,7 +1088,7 @@ export component DiscoverPage inherits HorizontalLayout {
                     close-policy: close-on-click-outside;
                     Rectangle {
                         background: Pal.popup;
-                        border-radius: 6px;
+                        border-radius: 10px;
                         border-width: 1px;
                         border-color: Pal.line;
                         drop-shadow-blur: 16px;
@@ -1111,7 +1112,7 @@ export component DiscoverPage inherits HorizontalLayout {
                             }
                             for c[i] in Dc.current-lists: Rectangle {
                                 height: 30px;
-                                border-radius: 4px;
+                                border-radius: 8px;
                                 background: cla.has-hover ? Pal.hover : transparent;
                                 HorizontalLayout {
                                     padding-left: 8px;
@@ -1289,7 +1290,7 @@ export component DiscoverPage inherits HorizontalLayout {
             }
             for s in Dc.similar: Rectangle {
                 height: 30px;
-                border-radius: 4px;
+                border-radius: 8px;
                 background: sta.has-hover ? Pal.hover : transparent;
                 HorizontalLayout {
                     padding-left: 6px;
@@ -1425,7 +1426,7 @@ export component ReportDialog inherits Rectangle {
                 spacing: 4px;
                 for k[i] in root.keys: Rectangle {
                     height: 36px;
-                    border-radius: 6px;
+                    border-radius: 10px;
                     background: Dc.report-reason == i ? Pal.selected : rta.has-hover ? Pal.hover : Pal.input;
                     border-width: 1px;
                     border-color: Dc.report-reason == i ? Pal.accent : transparent;

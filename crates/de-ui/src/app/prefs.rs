@@ -51,6 +51,23 @@ pub fn set_priority(high: bool) {
 #[cfg(not(windows))]
 pub fn set_priority(_high: bool) {}
 
+/// Wählbare Akzentfarben (alle mit gut lesbarer weißer Schrift darauf).
+pub(super) const ACCENTS: [u32; 8] = [
+    0x5865f2, // Indigo (Standard)
+    0x7c3aed, // Violett
+    0x2563eb, // Blau
+    0x0e8a9a, // Petrol
+    0x16a34a, // Grün
+    0xd97706, // Bernstein
+    0xdb2777, // Pink
+    0xdc2626, // Rot
+];
+
+fn accent_color(i: u8) -> slint::Color {
+    let c = ACCENTS[(i as usize).min(ACCENTS.len() - 1)];
+    slint::Color::from_rgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8)
+}
+
 fn appearance_index(a: Appearance) -> i32 {
     match a {
         Appearance::Dark => 0,
@@ -86,8 +103,12 @@ impl App {
             Appearance::System => windows_light(),
         };
         w.global::<Pal>().set_light(light);
+        w.global::<Pal>().set_accent(accent_color(s.accent));
         let g = w.global::<St>();
         g.set_appearance(appearance_index(s.appearance));
+        let accents: Vec<slint::Color> = (0..ACCENTS.len() as u8).map(accent_color).collect();
+        g.set_accents(ModelRc::new(VecModel::from(accents)));
+        g.set_accent((s.accent as usize).min(ACCENTS.len() - 1) as i32);
         let opts: Vec<SharedString> = FPS_CHOICES
             .iter()
             .map(|f| tf("set.fps.n", &[("0", &f.to_string())]).into())
@@ -119,6 +140,12 @@ impl App {
             2 => Appearance::System,
             _ => Appearance::Dark,
         };
+        self.schedule_save();
+        self.push_prefs();
+    }
+
+    fn accent_changed(&mut self, i: i32) {
+        self.settings.accent = i.clamp(0, ACCENTS.len() as i32 - 1) as u8;
         self.schedule_save();
         self.push_prefs();
     }
@@ -168,6 +195,9 @@ impl App {
 
 pub fn wire(w: &AppWindow) {
     let g = w.global::<St>();
+    g.on_accent_changed(|i| {
+        with_app(|a| a.accent_changed(i));
+    });
     g.on_appearance_changed(|i| {
         with_app(|a| a.appearance_changed(i));
     });

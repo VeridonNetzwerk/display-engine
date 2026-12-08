@@ -53,7 +53,7 @@ component Count inherits Rectangle {
     in property <bool> active;
     callback clicked;
     height: 52px;
-    border-radius: 6px;
+    border-radius: 10px;
     background: active ? tint.with-alpha(0.18) : Pal.card2;
     border-width: 1px;
     border-color: active ? tint : Pal.line;
@@ -148,7 +148,7 @@ export component ConverterPage inherits Rectangle {
                 }
             }
             if Cv.error != "": Rectangle {
-                border-radius: 6px;
+                border-radius: 10px;
                 background: Pal.bad.with-alpha(0.12);
                 border-width: 1px;
                 border-color: Pal.bad.with-alpha(0.5);

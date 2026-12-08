@@ -248,7 +248,7 @@ component MiniButton inherits Rectangle {
     callback clicked;
     width: 20px;
     height: 20px;
-    border-radius: 3px;
+    border-radius: 7px;
     background: ta.has-hover && root.enabled ? Pal.hover : transparent;
     opacity: root.enabled ? 1.0 : 0.4;
     Icon {
@@ -277,7 +277,7 @@ component RibbonButton inherits Rectangle {
     callback clicked;
     width: max(40px, rbt.preferred-width + 10px);
     height: 46px;
-    border-radius: 3px;
+    border-radius: 7px;
     background: root.primary ? (ta.has-hover && root.enabled ? Pal.accent-hover : Pal.accent) : root.active ? Pal.selected : (ta.has-hover && root.enabled ? Pal.hover : transparent);
     opacity: root.enabled ? 1.0 : 0.4;
     VerticalLayout {
@@ -320,7 +320,7 @@ component RibbonSmall inherits Rectangle {
     callback clicked;
     height: 22px;
     width: rsl.preferred-width;
-    border-radius: 3px;
+    border-radius: 7px;
     background: root.active ? Pal.selected : (ta.has-hover && root.enabled ? Pal.hover : transparent);
     opacity: root.enabled ? 1.0 : 0.4;
     rsl := HorizontalLayout {
@@ -481,7 +481,7 @@ component CellEdit inherits Rectangle {
     callback edited(string);
     height: 20px;
     clip: true;
-    border-radius: 2px;
+    border-radius: 6px;
     background: ti.has-focus || root.boxed ? Pal.input : transparent;
     border-width: 1px;
     border-color: ti.has-focus ? Pal.accent : (root.boxed ? Pal.line : transparent);
@@ -540,7 +540,7 @@ component DropCell inherits Rectangle {
     in property <int> index;
     callback changed(int);
     height: 20px;
-    border-radius: 2px;
+    border-radius: 6px;
     background: dta.has-hover ? Pal.hover : transparent;
     HorizontalLayout {
         padding-left: 5px;
@@ -575,14 +575,14 @@ component DropCell inherits Rectangle {
         height: root.options.length * 22px + 6px;
         Rectangle {
             background: Pal.popup;
-            border-radius: 3px;
+            border-radius: 7px;
             border-width: 1px;
             border-color: Pal.line;
             VerticalLayout {
                 padding: 3px;
                 for o[i] in root.options: Rectangle {
                     height: 22px;
-                    border-radius: 2px;
+                    border-radius: 6px;
                     background: i == root.index ? Pal.selected : (ota.has-hover ? Pal.hover : transparent);
                     Text {
                         x: 6px;
@@ -684,7 +684,7 @@ component FieldRow inherits VerticalLayout {
             }
             if root.f.kind >= 5: Rectangle {
                 horizontal-stretch: 1;
-                border-radius: 2px;
+                border-radius: 6px;
                 background: pta.has-hover ? Pal.hover : transparent;
                 HorizontalLayout {
                     padding-left: 5px;
@@ -751,7 +751,7 @@ component FieldRow inherits VerticalLayout {
 component PropCard inherits Rectangle {
     in property <EdProp> p;
     background: Pal.card2;
-    border-radius: 3px;
+    border-radius: 7px;
     height: pcl.preferred-height;
     pcl := VerticalLayout {
         padding: 5px;
@@ -1817,7 +1817,7 @@ export component EditorPage inherits Rectangle {
             width: Ed.picker-groups.length > 0 ? 700px : 480px;
             height: min(560px, root.height - 40px);
             background: Pal.panel;
-            border-radius: 6px;
+            border-radius: 10px;
             border-width: 1px;
             border-color: Pal.line;
             drop-shadow-blur: 30px;
@@ -1859,14 +1859,14 @@ export component EditorPage inherits Rectangle {
                     if Ed.picker-groups.length > 0: Rectangle {
                         width: 180px;
                         background: Pal.bg;
-                        border-radius: 4px;
+                        border-radius: 8px;
                         VerticalLayout {
                             padding: 4px;
                             spacing: 1px;
                             alignment: start;
                             Rectangle {
                                 height: 28px;
-                                border-radius: 3px;
+                                border-radius: 7px;
                                 background: Ed.picker-group == "" ? Pal.selected : (ata.has-hover ? Pal.hover : transparent);
                                 Text {
                                     x: 10px;
@@ -1886,7 +1886,7 @@ export component EditorPage inherits Rectangle {
                             }
                             for g in Ed.picker-groups: Rectangle {
                                 height: 28px;
-                                border-radius: 3px;
+                                border-radius: 7px;
                                 background: Ed.picker-group == g.value ? Pal.selected : (gta.has-hover ? Pal.hover : transparent);
                                 HorizontalLayout {
                                     padding-left: 10px;

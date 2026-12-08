@@ -194,7 +194,7 @@ fn snapshot_share_dialog() {
     d.set_chips(ModelRc::new(VecModel::from(vec![
         chip("query", "Suche: frieren"),
         chip("cat", "Anime"),
-        chip("size", "8,8″ · 9,2″"),
+        chip("size", "4:1"),
     ])));
     d.set_pages(4);
     d.set_page(1);
@@ -504,6 +504,32 @@ fn snapshot_share_dialog() {
         &dir.join("settings-routines-program.png"),
     );
     win.set_size(slint::PhysicalSize::new(size.0, size.1));
+
+    st.set_accents(ModelRc::new(VecModel::from(vec![
+        slint::Color::from_rgb_u8(0x58, 0x65, 0xf2),
+        slint::Color::from_rgb_u8(0x7c, 0x3a, 0xed),
+        slint::Color::from_rgb_u8(0x25, 0x63, 0xeb),
+        slint::Color::from_rgb_u8(0x0e, 0x8a, 0x9a),
+        slint::Color::from_rgb_u8(0x16, 0xa3, 0x4a),
+        slint::Color::from_rgb_u8(0xd9, 0x77, 0x06),
+        slint::Color::from_rgb_u8(0xdb, 0x27, 0x77),
+        slint::Color::from_rgb_u8(0xdc, 0x26, 0x26),
+    ])));
+    // Helles Schema mit anderer Akzentfarbe
+    let pal = w.global::<crate::Pal>();
+    pal.set_light(true);
+    pal.set_accent(slint::Color::from_rgb_u8(0x7c, 0x3a, 0xed));
+    st.set_accent(1);
+    st.set_page(0);
+    grab(&win, size, &dir.join("settings-general-light.png"));
+    w.set_settings_open(false);
+    grab(&win, size, &dir.join("library-light.png"));
+    pal.set_light(false);
+    pal.set_accent(slint::Color::from_rgb_u8(0x58, 0x65, 0xf2));
+    st.set_accent(0);
+    w.set_settings_open(true);
+    grab(&win, size, &dir.join("settings-general.png"));
+    w.set_settings_open(false);
 
     // Rundgang: Sprechblase unter, über und neben dem gezeigten Element
     w.set_settings_open(false);

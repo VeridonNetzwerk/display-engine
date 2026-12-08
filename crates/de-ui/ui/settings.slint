@@ -31,6 +31,10 @@ export global St {
     in-out property <bool> mute-others;
     in property <string> data-folder;
     callback appearance-changed(int);
+    // Akzentfarbe: Auswahl (Index) und die angebotenen Farben
+    in-out property <int> accent: 0;
+    in property <[color]> accents;
+    callback accent-changed(int);
     callback fps-changed(int);
     callback video-hw-changed(int);
     callback high-priority-changed(bool);
@@ -79,7 +83,7 @@ component NavItem inherits Rectangle {
     in property <string> icon;
     in property <int> page;
     height: 36px;
-    border-radius: 4px;
+    border-radius: 8px;
     background: St.page == root.page ? Pal.selected : (nta.has-hover ? Pal.hover : transparent);
     HorizontalLayout {
         padding-left: 10px;
@@ -225,7 +229,7 @@ component WeatherMap inherits Rectangle {
         spacing: 2px;
         for z[zi] in [1, -1]: Rectangle {
             height: 30px;
-            border-radius: 4px;
+            border-radius: 8px;
             background: zta.has-hover ? #ffffff : #ffffffe0;
             drop-shadow-blur: 4px;
             drop-shadow-color: #00000050;
@@ -402,6 +406,37 @@ export component SettingsDialog inherits Rectangle {
                                         index <=> St.appearance;
                                         changed(i) => {
                                             St.appearance-changed(i);
+                                        }
+                                    }
+                                }
+                                SetRow {
+                                    title: T.tr("set.accent", T.rev);
+                                    hint: T.tr("set.accent_hint", T.rev);
+                                    control-width: 260px;
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        alignment: end;
+                                        for c[i] in St.accents: Rectangle {
+                                            y: (parent.height - self.height) / 2;
+                                            width: 26px;
+                                            height: 26px;
+                                            border-radius: 13px;
+                                            border-width: i == St.accent ? 2px : 0px;
+                                            border-color: Pal.text;
+                                            Rectangle {
+                                                width: i == St.accent ? 18px : (sw.has-hover ? 24px : 22px);
+                                                height: self.width;
+                                                border-radius: self.width / 2;
+                                                background: c;
+                                                animate width { duration: 100ms; }
+                                            }
+                                            sw := TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => {
+                                                    St.accent = i;
+                                                    St.accent-changed(i);
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -666,7 +701,7 @@ export component SettingsDialog inherits Rectangle {
                                 }
                                 for r[i] in St.weather-results: Rectangle {
                                     height: 30px;
-                                    border-radius: 4px;
+                                    border-radius: 8px;
                                     background: wra.has-hover ? Pal.hover : transparent;
                                     wra := TouchArea {
                                         clicked => {

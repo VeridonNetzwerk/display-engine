@@ -102,6 +102,8 @@ pub struct Settings {
     /// Der Rundgang beim ersten Start wurde gezeigt (oder übersprungen).
     pub tour_done: bool,
     pub appearance: Appearance,
+    /// Akzentfarbe (Index in der Farbauswahl der App; 0 = Standard).
+    pub accent: u8,
     /// Höchstens so viele Bilder pro Sekunde an jedes Display (Videos, GIFs, Animationen).
     pub max_fps: u32,
     /// Videos mit Hardware-Dekodierung (Media Foundation mit Hardware-Transformationen).
@@ -157,6 +159,7 @@ impl Default for Settings {
             model_colors: BTreeMap::new(),
             tour_done: false,
             appearance: Appearance::Dark,
+            accent: 0,
             max_fps: 30,
             video_hardware: false,
             high_priority: false,
