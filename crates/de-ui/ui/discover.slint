@@ -124,6 +124,11 @@ export global Dc {
     in property <string> head-sub;
     in property <int> head-list;
     callback open-author(string);
+    // Live-Vorschau des gewählten Themes mit echten Werten: 0 aus, 1 lädt, 2 läuft
+    in property <string> live-id;
+    in property <int> live-state;
+    in property <image> live-frame;
+    callback live-toggle(string);
     // „Theme melden“: Dialog, Grund (Index in ReportDialog.keys), Freitext.
     in-out property <bool> report-open;
     in-out property <int> report-reason: -1;
@@ -996,11 +1001,52 @@ export component DiscoverPage inherits HorizontalLayout {
                 background: Pal.black;
                 border-radius: 4px;
                 clip: true;
-                if Dc.current.has-preview: Image {
+                if Dc.current.has-preview && !(Dc.live-id == Dc.current.id && Dc.live-state == 2): Image {
                     width: parent.width;
                     height: parent.height;
                     source: Dc.anim-id == Dc.current.id ? Dc.anim-frame : Dc.current.preview;
                     image-fit: contain;
+                }
+                if Dc.live-id == Dc.current.id && Dc.live-state == 2: Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: Dc.live-frame;
+                    image-fit: contain;
+                }
+                // Knopf unten rechts: Live-Vorschau mit echten Werten
+                lvr := Rectangle {
+                    property <bool> on: Dc.live-id == Dc.current.id;
+                    x: parent.width - self.width - 8px;
+                    y: parent.height - self.height - 8px;
+                    height: 26px;
+                    width: lvl.preferred-width;
+                    border-radius: 13px;
+                    background: self.on ? (lva.has-hover ? Pal.bad.darker(0.2) : Pal.bad) : (lva.has-hover ? #000000e0 : #000000b0);
+                    lvl := HorizontalLayout {
+                        padding-left: 9px;
+                        padding-right: 11px;
+                        spacing: 6px;
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 4px;
+                            background: lvr.on ? #ffffff : Pal.bad;
+                        }
+                        Text {
+                            text: !lvr.on ? T.tr("dc.live.start", T.rev) : Dc.live-state == 1 ? T.tr("dc.live.loading", T.rev) : T.tr("dc.live.stop", T.rev);
+                            color: #ffffff;
+                            font-size: 11.5px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                    }
+                    lva := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            Dc.live-toggle(Dc.current.id);
+                        }
+                    }
                 }
             }
             Text {

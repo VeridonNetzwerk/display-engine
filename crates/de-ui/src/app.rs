@@ -30,6 +30,7 @@ mod color;
 mod discover;
 mod help;
 mod lists;
+mod live;
 mod multi;
 mod prefs;
 mod sensors;
@@ -342,6 +343,7 @@ impl App {
         update::wire(&w);
         lists::wire(&w);
         stats::wire(&w);
+        live::wire(&w);
         self.editor.push_all(&w);
         self.converter.push(&w);
         w.global::<crate::Cv>()

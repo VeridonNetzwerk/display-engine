@@ -973,5 +973,9 @@
   "dc.stat.favs": "Favoriten",
   "dc.stat.liked": "mögen es",
   "set.stats": "Anonyme Zahlen senden",
-  "set.stats_hint": "Zählt Downloads und Favoriten aus „Entdecken“ mit, ohne Konto und ohne Namen (nur eine zufällige Kennung dieser Installation). Was du favorisierst, sieht niemand."
+  "set.stats_hint": "Zählt Downloads und Favoriten aus „Entdecken“ mit, ohne Konto und ohne Namen (nur eine zufällige Kennung dieser Installation). Was du favorisierst, sieht niemand.",
+  "dc.live.start": "Live mit deinen Werten",
+  "dc.live.loading": "Lädt …",
+  "dc.live.stop": "Live · Stopp",
+  "dc.live.err": "Live-Vorschau ging nicht: {0}"
 }

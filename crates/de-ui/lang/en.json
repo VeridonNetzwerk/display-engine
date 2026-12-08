@@ -973,5 +973,9 @@
   "dc.stat.favs": "Favorites",
   "dc.stat.liked": "like it",
   "set.stats": "Send anonymous counts",
-  "set.stats_hint": "Counts downloads and favorites of themes from “Discover”, without an account or name (only a random ID of this installation). Nobody sees what you favorite."
+  "set.stats_hint": "Counts downloads and favorites of themes from “Discover”, without an account or name (only a random ID of this installation). Nobody sees what you favorite.",
+  "dc.live.start": "Live with your values",
+  "dc.live.loading": "Loading …",
+  "dc.live.stop": "Live · Stop",
+  "dc.live.err": "Live preview failed: {0}"
 }

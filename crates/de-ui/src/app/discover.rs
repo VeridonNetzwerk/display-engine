@@ -730,6 +730,20 @@ impl App {
         }
     }
 
+    /// Eintrag der Theme-Liste (Kopie).
+    pub(super) fn discover_entry(&self, id: &str) -> Option<Entry> {
+        self.discover.entries.iter().find(|e| e.id == id).cloned()
+    }
+
+    /// Datei eines installierten Themes, falls vorhanden.
+    pub(super) fn discover_installed_path(&self, id: &str) -> Option<PathBuf> {
+        let lib = *self.discover.in_library.get(id)?;
+        self.library
+            .get(lib)
+            .map(|i| i.path.clone())
+            .filter(|p| p.exists())
+    }
+
     fn discover_show(&mut self, id: String) {
         if let Some(lib) = self.discover.in_library.get(&id).copied() {
             if let Some(w) = &self.window {
@@ -1466,8 +1480,13 @@ pub fn wire(w: &AppWindow) {
     g.on_page_changed(|| {
         with_app(|a| a.push_discover());
     });
-    g.on_pick(|_| {
+    g.on_pick(|id| {
         with_app(|a| {
+            if let Some(w) = &a.window
+                && w.global::<Dc>().get_live_id() != id
+            {
+                a.live_stop();
+            }
             a.push_discover();
             a.discover_anim_update();
         });
