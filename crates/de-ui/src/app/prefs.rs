@@ -100,6 +100,7 @@ impl App {
         g.set_fps_index(idx as i32);
         g.set_video_hw(s.video_hardware as i32);
         g.set_high_priority(s.high_priority);
+        g.set_send_stats(s.send_stats);
         g.set_volume(s.audio_volume as f32);
         g.set_muted(s.audio_muted);
         g.set_mute_others(s.audio_mute_others);

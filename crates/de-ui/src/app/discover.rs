@@ -50,6 +50,8 @@ pub struct State {
     failed: HashSet<String>,
     /// Heruntergeladene Themes: Kennung → Bibliothekseintrag
     in_library: HashMap<String, u64>,
+    /// Anonyme Zahlen vom Server: Kennung → (Downloads, Favoriten)
+    pub(super) stats: HashMap<String, (u32, u32)>,
     /// Bewertungen vom Server: Kennung → (Likes, Dislikes)
     pub(super) votes: HashMap<String, (u32, u32)>,
     /// Eigene Stimmen (1 Like, -1 Dislike), nur angemeldet.
@@ -67,7 +69,7 @@ pub struct State {
     anim_timer: Option<slint::Timer>,
 }
 
-fn themes_dir(dir: &Path) -> PathBuf {
+pub(super) fn themes_dir(dir: &Path) -> PathBuf {
     dir.join("Entdecken")
 }
 
@@ -118,45 +120,54 @@ fn class_key(c: Option<(u32, u32)>) -> String {
     c.map_or_else(|| "any".into(), |(a, b)| format!("{a}x{b}"))
 }
 
-/// Alle Zollgrößen bekannter Displays mit dieser Auflösung, aufsteigend (8,8 und 9,2 teilen sich
-/// 480×1920 und damit ihre Themes).
-fn inches(c: (u32, u32)) -> Vec<String> {
-    let mut v: Vec<&str> = catalog()
-        .models()
+/// Seitenverhältnis lange : kurze Seite, gängige Werte als „16:9“, „4:1“; sonst „4,36:1“.
+/// Die Zollangabe sagt über die Form nichts aus, das Verhältnis schon.
+fn ratio_text(c: (u32, u32)) -> String {
+    let r = ratio_value(c);
+    const COMMON: [(u32, u32); 14] = [
+        (1, 1),
+        (5, 4),
+        (4, 3),
+        (3, 2),
+        (16, 10),
+        (16, 9),
+        (2, 1),
+        (21, 9),
+        (12, 5),
+        (8, 3),
+        (3, 1),
+        (32, 9),
+        (4, 1),
+        (5, 1),
+    ];
+    if let Some((x, y)) = COMMON
         .iter()
-        .filter(|m| model_class(m) == Some(c))
-        .filter_map(|m| store::inch_of(&m.name))
-        .collect();
-    v.sort_by(|a, b| store::inch_value(a).total_cmp(&store::inch_value(b)));
-    v.dedup_by(|a, b| store::inch_value(a) == store::inch_value(b));
-    let en = de_ui::i18n::current() == de_ui::i18n::Lang::En;
-    v.into_iter()
-        .map(|s| {
-            let s = if en {
-                s.replace(',', ".")
-            } else {
-                s.replace('.', ",")
-            };
-            format!("{s}\u{2033}")
-        })
-        .collect()
+        .find(|(x, y)| (r / (*x as f32 / *y as f32) - 1.0).abs() < 0.015)
+    {
+        return format!("{x}:{y}");
+    }
+    let n = format!("{r:.2}");
+    if de_ui::i18n::current() == de_ui::i18n::Lang::En {
+        format!("{n}:1")
+    } else {
+        format!("{}:1", n.replace('.', ","))
+    }
+}
+
+/// Verhältnis lange : kurze Seite als Zahl (zum Sortieren).
+fn ratio_value((a, b): (u32, u32)) -> f32 {
+    b.max(a) as f32 / b.min(a).max(1) as f32
 }
 
 fn res_text((a, b): (u32, u32)) -> String {
     format!("{b} \u{d7} {a}")
 }
 
-/// Beschriftung einer Größenklasse: (Zollgrößen, Auflösung); ohne bekannte Zollgröße nur die
-/// Auflösung.
+/// Beschriftung einer Größenklasse: (Seitenverhältnis, Auflösung).
 fn class_label(c: Option<(u32, u32)>) -> (String, String) {
-    let Some(c) = c else {
-        return (t("dc.size.any"), String::new());
-    };
-    let i = inches(c);
-    if i.is_empty() {
-        (res_text(c), String::new())
-    } else {
-        (i.join(" \u{b7} "), res_text(c))
+    match c {
+        None => (t("dc.size.any"), String::new()),
+        Some(c) => (ratio_text(c), res_text(c)),
     }
 }
 
@@ -516,6 +527,7 @@ impl App {
                     .map(|i| i.id)
                     .or_else(|| self.library.add(&path));
                 if let Some(lib_id) = lib_id {
+                    self.stats_send(&id, "download");
                     self.discover.in_library.insert(id.clone(), lib_id);
                     self.schedule_save();
                     self.rebuild_tiles();
@@ -740,6 +752,7 @@ impl App {
         };
         let preview = self.discover.previews.get(&e.id).map(|p| p.1.clone());
         let votes = self.discover.votes.get(&e.id).copied().unwrap_or((0, 0));
+        let stats = self.discover.stats.get(&e.id).copied().unwrap_or((0, 0));
         DcItem {
             id: e.id.clone().into(),
             title: e.title.clone().into(),
@@ -789,6 +802,8 @@ impl App {
             up: votes.0 as i32,
             down: votes.1 as i32,
             my_vote: self.discover.my_votes.get(&e.id).copied().unwrap_or(0),
+            downloads: stats.0 as i32,
+            favs: stats.1 as i32,
         }
     }
 
@@ -802,7 +817,7 @@ impl App {
                 g.set_sub(f.sub.clone().into());
                 g.set_size(f.size.clone().into());
                 g.set_color(f.color.clone().into());
-                g.set_sort(f.sort.clamp(0, 4));
+                g.set_sort(f.sort.clamp(0, 5));
                 g.set_hide_installed(f.hide_installed);
             }
             None => {
@@ -853,6 +868,7 @@ impl App {
             "size" => g.set_size("".into()),
             "color" => g.set_color("".into()),
             "author" => g.set_author("".into()),
+            "list" => g.set_list("".into()),
             "installed" => g.set_hide_installed(false),
             _ => {}
         }
@@ -860,7 +876,15 @@ impl App {
     }
 
     fn discover_reset(&mut self) {
-        for k in ["query", "cat", "size", "color", "author", "installed"] {
+        for k in [
+            "query",
+            "cat",
+            "size",
+            "color",
+            "author",
+            "installed",
+            "list",
+        ] {
             self.discover_chip_remove(k);
         }
     }
@@ -890,6 +914,17 @@ impl App {
                 _ => e.display.is_empty() && e.width == 0,
             }
         };
+        // Favoriten oder eigene Sammlung
+        let list = g.get_list().to_string();
+        let list_ids: Option<HashSet<&str>> = match list.as_str() {
+            "" => None,
+            k => Some(
+                super::lists::list_index(k)
+                    .and_then(|i| self.settings.collections.get(i))
+                    .map(|l| l.ids.iter().map(String::as_str).collect())
+                    .unwrap_or_default(),
+            ),
+        };
         // Suche: jedes Wort muss passen; Treffer im Titel zählen mehr.
         let mut scores: HashMap<&str, u32> = HashMap::new();
         let base: Vec<&Entry> = self
@@ -897,6 +932,7 @@ impl App {
             .entries
             .iter()
             .filter(|e| author.is_empty() || e.author == author)
+            .filter(|e| list_ids.as_ref().is_none_or(|l| l.contains(e.id.as_str())))
             .filter(|e| !(hide_installed && self.discover.in_library.contains_key(&e.id)))
             .filter(|e| {
                 if query.is_empty() {
@@ -1039,18 +1075,12 @@ impl App {
         }
         classes.sort();
         classes.dedup();
-        // Eigenes Display zuerst, dann nach Zoll bzw. Fläche, „beliebig“ zuletzt.
+        // Eigenes Display zuerst, dann nach Seitenverhältnis und Fläche, „beliebig“ zuletzt.
         let order = |c: &Option<(u32, u32)>| -> (u8, f32, u32) {
             match c {
                 None => (2, 0.0, 0),
                 Some(x) if Some(*x) == mine => (0, 0.0, 0),
-                Some(x) => (
-                    1,
-                    inches(*x).first().map_or(f32::MAX, |s| {
-                        store::inch_value(s.trim_end_matches('\u{2033}'))
-                    }),
-                    x.0 * x.1,
-                ),
+                Some(x) => (1, ratio_value(*x), x.0 * x.1),
             }
         };
         classes.sort_by(|a, b| {
@@ -1190,6 +1220,73 @@ impl App {
         if hide_installed {
             chips.push(chip("installed", t("dc.hide_installed")));
         }
+        let exists = |id: &String| self.discover.entries.iter().any(|e| &e.id == id);
+        let list_name = |k: &str| -> String {
+            super::lists::list_index(k)
+                .and_then(|i| self.settings.collections.get(i))
+                .map(|l| l.name.clone())
+                .unwrap_or_default()
+        };
+        if !list.is_empty() {
+            chips.push(chip("list", list_name(&list)));
+        }
+
+        // Seitenleiste „Meine Sammlungen“ (gezählt: nur vorhandene Themes).
+        let mut lists = Vec::new();
+        for (i, l) in self.settings.collections.iter().enumerate() {
+            lists.push(DcCat {
+                key: format!("c{i}").into(),
+                label: l.name.clone().into(),
+                count: l.ids.iter().filter(|i| exists(i)).count() as i32,
+                ..Default::default()
+            });
+        }
+        g.set_lists(ModelRc::new(VecModel::from(lists)));
+
+        // Kopf über der Liste: Autorenseite oder Sammlung.
+        if !author.is_empty() {
+            let mine: Vec<&Entry> = self
+                .discover
+                .entries
+                .iter()
+                .filter(|e| e.author == author)
+                .collect();
+            let likes: u32 = mine
+                .iter()
+                .map(|e| self.discover.votes.get(&e.id).map_or(0, |v| v.0))
+                .sum();
+            g.set_head_kind(1);
+            g.set_head_title(author.clone().into());
+            g.set_head_initial(
+                author
+                    .chars()
+                    .next()
+                    .map(|c| c.to_uppercase().to_string())
+                    .unwrap_or_default()
+                    .into(),
+            );
+            g.set_head_sub(
+                tf(
+                    "dc.author.sub",
+                    &[("0", &mine.len().to_string()), ("1", &likes.to_string())],
+                )
+                .into(),
+            );
+        } else if !list.is_empty() {
+            let n = list_ids.as_ref().map_or(0, |l| {
+                self.discover
+                    .entries
+                    .iter()
+                    .filter(|e| l.contains(e.id.as_str()))
+                    .count()
+            });
+            g.set_head_kind(3);
+            g.set_head_title(list_name(&list).into());
+            g.set_head_list(super::lists::list_index(&list).map_or(-1, |i| i as i32));
+            g.set_head_sub(tf("dc.list.sub", &[("0", &n.to_string())]).into());
+        } else {
+            g.set_head_kind(0);
+        }
         g.set_chips(ModelRc::new(VecModel::from(chips)));
 
         let mut v: Vec<&Entry> = base
@@ -1198,6 +1295,7 @@ impl App {
             .collect();
         let votes = |e: &Entry| self.discover.votes.get(&e.id).copied().unwrap_or((0, 0));
         let trend = |e: &Entry| self.discover.trend.get(&e.id).copied().unwrap_or((0, 0));
+        let downloads = |e: &Entry| self.discover.stats.get(&e.id).map_or(0, |s| s.0);
         let popular = |e: &Entry| {
             let (u, d) = votes(e);
             store::wilson(u, d)
@@ -1219,6 +1317,7 @@ impl App {
                     .then(popular(b).total_cmp(&popular(a)))
                     .then(b.added.cmp(&a.added))
             }),
+            5 => v.sort_by(|a, b| downloads(b).cmp(&downloads(a)).then(b.added.cmp(&a.added))),
             _ => v.sort_by(|a, b| b.added.cmp(&a.added)),
         }
         // Mit Suche: bester Treffer zuerst, bei Gleichstand die gewählte Sortierung.
@@ -1242,6 +1341,18 @@ impl App {
 
         // Rechte Spalte: gewähltes Theme (auch außerhalb der Seite) und ähnliche.
         let selected = g.get_selected().to_string();
+        let current_lists: Vec<DcCat> = self
+            .settings
+            .collections
+            .iter()
+            .map(|l| DcCat {
+                label: l.name.clone().into(),
+                count: l.ids.len() as i32,
+                mine: l.ids.contains(&selected),
+                ..Default::default()
+            })
+            .collect();
+        g.set_current_lists(ModelRc::new(VecModel::from(current_lists)));
         match self.discover.entries.iter().find(|e| e.id == selected) {
             Some(e) => {
                 g.set_current(self.dc_item(e, fits(e)));
@@ -1476,9 +1587,12 @@ mod tests {
         assert_eq!(class_of(&entry("turzx-9.2-a092-usb", 0, 0)), a);
         // 11,3" (440 breit) ist eine eigene Größe.
         assert_eq!(class_of(&entry("turzx-11.3-usb", 0, 0)), Some((440, 1920)));
-        let i = inches((480, 1920));
-        assert!(i.iter().any(|s| s.starts_with("8,8")), "{i:?}");
-        assert!(i.iter().any(|s| s.starts_with("9,2")), "{i:?}");
-        assert_eq!(class_label(a).1, "1920 \u{d7} 480");
+        assert_eq!(
+            class_label(a),
+            ("4:1".to_string(), "1920 \u{d7} 480".to_string())
+        );
+        assert_eq!(ratio_text((1080, 1920)), "16:9");
+        assert_eq!(ratio_text((320, 480)), "3:2");
+        assert_eq!(ratio_text((440, 1920)), "4,36:1");
     }
 }

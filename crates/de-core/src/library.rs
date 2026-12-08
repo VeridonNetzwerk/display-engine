@@ -91,6 +91,9 @@ pub struct Item {
     /// Theme: Werte eigener Eigenschaften (`id` → Wert als Text).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub props: std::collections::BTreeMap<String, String>,
+    /// Favorit (privat, nur in dieser Bibliothek).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub favorite: bool,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -287,6 +290,7 @@ impl Library {
             filter: Filter::None,
             speed: hundred(),
             props: Default::default(),
+            favorite: false,
         });
         id
     }

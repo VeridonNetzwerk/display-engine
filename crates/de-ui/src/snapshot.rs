@@ -152,6 +152,7 @@ fn snapshot_share_dialog() {
         kind: if i == 0 { "THEME".into() } else { "".into() },
         fit: if i == 2 { 2 } else { 0 },
         on_display: i == 0,
+        fav: i == 1,
         aspect: *w as f32 / *h as f32,
         ..Default::default()
     })
@@ -175,6 +176,9 @@ fn snapshot_share_dialog() {
             fits: true,
             aspect: t.aspect,
             up: 3,
+            down: 1,
+            downloads: 128,
+            favs: 17,
             screen_short: "8,8 / 9,2 Zoll".into(),
             ..Default::default()
         })
@@ -202,6 +206,62 @@ fn snapshot_share_dialog() {
     grab(&win, size, &dir.join("discover-tiles.png"));
     d.set_full_view(true);
     grab(&win, size, &dir.join("discover-full.png"));
+
+    // Favoriten, Sammlung, Autorenseite, Melden, Update.
+    d.set_full_view(false);
+    let favs: Vec<DcItem> = items.iter().enumerate().map(|(_, x)| x.clone()).collect();
+    d.set_items(ModelRc::new(VecModel::from(favs.clone())));
+    d.set_current(favs[0].clone());
+    let cat = |k: &str, l: &str, n: i32| DcCat {
+        key: k.into(),
+        label: l.into(),
+        count: n,
+        ..Default::default()
+    };
+    d.set_lists(ModelRc::new(VecModel::from(vec![
+        cat("c0", "Anime-Lieblinge", 5),
+        cat("c1", "Büro", 1),
+    ])));
+    d.set_current_lists(ModelRc::new(VecModel::from(vec![
+        DcCat {
+            mine: true,
+            ..cat("", "Anime-Lieblinge", 5)
+        },
+        cat("", "Büro", 1),
+    ])));
+    d.set_list("c0".into());
+    d.set_head_kind(3);
+    d.set_head_title("Anime-Lieblinge".into());
+    d.set_head_sub("5 Themes · nur auf diesem PC gespeichert".into());
+    d.set_head_list(0);
+    grab(&win, size, &dir.join("discover-list.png"));
+    d.set_list("".into());
+    d.set_author("someone".into());
+    d.set_head_kind(1);
+    d.set_head_title("someone".into());
+    d.set_head_initial("S".into());
+    d.set_head_sub("7 Themes · 42 Likes".into());
+    grab(&win, size, &dir.join("discover-author.png"));
+    d.set_report_open(true);
+    d.set_report_reason(0);
+    d.set_report_text("Die Bilder sind aus einem Spiel.".into());
+    grab(&win, size, &dir.join("discover-report.png"));
+    d.set_report_open(false);
+    w.set_update_version("0.2.0".into());
+    w.set_update_notes(
+        "Neu:
+- Theme melden
+- Favoriten und Sammlungen
+- Routinen"
+            .into(),
+    );
+    grab(&win, size, &dir.join("update-pill.png"));
+    w.set_dialog(3);
+    grab(&win, size, &dir.join("update-dialog.png"));
+    w.set_dialog(0);
+    w.set_update_version("".into());
+    d.set_author("".into());
+    d.set_head_kind(0);
 
     // Editor: Menüband, Leinwand, Explorer und Eigenschaften.
     let e = w.global::<Ed>();

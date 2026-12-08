@@ -15,6 +15,8 @@ struct Loaded {
     /// letzte 30 Tage (fehlt bei älteren Servern)
     trend: HashMap<String, (u32, u32)>,
     mine: HashMap<String, i32>,
+    /// anonyme Zahlen: Kennung → (Downloads, Favoriten); fehlt bei älteren Servern
+    stats: Counts,
     signed_in: bool,
 }
 
@@ -52,6 +54,19 @@ fn parse(v: &Value) -> (Counts, Counts, HashMap<String, i32>) {
     (votes, trend, mine)
 }
 
+/// `"stats": {"id": [Downloads, Favoriten]}`.
+fn parse_stats(v: &Value) -> Counts {
+    v["stats"]
+        .as_object()
+        .map(|o| {
+            o.iter()
+                .filter(|(k, _)| store::valid_id(k))
+                .filter_map(|(k, x)| Some((k.clone(), counts(x, 0)?)))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn fetch(token: Option<String>) -> Result<Loaded, String> {
     let auth = token.as_ref().map(|t| format!("Bearer {t}"));
     let headers: Vec<(&str, &str)> = auth
@@ -75,6 +90,7 @@ fn fetch(token: Option<String>) -> Result<Loaded, String> {
         votes,
         trend,
         mine,
+        stats: parse_stats(&v),
         // `github_down`: Der Server konnte GitHub nicht fragen – angemeldet bleiben.
         signed_in: token.is_some()
             && (v["login"].is_string() || v["github_down"].as_bool() == Some(true)),
@@ -102,6 +118,7 @@ impl App {
             self.discover.votes = l.votes;
             self.discover.trend = l.trend;
             self.discover.my_votes = l.mine;
+            self.discover.stats = l.stats;
             self.discover.signed_in = l.signed_in;
             self.push_discover();
         }
@@ -264,6 +281,9 @@ mod tests {
         assert_eq!(mine["a-theme"], 1);
         assert_eq!(mine["c"], 1);
         assert!(!mine.contains_key("d"));
+        let s = parse_stats(&serde_json::json!({ "stats": { "a-theme": [12, 3], "x": "kaputt" } }));
+        assert_eq!(s.len(), 1);
+        assert_eq!(s["a-theme"], (12, 3));
     }
 
     #[test]

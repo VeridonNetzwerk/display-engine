@@ -24,6 +24,8 @@ export global St {
     in-out property <bool> high-priority;
     in-out property <bool> check-updates: true;
     callback check-updates-changed(bool);
+    in-out property <bool> send-stats: true;
+    callback send-stats-changed(bool);
     in-out property <float> volume: 80;
     in-out property <bool> muted;
     in-out property <bool> mute-others;
@@ -437,6 +439,17 @@ export component SettingsDialog inherits Rectangle {
                                         checked <=> St.check-updates;
                                         toggled(v) => {
                                             St.check-updates-changed(v);
+                                        }
+                                    }
+                                }
+                                SetRow {
+                                    title: T.tr("set.stats", T.rev);
+                                    hint: T.tr("set.stats_hint", T.rev);
+                                    control-width: 60px;
+                                    Toggle {
+                                        checked <=> St.send-stats;
+                                        toggled(v) => {
+                                            St.send-stats-changed(v);
                                         }
                                     }
                                 }

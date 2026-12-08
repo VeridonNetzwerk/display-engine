@@ -27,6 +27,8 @@ export struct TileData {
     fit: int,
     // Seitenverhältnis des Vorschaubilds (Breite / Höhe), für die Vollansicht
     aspect: float,
+    // Favorit (privat)
+    fav: bool,
 }
 
 // Eigene Eigenschaft eines Themes in der Bibliothek. kind: 0 Farbe, 1 Ja/Nein, 2 Regler, 3 Text
@@ -207,6 +209,7 @@ component FullTile inherits Rectangle {
     in property <length> max-image-height;
     callback select;
     callback activate;
+    callback fav;
     property <length> img-h: min(root.max-image-height, root.width / max(0.05, root.data.aspect));
     height: self.img-h + 34px;
     background: Pal.card2;
@@ -271,6 +274,22 @@ component FullTile inherits Rectangle {
                 d: Icons.warn;
                 color: Pal.warn;
             }
+            Rectangle {
+                width: 24px;
+                Icon {
+                    width: 16px;
+                    height: 16px;
+                    d: Icons.heart;
+                    color: root.data.fav ? #ff5c8a : fha.has-hover ? Pal.text : Pal.dim;
+                    fill: root.data.fav ? #ff5c8a : transparent;
+                }
+                fha := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.fav();
+                    }
+                }
+            }
             if root.data.on-display: Rectangle {
                 y: (parent.height - self.height) / 2;
                 height: 18px;
@@ -309,6 +328,7 @@ component Tile inherits Rectangle {
     in property <float> aspect;
     callback select;
     callback activate;
+    callback fav;
     border-radius: 0px;
     background: Pal.black;
     clip: true;
@@ -409,6 +429,29 @@ component Tile inherits Rectangle {
         }
         double-clicked => {
             root.activate();
+        }
+    }
+    // Favorit: Herz oben links; beim Überfahren zum Anklicken
+    Rectangle {
+        opacity: root.data.fav || ta.has-hover || hta.has-hover ? 1 : 0;
+        x: 6px;
+        y: root.data.kind != "" ? 30px : 6px;
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        background: hta.has-hover ? #000000d0 : #00000090;
+        Icon {
+            width: 14px;
+            height: 14px;
+            d: Icons.heart;
+            color: root.data.fav ? #ff5c8a : #ffffffd0;
+            fill: root.data.fav ? #ff5c8a : transparent;
+        }
+        hta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.fav();
+            }
         }
     }
 }
@@ -563,6 +606,8 @@ export component AppWindow inherits Window {
     in-out property <string> search;
     in-out property <int> orient-filter: 0;
     in-out property <int> kind-filter: 0;
+    in-out property <bool> fav-only: false;
+    callback toggle-fav(int);
     // 0 Bild, 1 GIF, 2 Video, 3 Diashow
     in property <int> selected-kind: 0;
     // siehe TileData.fit
@@ -968,6 +1013,16 @@ export component AppWindow inherits Window {
                         font-size: 12px;
                         vertical-alignment: center;
                     }
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        icon: Icons.heart;
+                        tooltip: T.tr("lib.fav_only", T.rev);
+                        active: root.fav-only;
+                        clicked => {
+                            root.fav-only = !root.fav-only;
+                            root.filter-changed();
+                        }
+                    }
                     if !root.lib-full-view: TileSizeSlider {
                         height: 32px;
                     }
@@ -1216,6 +1271,9 @@ export component AppWindow inherits Window {
                                     root.selected-id = t.id;
                                     root.activate-tile(t.id);
                                 }
+                                fav => {
+                                    root.toggle-fav(t.id);
+                                }
                             }
                         }
                     }
@@ -1240,6 +1298,9 @@ export component AppWindow inherits Window {
                             activate => {
                                 root.selected-id = t.id;
                                 root.activate-tile(t.id);
+                            }
+                            fav => {
+                                root.toggle-fav(t.id);
                             }
                         }
                     }

@@ -51,6 +51,14 @@ pub struct DiscoverFilters {
     pub hide_installed: bool,
 }
 
+/// Eigene Sammlung in „Entdecken“ (nur auf diesem Rechner): Name und Theme-Kennungen.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ThemeList {
+    pub name: String,
+    pub ids: Vec<String>,
+}
+
 /// Ein Ort für das Wetter (aus der Ortssuche).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -110,6 +118,14 @@ pub struct Settings {
     pub discover_filters: Option<DiscoverFilters>,
     /// Beim Start auf GitHub nach einer neuen Version sehen.
     pub check_updates: bool,
+    /// Anonyme Zahlen (Downloads, Favoriten) an den Theme-Server senden.
+    pub send_stats: bool,
+    /// Zufällige Kennung dieser Installation für die anonymen Zahlen (kein Konto, kein Name).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub stats_id: String,
+    /// Eigene Sammlungen in „Entdecken“.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub collections: Vec<ThemeList>,
     /// Version, deren Hinweis „Überspringen“ ausgeblendet hat.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub skipped_update: String,
@@ -140,6 +156,9 @@ impl Default for Settings {
             tile_size: 150,
             discover_filters: None,
             check_updates: true,
+            collections: Vec::new(),
+            send_stats: true,
+            stats_id: String::new(),
             skipped_update: String::new(),
         }
     }

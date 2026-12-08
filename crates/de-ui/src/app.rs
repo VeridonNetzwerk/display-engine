@@ -29,10 +29,12 @@ use std::time::Duration;
 mod color;
 mod discover;
 mod help;
+mod lists;
 mod multi;
 mod prefs;
 mod sensors;
 mod share;
+mod stats;
 mod update;
 mod vote;
 pub use multi::wire as wire_multi;
@@ -117,6 +119,7 @@ pub struct App {
     search: String,
     orient: i32,
     kind_filter: i32,
+    fav_only: bool,
     /// 0 Name, 1 Hinzugefügt; `sort_desc` dreht die Reihenfolge um.
     sort: i32,
     sort_desc: bool,
@@ -238,6 +241,7 @@ impl App {
             search: String::new(),
             orient: 0,
             kind_filter: 0,
+            fav_only: false,
             sort: 0,
             sort_desc: false,
             windows: Vec::new(),
@@ -336,6 +340,8 @@ impl App {
         prefs::wire(&w);
         sensors::wire(&w);
         update::wire(&w);
+        lists::wire(&w);
+        stats::wire(&w);
         self.editor.push_all(&w);
         self.converter.push(&w);
         w.global::<crate::Cv>()
@@ -683,6 +689,9 @@ impl App {
     // ------------------------------------------------------------------ Bibliothek
 
     fn fits_filter(&self, id: u64, title: &str) -> bool {
+        if self.fav_only && !self.library.get(id).is_some_and(|i| i.favorite) {
+            return false;
+        }
         let animated = self.library.get(id).is_some_and(|i| i.kind.is_animated());
         if (self.kind_filter == 1 && animated) || (self.kind_filter == 2 && !animated) {
             return false;
@@ -723,6 +732,7 @@ impl App {
             }
             .into(),
             fit: self.item_fit(id).0,
+            fav: item.favorite,
             aspect: thumb.map_or(4.0, |t| {
                 let s = t.image.size();
                 s.width as f32 / s.height.max(1) as f32
@@ -785,11 +795,34 @@ impl App {
         self.rebuild_tiles();
     }
 
+    /// Favorit an/aus (privat). Bei Themes aus „Entdecken“ zählt der Server das anonym mit.
+    pub fn toggle_fav(&mut self, id: i32) {
+        let Ok(id) = u64::try_from(id) else { return };
+        let Some(item) = self.library.items.iter_mut().find(|i| i.id == id) else {
+            return;
+        };
+        item.favorite = !item.favorite;
+        let (on, path) = (item.favorite, item.path.clone());
+        self.schedule_save();
+        if self.fav_only {
+            self.rebuild_tiles();
+        } else {
+            self.update_tile(id);
+        }
+        self.show_toast(t(if on {
+            "lib.fav_added"
+        } else {
+            "lib.fav_removed"
+        }));
+        self.stats_fav(&path, on);
+    }
+
     pub fn filter_changed(&mut self) {
         if let Some(w) = &self.window {
             self.search = w.get_search().to_string();
             self.orient = w.get_orient_filter();
             self.kind_filter = w.get_kind_filter();
+            self.fav_only = w.get_fav_only();
             self.sort = w.get_sort();
             self.sort_desc = w.get_sort_desc();
         }
@@ -800,10 +833,12 @@ impl App {
         self.search.clear();
         self.orient = 0;
         self.kind_filter = 0;
+        self.fav_only = false;
         if let Some(w) = &self.window {
             w.set_search("".into());
             w.set_orient_filter(0);
             w.set_kind_filter(0);
+            w.set_fav_only(false);
         }
         self.rebuild_tiles();
     }
@@ -2038,6 +2073,9 @@ fn wire(w: &AppWindow) {
     });
     w.on_remove_selected(|| {
         with_app(|a| a.remove_selected());
+    });
+    w.on_toggle_fav(|id| {
+        with_app(|a| a.toggle_fav(id));
     });
     w.on_filter_changed(|| {
         with_app(|a| a.filter_changed());
