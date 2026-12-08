@@ -34,6 +34,9 @@ pub struct Profile {
 #[serde(default)]
 pub struct Profiles {
     pub list: Vec<Profile>,
+    /// Routinen: Profil automatisch nach Zeit oder laufendem Programm.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub routines: Vec<crate::routines::Routine>,
 }
 
 /// `HH:MM` (auch `H:MM`) → Minuten seit Mitternacht.

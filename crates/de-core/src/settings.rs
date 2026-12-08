@@ -69,6 +69,16 @@ pub struct WeatherPlace {
     pub lon: f64,
 }
 
+/// Zustand einer laufenden Routine.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RoutineState {
+    /// Name der Routine.
+    pub name: String,
+    /// Je Display: was vorher lief (Eintrag oder Playlist, Helligkeit).
+    pub before: std::collections::BTreeMap<String, crate::profiles::ProfileDisplay>,
+}
+
 /// Erlaubte Höchst-Bildraten (Bilder pro Sekunde an die Displays).
 pub const FPS_CHOICES: [u32; 6] = [10, 15, 20, 24, 30, 60];
 
@@ -123,6 +133,10 @@ pub struct Settings {
     /// Zufällige Kennung dieser Installation für die anonymen Zahlen (kein Konto, kein Name).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub stats_id: String,
+    /// Gerade aktive Routine und was die Displays vorher gezeigt haben (zum Zurückstellen,
+    /// auch nach einem Neustart des Programms).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub routine_state: Option<RoutineState>,
     /// Eigene Sammlungen in „Entdecken“.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub collections: Vec<ThemeList>,
@@ -157,6 +171,7 @@ impl Default for Settings {
             discover_filters: None,
             check_updates: true,
             collections: Vec::new(),
+            routine_state: None,
             send_stats: true,
             stats_id: String::new(),
             skipped_update: String::new(),

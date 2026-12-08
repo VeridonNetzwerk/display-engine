@@ -33,6 +33,7 @@ mod lists;
 mod live;
 mod multi;
 mod prefs;
+mod routines;
 mod sensors;
 mod share;
 mod stats;
@@ -148,6 +149,9 @@ pub struct App {
     pl_open: Option<u64>,
     /// Zuletzt geprüfte Minute für zeitgesteuerte Profile.
     profile_minute: Option<u32>,
+    /// Routinen: letzte Prüfung, und ob gerade Programme abgefragt werden.
+    routine_checked: Option<std::time::Instant>,
+    routine_busy: bool,
     /// Autostart-Aufgabe vorhanden (`None`: noch nicht abgefragt).
     autostart: Option<bool>,
     /// Laufender Testassistent.
@@ -265,6 +269,8 @@ impl App {
             player_timer: Timer::default(),
             pl_open: None,
             profile_minute: None,
+            routine_checked: None,
+            routine_busy: false,
             autostart: None,
             assist: None,
             tour_step: None,
@@ -344,6 +350,7 @@ impl App {
         lists::wire(&w);
         stats::wire(&w);
         live::wire(&w);
+        routines::wire(&w);
         self.editor.push_all(&w);
         self.converter.push(&w);
         w.global::<crate::Cv>()

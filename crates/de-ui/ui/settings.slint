@@ -4,7 +4,7 @@
 
 import { ScrollView, LineEdit } from "std-widgets.slint";
 import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Toggle, DSlider, Dropdown, Label, Spinner, Card } from "theme.slint";
-import { StartupCard, ProfilesCard } from "multi.slint";
+import { StartupCard, ProfilesCard, RoutinesCard } from "multi.slint";
 
 // Eine Kachel der Karte (256 × 256) an ihrer Stelle im Kartenfeld.
 export struct MapTile {
@@ -554,6 +554,8 @@ export component SettingsDialog inherits Rectangle {
                         if St.page == 3: VerticalLayout {
                             spacing: 16px;
                             ProfilesCard { }
+                            Sep { }
+                            RoutinesCard { }
                             Sep { }
                             SetRow {
                                 title: T.tr("set.data_folder", T.rev);

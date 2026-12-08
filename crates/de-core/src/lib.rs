@@ -13,6 +13,7 @@ pub mod paths;
 pub mod playlists;
 pub mod profiles;
 pub mod report;
+pub mod routines;
 pub mod settings;
 mod store;
 

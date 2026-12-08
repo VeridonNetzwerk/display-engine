@@ -90,6 +90,7 @@ impl App {
             None => self.profile_minute = Some(minute),
             _ => {}
         }
+        self.routine_tick();
     }
 
     // ------------------------------------------------------------------ Bild an ein Display
@@ -295,7 +296,7 @@ impl App {
         }
     }
 
-    fn save_profiles(&mut self) {
+    pub(super) fn save_profiles(&mut self) {
         let Some(dir) = self.dir.clone() else { return };
         if let Err(e) = self.profiles.save(&dir) {
             self.show_toast(e.to_string());
@@ -464,6 +465,7 @@ impl App {
             .collect();
         g.set_list(ModelRc::new(VecModel::from(list)));
         g.set_autostart(self.autostart.unwrap_or(false));
+        self.push_routines();
     }
 
     pub(super) fn push_virtual(&self) {
@@ -578,9 +580,19 @@ impl App {
             .get(i)
             .cloned()
             .ok_or(t("prof.err.unknown"))?;
+        let shown = self.apply_profile_value(&p);
+        Ok(tf(
+            "prof.applied",
+            &[("name", &p.name), ("n", &shown.to_string())],
+        ))
+    }
+
+    /// Profil anwenden; Displays, die fehlen (oder ungeprüft ohne Zustimmung sind), bekommen
+    /// es, sobald sie erscheinen. Ergebnis: Zahl der sofort bedienten Displays.
+    pub(super) fn apply_profile_value(&mut self, p: &Profile) -> usize {
         let mut shown = 0;
         for (key, pd) in &p.displays {
-            let present = self.device(key).is_some();
+            let present = self.can_show(key);
             if let Some(b) = pd.brightness {
                 if present {
                     self.set_brightness_for(key, b);
@@ -615,10 +627,7 @@ impl App {
         }
         self.schedule_save();
         self.push_display_settings();
-        Ok(tf(
-            "prof.applied",
-            &[("name", &p.name), ("n", &shown.to_string())],
-        ))
+        shown
     }
 
     fn remove_profile(&mut self, i: usize) {
@@ -627,6 +636,7 @@ impl App {
             self.save_profiles();
             self.push_profiles();
             self.rebuild_tray_profiles();
+            self.routine_check();
         }
     }
 

@@ -434,6 +434,77 @@ fn snapshot_share_dialog() {
     st.set_page(4);
     grab(&win, size, &dir.join("settings-about.png"));
 
+    // Einstellungen → Erweitert: Profile und Routinen
+    let pr = w.global::<crate::Pr>();
+    pr.set_list(ModelRc::new(VecModel::from(vec![
+        crate::PrItem {
+            name: "Nacht".into(),
+            at: "".into(),
+            summary: "1 Display · 10 %".into(),
+        },
+        crate::PrItem {
+            name: "Spiel".into(),
+            at: "".into(),
+            summary: "1 Display · Playlist".into(),
+        },
+    ])));
+    let ro = w.global::<crate::Ro>();
+    let item = |name: &str, when: &str, profile: &str, enabled, active, broken| crate::RoItem {
+        name: name.into(),
+        when: when.into(),
+        profile: profile.into(),
+        enabled,
+        active,
+        broken,
+    };
+    ro.set_list(ModelRc::new(VecModel::from(vec![
+        item(
+            "Zocken",
+            "Solange game.exe läuft",
+            "Spiel",
+            true,
+            true,
+            false,
+        ),
+        item(
+            "Nachts",
+            "Täglich · 22:00–07:00",
+            "Nacht",
+            true,
+            false,
+            false,
+        ),
+        item(
+            "Wochenende",
+            "Wochenende · ganztags",
+            "Alt",
+            false,
+            false,
+            true,
+        ),
+    ])));
+    ro.set_profiles(strings(&["Nacht", "Spiel"]));
+    ro.set_new_profile("Nacht".into());
+    ro.set_new_days(0b001_1111);
+    st.set_page(3);
+    win.set_size(slint::PhysicalSize::new(size.0, 1100));
+    grab(&win, (size.0, 1100), &dir.join("settings-routines.png"));
+    ro.set_list(ModelRc::new(VecModel::from(Vec::<crate::RoItem>::new())));
+    pr.set_list(ModelRc::new(VecModel::from(Vec::<crate::PrItem>::new())));
+    grab(
+        &win,
+        (size.0, 1100),
+        &dir.join("settings-routines-form.png"),
+    );
+    ro.set_new_kind(1);
+    ro.set_programs(strings(&["Laufendes wählen …", "game.exe", "obs64.exe"]));
+    grab(
+        &win,
+        (size.0, 1100),
+        &dir.join("settings-routines-program.png"),
+    );
+    win.set_size(slint::PhysicalSize::new(size.0, size.1));
+
     // Rundgang: Sprechblase unter, über und neben dem gezeigten Element
     w.set_settings_open(false);
     let hp = w.global::<crate::Hp>();
