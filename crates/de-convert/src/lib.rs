@@ -60,7 +60,7 @@ pub struct Imported {
 pub enum ConvertError {
     #[error("Datei lässt sich nicht lesen: {0}")]
     Io(String),
-    #[error("Format nicht erkannt")]
+    #[error("Dieses Format wird nicht unterstützt. Unterstützt sind: {}", SUPPORTED)]
     Unknown,
     #[error("Datei ist zu groß")]
     TooLarge,
@@ -92,7 +92,7 @@ impl ConvertError {
         }
         match self {
             ConvertError::Io(e) => format!("cannot read the file: {e}"),
-            ConvertError::Unknown => "format not recognised".into(),
+            ConvertError::Unknown => format!("this format is not supported. Supported: {SUPPORTED}"),
             ConvertError::TooLarge => "file is too large".into(),
             ConvertError::Nrbf(e) => format!("file is damaged ({e:?})"),
             ConvertError::NotTheme => "no theme in the file".into(),
@@ -115,8 +115,61 @@ impl From<nrbf::NrbfError> for ConvertError {
     }
 }
 
-/// Format an Endung bzw. Ordnerinhalt erkennen.
+/// Alle lesbaren Formate (für Meldungen).
+pub const SUPPORTED: &str = "TURZX (.turtheme, .data), turing-smart-screen (theme.yaml), \
+libre-panel (theme.json), Bezel (.bezeltheme)";
+
+/// Format an Endung bzw. Ordnerinhalt erkennen; bei fremder oder fehlender Endung am Inhalt.
 pub fn detect(path: &Path) -> Option<Format> {
+    detect_by_name(path).or_else(|| sniff_content(path))
+}
+
+/// Inhalt ansehen: NRBF (TURZX), Zip mit `theme.json` (Bezel), JSON oder Turing-YAML.
+fn sniff_content(path: &Path) -> Option<Format> {
+    use std::io::Read;
+    let m = std::fs::metadata(path).ok()?;
+    if !m.is_file() || m.len() > nrbf::MAX_INPUT as u64 {
+        return None;
+    }
+    let mut head = [0u8; 512];
+    let n = std::fs::File::open(path).ok()?.read(&mut head).ok()?;
+    let head = &head[..n];
+    // NRBF beginnt mit SerializedStreamHeader (Satz 0, Wurzel, Kopf, Version 1.0).
+    if head.len() >= 17 && head[0] == 0 && head[9..17] == [1, 0, 0, 0, 0, 0, 0, 0] {
+        let bytes = std::fs::read(path).ok()?;
+        let g = nrbf::parse(&bytes).ok()?;
+        let class = g.root().map(|o| o.class.clone())?;
+        return Some(if class.ends_with(".Theme") {
+            Format::Turtheme
+        } else {
+            Format::TurzxData
+        });
+    }
+    if head.starts_with(b"PK\x03\x04") {
+        let f = std::fs::File::open(path).ok()?;
+        let z = zip::ZipArchive::new(f).ok()?;
+        return z
+            .file_names()
+            .any(|n| n == "theme.json")
+            .then_some(Format::Bezel);
+    }
+    let text = std::str::from_utf8(head).ok()?.trim_start_matches('\u{feff}').trim_start();
+    if text.starts_with('{') {
+        return sniff_json(path);
+    }
+    // Turing: YAML mit `display:` und `static_images:`/`STATS:`
+    if m.len() <= 1 << 20 {
+        let s = std::fs::read_to_string(path).ok()?;
+        if s.lines().any(|l| l.starts_with("display:"))
+            && s.lines().any(|l| l.starts_with("STATS:") || l.starts_with("static_images:"))
+        {
+            return Some(Format::TuringYaml);
+        }
+    }
+    None
+}
+
+fn detect_by_name(path: &Path) -> Option<Format> {
     if path.is_dir() {
         if path.join("theme.yaml").is_file() {
             return Some(Format::TuringYaml);

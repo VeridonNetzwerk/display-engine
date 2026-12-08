@@ -99,6 +99,17 @@ impl Entry {
             .unwrap_or_default()
     }
 
+    /// Haupt- und Akzentfarben zusammen (ohne doppelte).
+    pub fn all_colors(&self) -> Vec<String> {
+        let mut v = self.values("color");
+        for c in self.values("accent") {
+            if !v.contains(&c) {
+                v.push(c);
+            }
+        }
+        v
+    }
+
     /// Hat eine Antwort auf `key`, die zu `folded` passt (schon mit [`fold_key`])?
     pub fn has_value(&self, key: &str, folded: &str) -> bool {
         self.values(key).iter().any(|v| fold_key(v) == folded)
@@ -242,7 +253,7 @@ pub fn search_fields(e: &Entry, extra: &[String]) -> Vec<(String, u32)> {
     v.extend(
         e.details
             .iter()
-            .filter(|(k, _)| *k != "color")
+            .filter(|(k, _)| !is_color_key(k))
             .map(|(_, x)| (fold(x), 6)),
     );
     v.extend(e.tags.iter().map(|x| (fold(x), 4)));
@@ -297,7 +308,7 @@ pub const QUESTIONS: &[(&str, &[&str])] = &[
     ("other", &["subject"]),
 ];
 
-/// Hauptfarben für den Fragebogen (Schlüssel `color`).
+/// Farben für den Fragebogen: Hauptfarben (Schlüssel `color`) und Akzentfarben (`accent`).
 pub const COLORS: &[(&str, u32)] = &[
     ("black", 0x1e1f22),
     ("white", 0xf2f3f5),
@@ -309,8 +320,21 @@ pub const COLORS: &[(&str, u32)] = &[
     ("blue", 0x3e63dd),
     ("purple", 0x8e4ec6),
     ("pink", 0xd6409f),
+    ("magenta", 0xd23ad6),
+    ("brown", 0x8d5a34),
+    ("gray", 0x8a8f98),
+    ("gold", 0xd4a72c),
+    ("silver", 0xc3c7cd),
+    ("beige", 0xe3d3b0),
     ("colorful", 0),
 ];
+
+/// Fragen mit Farben als Antwort: Hauptfarben (`color`) und Akzentfarben (`accent`).
+pub const COLOR_KEYS: [&str; 2] = ["color", "accent"];
+
+pub fn is_color_key(key: &str) -> bool {
+    COLOR_KEYS.contains(&key)
+}
 
 /// Fragen zu einer Kategorie.
 pub fn questions(category: &str) -> &'static [&'static str] {
@@ -340,7 +364,7 @@ pub fn join_values<S: AsRef<str>>(v: &[S]) -> String {
 
 /// Gültiger Antwort-Schlüssel (irgendeine Frage oder `color`).
 pub fn known_detail(key: &str) -> bool {
-    key == "color" || QUESTIONS.iter().any(|(_, q)| q.contains(&key))
+    is_color_key(key) || QUESTIONS.iter().any(|(_, q)| q.contains(&key))
 }
 
 /// Antworten bereinigen: nur bekannte Schlüssel, je Antwort höchstens

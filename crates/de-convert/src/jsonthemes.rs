@@ -109,10 +109,16 @@ fn parse_json(bytes: &[u8]) -> Result<Value, ConvertError> {
 
 /// `theme.json` (Datei oder Ordner) oder `.bezeltheme`.
 pub fn import(path: &Path) -> Result<Imported, ConvertError> {
-    let (json, src, name) = if path
+    // Zip an Endung oder Inhalt erkennen (auch umbenannte `.bezeltheme`).
+    let is_zip = path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("bezeltheme"))
-    {
+        || (path.is_file()
+            && std::fs::File::open(path).is_ok_and(|mut f| {
+                let mut m = [0u8; 4];
+                f.read_exact(&mut m).is_ok() && m == [b'P', b'K', 3, 4]
+            }));
+    let (json, src, name) = if is_zip {
         let meta = std::fs::metadata(path).map_err(|e| ConvertError::Io(e.to_string()))?;
         if meta.len() > MAX_ZIP_TOTAL {
             return Err(ConvertError::TooLarge);

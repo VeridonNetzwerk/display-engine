@@ -436,8 +436,8 @@ impl App {
             .into_iter()
             .map(|k| {
                 let values = self.answer_values(k);
-                let (label, hint) = if k == "color" {
-                    (t("sh.f.color"), t("sh.qh.color"))
+                let (label, hint) = if store::is_color_key(k) {
+                    (t(&format!("sh.f.{k}")), t(&format!("sh.qh.{k}")))
                 } else {
                     (
                         t(&format!("sh.q.{cat}.{k}")),
@@ -564,7 +564,7 @@ impl App {
             }
         }
         // Bekannte Farben gibt es immer zur Auswahl, auch wenn noch kein Theme sie nutzt.
-        if key == "color" {
+        if store::is_color_key(key) {
             for (c, _) in store::COLORS {
                 let l = color_label(c);
                 if !known.iter().any(|k| k.0 == l) {
@@ -572,13 +572,18 @@ impl App {
                 }
             }
         }
-        tag_options(known, &chosen, text, if key == "color" { 14 } else { 12 })
+        let n = if store::is_color_key(key) {
+            store::COLORS.len()
+        } else {
+            12
+        };
+        tag_options(known, &chosen, text, n)
     }
 
-    /// Fragen der gewählten Kategorie und am Ende immer die Farben.
+    /// Fragen der gewählten Kategorie und am Ende immer Haupt- und Akzentfarben.
     fn share_keys(&self) -> Vec<&'static str> {
         let mut v = store::questions(self.current_category()).to_vec();
-        v.push("color");
+        v.extend(store::COLOR_KEYS);
         v
     }
 
@@ -855,6 +860,11 @@ impl App {
             return;
         }
         let desc = g.get_description().trim().to_string();
+        if desc.is_empty() {
+            g.set_message(t("sh.err.desc").into());
+            g.set_message_error(true);
+            return;
+        }
         let tags = g.get_tags().trim().to_string();
         let category = self.current_category();
         let details = serde_json::to_string(&self.share_details()).unwrap_or_default();
@@ -980,7 +990,7 @@ fn popular_answers(mut known: Vec<(String, usize)>, n: usize) -> Vec<(String, us
 
 /// Antwort so, wie sie im Formular steht (Farben übersetzt).
 fn shown(key: &str, v: &str) -> String {
-    if key == "color" {
+    if store::is_color_key(key) {
         color_label(v)
     } else {
         v.to_string()
@@ -989,7 +999,7 @@ fn shown(key: &str, v: &str) -> String {
 
 /// Antwort so, wie sie gespeichert und gesendet wird (bekannte Farben als Schlüssel).
 fn stored(key: &str, v: &str) -> String {
-    if key == "color" {
+    if store::is_color_key(key) {
         color_key(v)
     } else {
         v.trim().to_string()
@@ -1088,6 +1098,8 @@ pub(crate) fn preview_gif(pkg: &de_theme::Package) -> Option<Vec<u8>> {
     use image::codecs::gif::{GifEncoder, Repeat};
     use image::{Delay, Frame};
     let mut r = de_theme::Renderer::new(pkg.clone(), german());
+    // Videos im Theme laufen in der Vorschau mit (wie auf dem Display).
+    let mut videos = de_ui::theme_video::VideoLayers::open(&r);
     let sensors = r.sensors();
     let base = de_theme::clock::now();
     let (w, h) = r.size();
@@ -1104,6 +1116,7 @@ pub(crate) fn preview_gif(pkg: &de_theme::Package) -> Option<Vec<u8>> {
             .map(|id| (id.clone(), demo_value(id, t)))
             .collect();
         r.set_anim_time(t);
+        videos.update(&mut r, std::time::Duration::from_secs_f64(t));
         let img = r.redraw(&values, &time_after(&base, k / ANIM_FPS));
         let img = if scale < 1.0 {
             image::imageops::resize(&img, sw, sh, image::imageops::FilterType::Triangle)

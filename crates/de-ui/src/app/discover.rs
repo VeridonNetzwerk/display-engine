@@ -188,11 +188,11 @@ pub(super) fn color_key(v: &str) -> String {
 /// Antworten aus dem Fragebogen als Zeilen („Anime: Naruto“).
 fn detail_lines(e: &Entry) -> String {
     let mut keys: Vec<&str> = store::questions(&e.category).to_vec();
-    keys.push("color");
+    keys.extend(store::COLOR_KEYS);
     keys.iter()
         .filter_map(|k| {
             let v = e.details.get(*k)?;
-            let v = if *k == "color" {
+            let v = if store::is_color_key(k) {
                 store::detail_values(v)
                     .iter()
                     .map(|c| color_label(c))
@@ -234,7 +234,7 @@ impl App {
         for e in &self.discover.entries {
             let likes = self.discover.votes.get(&e.id).map(|v| v.0).unwrap_or(0);
             for v in e.values(key) {
-                let v = if key == "color" {
+                let v = if store::is_color_key(key) {
                     color_label(&v)
                 } else {
                     v.to_string()
@@ -903,7 +903,7 @@ impl App {
                     return true;
                 }
                 let mut extra = vec![t(&format!("dc.cat.{}", e.category))];
-                for c in e.values("color") {
+                for c in e.all_colors() {
                     extra.push(color_label(&c));
                 }
                 match store::search_score(&query, &store::search_fields(e, &extra)) {
@@ -947,7 +947,10 @@ impl App {
             v
         };
         let in_sub = |e: &Entry| sub.is_empty() || e.has_value(sub_key, &sub);
-        let in_color = |e: &Entry| color.is_empty() || e.has_value("color", &color);
+        // Haupt- oder Akzentfarbe: wer „Rot“ sucht, will auch rote Akzente sehen.
+        let in_color = |e: &Entry| {
+            color.is_empty() || e.has_value("color", &color) || e.has_value("accent", &color)
+        };
 
         let for_cats: Vec<&Entry> = base
             .iter()
@@ -1094,7 +1097,7 @@ impl App {
         for (k, rgb) in store::COLORS {
             let n = for_colors
                 .iter()
-                .filter(|e| e.has_value("color", k))
+                .filter(|e| e.has_value("color", k) || e.has_value("accent", k))
                 .count();
             if n > 0 || color == *k {
                 colors.push(DcCat {
@@ -1114,7 +1117,7 @@ impl App {
         // Frei eingegebene Farben („Türkis-Grün“): häufigste Schreibweise, ohne Farbpunkt.
         let mut free: Vec<(String, String, i32)> = Vec::new();
         for e in &for_colors {
-            for v in e.values("color") {
+            for v in e.all_colors() {
                 if store::COLORS.iter().any(|c| c.0 == v) {
                     continue;
                 }
@@ -1283,7 +1286,7 @@ fn similar<'a>(e: &Entry, all: &'a [Entry]) -> Vec<&'a Entry> {
             .collect()
     };
     let mine = key(e);
-    let my_colors = e.values("color");
+    let my_colors = e.all_colors();
     let class = class_of(e);
     let mut v: Vec<(u32, &Entry)> = all
         .iter()
@@ -1296,7 +1299,7 @@ fn similar<'a>(e: &Entry, all: &'a [Entry]) -> Vec<&'a Entry> {
                     s += 5;
                 }
             }
-            if x.values("color").iter().any(|c| my_colors.contains(c)) {
+            if x.all_colors().iter().any(|c| my_colors.contains(c)) {
                 s += 1;
             }
             if class.is_some() && class_of(x) == class {

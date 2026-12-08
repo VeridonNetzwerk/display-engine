@@ -2,13 +2,23 @@
 // Konverter: fremde Themes öffnen, Verlustbericht ansehen, als .detheme speichern oder zeigen.
 
 import { ScrollView } from "std-widgets.slint";
-import { Pal, T, Icons, Icon, PrimaryButton, Button2, Card, Badge, Label } from "theme.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, Card, Badge, Label, Toggle } from "theme.slint";
 
 export struct CvEntry {
     element: string,
     // 0 übernommen, 1 angenähert, 2 verloren
     status: int,
     reason: string,
+}
+
+// Ein Zielformat für den Export.
+export struct CvTarget {
+    key: string,
+    name: string,
+    hint: string,
+    // false: (noch) nicht möglich, `hint` sagt warum
+    available: bool,
+    checked: bool,
 }
 
 export global Cv {
@@ -26,12 +36,14 @@ export global Cv {
     in property <string> saved;
     // Export: Name des Themes, das exportiert würde ("" = keins)
     in property <string> export-source;
+    in-out property <[CvTarget]> targets;
     in-out property <int> filter: -1;
     callback open();
     callback save();
     callback show();
     callback edit();
-    callback export-turing();
+    callback export();
+    callback set-target(int, bool);
 }
 
 component Count inherits Rectangle {
@@ -209,6 +221,39 @@ export component ConverterPage inherits Rectangle {
                     text: Cv.export-source == "" ? T.tr("cv.export_none", T.rev) : T.tr("cv.export_text", T.rev) + " „" + Cv.export-source + "“";
                     wrap: word-wrap;
                 }
+                for tg[i] in Cv.targets: HorizontalLayout {
+                    spacing: 10px;
+                    padding-top: 2px;
+                    padding-bottom: 2px;
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Text {
+                            text: tg.name;
+                            color: tg.available ? Pal.text : Pal.dim;
+                            font-size: 13px;
+                            font-weight: 600;
+                        }
+                        Text {
+                            text: tg.hint;
+                            color: Pal.dim;
+                            font-size: 11px;
+                            wrap: word-wrap;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        if tg.available: Toggle {
+                            checked: tg.checked;
+                            toggled(on) => {
+                                Cv.set-target(i, on);
+                            }
+                        }
+                        if !tg.available: Badge {
+                            text: T.tr("cv.target_later", T.rev);
+                        }
+                    }
+                }
                 HorizontalLayout {
                     alignment: start;
                     Button2 {
@@ -217,7 +262,7 @@ export component ConverterPage inherits Rectangle {
                         icon: Icons.folder;
                         enabled: Cv.export-source != "";
                         clicked => {
-                            Cv.export-turing();
+                            Cv.export();
                         }
                     }
                 }

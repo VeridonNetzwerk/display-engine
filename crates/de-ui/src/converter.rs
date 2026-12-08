@@ -1,16 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Konverter-Seite: fremdes Theme öffnen, Bericht zeigen, als `.detheme` speichern,
-//! anzeigen oder im Editor öffnen. Export als Turing-Theme.
+//! anzeigen oder im Editor öffnen. Export in ein oder mehrere fremde Formate.
 
 use crate::editor::{file_stem_for, themes_dir};
-use crate::{AppWindow, Cv, CvEntry};
+use crate::{AppWindow, Cv, CvEntry, CvTarget};
 use de_convert::{Imported, Status};
 use de_ui::i18n::{self, Lang, t, tf};
 use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 use std::path::{Path, PathBuf};
 
+/// Zielformate für den Export: Schlüssel, Name, ob es schon geht.
+const TARGETS: &[(&str, &str, bool)] = &[
+    ("turing", "turing-smart-screen (theme.yaml)", true),
+    ("turzx", "TURZX (.turtheme)", false),
+];
+
 #[derive(Default)]
 pub struct Converter {
+    /// Abgewählte Exportziele (Schlüssel); alles andere, was geht, ist an.
+    off: std::collections::HashSet<String>,
     result: Option<Imported>,
     /// Wohin das Ergebnis gespeichert wurde (dann nicht noch einmal speichern).
     saved: Option<PathBuf>,
@@ -26,6 +34,17 @@ impl Converter {
     pub fn push(&self, w: &AppWindow) {
         let g = w.global::<Cv>();
         g.set_error(self.error.clone().into());
+        let targets: Vec<CvTarget> = TARGETS
+            .iter()
+            .map(|(k, name, ok)| CvTarget {
+                key: (*k).into(),
+                name: (*name).into(),
+                hint: t(&format!("cv.target.{k}")).into(),
+                available: *ok,
+                checked: *ok && !self.off.contains(*k),
+            })
+            .collect();
+        g.set_targets(ModelRc::new(VecModel::from(targets)));
         let Some(r) = &self.result else {
             g.set_has_result(false);
             return;
@@ -134,8 +153,10 @@ fn free_path(dir: &Path, stem: &str) -> PathBuf {
 }
 
 fn open() {
+    // Jede Datei darf gewählt werden; ob das Format passt, prüft der Import (auch am Inhalt).
     let Some(p) = rfd::FileDialog::new()
         .set_title(t("cv.pick"))
+        .add_filter(t("cv.filter_all"), &["*"])
         .add_filter(
             t("cv.filter"),
             &["turtheme", "data", "yaml", "yml", "json", "bezeltheme"],
@@ -217,44 +238,97 @@ fn edit() {
     });
 }
 
+/// In ein Zielformat exportieren; Ergebnis ist der Ordner bzw. die Datei.
+fn export_one(
+    key: &str,
+    pkg: &de_theme::Package,
+    dir: &Path,
+    stem: &str,
+) -> Result<(PathBuf, de_convert::Report), de_convert::ConvertError> {
+    match key {
+        "turing" => {
+            let out = dir.join(stem);
+            de_convert::export_turing(pkg, &out).map(|r| (out, r))
+        }
+        _ => Err(de_convert::ConvertError::Unknown),
+    }
+}
+
 fn export() {
     let Some((pkg, name)) = crate::app::with_app(|a| a.export_source()).flatten() else {
         crate::app::with_app(|a| a.show_toast(t("cv.export_none")));
         return;
     };
+    let keys: Vec<&str> = crate::app::with_app(|a| {
+        TARGETS
+            .iter()
+            .filter(|(k, _, ok)| *ok && !a.converter.off.contains(*k))
+            .map(|(k, _, _)| *k)
+            .collect()
+    })
+    .unwrap_or_default();
+    if keys.is_empty() {
+        crate::app::with_app(|a| a.show_toast(t("cv.export_no_target")));
+        return;
+    }
     let Some(dir) = rfd::FileDialog::new()
         .set_title(t("cv.export_pick"))
         .pick_folder()
     else {
         return;
     };
-    let out = dir.join(file_stem_for(&name));
-    match de_convert::export_turing(&pkg, &out) {
-        Ok(r) => {
-            let (a, b, c) = r.counts();
-            rfd::MessageDialog::new()
-                .set_title("Display Engine")
-                .set_description(tf(
+    let stem = file_stem_for(&name);
+    let mut text = Vec::new();
+    let mut failed = false;
+    for k in keys {
+        let label = TARGETS.iter().find(|t| t.0 == k).map_or(k, |t| t.1);
+        match export_one(k, &pkg, &dir, &stem) {
+            Ok((out, r)) => {
+                let (a, b, c) = r.counts();
+                text.push(tf(
                     "cv.export_done",
                     &[
+                        ("target", label),
                         ("path", &out.display().to_string()),
                         ("taken", &a.to_string()),
                         ("approx", &b.to_string()),
                         ("lost", &c.to_string()),
                         ("report", &r.to_text(german())),
                     ],
-                ))
-                .set_level(rfd::MessageLevel::Info)
-                .show();
-        }
-        Err(e) => {
-            rfd::MessageDialog::new()
-                .set_title("Display Engine")
-                .set_description(tf("cv.err.export", &[("err", &e.message(german()))]))
-                .set_level(rfd::MessageLevel::Error)
-                .show();
+                ));
+            }
+            Err(e) => {
+                failed = true;
+                text.push(tf(
+                    "cv.err.export",
+                    &[("target", label), ("err", &e.message(german()))],
+                ));
+            }
         }
     }
+    rfd::MessageDialog::new()
+        .set_title("Display Engine")
+        .set_description(text.join("\n\n――――――――――\n\n"))
+        .set_level(if failed {
+            rfd::MessageLevel::Warning
+        } else {
+            rfd::MessageLevel::Info
+        })
+        .show();
+}
+
+fn set_target(i: i32, on: bool) {
+    let Some((k, _, _)) = TARGETS.get(i.max(0) as usize) else {
+        return;
+    };
+    crate::app::with_app(|a| {
+        if on {
+            a.converter.off.remove(*k);
+        } else {
+            a.converter.off.insert((*k).to_string());
+        }
+        a.converter_push();
+    });
 }
 
 pub fn wire(w: &AppWindow) {
@@ -263,5 +337,6 @@ pub fn wire(w: &AppWindow) {
     g.on_save(save);
     g.on_show(show);
     g.on_edit(edit);
-    g.on_export_turing(export);
+    g.on_export(export);
+    g.on_set_target(set_target);
 }
