@@ -5,6 +5,7 @@
 
 use super::share::server_message;
 use super::*;
+use crate::Dc;
 use de_ui::store;
 use serde_json::Value;
 
@@ -180,6 +181,70 @@ impl App {
     }
 }
 
+/// Gründe für „Theme melden“, in der Reihenfolge des Dialogs (gleiche Schlüssel wie der Server).
+pub(super) const REPORT_REASONS: [&str; 5] = ["copyright", "offensive", "broken", "spam", "other"];
+
+/// Meldung als JSON für `POST /api/reports`; `None` bei ungültigem Grund oder fehlendem Text
+/// bei „Etwas anderes“.
+fn report_body(id: &str, reason: usize, text: &str) -> Option<String> {
+    let key = REPORT_REASONS.get(reason)?;
+    let text: String = text.trim().chars().take(500).collect();
+    if !store::valid_id(id) || (*key == "other" && text.is_empty()) {
+        return None;
+    }
+    Some(serde_json::json!({ "theme": id, "reason": key, "text": text }).to_string())
+}
+
+impl App {
+    /// Theme melden. Anmeldung ist freiwillig; wer angemeldet ist, schickt sie mit.
+    pub(super) fn report(&mut self, id: String, reason: i32, text: String) {
+        let Some(body) = report_body(&id, reason.max(0) as usize, &text).filter(|_| reason >= 0)
+        else {
+            return;
+        };
+        let token = self.auth_token();
+        if let Some(w) = &self.window {
+            w.global::<Dc>().set_report_busy(true);
+        }
+        std::thread::spawn(move || {
+            let r = (|| -> Result<(), String> {
+                let auth = token.map(|t| format!("Bearer {t}"));
+                let mut headers = vec![("Content-Type", "application/json")];
+                if let Some(a) = auth.as_deref() {
+                    headers.push(("Authorization", a));
+                }
+                let (status, out) = store::request(
+                    "POST",
+                    &format!("{}/api/reports", store::share_url()),
+                    &headers,
+                    Some(body.as_bytes()),
+                    64 * 1024,
+                )?;
+                if status == 200 || status == 201 {
+                    Ok(())
+                } else {
+                    Err(server_message(&out, status))
+                }
+            })();
+            post(move |a| a.report_done(r));
+        });
+    }
+
+    fn report_done(&mut self, r: Result<(), String>) {
+        if let Some(w) = &self.window {
+            let g = w.global::<Dc>();
+            g.set_report_busy(false);
+            if r.is_ok() {
+                g.set_report_open(false);
+            }
+        }
+        self.show_toast(match r {
+            Ok(()) => t("rp.done"),
+            Err(e) => tf("rp.err", &[("0", &e)]),
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,5 +264,23 @@ mod tests {
         assert_eq!(mine["a-theme"], 1);
         assert_eq!(mine["c"], 1);
         assert!(!mine.contains_key("d"));
+    }
+
+    #[test]
+    fn report_body_checks_reason_and_text() {
+        let b: Value =
+            serde_json::from_str(&report_body("a-theme", 0, "  geklaut ").unwrap()).unwrap();
+        assert_eq!(b["reason"], "copyright");
+        assert_eq!(b["text"], "geklaut");
+        assert!(
+            report_body("a-theme", 4, "   ").is_none(),
+            "„Etwas anderes“ braucht Text"
+        );
+        assert!(report_body("a-theme", 4, "x").is_some());
+        assert!(report_body("a-theme", 5, "x").is_none());
+        assert!(report_body("../x", 1, "").is_none());
+        let long: Value =
+            serde_json::from_str(&report_body("a", 2, &"ä".repeat(900)).unwrap()).unwrap();
+        assert_eq!(long["text"].as_str().unwrap().chars().count(), 500);
     }
 }

@@ -108,6 +108,11 @@ pub struct Settings {
     /// `None`: noch nie gefiltert, dann zeigt „Entdecken“ zuerst die eigene Displaygröße.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub discover_filters: Option<DiscoverFilters>,
+    /// Beim Start auf GitHub nach einer neuen Version sehen.
+    pub check_updates: bool,
+    /// Version, deren Hinweis „Überspringen“ ausgeblendet hat.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub skipped_update: String,
 }
 
 impl Default for Settings {
@@ -134,6 +139,8 @@ impl Default for Settings {
             discover_full_view: false,
             tile_size: 150,
             discover_filters: None,
+            check_updates: true,
+            skipped_update: String::new(),
         }
     }
 }

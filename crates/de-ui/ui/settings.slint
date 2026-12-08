@@ -22,6 +22,8 @@ export global St {
     // 0 Software, 1 Hardware
     in-out property <int> video-hw: 0;
     in-out property <bool> high-priority;
+    in-out property <bool> check-updates: true;
+    callback check-updates-changed(bool);
     in-out property <float> volume: 80;
     in-out property <bool> muted;
     in-out property <bool> mute-others;
@@ -424,6 +426,17 @@ export component SettingsDialog inherits Rectangle {
                                         checked <=> St.high-priority;
                                         toggled(v) => {
                                             St.high-priority-changed(v);
+                                        }
+                                    }
+                                }
+                                SetRow {
+                                    title: T.tr("set.updates", T.rev);
+                                    hint: T.tr("set.updates_hint", T.rev);
+                                    control-width: 60px;
+                                    Toggle {
+                                        checked <=> St.check-updates;
+                                        toggled(v) => {
+                                            St.check-updates-changed(v);
                                         }
                                     }
                                 }

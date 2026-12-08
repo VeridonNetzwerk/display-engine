@@ -10,7 +10,7 @@ import { Ta, Hp, AssistDialog, HelpDialog, TourCard } from "help.slint";
 import { Cc, ColorDialog } from "color.slint";
 import { St, SettingsDialog } from "settings.slint";
 import { Sh, ShareDialog } from "share.slint";
-import { Dc, DiscoverPage } from "discover.slint";
+import { Dc, DiscoverPage, ReportDialog } from "discover.slint";
 
 export { T, Vw, Ed, EdLayer, EdField, EdProp, EdAsset, EdInfo, PickItem, Cv, CvEntry, Pl, PlItem, PlEntry, Pr, PrItem, Vd, Ta, Hp, Cc, St, Dc, Pal, Sh }
 
@@ -576,7 +576,7 @@ export component AppWindow inherits Window {
     // 0 kein, 1 Schwarzweiß, 2 Sepia, 3 Umkehren, 4 Warm, 5 Kalt, 6 Kräftig, 7 Blass
     in-out property <int> filter-index;
     in-out property <float> speed: 100;
-    // 0 kein Dialog, 1 Webseite, 2 Fenster
+    // 0 kein Dialog, 1 Webseite, 2 Fenster, 3 neue Version
     in-out property <int> dialog: 0;
     in-out property <string> web-input;
     in property <[WindowEntry]> window-list;
@@ -597,6 +597,11 @@ export component AppWindow inherits Window {
     in property <string> version;
     in property <string> toast;
     in-out property <bool> notice-detail;
+    // Neue Version auf GitHub (leer: keine). Hinweis oben rechts, Einzelheiten im Dialog 3.
+    in property <string> update-version;
+    in property <string> update-notes;
+    callback update-open();
+    callback update-skip();
 
     // --- Aktionen ---
     callback select-display(int);
@@ -729,6 +734,39 @@ export component AppWindow inherits Window {
                 }
                 Rectangle {
                     horizontal-stretch: 1;
+                }
+                if root.update-version != "": Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    height: 28px;
+                    width: upl.preferred-width;
+                    horizontal-stretch: 0;
+                    border-radius: 14px;
+                    background: uta.has-hover ? Pal.accent-hover : Pal.accent;
+                    upl := HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 12px;
+                        spacing: 6px;
+                        Icon {
+                            width: 16px;
+                            height: 16px;
+                            y: (parent.height - self.height) / 2;
+                            d: Icons.arrow-down;
+                            color: #ffffff;
+                        }
+                        Text {
+                            text: T.tr("upd.pill", T.rev) + " " + root.update-version;
+                            color: #ffffff;
+                            font-size: 12px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                    }
+                    uta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.dialog = 3;
+                        }
+                    }
                 }
                 if root.toast != "": Text {
                     text: root.toast;
@@ -2198,6 +2236,99 @@ export component AppWindow inherits Window {
                 }
             }
 
+            // ===== Neue Version =====
+            if root.dialog == 3: Rectangle {
+                background: #000000aa;
+                TouchArea {
+                    clicked => {
+                        root.dialog = 0;
+                    }
+                }
+                Rectangle {
+                    width: 520px;
+                    height: ul.preferred-height;
+                    background: Pal.panel;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Pal.line;
+                    drop-shadow-blur: 30px;
+                    drop-shadow-color: #000000aa;
+                    TouchArea { }
+                    ul := VerticalLayout {
+                        padding: 20px;
+                        spacing: 12px;
+                        HorizontalLayout {
+                            Text {
+                                text: T.tr("upd.title", T.rev) + " " + root.update-version;
+                                color: Pal.text;
+                                font-size: 17px;
+                                font-weight: 650;
+                                horizontal-stretch: 1;
+                            }
+                            IconButton {
+                                icon: Icons.close;
+                                clicked => {
+                                    root.dialog = 0;
+                                }
+                            }
+                        }
+                        Label {
+                            text: T.tr("upd.text", T.rev) + " " + root.version + ".";
+                            wrap: word-wrap;
+                        }
+                        if root.update-notes != "": Rectangle {
+                            background: Pal.input;
+                            border-radius: 6px;
+                            height: Math.min(260px, nl.preferred-height);
+                            ScrollView {
+                                nl := VerticalLayout {
+                                    padding: 12px;
+                                    Label {
+                                        text: root.update-notes;
+                                        wrap: word-wrap;
+                                        font-size: 12px;
+                                        color: Pal.text2;
+                                    }
+                                }
+                            }
+                        }
+                        Label {
+                            text: T.tr("upd.hint", T.rev);
+                            wrap: word-wrap;
+                            font-size: 11px;
+                            color: Pal.dim;
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Button2 {
+                                text: T.tr("upd.skip", T.rev);
+                                clicked => {
+                                    root.dialog = 0;
+                                    root.update-skip();
+                                }
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                            }
+                            Button2 {
+                                text: T.tr("upd.later", T.rev);
+                                clicked => {
+                                    root.dialog = 0;
+                                }
+                            }
+                            PrimaryButton {
+                                text: T.tr("upd.open", T.rev);
+                                icon: Icons.arrow-down;
+                                clicked => {
+                                    root.dialog = 0;
+                                    root.update-open();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // ===== Einstellungen =====
             if root.settings-open: SettingsDialog {
                 open <=> root.settings-open;
@@ -2217,6 +2348,7 @@ export component AppWindow inherits Window {
             if Hp.help-open: HelpDialog { }
             if Cc.open: ColorDialog { }
             if Sh.open: ShareDialog { }
+            if Dc.report-open: ReportDialog { }
             if Hp.tour-open: TourCard { }
 
 }

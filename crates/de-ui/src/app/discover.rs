@@ -1376,6 +1376,9 @@ pub fn wire(w: &AppWindow) {
     g.on_sign_in(|| {
         with_app(|a| a.vote_login());
     });
+    g.on_report(|id, reason, text| {
+        with_app(|a| a.report(id.to_string(), reason, text.to_string()));
+    });
     g.on_download(|id| {
         with_app(|a| a.discover_download(id.to_string()));
     });

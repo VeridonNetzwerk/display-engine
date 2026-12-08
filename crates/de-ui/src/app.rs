@@ -33,6 +33,7 @@ mod multi;
 mod prefs;
 mod sensors;
 mod share;
+mod update;
 mod vote;
 pub use multi::wire as wire_multi;
 
@@ -334,6 +335,7 @@ impl App {
         share::wire(&w);
         prefs::wire(&w);
         sensors::wire(&w);
+        update::wire(&w);
         self.editor.push_all(&w);
         self.converter.push(&w);
         w.global::<crate::Cv>()
@@ -341,6 +343,7 @@ impl App {
         self.editor.start_timer();
         self.window = Some(w);
         self.push_prefs();
+        self.update_check();
         if self.thumbs.is_empty() {
             self.request_all_thumbs();
         }
