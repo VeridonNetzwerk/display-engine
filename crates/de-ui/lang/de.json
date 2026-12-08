@@ -265,7 +265,7 @@
   "cv.export_text": "Exportiert wird",
   "cv.export_none": "Öffne ein Theme im Editor oder wähle eines in der Bibliothek aus.",
   "cv.target_later": "noch nicht",
-  "cv.target.turzx": "Noch nicht möglich: Vom .turtheme-Format ist nur ein Teil bekannt. Die TURZX-App braucht den vollständigen Aufbau, sonst öffnet sie die Datei nicht.",
+  "cv.target.turzx": "Datei für die TURZX-App (ab 4.2.1.3), nur für 1920 × 480, 480 × 1920 und 960 × 320. Feste Teile werden zu Bildern; Messwerte, Uhr, Balken und Ringe bleiben lebendig.",
   "cv.target.turing": "Ordner mit theme.yaml und Bildern, für turing-smart-screen-python",
   "cv.export_no_target": "Wähle mindestens ein Zielformat.",
   "cv.filter_all": "Alle Dateien",

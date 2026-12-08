@@ -7,7 +7,7 @@
 //!
 //! | Format | Import | Export |
 //! |---|---|---|
-//! | TURZX `.turtheme` | ja | nein |
+//! | TURZX `.turtheme` | ja | ja (App 4.2.1.3) |
 //! | TURZX `.data` (alte 3,5″-Themes) | ja | nein |
 //! | turing-smart-screen-python `theme.yaml` | ja | ja |
 //! | libre-panel `theme.json` | ja | nein |
@@ -20,6 +20,8 @@ pub mod nrbf;
 pub mod report;
 pub mod turing;
 pub mod turzx;
+mod turzx_classes;
+pub mod turzx_export;
 pub mod vendor;
 
 pub use report::{Entry, Report, Status};
@@ -237,6 +239,11 @@ pub fn import(path: &Path) -> Result<Imported, ConvertError> {
 /// Theme als turing-smart-screen-Theme in den Ordner `dir` schreiben.
 pub fn export_turing(pkg: &Package, dir: &Path) -> Result<Report, ConvertError> {
     turing::export(pkg, dir)
+}
+
+/// Theme als TURZX-Theme (`.turtheme`) in die Datei `out` schreiben.
+pub fn export_turzx(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
+    turzx_export::export(pkg, out)
 }
 
 /// Beispielwerte für Vorschaubilder (überall gleich, damit Bilder vergleichbar sind).

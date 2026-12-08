@@ -149,6 +149,21 @@ Geprüft an den 6 Beispiel-Themes von Bezel: alle 6 lassen sich lesen.
 - Namen mit `..`, Laufwerksbuchstaben oder führendem `/` werden übersprungen. Entpackt wird nur
   in den Speicher, nichts auf die Platte.
 
+## Export nach TURZX (`.turtheme`)
+
+Ziel ist die TURZX-App 4.2.1.3. Klassen- und Feldnamen mit Typen stammen aus echten Themes
+dieser App-Version (ausgelesen, nicht geraten); eine exportierte Datei hat dieselben 15 Klassen
+mit denselben Feldern. **In der TURZX-App selbst ist der Export ungeprüft.**
+
+- Nur für Leinwände, die es bei TURZX gibt: 1920 × 480, 480 × 1920 (hochkant) und 960 × 320.
+- Feste Teile (Hintergrund, Bilder, feste Texte, Flächen) werden zu Bildern gerendert. Jede
+  zusammenhängende Gruppe wird ein eigenes, zugeschnittenes Bild, damit die Reihenfolge der
+  Ebenen bleibt.
+- Sensorwerte, Uhrzeit/Datum, Balken und Ringe werden TURZX-Elemente (Namen und Einheiten wie in
+  echten Themes, z. B. `CPULOAD` mit `%`). Messwerte, die TURZX nicht hat, gehen verloren.
+- Videos erscheinen als Standbild, Verläufe gehen verloren, Effekte fallen weg (Bericht).
+- Schriften aus dem Theme kennt TURZX nicht; dann steht Arial drin.
+
 ## Export nach Turing
 
 `de theme export-turing` und der Konverter-Reiter schreiben einen Ordner:

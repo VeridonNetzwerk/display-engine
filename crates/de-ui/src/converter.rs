@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 /// Zielformate für den Export: Schlüssel, Name, ob es schon geht.
 const TARGETS: &[(&str, &str, bool)] = &[
     ("turing", "turing-smart-screen (theme.yaml)", true),
-    ("turzx", "TURZX (.turtheme)", false),
+    ("turzx", "TURZX (.turtheme)", true),
 ];
 
 #[derive(Default)]
@@ -249,6 +249,10 @@ fn export_one(
         "turing" => {
             let out = dir.join(stem);
             de_convert::export_turing(pkg, &out).map(|r| (out, r))
+        }
+        "turzx" => {
+            let out = dir.join(format!("{stem}.turtheme"));
+            de_convert::export_turzx(pkg, &out).map(|r| (out, r))
         }
         _ => Err(de_convert::ConvertError::Unknown),
     }

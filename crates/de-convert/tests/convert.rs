@@ -693,3 +693,50 @@ fn export_reports_duplicates_and_unknown_values() {
         "{yaml}"
     );
 }
+
+#[test]
+fn turzx_export_reads_back() {
+    let mut p = de_theme::Package {
+        theme: de_theme::edit::blank(1920, 480, "Hin und zurück"),
+        assets: Default::default(),
+    };
+    p.theme.canvas.background = "#102030".into();
+    for k in ["rect", "text", "sensor", "clock", "bar", "ring", "graph", "rect"] {
+        p.theme.layers.push(
+            de_theme::edit::new_layer(k, &p.theme.canvas)
+                .unwrap()
+                .into(),
+        );
+    }
+    let out = tmp("turzx").join("Hin und zurück.turtheme");
+    let r = de_convert::export_turzx(&p, &out).unwrap();
+    let (_, _, lost) = r.counts();
+    assert_eq!(lost, 1, "nur der Verlauf geht verloren: {}", r.to_text(true));
+    // Nur Klassen aus echten TURZX-Themes; unser Leser nimmt die Datei an.
+    assert_eq!(de_convert::detect(&out), Some(de_convert::Format::Turtheme));
+    let back = de_convert::import(&out).unwrap();
+    let t = &back.package.theme;
+    assert_eq!((t.canvas.width, t.canvas.height), (1920, 480));
+    let kinds: Vec<&str> = t
+        .layers
+        .iter()
+        .map(|e| match &e.layer {
+            Layer::Image { .. } => "image",
+            Layer::Sensor { .. } => "sensor",
+            Layer::Clock { .. } => "clock",
+            Layer::Bar { .. } => "bar",
+            Layer::Ring { .. } => "ring",
+            _ => "other",
+        })
+        .collect();
+    // Unten Bild (Hintergrund, Fläche, Text), dann die lebenden Teile, oben wieder ein Bild.
+    assert_eq!(
+        kinds,
+        ["image", "sensor", "clock", "bar", "ring", "image"],
+        "{}",
+        back.report.to_text(true)
+    );
+    // Falsche Größe wird abgelehnt.
+    p.theme.canvas.width = 1000;
+    assert!(de_convert::export_turzx(&p, &tmp("turzx2").join("x.turtheme")).is_err());
+}
