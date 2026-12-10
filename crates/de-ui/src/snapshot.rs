@@ -60,8 +60,7 @@ fn snapshot_share_dialog() {
     g.set_theme_name("Neon Anime".into());
     g.set_title("Neon Anime".into());
     g.set_login("someone".into());
-    g.set_categories(strings(&["Gaming", "Anime", "Sci-Fi"]));
-    g.set_category(1);
+    g.set_cats(strings(&["Anime", "Musik"]));
     let qs = ["anime", "character"].map(|k| ShQ {
         key: k.into(),
         label: i18n::t(&format!("sh.q.anime.{k}")).into(),

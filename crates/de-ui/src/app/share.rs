@@ -44,6 +44,9 @@ pub struct State {
     /// Antworten aus dem Fragebogen (Schlüssel → Tags, kommagetrennt), bleiben beim Wechsel
     /// der Kategorie.
     answers: BTreeMap<String, String>,
+    /// Gewählte Kategorien (Schlüssel aus `store::CATEGORIES`), höchstens
+    /// `store::MAX_CATEGORIES`.
+    cats: Vec<&'static str>,
     /// Entwürfe je Bibliothekseintrag (einmal aus `share-drafts.json` gelesen).
     drafts: Option<Drafts>,
 }
@@ -55,8 +58,10 @@ pub struct State {
 pub struct Draft {
     pub title: String,
     pub description: String,
-    /// Schlüssel aus `store::CATEGORIES`
+    /// Nur noch zum Lesen alter Entwürfe; jetzt `categories`.
     pub category: String,
+    /// Schlüssel aus `store::CATEGORIES`
+    pub categories: Vec<String>,
     /// Nur noch zum Lesen alter Entwürfe; Farben stehen jetzt in `answers["color"]`.
     pub color: String,
     pub answers: BTreeMap<String, String>,
@@ -269,19 +274,8 @@ impl App {
             .as_ref()
             .map(|t| t.meta.tags.clone())
             .unwrap_or_default();
-        let guess = store::category_of("", &tags, &name);
-        g.set_category(
-            store::CATEGORIES
-                .iter()
-                .position(|c| c.0 == guess)
-                .unwrap_or(0) as i32,
-        );
-        g.set_categories(ModelRc::new(VecModel::from(
-            store::CATEGORIES
-                .iter()
-                .map(|c| SharedString::from(t(&format!("dc.cat.{}", c.0))))
-                .collect::<Vec<_>>(),
-        )));
+        self.share.cats = vec![store::category_of("", &tags, &name)];
+        g.set_cat_max(store::MAX_CATEGORIES as i32);
         self.share.answers.clear();
         // Stichwörter aus dem Editor gehen unverändert mit.
         g.set_tags(tags.join(", ").into());
@@ -305,8 +299,19 @@ impl App {
         if let Some(d) = draft {
             g.set_title(d.title.into());
             g.set_description(d.description.into());
-            if let Some(i) = store::CATEGORIES.iter().position(|c| c.0 == d.category) {
-                g.set_category(i as i32);
+            let cats: Vec<&'static str> = d
+                .categories
+                .iter()
+                .chain(std::iter::once(&d.category))
+                .filter_map(|c| store::CATEGORIES.iter().find(|k| k.0 == c).map(|k| k.0))
+                .fold(Vec::new(), |mut v, c| {
+                    if !v.contains(&c) && v.len() < store::MAX_CATEGORIES {
+                        v.push(c);
+                    }
+                    v
+                });
+            if !cats.is_empty() {
+                self.share.cats = cats;
             }
             g.set_original_author(d.original_author.into());
             self.share.answers = d.answers;
@@ -317,6 +322,7 @@ impl App {
         g.set_stage(LOADING);
         g.set_open(true);
         self.share.item = Some(id);
+        self.push_cats("");
         self.push_questions();
         // Für die Vorschläge im Fragebogen: Liste von „Entdecken“ laden (ohne Bilder).
         self.discover_load_quietly();
@@ -363,7 +369,8 @@ impl App {
         let draft = Draft {
             title: g.get_title().to_string(),
             description: g.get_description().to_string(),
-            category: self.current_category().to_string(),
+            category: self.share.cats.first().unwrap_or(&"").to_string(),
+            categories: self.share.cats.iter().map(|c| c.to_string()).collect(),
             color: String::new(),
             answers: self
                 .share
@@ -417,24 +424,83 @@ impl App {
         self.share_refresh();
     }
 
-    fn current_category(&self) -> &'static str {
-        let i = self
-            .window
-            .as_ref()
-            .map_or(0, |w| w.global::<Sh>().get_category());
-        store::CATEGORIES
-            .get(i.max(0) as usize)
-            .map_or("other", |c| c.0)
+    /// Gewählte Kategorien als Chips und die Auswahlliste (ohne gewählte, beim Tippen die
+    /// passenden), mit Anzahl Themes und Likes aus „Entdecken“.
+    fn push_cats(&self, text: &str) {
+        let Some(w) = &self.window else { return };
+        let g = w.global::<Sh>();
+        g.set_cats(strings(
+            self.share
+                .cats
+                .iter()
+                .map(|c| t(&format!("dc.cat.{c}")))
+                .collect(),
+        ));
+        let q = store::fold_key(text);
+        let opts: Vec<ShOpt> = store::CATEGORIES
+            .iter()
+            .filter(|(k, _)| !self.share.cats.contains(k))
+            .filter_map(|(k, words)| {
+                let label = t(&format!("dc.cat.{k}"));
+                let hit = q.is_empty()
+                    || store::fold_key(&label).contains(&q)
+                    || words.iter().any(|w| store::fold_key(w).starts_with(&q));
+                if !hit {
+                    return None;
+                }
+                let (n, likes) = self.discover_category_stats(k);
+                Some(ShOpt {
+                    text: label.into(),
+                    count: n as i32,
+                    likes: likes as i32,
+                    new: false,
+                })
+            })
+            .collect();
+        g.set_cat_options(ModelRc::new(VecModel::from(opts)));
+        g.set_cat_text(text.into());
     }
 
-    /// Fragen zur gewählten Kategorie anzeigen, mit schon gegebenen Antworten.
+    fn cat_of_label(label: &str) -> Option<&'static str> {
+        store::CATEGORIES
+            .iter()
+            .map(|c| c.0)
+            .find(|c| t(&format!("dc.cat.{c}")) == label)
+    }
+
+    fn share_cat_add(&mut self, label: String) {
+        if let Some(c) = Self::cat_of_label(&label)
+            && !self.share.cats.contains(&c)
+            && self.share.cats.len() < store::MAX_CATEGORIES
+        {
+            self.share.cats.push(c);
+        }
+        self.push_cats("");
+        self.push_questions();
+    }
+
+    fn share_cat_remove(&mut self, label: String) {
+        if let Some(c) = Self::cat_of_label(&label) {
+            self.share.cats.retain(|x| *x != c);
+        }
+        self.push_cats("");
+        self.push_questions();
+    }
+
+    /// Fragen aller gewählten Kategorien (jede einmal) und die Farben: (Kategorie, Schlüssel).
+    fn share_qs(&self) -> Vec<(&'static str, &'static str)> {
+        let mut v = store::questions_for(&self.share.cats);
+        v.extend(store::COLOR_KEYS.iter().map(|k| ("", *k)));
+        v
+    }
+
+    /// Fragen zu den gewählten Kategorien anzeigen, mit schon gegebenen Antworten.
     fn push_questions(&self) {
         let Some(w) = &self.window else { return };
-        let cat = self.current_category();
         let qs: Vec<ShQ> = self
-            .share_keys()
+            .share_qs()
             .into_iter()
-            .map(|k| {
+            .map(|(cat, k)| {
                 let values = self.answer_values(k);
                 let (label, hint) = if store::is_color_key(k) {
                     (t(&format!("sh.f.{k}")), t(&format!("sh.qh.{k}")))
@@ -580,14 +646,12 @@ impl App {
         tag_options(known, &chosen, text, n)
     }
 
-    /// Fragen der gewählten Kategorie und am Ende immer Haupt- und Akzentfarben.
+    /// Fragen der gewählten Kategorien und am Ende immer Haupt- und Akzentfarben.
     fn share_keys(&self) -> Vec<&'static str> {
-        let mut v = store::questions(self.current_category()).to_vec();
-        v.extend(store::COLOR_KEYS);
-        v
+        self.share_qs().into_iter().map(|(_, k)| k).collect()
     }
 
-    /// Antworten zum Senden: nur die Fragen der gewählten Kategorie und die Farbe.
+    /// Antworten zum Senden: nur die Fragen der gewählten Kategorien und die Farben.
     fn share_details(&self) -> BTreeMap<String, String> {
         let keys = self.share_keys();
         let d: BTreeMap<String, String> = self
@@ -866,7 +930,9 @@ impl App {
             return;
         }
         let tags = g.get_tags().trim().to_string();
-        let category = self.current_category();
+        // Erste Kategorie auch einzeln, für ältere Server.
+        let category = self.share.cats.first().copied().unwrap_or("");
+        let categories = self.share.cats.join(",");
         let details = serde_json::to_string(&self.share_details()).unwrap_or_default();
         let path = item.path.clone();
         let max = self.share.max_upload.max(1);
@@ -894,6 +960,7 @@ impl App {
                         ("X-DE-Description", &desc),
                         ("X-DE-Tags", &tags),
                         ("X-DE-Category", category),
+                        ("X-DE-Categories", &categories),
                         ("X-DE-Details", &details),
                         ("X-DE-License", LICENSE),
                         ("X-DE-Origin", &origin),
@@ -1154,8 +1221,14 @@ pub fn wire(w: &AppWindow) {
             }
         });
     });
-    g.on_category_changed(|_| {
-        with_app(|a| a.push_questions());
+    g.on_cat_typed(|text| {
+        with_app(|a| a.push_cats(text.as_str()));
+    });
+    g.on_cat_add(|text| {
+        with_app(|a| a.share_cat_add(text.to_string()));
+    });
+    g.on_cat_remove(|text| {
+        with_app(|a| a.share_cat_remove(text.to_string()));
     });
     g.on_typed(|i, text| {
         with_app(|a| a.share_typed(i.max(0) as usize, text.to_string()));
@@ -1296,7 +1369,7 @@ mod tests {
             7,
             Draft {
                 title: "Neon Anime".into(),
-                category: "anime".into(),
+                categories: vec!["anime".into(), "music".into()],
                 color: "pink".into(),
                 answers: [("anime".to_string(), "Frieren".to_string())].into(),
                 ..Default::default()

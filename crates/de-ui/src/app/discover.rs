@@ -198,7 +198,10 @@ pub(super) fn color_key(v: &str) -> String {
 
 /// Antworten aus dem Fragebogen als Zeilen („Anime: Naruto“).
 fn detail_lines(e: &Entry) -> String {
-    let mut keys: Vec<&str> = store::questions(&e.category).to_vec();
+    let mut keys: Vec<&str> = store::questions_for(&e.categories)
+        .into_iter()
+        .map(|(_, k)| k)
+        .collect();
     keys.extend(store::COLOR_KEYS);
     keys.iter()
         .filter_map(|k| {
@@ -240,6 +243,16 @@ impl App {
     /// häufigste Schreibweise gewinnt).
     /// Likes aller Themes mit dieser Antwort (wie bei Medal neben der Anzahl), je `fold_key`
     /// der angezeigten Schreibweise (Farben übersetzt).
+    /// Themes einer Kategorie und deren Likes zusammen.
+    pub(super) fn discover_category_stats(&self, cat: &str) -> (usize, u32) {
+        let mut out = (0, 0);
+        for e in self.discover.entries.iter().filter(|e| e.in_category(cat)) {
+            out.0 += 1;
+            out.1 += self.discover.votes.get(&e.id).map_or(0, |v| v.0);
+        }
+        out
+    }
+
     pub(super) fn discover_likes(&self, key: &str) -> HashMap<String, u32> {
         let mut out: HashMap<String, u32> = HashMap::new();
         for e in &self.discover.entries {
@@ -773,7 +786,13 @@ impl App {
             author: e.author.clone().into(),
             description: e.description.clone().into(),
             tags: e.tags.join(", ").into(),
-            category: t(&format!("dc.cat.{}", e.category)).into(),
+            category: e
+                .categories
+                .iter()
+                .map(|c| t(&format!("dc.cat.{c}")))
+                .collect::<Vec<_>>()
+                .join(", ")
+                .into(),
             display: match (catalog().find(&e.display), class_of(e)) {
                 (Some(m), Some(c)) => format!("{} {} ({})", m.vendor, m.name, res_text(c)),
                 (Some(m), None) => format!("{} {}", m.vendor, m.name),
@@ -952,7 +971,11 @@ impl App {
                 if query.is_empty() {
                     return true;
                 }
-                let mut extra = vec![t(&format!("dc.cat.{}", e.category))];
+                let mut extra: Vec<String> = e
+                    .categories
+                    .iter()
+                    .map(|c| t(&format!("dc.cat.{c}")))
+                    .collect();
                 for c in e.all_colors() {
                     extra.push(color_label(&c));
                 }
@@ -981,7 +1004,7 @@ impl App {
             let k = keys[e.id.as_str()].as_str();
             s.is_empty() || k == s || (k == "any" && s != "any")
         };
-        let in_cat = |e: &Entry| cat.is_empty() || e.category == cat;
+        let in_cat = |e: &Entry| cat.is_empty() || e.in_category(&cat);
         // Unterfilter: erste Frage der Kategorie (z. B. welcher Anime); gleiche Antworten in
         // anderer Schreibweise („Genshin-Impact“, „genshin impact“) zählen zusammen.
         let sub_key = store::questions(&cat).first().copied().unwrap_or("");
@@ -1014,7 +1037,7 @@ impl App {
             ..Default::default()
         }];
         for (k, _) in store::CATEGORIES {
-            let n = for_cats.iter().filter(|e| e.category == *k).count();
+            let n = for_cats.iter().filter(|e| e.in_category(k)).count();
             if n > 0 || cat == *k {
                 cats.push(DcCat {
                     key: (*k).into(),
@@ -1402,11 +1425,17 @@ impl App {
 /// Ähnliche Themes: gleiche Antwort auf die erste Frage (z. B. derselbe Anime) zählt am meisten,
 /// dann Kategorie, Farbe, Displaygröße und Autor.
 fn similar<'a>(e: &Entry, all: &'a [Entry]) -> Vec<&'a Entry> {
-    let first = store::questions(&e.category).first().copied().unwrap_or("");
+    // Erste Frage jeder Kategorie (z. B. welcher Anime, welcher Film).
+    let firsts: Vec<&str> = e
+        .categories
+        .iter()
+        .filter_map(|c| store::questions(c).first().copied())
+        .collect();
     let key = |x: &Entry| -> Vec<String> {
-        x.values(first)
+        firsts
             .iter()
-            .map(|v| store::fold_key(v))
+            .flat_map(|f| x.values(f))
+            .map(|v| store::fold_key(&v))
             .filter(|v| !v.is_empty())
             .collect()
     };
@@ -1418,7 +1447,7 @@ fn similar<'a>(e: &Entry, all: &'a [Entry]) -> Vec<&'a Entry> {
         .filter(|x| x.id != e.id)
         .map(|x| {
             let mut s = 0;
-            if x.category == e.category {
+            if e.categories.iter().any(|c| x.in_category(c)) {
                 s += 2;
                 if key(x).iter().any(|k| mine.contains(k)) {
                     s += 5;
@@ -1568,6 +1597,7 @@ mod tests {
         let mk = |id: &str, cat: &str, anime: &str, added: &str| Entry {
             id: id.into(),
             category: cat.into(),
+            categories: vec![cat.into()],
             added: added.into(),
             details: if anime.is_empty() {
                 Default::default()

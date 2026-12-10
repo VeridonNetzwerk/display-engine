@@ -53,11 +53,16 @@ export global Sh {
     in-out property <string> description;
     in-out property <string> tags;
     // Nummer in CATEGORIES
-    in-out property <int> category;
-    in property <[string]> categories;
+    // Gewählte Kategorien (Namen), Suchtext, Auswahlliste, höchstens so viele
+    in property <[string]> cats;
+    in-out property <string> cat-text;
+    in property <[ShOpt]> cat-options;
+    in property <int> cat-max: 3;
     // Fragebogen zur Kategorie und Farben (Tags, mehrere je Frage)
     in-out property <[ShQ]> questions;
-    callback category-changed(int);
+    callback cat-typed(string);
+    callback cat-add(string);
+    callback cat-remove(string);
     // Eingabe einer Frage geändert / Tag hinzufügen / Tag entfernen
     callback typed(int, string);
     callback add-tag(int, string);
@@ -538,14 +543,52 @@ export component ShareDialog inherits Rectangle {
                                 }
                             }
                         }
-                        Field {
-                            label: T.tr("sh.f.category", T.rev);
-                            Dropdown {
-                                options: Sh.categories;
-                                index <=> Sh.category;
-                                changed(i) => {
-                                    Sh.category-changed(i);
+                        // Kategorien wie die Fragen: Chips, „+ Hinzufügen“, Suchliste. Mehrere möglich.
+                        VerticalLayout {
+                            property <bool> open;
+                            spacing: 6px;
+                            Text {
+                                text: T.tr("sh.f.categories", T.rev);
+                                color: Pal.muted;
+                                font-size: 12px;
+                            }
+                            if Sh.cats.length > 0: FlexboxLayout {
+                                spacing: 4px;
+                                for c in Sh.cats: TagChip {
+                                    text: c;
+                                    enabled: Sh.stage == 3;
+                                    remove => {
+                                        Sh.cat-remove(c);
+                                        Sh.changed();
+                                    }
+                                }
+                            }
+                            if !open && Sh.cats.length < Sh.cat-max: HorizontalLayout {
+                                alignment: start;
+                                AddPill {
+                                    text: T.tr("sh.cat_add", T.rev);
+                                    enabled: Sh.stage == 3;
+                                    clicked => {
+                                        Sh.cat-typed("");
+                                        open = true;
+                                    }
+                                }
+                            }
+                            if open: TagSearch {
+                                text <=> Sh.cat-text;
+                                options: Sh.cat-options;
+                                hint: T.tr("sh.cat_hint", T.rev);
+                                edited(t) => {
+                                    Sh.cat-typed(t);
+                                }
+                                pick(t) => {
+                                    Sh.cat-add(t);
                                     Sh.changed();
+                                    open = false;
+                                }
+                                close => {
+                                    Sh.cat-typed("");
+                                    open = false;
                                 }
                             }
                         }

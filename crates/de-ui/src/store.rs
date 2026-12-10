@@ -75,9 +75,11 @@ pub struct Entry {
     /// Umgewandelt aus einem fremden Format (leer: eigenes Theme) und dessen Urheber.
     pub ported_from: String,
     pub original_author: String,
-    /// Kategorie (siehe [`CATEGORIES`]); fehlt sie oder ist sie unbekannt, wird sie aus den
-    /// Stichwörtern abgeleitet.
+    /// Erste Kategorie (siehe [`CATEGORIES`]); fehlt sie oder ist sie unbekannt, wird sie aus
+    /// den Stichwörtern abgeleitet. Ältere Versionen kennen nur dieses Feld.
     pub category: String,
+    /// Alle Kategorien (ein Theme kann zu mehreren gehören); die erste ist `category`.
+    pub categories: Vec<String>,
     /// Antworten aus dem Fragebogen beim Teilen (siehe [`QUESTIONS`], [`COLORS`]), z. B.
     /// `{"anime": "Naruto", "color": "red"}`. Unbekannte Schlüssel fallen weg.
     pub details: std::collections::BTreeMap<String, String>,
@@ -91,6 +93,11 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// Gehört zur Kategorie `c`?
+    pub fn in_category(&self, c: &str) -> bool {
+        self.categories.iter().any(|x| x == c) || self.category == c
+    }
+
     /// Alle Antworten auf eine Frage (mehrere möglich, siehe [`detail_values`]).
     pub fn values(&self, key: &str) -> Vec<String> {
         self.details
@@ -305,8 +312,54 @@ pub const QUESTIONS: &[(&str, &[&str])] = &[
     ("nature", &["motif"]),
     ("vehicles", &["brand", "model"]),
     ("abstract", &["style"]),
+    ("film", &["franchise", "character"]),
+    ("music", &["artist"]),
+    ("seasonal", &["occasion"]),
     ("other", &["subject"]),
 ];
+
+/// Fragen zu mehreren Kategorien, jede Frage einmal: (Kategorie, deren Text gilt, Schlüssel).
+pub fn questions_for<S: AsRef<str>>(cats: &[S]) -> Vec<(&'static str, &'static str)> {
+    let mut v: Vec<(&'static str, &'static str)> = Vec::new();
+    for c in cats {
+        let Some((cat, qs)) = QUESTIONS.iter().find(|(k, _)| *k == c.as_ref()) else {
+            continue;
+        };
+        for q in *qs {
+            if !v.iter().any(|(_, k)| k == q) {
+                v.push((cat, q));
+            }
+        }
+    }
+    v
+}
+
+/// Höchstens so viele Kategorien je Theme.
+pub const MAX_CATEGORIES: usize = 3;
+
+/// Kategorien eines Eintrags: die bekannten aus `cats` (ohne doppelte, höchstens
+/// [`MAX_CATEGORIES`]), sonst wie [`category_of`] genau eine.
+pub fn categories_of(cats: &[String], category: &str, tags: &[String], title: &str) -> Vec<String> {
+    let mut v: Vec<String> = Vec::new();
+    for c in cats
+        .iter()
+        .map(String::as_str)
+        .chain(std::iter::once(category))
+    {
+        if CATEGORIES.iter().any(|(k, _)| *k == c) && !v.iter().any(|x| x == c) {
+            v.push(c.to_string());
+        }
+    }
+    // „Sonstiges“ nur, wenn sonst nichts passt.
+    if v.len() > 1 {
+        v.retain(|c| c != "other");
+    }
+    v.truncate(MAX_CATEGORIES);
+    if v.is_empty() {
+        v.push(category_of("", tags, title).to_string());
+    }
+    v
+}
 
 /// Farben für den Fragebogen: Hauptfarben (Schlüssel `color`) und Akzentfarben (`accent`).
 pub const COLORS: &[(&str, u32)] = &[
@@ -434,6 +487,42 @@ pub const CATEGORIES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "film",
+        &[
+            "film",
+            "movie",
+            "serie",
+            "series",
+            "marvel",
+            "star wars",
+            "breaking bad",
+            "harry potter",
+            "netflix",
+            "kino",
+        ],
+    ),
+    (
+        "music",
+        &[
+            "music", "musik", "band", "concert", "konzert", "album", "vtuber", "idol", "dj",
+        ],
+    ),
+    (
+        "seasonal",
+        &[
+            "christmas",
+            "weihnacht",
+            "xmas",
+            "halloween",
+            "new year",
+            "neujahr",
+            "silvester",
+            "easter",
+            "ostern",
+            "advent",
+        ],
+    ),
+    (
         "monitor",
         &[
             "monitor",
@@ -544,7 +633,8 @@ pub fn parse_index(bytes: &[u8]) -> Result<Vec<Entry>, String> {
             e.original_author = clip(&e.original_author, 100);
             e.tags.truncate(12);
             e.tags.iter_mut().for_each(|t| *t = clip(t, 30));
-            e.category = category_of(&e.category, &e.tags, &e.title).to_string();
+            e.categories = categories_of(&e.categories, &e.category, &e.tags, &e.title);
+            e.category = e.categories[0].clone();
             e.details = clean_details(std::mem::take(&mut e.details));
             if e.preview_size.len() != 2 || e.preview_size.iter().any(|x| *x == 0 || *x > 16384) {
                 e.preview_size.clear();
@@ -883,6 +973,52 @@ mod tests {
         assert_eq!(category_of("", &tags(&["Cyberpunk", "neon"]), "x"), "scifi");
         assert_eq!(category_of("quatsch", &[], "Apex Legends"), "gaming");
         assert_eq!(category_of("", &[], "Irgendwas"), "other");
+        assert_eq!(category_of("", &tags(&["Weihnachten"]), "x"), "seasonal");
+        assert_eq!(category_of("", &[], "Star Wars Hangar"), "film");
+    }
+
+    #[test]
+    fn several_categories() {
+        let s = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // Bekannte in Reihenfolge, ohne doppelte und ohne „Sonstiges“ neben anderen.
+        assert_eq!(
+            categories_of(
+                &s(&["music", "quatsch", "anime", "music", "other"]),
+                "",
+                &[],
+                "x"
+            ),
+            s(&["music", "anime"])
+        );
+        // Alte Einträge: nur `category`.
+        assert_eq!(categories_of(&[], "film", &[], "x"), s(&["film"]));
+        assert_eq!(
+            categories_of(&[], "", &s(&["halloween"]), "x"),
+            s(&["seasonal"])
+        );
+        assert_eq!(
+            categories_of(&s(&["a", "b"]), "", &[], "Irgendwas"),
+            s(&["other"])
+        );
+        assert_eq!(
+            categories_of(&s(&["gaming", "anime", "film", "music"]), "", &[], "x").len(),
+            MAX_CATEGORIES
+        );
+        // Fragen beider Kategorien, „Figur“ nur einmal.
+        assert_eq!(
+            questions_for(&["anime", "film"]),
+            vec![
+                ("anime", "anime"),
+                ("anime", "character"),
+                ("film", "franchise")
+            ]
+        );
+        let e = Entry {
+            category: "anime".into(),
+            categories: s(&["anime", "music"]),
+            ..Default::default()
+        };
+        assert!(e.in_category("music") && e.in_category("anime") && !e.in_category("film"));
     }
 
     #[test]

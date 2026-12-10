@@ -1016,5 +1016,21 @@
   "set.accent": "Accent color",
   "set.accent_hint": "Color for buttons, selection and highlights.",
   "cv.target.libre": "Folder with theme.json and images, for libre-panel. Every layer stays separate.",
-  "cv.target.bezel": "File for Bezel (zip with theme.json and images). Every layer stays separate."
+  "cv.target.bezel": "File for Bezel (zip with theme.json and images). Every layer stays separate.",
+  "dc.cat.film": "Movies & TV",
+  "dc.cat.music": "Music",
+  "dc.cat.seasonal": "Seasonal",
+  "sh.f.categories": "Categories (pick several if they fit)",
+  "sh.cat_add": "Add category",
+  "sh.cat_hint": "Search a category, e.g. Anime, Music, Christmas",
+  "sh.q.film.franchise": "From which movie or series?",
+  "sh.qh.film.franchise": "e.g. Marvel, Star Wars, Breaking Bad",
+  "sh.q.film.character": "Which character is shown?",
+  "sh.qh.film.character": "e.g. Iron Man, Darth Vader",
+  "sh.q.music.artist": "Which band, artist or idol?",
+  "sh.qh.music.artist": "e.g. Linkin Park, Daft Punk, Hatsune Miku",
+  "sh.q.seasonal.occasion": "For which occasion?",
+  "sh.qh.seasonal.occasion": "e.g. Christmas, Halloween, New Year",
+  "dc.q.artist": "Artist",
+  "dc.q.occasion": "Occasion"
 }
