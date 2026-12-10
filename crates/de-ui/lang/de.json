@@ -1014,5 +1014,7 @@
   "rt.err.time": "Uhrzeit bitte als HH:MM, z. B. 22:00.",
   "rt.err.days": "Bitte mindestens einen Wochentag wählen.",
   "set.accent": "Akzentfarbe",
-  "set.accent_hint": "Farbe für Knöpfe, Auswahl und Hervorhebungen."
+  "set.accent_hint": "Farbe für Knöpfe, Auswahl und Hervorhebungen.",
+  "cv.target.libre": "Ordner mit theme.json und Bildern, für libre-panel. Jede Ebene bleibt einzeln erhalten.",
+  "cv.target.bezel": "Datei für Bezel (Zip mit theme.json und Bildern). Jede Ebene bleibt einzeln erhalten."
 }

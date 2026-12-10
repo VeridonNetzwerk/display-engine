@@ -1014,5 +1014,7 @@
   "rt.err.time": "Please enter times as HH:MM, e.g. 22:00.",
   "rt.err.days": "Please pick at least one weekday.",
   "set.accent": "Accent color",
-  "set.accent_hint": "Color for buttons, selection and highlights."
+  "set.accent_hint": "Color for buttons, selection and highlights.",
+  "cv.target.libre": "Folder with theme.json and images, for libre-panel. Every layer stays separate.",
+  "cv.target.bezel": "File for Bezel (zip with theme.json and images). Every layer stays separate."
 }

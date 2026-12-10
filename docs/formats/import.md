@@ -178,3 +178,23 @@ mit denselben Feldern. **In der TURZX-App selbst ist der Export ungeprüft.**
   Turing nicht kennt (z. B. Verläufe), sind verloren.
 - Schriften aus dem Theme werden mitkopiert, sonst nimmt der Export Roboto von Turing.
 - Im Turing-Programm selbst ist der Export **noch ungeprüft**.
+
+## Export nach libre-panel und Bezel
+
+Beide Formate kennen dieselben Grundbausteine wie Display Engine. Deshalb bleibt jede Ebene
+einzeln erhalten, nichts wird zu einem Bild gerendert. Feldnamen laut `docs/THEMES.md` von
+libre-panel und `crates/bezel-themes/src/dto.rs` von Bezel. Mit den Programmen selbst ist das
+Ergebnis **ungeprüft**. Geprüft ist nur, dass der eigene Import die Dateien wieder genauso liest
+(Tests `libre_panel_export_reads_back`, `bezel_export_reads_back`).
+
+- **libre-panel:** Ordner `<Name> (libre-panel)` mit `theme.json` (`"format":
+  "libre-panel-theme/1"`, `display.model: "custom"`) und `assets/`. Text: `x` je nach `align`,
+  `y` = Oberkante der Zeile. Schriften aus Windows werden zu Barlow (`builtin:`), eingebettete
+  Schriften werden mitkopiert. Ringe: Winkel ab 3 Uhr (Start − 90°).
+- **Bezel:** `.bezeltheme` (Zip mit `theme.json` und `assets/`), `schema: 1`, Farben
+  `#rrggbbaa`. Text bekommt den ganzen Rahmen mit `valign: "middle"`. Ringe: Winkel wie bei
+  Display Engine. Drehung geht verloren.
+- Bei beiden: Laufwerk C: wird zum System- bzw. Hauptlaufwerk (angenähert), Videos werden zum
+  Standbild, Animationen und Ton gehen verloren, eigene Eigenschaften gelten mit ihrem Wert.
+- TURZX `.data` (alte 3,5″-Themes) wird nicht geschrieben: Dafür gibt es keine geprüfte
+  Vorlage aller Felder, die die alte App erwartet.

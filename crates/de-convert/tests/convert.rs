@@ -701,7 +701,9 @@ fn turzx_export_reads_back() {
         assets: Default::default(),
     };
     p.theme.canvas.background = "#102030".into();
-    for k in ["rect", "text", "sensor", "clock", "bar", "ring", "graph", "rect"] {
+    for k in [
+        "rect", "text", "sensor", "clock", "bar", "ring", "graph", "rect",
+    ] {
         p.theme.layers.push(
             de_theme::edit::new_layer(k, &p.theme.canvas)
                 .unwrap()
@@ -711,7 +713,12 @@ fn turzx_export_reads_back() {
     let out = tmp("turzx").join("Hin und zurück.turtheme");
     let r = de_convert::export_turzx(&p, &out).unwrap();
     let (_, _, lost) = r.counts();
-    assert_eq!(lost, 1, "nur der Verlauf geht verloren: {}", r.to_text(true));
+    assert_eq!(
+        lost,
+        1,
+        "nur der Verlauf geht verloren: {}",
+        r.to_text(true)
+    );
     // Nur Klassen aus echten TURZX-Themes; unser Leser nimmt die Datei an.
     assert_eq!(de_convert::detect(&out), Some(de_convert::Format::Turtheme));
     let back = de_convert::import(&out).unwrap();
@@ -739,4 +746,207 @@ fn turzx_export_reads_back() {
     // Falsche Größe wird abgelehnt.
     p.theme.canvas.width = 1000;
     assert!(de_convert::export_turzx(&p, &tmp("turzx2").join("x.turtheme")).is_err());
+}
+
+/// Kleines Theme mit allen Ebenenarten und einem Bild.
+fn all_kinds() -> de_theme::Package {
+    let mut p = de_theme::Package {
+        theme: de_theme::edit::blank(800, 480, "Alles"),
+        assets: Default::default(),
+    };
+    p.theme.canvas.background = "#102030".into();
+    p.assets
+        .insert("assets/bild.png".into(), png(40, 20, [200, 10, 10]));
+    for k in ["rect", "text", "sensor", "clock", "bar", "ring", "graph"] {
+        p.theme.layers.push(
+            de_theme::edit::new_layer(k, &p.theme.canvas)
+                .unwrap()
+                .into(),
+        );
+    }
+    p.theme.layers.push(
+        Layer::Image {
+            rect: de_theme::model::Rect {
+                x: 0.1,
+                y: 0.1,
+                w: 0.2,
+                h: 0.2,
+            },
+            src: "assets/bild.png".into(),
+            cover: true,
+        }
+        .into(),
+    );
+    p
+}
+
+fn kinds(t: &de_theme::model::Theme) -> Vec<&'static str> {
+    t.layers
+        .iter()
+        .map(|e| match &e.layer {
+            Layer::Rect { .. } => "rect",
+            Layer::Text { .. } => "text",
+            Layer::Sensor { .. } => "sensor",
+            Layer::Clock { .. } => "clock",
+            Layer::Bar { .. } => "bar",
+            Layer::Ring { .. } => "ring",
+            Layer::Graph { .. } => "graph",
+            Layer::Image { .. } => "image",
+            Layer::Video { .. } => "video",
+        })
+        .collect()
+}
+
+/// Zwei Rechtecke sind (in Pixeln) fast gleich.
+fn near(a: &de_theme::model::Rect, b: &de_theme::model::Rect, w: f32, h: f32) -> bool {
+    (a.x - b.x).abs() * w < 1.5
+        && (a.y - b.y).abs() * h < 1.5
+        && (a.w - b.w).abs() * w < 1.5
+        && (a.h - b.h).abs() * h < 1.5
+}
+
+#[test]
+fn libre_panel_export_reads_back() {
+    let p = all_kinds();
+    let out = tmp("lp").join("Alles");
+    let r = de_convert::export_libre_panel(&p, &out).unwrap();
+    assert_eq!(r.counts().2, 0, "{}", r.to_text(true));
+    assert!(out.join("assets/bild.png").is_file());
+    let v: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(out.join("theme.json")).unwrap()).unwrap();
+    assert_eq!(v["format"], "libre-panel-theme/1");
+    assert_eq!(
+        de_convert::detect(&out),
+        Some(de_convert::Format::LibrePanel)
+    );
+    let back = de_convert::import(&out).unwrap();
+    let t = &back.package.theme;
+    assert_eq!((t.canvas.width, t.canvas.height), (800, 480));
+    assert!(
+        t.canvas.background.starts_with("#102030"),
+        "{}",
+        t.canvas.background
+    );
+    assert_eq!(kinds(t), kinds(&p.theme), "{}", back.report.to_text(true));
+    // Lage der nicht-Text-Ebenen bleibt auf den Pixel genau, Ringwinkel und Sensoren auch.
+    for (a, b) in p.theme.layers.iter().zip(&t.layers) {
+        match (&a.layer, &b.layer) {
+            (
+                Layer::Ring {
+                    rect: ra,
+                    start: sa,
+                    sweep: wa,
+                    sensor: x,
+                    ..
+                },
+                Layer::Ring {
+                    rect: rb,
+                    start: sb,
+                    sweep: wb,
+                    sensor: y,
+                    ..
+                },
+            ) => {
+                assert!(near(ra, rb, 800.0, 480.0));
+                assert!(
+                    (sa - sb).abs() < 0.01 && (wa - wb).abs() < 0.01,
+                    "{sa} {sb} {wa} {wb}"
+                );
+                assert_eq!(x, y);
+            }
+            (
+                Layer::Bar {
+                    rect: ra,
+                    sensor: x,
+                    ..
+                },
+                Layer::Bar {
+                    rect: rb,
+                    sensor: y,
+                    ..
+                },
+            ) => {
+                assert!(near(ra, rb, 800.0, 480.0));
+                assert_eq!(x, y);
+            }
+            (
+                Layer::Sensor {
+                    sensor: x,
+                    style: sa,
+                    ..
+                },
+                Layer::Sensor {
+                    sensor: y,
+                    style: sb,
+                    ..
+                },
+            ) => {
+                assert_eq!(x, y);
+                assert!((sa.size - sb.size).abs() * 480.0 < 1.0);
+                assert_eq!(sa.align, sb.align);
+            }
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn bezel_export_reads_back() {
+    let p = all_kinds();
+    let out = tmp("bz").join("Alles.bezeltheme");
+    let r = de_convert::export_bezel(&p, &out).unwrap();
+    assert_eq!(r.counts().2, 0, "{}", r.to_text(true));
+    assert_eq!(de_convert::detect(&out), Some(de_convert::Format::Bezel));
+    let back = de_convert::import(&out).unwrap();
+    let t = &back.package.theme;
+    assert_eq!((t.canvas.width, t.canvas.height), (800, 480));
+    assert_eq!(kinds(t), kinds(&p.theme), "{}", back.report.to_text(true));
+    for (a, b) in p.theme.layers.iter().zip(&t.layers) {
+        match (&a.layer, &b.layer) {
+            (
+                Layer::Ring {
+                    rect: ra,
+                    start: sa,
+                    sweep: wa,
+                    ..
+                },
+                Layer::Ring {
+                    rect: rb,
+                    start: sb,
+                    sweep: wb,
+                    ..
+                },
+            ) => {
+                assert!(near(ra, rb, 800.0, 480.0));
+                assert!((sa - sb).abs() < 0.01 && (wa - wb).abs() < 0.01);
+            }
+            (Layer::Image { rect: ra, .. }, Layer::Image { rect: rb, .. }) => {
+                assert!(near(ra, rb, 800.0, 480.0));
+            }
+            (
+                Layer::Text {
+                    rect: ra, text: x, ..
+                },
+                Layer::Text {
+                    rect: rb, text: y, ..
+                },
+            ) => {
+                // Bezels Import legt eine Zeile in die Mitte des Rahmens: gleiche Mitte.
+                let mid = |r: &de_theme::model::Rect| (r.y + r.h / 2.0) * 480.0;
+                assert!((mid(ra) - mid(rb)).abs() < 1.5 && (ra.x - rb.x).abs() * 800.0 < 1.5);
+                assert_eq!(x, y);
+            }
+            _ => {}
+        }
+    }
+    // Pflichtfelder laut Bezel: schema 1, orientation, id als Zahl.
+    let f = std::fs::File::open(&out).unwrap();
+    let mut z = zip::ZipArchive::new(f).unwrap();
+    let mut s = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("theme.json").unwrap(), &mut s).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&s).unwrap();
+    assert_eq!(v["schema"], 1);
+    assert_eq!(v["orientation"], "landscape");
+    assert!(v["elements"][0]["id"].is_u64());
+    assert!(z.by_name("assets/bild.png").is_ok());
 }

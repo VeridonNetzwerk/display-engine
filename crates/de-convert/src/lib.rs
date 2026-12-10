@@ -10,11 +10,12 @@
 //! | TURZX `.turtheme` | ja | ja (App 4.2.1.3) |
 //! | TURZX `.data` (alte 3,5″-Themes) | ja | nein |
 //! | turing-smart-screen-python `theme.yaml` | ja | ja |
-//! | libre-panel `theme.json` | ja | nein |
-//! | Bezel `.bezeltheme` / `theme.json` | ja | nein |
+//! | libre-panel `theme.json` | ja | ja |
+//! | Bezel `.bezeltheme` / `theme.json` | ja | ja |
 
 mod colors;
 mod common;
+pub mod jsonexport;
 pub mod jsonthemes;
 pub mod nrbf;
 pub mod report;
@@ -62,7 +63,10 @@ pub struct Imported {
 pub enum ConvertError {
     #[error("Datei lässt sich nicht lesen: {0}")]
     Io(String),
-    #[error("Dieses Format wird nicht unterstützt. Unterstützt sind: {}", SUPPORTED)]
+    #[error(
+        "Dieses Format wird nicht unterstützt. Unterstützt sind: {}",
+        SUPPORTED
+    )]
     Unknown,
     #[error("Datei ist zu groß")]
     TooLarge,
@@ -94,7 +98,9 @@ impl ConvertError {
         }
         match self {
             ConvertError::Io(e) => format!("cannot read the file: {e}"),
-            ConvertError::Unknown => format!("this format is not supported. Supported: {SUPPORTED}"),
+            ConvertError::Unknown => {
+                format!("this format is not supported. Supported: {SUPPORTED}")
+            }
             ConvertError::TooLarge => "file is too large".into(),
             ConvertError::Nrbf(e) => format!("file is damaged ({e:?})"),
             ConvertError::NotTheme => "no theme in the file".into(),
@@ -155,7 +161,10 @@ fn sniff_content(path: &Path) -> Option<Format> {
             .any(|n| n == "theme.json")
             .then_some(Format::Bezel);
     }
-    let text = std::str::from_utf8(head).ok()?.trim_start_matches('\u{feff}').trim_start();
+    let text = std::str::from_utf8(head)
+        .ok()?
+        .trim_start_matches('\u{feff}')
+        .trim_start();
     if text.starts_with('{') {
         return sniff_json(path);
     }
@@ -163,7 +172,8 @@ fn sniff_content(path: &Path) -> Option<Format> {
     if m.len() <= 1 << 20 {
         let s = std::fs::read_to_string(path).ok()?;
         if s.lines().any(|l| l.starts_with("display:"))
-            && s.lines().any(|l| l.starts_with("STATS:") || l.starts_with("static_images:"))
+            && s.lines()
+                .any(|l| l.starts_with("STATS:") || l.starts_with("static_images:"))
         {
             return Some(Format::TuringYaml);
         }
@@ -244,6 +254,16 @@ pub fn export_turing(pkg: &Package, dir: &Path) -> Result<Report, ConvertError> 
 /// Theme als TURZX-Theme (`.turtheme`) in die Datei `out` schreiben.
 pub fn export_turzx(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
     turzx_export::export(pkg, out)
+}
+
+/// Theme als libre-panel-Theme in den Ordner `dir` schreiben.
+pub fn export_libre_panel(pkg: &Package, dir: &Path) -> Result<Report, ConvertError> {
+    jsonexport::export_libre_panel(pkg, dir)
+}
+
+/// Theme als Bezel-Theme schreiben (`.bezeltheme`, sonst Ordner).
+pub fn export_bezel(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
+    jsonexport::export_bezel(pkg, out)
 }
 
 /// Beispielwerte für Vorschaubilder (überall gleich, damit Bilder vergleichbar sind).

@@ -1256,3 +1256,15 @@ mod tests {
         assert_eq!(hex_color("#abc"), Some([0xaa, 0xbb, 0xcc, 255]));
     }
 }
+
+/// Für Tests des Exports: libre-panel-Sensor → Display Engine.
+#[cfg(test)]
+pub(crate) fn lp_sensor_pub(key: &str) -> Option<String> {
+    lp_sensor(key).ok().map(|(s, _)| s)
+}
+
+/// Für Tests des Exports: Bezel-Sensor → Display Engine.
+#[cfg(test)]
+pub(crate) fn bz_sensor_pub(key: &str) -> Option<String> {
+    bz_sensor(key).ok()
+}

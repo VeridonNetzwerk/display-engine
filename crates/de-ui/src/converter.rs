@@ -13,6 +13,8 @@ use std::path::{Path, PathBuf};
 const TARGETS: &[(&str, &str, bool)] = &[
     ("turing", "turing-smart-screen (theme.yaml)", true),
     ("turzx", "TURZX (.turtheme)", true),
+    ("libre", "libre-panel (theme.json)", true),
+    ("bezel", "Bezel (.bezeltheme)", true),
 ];
 
 #[derive(Default)]
@@ -253,6 +255,15 @@ fn export_one(
         "turzx" => {
             let out = dir.join(format!("{stem}.turtheme"));
             de_convert::export_turzx(pkg, &out).map(|r| (out, r))
+        }
+        // Eigener Unterordner, damit er nicht mit dem Turing-Ordner zusammenfällt.
+        "libre" => {
+            let out = dir.join(format!("{stem} (libre-panel)"));
+            de_convert::export_libre_panel(pkg, &out).map(|r| (out, r))
+        }
+        "bezel" => {
+            let out = dir.join(format!("{stem}.bezeltheme"));
+            de_convert::export_bezel(pkg, &out).map(|r| (out, r))
         }
         _ => Err(de_convert::ConvertError::Unknown),
     }
