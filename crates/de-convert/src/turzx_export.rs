@@ -492,7 +492,10 @@ fn clock_data(f: ClockFormat) -> (Data, bool) {
         ClockFormat::Weekday | ClockFormat::WeekdayShort => {
             (mk("DAY", "Day_en", "Day", "Mon"), false)
         }
-        ClockFormat::Hour | ClockFormat::Minute => (mk("TIME", "h:m", "Time", "12:00"), false),
+        ClockFormat::Hour12 => (mk("TIME", "h_12", "Time", "12"), true),
+        ClockFormat::Minute => (mk("TIME", "m", "Time", "00"), true),
+        ClockFormat::Second => (mk("TIME", "s", "Time", "00"), true),
+        ClockFormat::Hour => (mk("TIME", "h:m", "Time", "12:00"), false),
         _ => (mk("DATE", "Y-M-D", "Date", "2026-01-01"), false),
     }
 }
@@ -729,7 +732,18 @@ pub fn export(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
             &mut report,
         );
         let mut why: Vec<(&'static str, &'static str)> = Vec::new();
-        if !de_theme::model::Fx::is_default(&e.fx) {
+        // Abschnitte, Füllrichtung und Verlaufsstil werden unten je Art übertragen.
+        let effects = de_theme::model::Fx {
+            segments: 0,
+            reverse: false,
+            square: false,
+            fill: String::new(),
+            border: String::new(),
+            border_width: 0.0,
+            line_width: 0.0,
+            ..e.fx.clone()
+        };
+        if !effects.is_default() {
             why.push((
                 "Effekte (Schatten, Leuchten, Deckkraft) gibt es dort nicht",
                 "effects (shadow, glow, opacity) do not exist there",
@@ -847,8 +861,21 @@ pub fn export(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
                 let clear = bg[3] == 0;
                 let (bw, bh) = (rect.w * w, rect.h * h);
                 let (len, thick) = if *vertical { (bh, bw) } else { (bw, bh) };
+                if e.fx.segments > 0 {
+                    why.push((
+                        "Abschnitte als durchgehender Balken",
+                        "segments shown as a solid bar",
+                    ));
+                }
+                // 0 = von links, 3 = von unten (am Vorschaubild geprüft); 1 und 2 umgekehrt.
+                let direction = match (*vertical, e.fx.reverse) {
+                    (false, false) => 0,
+                    (false, true) => 1,
+                    (true, true) => 2,
+                    (true, false) => 3,
+                };
                 let o = Obj::new(&cls::STATUBAR)
-                    .num("direction", if *vertical { 2 } else { 0 })
+                    .num("direction", direction)
                     .flag("trBack", clear)
                     .flag("fillBack", !clear)
                     .num("lineWidth", 0)
@@ -911,6 +938,12 @@ pub fn export(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
                 let d_ = (side - aw).max(2.0);
                 let (fg, bg) = (parse_hex(fg), parse_hex(background));
                 let start = start.rem_euclid(360.0);
+                if e.fx.segments > 0 {
+                    why.push((
+                        "Blöcke als durchgehender Bogen",
+                        "blocks shown as a solid arc",
+                    ));
+                }
                 let o = Obj::new(&cls::ARCHBAR)
                     .flag("useBlock", false)
                     .flag("revert", false)

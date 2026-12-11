@@ -178,6 +178,34 @@ pub struct Fx {
     /// Deckkraft aus dieser Regler-Eigenschaft (Wert zwischen min und max → 0–1).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub opacity_from: String,
+    /// Balken und Ringe in so vielen Abschnitten mit Lücken (0 = durchgehend).
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub segments: u32,
+    /// Balken füllt von rechts bzw. von oben.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub reverse: bool,
+    /// Ringe mit geraden statt runden Enden.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub square: bool,
+    /// Verlauf: Farbe der Fläche unter der Linie (leer: Linienfarbe, durchscheinend).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub fill: String,
+    /// Verlauf: Rahmenfarbe (leer: kein Rahmen) und Rahmenbreite als Anteil der Leinwandhöhe.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub border: String,
+    #[serde(skip_serializing_if = "is_zero_f32")]
+    pub border_width: f32,
+    /// Verlauf: Linienbreite als Anteil der Leinwandhöhe (0: Standard).
+    #[serde(skip_serializing_if = "is_zero_f32")]
+    pub line_width: f32,
+}
+
+fn is_zero_u32(v: &u32) -> bool {
+    *v == 0
+}
+
+fn is_zero_f32(v: &f32) -> bool {
+    *v == 0.0
 }
 
 impl Default for Fx {
@@ -194,6 +222,13 @@ impl Default for Fx {
             color_from: String::new(),
             text_from: String::new(),
             opacity_from: String::new(),
+            segments: 0,
+            reverse: false,
+            square: false,
+            fill: String::new(),
+            border: String::new(),
+            border_width: 0.0,
+            line_width: 0.0,
         }
     }
 }
@@ -428,6 +463,10 @@ pub enum ClockFormat {
     Hour,
     /// 05 (Minute, zweistellig)
     Minute,
+    /// 02 (Stunde im 12-Stunden-Takt, zweistellig; wie „h_12“ in TURZX-Themes)
+    Hour12,
+    /// 09 (Sekunde, zweistellig)
+    Second,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

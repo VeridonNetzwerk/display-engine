@@ -99,6 +99,42 @@ fn bar_fills_by_value() {
 }
 
 #[test]
+fn segmented_bar_fills_from_the_bottom_with_gaps() {
+    let mut p = pkg(vec![Layer::Bar {
+        rect: r(0.0, 0.0, 1.0, 1.0),
+        sensor: "cpu.load".into(),
+        min: 0.0,
+        max: 100.0,
+        color: "#ff0000".into(),
+        background: "#0000ff".into(),
+        radius: 0.0,
+        vertical: true,
+    }]);
+    p.theme.layers[0].fx.segments = 4;
+    let mut rd = Renderer::new(p.clone(), true);
+    let mut v = de_sensors::Readings::new();
+    v.insert("cpu.load".into(), 50.0);
+    let img = rd.render(&v, &TIME);
+    let (w, h) = img.dimensions();
+    let at = |f: f32| img.get_pixel(w / 2, ((h as f32) * f) as u32).0;
+    assert_eq!(at(0.125), [0, 0, 255, 255], "oben leer");
+    assert_eq!(at(0.625), [255, 0, 0, 255], "drittes Viertel leuchtet");
+    assert_eq!(at(0.875), [255, 0, 0, 255], "unterstes Viertel leuchtet");
+    assert_eq!(
+        at(0.75),
+        [0, 0, 255, 255],
+        "Lücke zwischen zwei Abschnitten"
+    );
+
+    // Umgekehrt: von oben.
+    p.theme.layers[0].fx.reverse = true;
+    let img = Renderer::new(p, true).render(&v, &TIME);
+    let at = |f: f32| img.get_pixel(w / 2, ((h as f32) * f) as u32).0;
+    assert_eq!(at(0.125), [255, 0, 0, 255]);
+    assert_eq!(at(0.875), [0, 0, 255, 255]);
+}
+
+#[test]
 fn text_and_clock_draw_something() {
     let style = de_theme::model::TextStyle {
         font: "Segoe UI".into(),
@@ -357,6 +393,8 @@ fn schema_accepts_every_format_the_program_writes() {
         ClockFormat::Day,
         ClockFormat::Hour,
         ClockFormat::Minute,
+        ClockFormat::Hour12,
+        ClockFormat::Second,
     ] {
         let s = json(serde_json::to_value(f).unwrap());
         assert!(clocks.contains(&s), "Uhrformat {s} fehlt im Schema");

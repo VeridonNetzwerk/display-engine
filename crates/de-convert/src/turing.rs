@@ -1190,6 +1190,8 @@ pub fn export(pkg: &Package, dir: &Path) -> Result<Report, ConvertError> {
                         ClockFormat::Day => "dd",
                         ClockFormat::Hour => "HH",
                         ClockFormat::Minute => "mm",
+                        ClockFormat::Hour12 => "hh",
+                        ClockFormat::Second => "ss",
                     };
                     node.set("FORMAT", q(f));
                     why.push((

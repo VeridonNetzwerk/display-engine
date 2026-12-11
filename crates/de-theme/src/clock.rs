@@ -77,6 +77,8 @@ pub fn format(t: &LocalTime, f: ClockFormat, de: bool) -> String {
         ClockFormat::Day => format!("{:02}", t.day),
         ClockFormat::Hour => format!("{:02}", t.hour),
         ClockFormat::Minute => format!("{:02}", t.minute),
+        ClockFormat::Hour12 => format!("{:02}", (t.hour + 11) % 12 + 1),
+        ClockFormat::Second => format!("{:02}", t.second),
         ClockFormat::DateLong => {
             if de {
                 format!("{day}, {}. {month}", t.day)
@@ -156,6 +158,13 @@ mod tests {
         assert_eq!(format(&t, ClockFormat::Day, false), "29");
         assert_eq!(format(&t, ClockFormat::Hour, true), "09");
         assert_eq!(format(&t, ClockFormat::Minute, true), "05");
+        assert_eq!(format(&t, ClockFormat::Hour12, true), "09");
+        let noon = LocalTime { hour: 12, ..t };
+        assert_eq!(format(&noon, ClockFormat::Hour12, true), "12");
+        let midnight = LocalTime { hour: 0, ..t };
+        assert_eq!(format(&midnight, ClockFormat::Hour12, true), "12");
+        let evening = LocalTime { hour: 17, ..t };
+        assert_eq!(format(&evening, ClockFormat::Hour12, true), "05");
         assert_eq!(format(&t, ClockFormat::WeekdayShortEn, true).len(), 3);
         assert_eq!(
             format(&t, ClockFormat::WeekdayShort, true).chars().count(),

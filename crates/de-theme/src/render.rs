@@ -3,7 +3,7 @@
 
 use crate::clock::{self, LocalTime};
 use crate::font::FontBook;
-use crate::model::{Align, Anim, Layer, LayerEntry, PropKind, Rect, TextStyle, parse_color};
+use crate::model::{Align, Anim, Fx, Layer, LayerEntry, PropKind, Rect, TextStyle, parse_color};
 use crate::package::Package;
 use ab_glyph::{Font as _, FontVec, GlyphId, PxScale, ScaleFont as _};
 use de_sensors::Readings;
@@ -189,13 +189,13 @@ impl Renderer {
                 continue;
             }
             if alpha >= 0.999 && tfs.len() == 1 && tfs[0].is_identity() {
-                self.draw(&mut pm, i, &layer, values, time);
+                self.draw(&mut pm, i, &layer, &e.fx, values, time);
                 continue;
             }
             let Some(mut tmp) = Pixmap::new(cw, ch) else {
                 continue;
             };
-            self.draw(&mut tmp, i, &layer, values, time);
+            self.draw(&mut tmp, i, &layer, &e.fx, values, time);
             let paint = PixmapPaint {
                 opacity: alpha,
                 quality: tiny_skia::FilterQuality::Bilinear,
@@ -318,7 +318,15 @@ impl Renderer {
         )
     }
 
-    fn draw(&mut self, pm: &mut Pixmap, i: usize, l: &Layer, values: &Readings, t: &LocalTime) {
+    fn draw(
+        &mut self,
+        pm: &mut Pixmap,
+        i: usize,
+        l: &Layer,
+        fx: &Fx,
+        values: &Readings,
+        t: &LocalTime,
+    ) {
         let ch = self.size().1 as f32;
         match l {
             Layer::Rect {
@@ -450,9 +458,28 @@ impl Renderer {
             } => {
                 let (x, y, w, h) = self.px(rect);
                 let r = radius * ch;
-                fill_round(pm, x, y, w, h, r, color(background));
                 let f = fraction(values.get(sensor), *min, *max);
-                if f > 0.0 {
+                if fx.segments > 0 {
+                    bar_segments(
+                        pm,
+                        (x, y, w, h),
+                        f,
+                        *vertical,
+                        fx,
+                        color(c),
+                        color(background),
+                    );
+                    return;
+                }
+                fill_round(pm, x, y, w, h, r, color(background));
+                if f > 0.0 && fx.reverse {
+                    if *vertical {
+                        fill_round(pm, x, y, w, h * f, r.min(h * f / 2.0), color(c));
+                    } else {
+                        let fw = w * f;
+                        fill_round(pm, x + w - fw, y, fw, h, r.min(fw / 2.0), color(c));
+                    }
+                } else if f > 0.0 {
                     if *vertical {
                         let fh = h * f;
                         fill_round(pm, x, y + h - fh, w, fh, r.min(fh / 2.0), color(c));
@@ -477,10 +504,38 @@ impl Renderer {
                 let th = thickness * ch;
                 let radius = (w.min(h) - th) / 2.0;
                 let (cx, cy) = (x + w / 2.0, y + h / 2.0);
-                arc(pm, cx, cy, radius, *start, *sweep, th, color(background));
                 let f = fraction(values.get(sensor), *min, *max);
-                if f > 0.0 {
-                    arc(pm, cx, cy, radius, *start, sweep * f, th, color(c));
+                let cap = if fx.square || fx.segments > 0 {
+                    LineCap::Butt
+                } else {
+                    LineCap::Round
+                };
+                if fx.segments > 0 {
+                    // Blöcke mit Lücken; leuchten, so weit der Wert reicht.
+                    let n = fx.segments.min(360);
+                    let step = sweep / n as f32;
+                    let gap = step * 0.2;
+                    let lit = (f * n as f32).round() as u32;
+                    for k in 0..n {
+                        let c0 = if k < lit { color(c) } else { color(background) };
+                        let a = start + step * k as f32;
+                        arc_cap(pm, cx, cy, radius, a, step - gap, th, c0, cap);
+                    }
+                } else {
+                    arc_cap(
+                        pm,
+                        cx,
+                        cy,
+                        radius,
+                        *start,
+                        *sweep,
+                        th,
+                        color(background),
+                        cap,
+                    );
+                    if f > 0.0 {
+                        arc_cap(pm, cx, cy, radius, *start, sweep * f, th, color(c), cap);
+                    }
                 }
             }
             Layer::Graph {
@@ -524,8 +579,13 @@ impl Renderer {
                     area.line_to(x + w, y + h);
                     area.close();
                     let col = color(c);
-                    let mut fill = col;
-                    fill.set_alpha(col.alpha() * 0.25);
+                    let fill = if fx.fill.is_empty() {
+                        let mut f = col;
+                        f.set_alpha(col.alpha() * 0.25);
+                        f
+                    } else {
+                        color(&fx.fill)
+                    };
                     if let Some(p) = area.finish() {
                         pm.fill_path(
                             &p,
@@ -536,12 +596,40 @@ impl Renderer {
                         );
                     }
                     if let Some(p) = line.finish() {
+                        let lw = if fx.line_width > 0.0 {
+                            (fx.line_width * ch).max(1.0)
+                        } else {
+                            (ch * 0.008).max(1.5)
+                        };
                         let stroke = Stroke {
-                            width: (ch * 0.008).max(1.5),
+                            width: lw,
                             line_cap: LineCap::Round,
                             ..Default::default()
                         };
                         pm.stroke_path(&p, &paint(col), &stroke, Transform::identity(), None);
+                    }
+                }
+                // Rahmen um den Verlauf (wie bei TURZX-Diagrammen).
+                if !fx.border.is_empty() && fx.border_width > 0.0 {
+                    let bw = (fx.border_width * ch).max(1.0);
+                    if let Some(r) = tiny_skia::Rect::from_xywh(
+                        x + bw / 2.0,
+                        y + bw / 2.0,
+                        (w - bw).max(1.0),
+                        (h - bw).max(1.0),
+                    ) {
+                        let p = PathBuilder::from_rect(r);
+                        let stroke = Stroke {
+                            width: bw,
+                            ..Default::default()
+                        };
+                        pm.stroke_path(
+                            &p,
+                            &paint(color(&fx.border)),
+                            &stroke,
+                            Transform::identity(),
+                            None,
+                        );
                     }
                 }
             }
@@ -833,9 +921,50 @@ fn fill_round(pm: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, c: Color)
     }
 }
 
-/// Kreisbogen; Winkel in Grad, 0 = oben, im Uhrzeigersinn.
+/// Balken in Abschnitten mit Lücken; die ersten leuchten, so weit der Wert reicht.
+fn bar_segments(
+    pm: &mut Pixmap,
+    (x, y, w, h): (f32, f32, f32, f32),
+    f: f32,
+    vertical: bool,
+    fx: &Fx,
+    on: Color,
+    off: Color,
+) {
+    let n = fx.segments.clamp(1, 200);
+    let len = if vertical { h } else { w };
+    let step = len / n as f32;
+    let gap = (step * 0.25).clamp(1.0, 8.0).min(step / 2.0);
+    let lit = (f * n as f32).round() as u32;
+    // Hintergrund durchgehend, darauf die leuchtenden Abschnitte.
+    fill_round(pm, x, y, w, h, 0.0, off);
+    for k in 0..lit.min(n) {
+        // k = 0 ist der Anfang (unten bzw. links, umgekehrt oben bzw. rechts).
+        let from_start = step * k as f32;
+        let c = on;
+        let (sx, sy, sw, sh) = match (vertical, fx.reverse) {
+            (true, false) => (x, y + h - from_start - step + gap / 2.0, w, step - gap),
+            (true, true) => (x, y + from_start + gap / 2.0, w, step - gap),
+            (false, false) => (x + from_start + gap / 2.0, y, step - gap, h),
+            (false, true) => (x + w - from_start - step + gap / 2.0, y, step - gap, h),
+        };
+        fill_round(pm, sx, sy, sw, sh, 0.0, c);
+    }
+}
+
+/// Kreisbogen; Winkel in Grad, 0 = oben, im Uhrzeigersinn, mit wählbaren Enden.
 #[allow(clippy::too_many_arguments)]
-fn arc(pm: &mut Pixmap, cx: f32, cy: f32, r: f32, start: f32, sweep: f32, width: f32, c: Color) {
+fn arc_cap(
+    pm: &mut Pixmap,
+    cx: f32,
+    cy: f32,
+    r: f32,
+    start: f32,
+    sweep: f32,
+    width: f32,
+    c: Color,
+    cap: LineCap,
+) {
     if r <= 0.0 || sweep.abs() < 0.1 {
         return;
     }
@@ -853,7 +982,7 @@ fn arc(pm: &mut Pixmap, cx: f32, cy: f32, r: f32, start: f32, sweep: f32, width:
     if let Some(p) = pb.finish() {
         let stroke = Stroke {
             width,
-            line_cap: LineCap::Round,
+            line_cap: cap,
             ..Default::default()
         };
         pm.stroke_path(&p, &paint(c), &stroke, Transform::identity(), None);

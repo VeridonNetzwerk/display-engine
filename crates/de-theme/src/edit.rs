@@ -65,7 +65,7 @@ const VALUE_FORMATS: [&str; 8] = [
     "mb_s",
     "value_2",
 ];
-const CLOCK_FORMATS: [&str; 13] = [
+const CLOCK_FORMATS: [&str; 15] = [
     "time",
     "time_seconds",
     "date_long",
@@ -78,7 +78,9 @@ const CLOCK_FORMATS: [&str; 13] = [
     "month",
     "day",
     "hour",
+    "hour12",
     "minute",
+    "second",
 ];
 
 /// Kleinste Ebene in Pixeln.
@@ -561,6 +563,8 @@ fn clock_name(f: ClockFormat) -> &'static str {
         ClockFormat::Day => "day",
         ClockFormat::Hour => "hour",
         ClockFormat::Minute => "minute",
+        ClockFormat::Hour12 => "hour12",
+        ClockFormat::Second => "second",
     }
 }
 
@@ -956,6 +960,8 @@ pub fn set_field(
                 "day" => ClockFormat::Day,
                 "hour" => ClockFormat::Hour,
                 "minute" => ClockFormat::Minute,
+                "hour12" => ClockFormat::Hour12,
+                "second" => ClockFormat::Second,
                 _ => return Err(FieldError::Choice),
             }
         }

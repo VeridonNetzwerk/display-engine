@@ -199,9 +199,12 @@ fn bind_turtheme(name: &str, sub: &str) -> Bind {
         },
         "TIME" => match sub {
             "h:m:s" => Clock(ClockFormat::TimeSeconds, None),
-            "h:m" | "hm" | "HHmm" | "h_24" | "" => Clock(ClockFormat::Time, None),
-            "h" | "H" | "HH" => Clock(ClockFormat::Hour, None),
+            "h:m" | "hm" | "HHmm" | "" => Clock(ClockFormat::Time, None),
+            // Einzelteile: Stunde (12/24), Minute, Sekunde. Der Doppelpunkt ist ein eigener Text.
+            "h" | "H" | "HH" | "h_24" => Clock(ClockFormat::Hour, None),
+            "h_12" | "hh" => Clock(ClockFormat::Hour12, None),
             "m" | "mm" => Clock(ClockFormat::Minute, None),
+            "s" | "ss" => Clock(ClockFormat::Second, None),
             _ => Clock(
                 ClockFormat::Time,
                 Some((
@@ -784,17 +787,21 @@ fn turtheme_item(
                 2 | 3 => (b.rect(x, y, thick, len), true),
                 _ => (b.rect(x, y, len, thick), false),
             };
-            if dir == 1 || dir == 3 || revert {
+            // Nachgemessen am Vorschaubild: 0 füllt von links, 3 von unten. 1 und 2 (von
+            // rechts bzw. oben) sind nur abgeleitet.
+            let mut fx = de_theme::model::Fx {
+                reverse: matches!(dir, 1 | 2) != revert,
+                ..Default::default()
+            };
+            if matches!(dir, 1 | 2) || revert {
                 why.push((
-                    "Füllrichtung umgedreht im Original; hier von links bzw. unten".into(),
-                    "reversed fill in the original; here from the left or bottom".into(),
+                    "Füllrichtung abgeleitet, nicht am Original geprüft".into(),
+                    "fill direction derived, not checked against the original".into(),
                 ));
             }
             if g.bool(item, "useSubsection").unwrap_or(true) {
-                why.push((
-                    "Segmente als durchgehender Balken".into(),
-                    "segments shown as a solid bar".into(),
-                ));
+                // Streifen alle 8 Pixel (6 hell, 2 Lücke), gemessen am Vorschaubild.
+                fx.segments = ((len / 8.0).round() as u32).clamp(2, 200);
             }
             if g.bool(item, "useGradient") == Some(true) {
                 why.push((
@@ -810,16 +817,19 @@ fn turtheme_item(
             };
             let radius = g.int(item, "radius").unwrap_or(0).max(0) as f32 / b.h;
             let (min, max) = range_of(sensor);
-            b.push(Layer::Bar {
-                rect,
-                sensor: sensor.into(),
-                min,
-                max,
-                color: colors::hex(fg),
-                background: colors::hex(bg),
-                radius,
-                vertical,
-            });
+            b.push_fx(
+                Layer::Bar {
+                    rect,
+                    sensor: sensor.into(),
+                    min,
+                    max,
+                    color: colors::hex(fg),
+                    background: colors::hex(bg),
+                    radius,
+                    vertical,
+                },
+                fx,
+            );
             b.result(&element, why);
         }
         "ArchBar" => {
@@ -837,15 +847,12 @@ fn turtheme_item(
                 .float(item, "totalAngel")
                 .unwrap_or(360.0)
                 .clamp(1.0, 360.0) as f32;
+            let mut fx = de_theme::model::Fx::default();
             if g.bool(item, "useBlock").unwrap_or(true) {
-                why.push((
-                    "Blöcke als durchgehender Bogen".into(),
-                    "blocks shown as a solid arc".into(),
-                ));
+                // Ein Block je 20° (16° hell, 4° Lücke), gemessen am Vorschaubild.
+                fx.segments = ((sweep / 20.0).round() as u32).clamp(2, 72);
             }
-            if g.bool(item, "round") == Some(true) {
-                why.push(("ohne runde Enden".into(), "without round caps".into()));
-            }
+            fx.square = g.bool(item, "round") != Some(true);
             if revert {
                 why.push((
                     "füllt im Original vom Ende her".into(),
@@ -860,17 +867,20 @@ fn turtheme_item(
             };
             let (min, max) = range_of(sensor);
             let rect = b.rect(x - aw / 2.0, y - aw / 2.0, d + aw, d + aw);
-            b.push(Layer::Ring {
-                rect,
-                sensor: sensor.into(),
-                min,
-                max,
-                color: colors::hex(fg),
-                background: colors::hex(bg),
-                thickness: aw / b.h,
-                start,
-                sweep,
-            });
+            b.push_fx(
+                Layer::Ring {
+                    rect,
+                    sensor: sensor.into(),
+                    min,
+                    max,
+                    color: colors::hex(fg),
+                    background: colors::hex(bg),
+                    thickness: aw / b.h,
+                    start,
+                    sweep,
+                },
+                fx,
+            );
             b.result(&element, why);
         }
         "Chart" => {
@@ -882,23 +892,42 @@ fn turtheme_item(
             let col = g.int(item, "columnWidth").unwrap_or(5).max(1) as f32;
             let maxv = g.float(item, "maxValue").unwrap_or(100.0);
             let line = color_or(g, item, "LineColor", [135, 206, 235, 255], &mut why);
-            why.push((
-                "Füllung und Rahmen in eigener Art".into(),
-                "fill and border in our own style".into(),
-            ));
+            let mut fx = de_theme::model::Fx::default();
+            if let Some((c, _)) = color(g, item, "FillColor") {
+                fx.fill = colors::hex(c);
+            }
+            let bw = g.int(item, "borderWidth").unwrap_or(0).max(0) as f32;
+            if bw > 0.0
+                && let Some((c, _)) = color(g, item, "BorderColor")
+            {
+                fx.border = colors::hex(c);
+                fx.border_width = bw / b.h;
+            }
+            let lw = g.int(item, "lineWidth").unwrap_or(0).max(0) as f32;
+            if lw > 0.0 {
+                fx.line_width = lw / b.h;
+            }
             let points = ((cw / col).round() as u32).clamp(2, 3600);
-            let (min, mut max) = (0.0, maxv);
+            // Datenraten stehen im Original in KB/s, unsere Sensoren in Byte/s.
+            let scale = match de_sensors::unit_of(sensor) {
+                Some(de_sensors::Unit::BytesPerSec) => 1024.0,
+                _ => 1.0,
+            };
+            let (min, mut max) = (0.0, maxv * scale);
             if max <= min {
                 max = range_of(sensor).1;
             }
-            b.push(Layer::Graph {
-                rect: b.rect(x, y, cw, ch),
-                sensor: sensor.into(),
-                min,
-                max,
-                color: colors::hex(line),
-                points,
-            });
+            b.push_fx(
+                Layer::Graph {
+                    rect: b.rect(x, y, cw, ch),
+                    sensor: sensor.into(),
+                    min,
+                    max,
+                    color: colors::hex(line),
+                    points,
+                },
+                fx,
+            );
             b.result(&element, why);
         }
         "Clock" => b.report.lost(

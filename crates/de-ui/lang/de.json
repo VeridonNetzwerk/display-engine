@@ -1047,5 +1047,7 @@
   "cv.fmt.bezel": "Bezel (*.bezeltheme)",
   "cv.fmt.turing": "turing-smart-screen, Ordner mit theme.yaml (*.yaml)",
   "cv.fmt.libre": "libre-panel, Ordner mit theme.json (*.json)",
-  "cv.fmt.detheme": "Display Engine (*.detheme)"
+  "cv.fmt.detheme": "Display Engine (*.detheme)",
+  "ed.opt.hour12": "Stunde, 12 h (02)",
+  "ed.opt.second": "Sekunde (09)"
 }

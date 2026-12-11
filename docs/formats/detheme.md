@@ -39,7 +39,7 @@ ihn einmal mit den echten Werten des PCs.
 | `bar` | Balken | `sensor`, `min`, `max`, `color`, `background`, `radius`, `vertical` |
 | `ring` | Kreisbogen | `sensor`, `min`, `max`, `color`, `background`, `thickness`, `start`, `sweep` |
 | `graph` | Verlauf | `sensor`, `min`, `max`, `color`, `points` |
-| `clock` | Uhrzeit/Datum | `format`: `time`, `time_seconds`, `date_long`, `date_short`, `date_iso`, `weekday`, `weekday_short`, `weekday_short_en`, `year`, `month`, `day`, `hour`, `minute` (die letzten vier zweistellig) |
+| `clock` | Uhrzeit/Datum | `format`: `time`, `time_seconds`, `date_long`, `date_short`, `date_iso`, `weekday`, `weekday_short`, `weekday_short_en`, `year`, `month`, `day`, `hour`, `hour12`, `minute`, `second` (die letzten sechs zweistellig; `hour12` im 12-Stunden-Takt) |
 
 `style`: `font`, `bold`, `size`, `color`, `align` (`left`, `center`, `right`), `gdi` (optional, `true`: wie Windows GDI+ `DrawString` setzen, für Themes aus der TURZX-App; das Rechteck hängt dann links/mittig/rechts und oben am GDI+-Zeilenkasten, und der Text wird nicht verkleinert). Zu langer Text
 wird kleiner gezeichnet, damit er in `rect` passt.
@@ -69,6 +69,12 @@ Jede Ebene kann ein Objekt `fx` haben. Alle Felder sind optional; fehlt `fx`, gi
 | `color_from` | – | Farbe aus dieser Farb-Eigenschaft |
 | `text_from` | – | Text aus dieser Text-Eigenschaft (nur `text`) |
 | `opacity_from` | – | Deckkraft zusätzlich aus dieser Regler-Eigenschaft (Anteil zwischen `min` und `max`) |
+| `segments` | `0` | `bar`, `ring`: in so viele Abschnitte mit Lücken teilen (0 = durchgehend) |
+| `reverse` | `false` | `bar`: füllt von rechts bzw. von oben |
+| `square` | `false` | `ring`: gerade statt runde Enden |
+| `fill` | – | `graph`: Farbe der Fläche unter der Linie (sonst Linienfarbe, durchscheinend) |
+| `border`, `border_width` | –, `0` | `graph`: Rahmen in dieser Farbe und Breite (Anteil der Leinwandhöhe) |
+| `line_width` | `0` | `graph`: Linienbreite als Anteil der Leinwandhöhe (0 = Standard) |
 
 Hat eine Ebene eine Animation, zeichnet Display Engine das Theme 20-mal pro Sekunde neu. Die
 Sensoren werden trotzdem nur im Takt von `canvas.refresh_ms` gelesen.

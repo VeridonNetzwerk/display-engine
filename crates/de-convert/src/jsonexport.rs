@@ -36,6 +36,8 @@ fn clock_pattern(f: ClockFormat) -> (&'static str, bool) {
         ClockFormat::Day => ("%d", true),
         ClockFormat::Hour => ("%H", true),
         ClockFormat::Minute => ("%M", true),
+        ClockFormat::Hour12 => ("%I", true),
+        ClockFormat::Second => ("%S", true),
     }
 }
 

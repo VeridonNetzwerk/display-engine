@@ -93,10 +93,18 @@ impl Builder {
 
     /// Ebene anhängen, solange die Obergrenze nicht erreicht ist.
     pub fn push(&mut self, l: Layer) -> bool {
+        self.push_fx(l, de_theme::model::Fx::default())
+    }
+
+    /// Wie [`Builder::push`], mit Ebenen-Einstellungen (Abschnitte, Füllrichtung …).
+    pub fn push_fx(&mut self, l: Layer, fx: de_theme::model::Fx) -> bool {
         if self.pkg.theme.layers.len() >= de_theme::package::MAX_LAYERS {
             return false;
         }
-        self.pkg.theme.layers.push(l.into());
+        self.pkg
+            .theme
+            .layers
+            .push(de_theme::model::LayerEntry { layer: l, fx });
         true
     }
 
@@ -131,7 +139,78 @@ impl Builder {
         if de_theme::font::has_instance(want) {
             return (want.to_string(), true);
         }
-        ("Segoe UI".into(), false)
+        (self.lookalike(family), false)
+    }
+
+    /// Ersatz für eine fehlende Schrift: gleiche Strichstärke und Breite, soweit der Name sie
+    /// verrät („Pro 45 Lt“, „Thin“, „Bold Condensed“). Sonst Segoe UI.
+    fn lookalike(&mut self, family: &str) -> String {
+        let words: Vec<String> = family
+            .split(|c: char| !c.is_ascii_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(|w| w.to_ascii_lowercase())
+            .collect();
+        let has = |list: &[&str]| words.iter().any(|w| list.contains(&w.as_str()));
+        // Helvetica-Ziffern: 25/35 = sehr dünn, 45 = leicht, 55 = normal, 65/75 = fett.
+        let number = words.iter().find_map(|w| {
+            w.parse::<u32>()
+                .ok()
+                .filter(|n| (15..=99).contains(n) && n % 10 == 5)
+        });
+        let thin = has(&[
+            "thin",
+            "th",
+            "ultralight",
+            "hairline",
+            "extralight",
+            "xlight",
+        ]) || matches!(number, Some(15..=35));
+        let light = has(&["light", "lt", "lite"]) || number == Some(45);
+        let heavy = has(&["black", "heavy", "blk", "hv", "extrabold", "ultrabold"])
+            || matches!(number, Some(85..=99));
+        let bold =
+            has(&["bold", "bd", "semibold", "demibold", "demi"]) || matches!(number, Some(65..=75));
+        let narrow = has(&["condensed", "cond", "cn", "narrow", "compressed"]);
+        let choices: &[&str] = if narrow {
+            if heavy || bold {
+                &[
+                    "Bahnschrift Bold Condensed",
+                    "Bahnschrift SemiBold Condensed",
+                ]
+            } else if thin || light {
+                &["Bahnschrift Light Condensed", "Bahnschrift Condensed"]
+            } else {
+                &["Bahnschrift Condensed"]
+            }
+        } else if thin {
+            &["Segoe UI Light", "Segoe UI Semilight"]
+        } else if light {
+            &["Segoe UI Semilight", "Segoe UI Light"]
+        } else if heavy {
+            &["Segoe UI Black", "Segoe UI Bold"]
+        } else if bold {
+            &["Segoe UI Bold", "Segoe UI Semibold"]
+        } else {
+            // Kantige Anzeigeschriften ohne Stärke im Namen (z. B. „GeForce“): breite, fette
+            // Technik-Schrift statt der runden Segoe UI.
+            const DISPLAY: [&str; 6] = ["geforce", "digital", "lcd", "tech", "orbitron", "agency"];
+            let lower = family.to_ascii_lowercase();
+            if DISPLAY.iter().any(|d| lower.contains(d)) {
+                &["Bahnschrift Bold", "Bahnschrift SemiBold"]
+            } else {
+                &[]
+            }
+        };
+        let fams = self.fonts.get_or_insert_with(Vec::new);
+        for c in choices {
+            if let Some(f) = fams.iter().find(|f| f.eq_ignore_ascii_case(c)) {
+                return f.clone();
+            }
+            if de_theme::font::has_instance(c) {
+                return c.to_string();
+            }
+        }
+        "Segoe UI".into()
     }
 
     /// Textstil mit Schriftsuche; meldet eine ersetzte Schrift im Bericht.
@@ -151,8 +230,8 @@ impl Builder {
         }
         if !found {
             approx.push((
-                format!("Schrift „{family}“ fehlt auf diesem PC, Ersatz: Segoe UI"),
-                format!("font \"{family}\" is not installed, using Segoe UI"),
+                format!("Schrift „{family}“ fehlt auf diesem PC, Ersatz: {font}"),
+                format!("font \"{family}\" is not installed, using {font}"),
             ));
         }
         TextStyle {
