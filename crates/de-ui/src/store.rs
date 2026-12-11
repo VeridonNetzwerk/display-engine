@@ -378,6 +378,24 @@ pub fn categories_of(cats: &[String], category: &str, tags: &[String], title: &s
     v
 }
 
+#[cfg(test)]
+mod color_tests {
+    use super::guess_color;
+
+    #[test]
+    fn free_colour_names_get_a_colour() {
+        assert_eq!(guess_color("Grau"), Some(0x8a8f98));
+        let dark = guess_color("Dunkelblau").unwrap();
+        let light = guess_color("Hellblau").unwrap();
+        let blue = guess_color("blue").unwrap();
+        let sum = |c: u32| (c >> 16) + ((c >> 8) & 0xff) + (c & 0xff);
+        assert!(sum(dark) < sum(blue) && sum(blue) < sum(light));
+        assert!(guess_color("Dunkelgrau").is_some());
+        assert_eq!(guess_color("Türkis-Grün"), guess_color("grün"));
+        assert_eq!(guess_color("Regenbogen"), None);
+    }
+}
+
 /// Farben für den Fragebogen: Hauptfarben (Schlüssel `color`) und Akzentfarben (`accent`).
 pub const COLORS: &[(&str, u32)] = &[
     ("black", 0x1e1f22),
@@ -398,6 +416,70 @@ pub const COLORS: &[(&str, u32)] = &[
     ("beige", 0xe3d3b0),
     ("colorful", 0),
 ];
+
+/// Farbe zu einem frei eingegebenen Namen („Dunkelblau“, „light grey“, „Türkis-Grün“):
+/// Grundfarbe aus dem Namen (bei mehreren die letzte, wie im Deutschen „Blaugrün“ = grün),
+/// aufgehellt oder abgedunkelt nach „hell“/„dunkel“. `None`: keine Farbe erkannt.
+pub fn guess_color(name: &str) -> Option<u32> {
+    const BASES: &[(&str, u32)] = &[
+        ("schwarz", 0x1e1f22),
+        ("black", 0x1e1f22),
+        ("weiss", 0xf2f3f5),
+        ("white", 0xf2f3f5),
+        ("rot", 0xe5484d),
+        ("red", 0xe5484d),
+        ("orange", 0xf08c2e),
+        ("gelb", 0xf5d90a),
+        ("yellow", 0xf5d90a),
+        ("gruen", 0x30a46c),
+        ("green", 0x30a46c),
+        ("lime", 0x99d52a),
+        ("mint", 0x3eb489),
+        ("tuerkis", 0x05a2c2),
+        ("turquoise", 0x05a2c2),
+        ("cyan", 0x05a2c2),
+        ("petrol", 0x1f6f78),
+        ("blau", 0x3e63dd),
+        ("blue", 0x3e63dd),
+        ("navy", 0x1f2f6b),
+        ("lila", 0x8e4ec6),
+        ("violett", 0x8e4ec6),
+        ("violet", 0x8e4ec6),
+        ("purple", 0x8e4ec6),
+        ("rosa", 0xe68fbf),
+        ("pink", 0xd6409f),
+        ("magenta", 0xd23ad6),
+        ("braun", 0x8d5a34),
+        ("brown", 0x8d5a34),
+        ("grau", 0x8a8f98),
+        ("grey", 0x8a8f98),
+        ("gray", 0x8a8f98),
+        ("gold", 0xd4a72c),
+        ("silber", 0xc3c7cd),
+        ("silver", 0xc3c7cd),
+        ("beige", 0xe3d3b0),
+    ];
+    let f = fold_key(name);
+    let (_, rgb) = BASES
+        .iter()
+        .filter_map(|(w, rgb)| f.rfind(w).map(|p| (p + w.len(), *rgb)))
+        .max_by_key(|(end, _)| *end)?;
+    let has = |ws: &[&str]| ws.iter().any(|w| f.contains(w));
+    let mix = |to: u32, k: f32| {
+        let ch = |s: u32| {
+            let (a, b) = ((rgb >> s) & 0xff, (to >> s) & 0xff);
+            ((a as f32) * (1.0 - k) + (b as f32) * k).round() as u32
+        };
+        (ch(16) << 16) | (ch(8) << 8) | ch(0)
+    };
+    Some(if has(&["dunkel", "dark", "deep", "tief"]) {
+        mix(0x000000, 0.45)
+    } else if has(&["hell", "light", "pastel", "pale", "zart"]) {
+        mix(0xffffff, 0.5)
+    } else {
+        rgb
+    })
+}
 
 /// Fragen mit Farben als Antwort: Hauptfarben (`color`) und Akzentfarben (`accent`).
 pub const COLOR_KEYS: [&str; 2] = ["color", "accent"];

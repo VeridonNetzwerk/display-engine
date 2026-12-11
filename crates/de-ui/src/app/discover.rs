@@ -184,6 +184,12 @@ pub(super) fn color_label(v: &str) -> String {
 /// Teil davon wie „Schwarz“ in „Schwarz / dunkel“), deren Schlüssel, sonst der Text.
 pub(super) fn color_key(v: &str) -> String {
     let f = store::fold_key(v);
+    // Ältere Antworten und Eingaben „dunkel“/„hell“ bleiben Schwarz bzw. Weiß.
+    match f.as_str() {
+        "dunkel" | "dark" => return "black".into(),
+        "hell" | "light" => return "white".into(),
+        _ => {}
+    }
     for (k, _) in store::COLORS {
         let name = t(&format!("col.{k}"));
         if f == store::fold_key(k)
@@ -1214,10 +1220,15 @@ impl App {
         free.sort_by(|a, b| b.2.cmp(&a.2).then(a.0.cmp(&b.0)));
         free.truncate(20);
         for (k, label, n) in free {
+            let rgb = store::guess_color(&label);
             colors.push(DcCat {
                 key: k.into(),
-                label: label.into(),
                 count: n,
+                swatch: rgb.map_or(slint::Color::default(), |c| {
+                    slint::Color::from_rgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8)
+                }),
+                has_swatch: rgb.is_some(),
+                label: label.into(),
                 ..Default::default()
             });
         }

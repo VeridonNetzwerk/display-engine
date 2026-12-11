@@ -997,7 +997,12 @@ export component DiscoverPage inherits HorizontalLayout {
         horizontal-stretch: 0;
         background: Pal.panel;
         border-radius: 10px;
+        // Inhalt scrollt, die Knöpfe bleiben unten stehen.
         if Dc.has-current: VerticalLayout {
+          dsv := ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+            width: dsv.visible-width;
             padding: 14px;
             spacing: 10px;
             Rectangle {
@@ -1346,9 +1351,12 @@ export component DiscoverPage inherits HorizontalLayout {
                     }
                 }
             }
-            Rectangle {
-                vertical-stretch: 1;
             }
+          }
+          VerticalLayout {
+            padding: 14px;
+            padding-top: 6px;
+            spacing: 6px;
             if Dc.current.state == 0 || Dc.current.state == 3: PrimaryButton {
                 height: 34px;
                 text: Dc.current.state == 3 ? T.tr("dc.retry", T.rev) : T.tr("dc.install", T.rev);
@@ -1382,6 +1390,7 @@ export component DiscoverPage inherits HorizontalLayout {
                     }
                 }
             }
+          }
         }
         if !Dc.has-current: VerticalLayout {
             alignment: center;
