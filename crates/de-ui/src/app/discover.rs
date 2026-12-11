@@ -253,9 +253,14 @@ impl App {
         out
     }
 
-    pub(super) fn discover_likes(&self, key: &str) -> HashMap<String, u32> {
+    /// Likes je Antwort auf `key`, nur aus Themes, für die `keep` gilt.
+    pub(super) fn discover_likes(
+        &self,
+        key: &str,
+        keep: &dyn Fn(&Entry) -> bool,
+    ) -> HashMap<String, u32> {
         let mut out: HashMap<String, u32> = HashMap::new();
-        for e in &self.discover.entries {
+        for e in self.discover.entries.iter().filter(|e| keep(e)) {
             let likes = self.discover.votes.get(&e.id).map(|v| v.0).unwrap_or(0);
             for v in e.values(key) {
                 let v = if store::is_color_key(key) {
@@ -269,9 +274,14 @@ impl App {
         out
     }
 
-    pub(super) fn discover_answers(&self, key: &str) -> Vec<(String, usize)> {
+    /// Antworten auf `key` mit Anzahl Themes, nur aus Themes, für die `keep` gilt.
+    pub(super) fn discover_answers(
+        &self,
+        key: &str,
+        keep: &dyn Fn(&Entry) -> bool,
+    ) -> Vec<(String, usize)> {
         let mut by: HashMap<String, HashMap<String, usize>> = HashMap::new();
-        for e in &self.discover.entries {
+        for e in self.discover.entries.iter().filter(|e| keep(e)) {
             for v in e.values(key) {
                 *by.entry(store::fold_key(&v))
                     .or_default()

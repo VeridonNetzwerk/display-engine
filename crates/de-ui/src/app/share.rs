@@ -550,6 +550,38 @@ impl App {
         }
     }
 
+    /// Gewählte Antworten der übergeordneten Fragen zu `key` (gefaltet), z. B. für „Figur“ die
+    /// gewählten Spiele. Leer: nichts gewählt, dann zählen alle Themes.
+    fn parent_choice(&self, key: &str) -> Vec<(&'static str, Vec<String>)> {
+        store::parent_questions(&self.share.cats, key)
+            .into_iter()
+            .map(|p| {
+                let v: Vec<String> = self
+                    .answer_values(p)
+                    .iter()
+                    .map(|x| store::fold_key(x))
+                    .collect();
+                (p, v)
+            })
+            .filter(|(_, v)| !v.is_empty())
+            .collect()
+    }
+
+    /// Fragen, deren Vorschläge von `key` abhängen, neu anzeigen (außer Zeile `skip`).
+    fn push_children(&self, key: &str, skip: usize) {
+        let Some(w) = &self.window else { return };
+        let m = w.global::<Sh>().get_questions();
+        for (j, k) in self.share_keys().into_iter().enumerate() {
+            if j != skip && store::parent_questions(&self.share.cats, k).contains(&key) {
+                let text = m
+                    .row_data(j)
+                    .map(|q| q.text.to_string())
+                    .unwrap_or_default();
+                self.push_question_row(j, &text);
+            }
+        }
+    }
+
     /// Im Suchfeld getippt: Liste neu filtern. Ein Tag entsteht erst durch Auswahl.
     fn share_typed(&mut self, i: usize, text: String) {
         self.push_question_row(i, &text);
@@ -566,6 +598,7 @@ impl App {
             .answers
             .insert(k.to_string(), store::join_values(&values));
         self.push_question_row(i, "");
+        self.push_children(k, i);
     }
 
     /// Frage mit getipptem, aber nicht ausgewähltem Text (Bezeichnung, Text).
@@ -594,13 +627,16 @@ impl App {
             .map(|q| q.text.to_string())
             .unwrap_or_default();
         self.push_question_row(i, &text);
+        self.push_children(k, i);
     }
 
     /// Auswahlliste einer Frage: vorhandene Antworten (aus „Entdecken“) mit Anzahl, ohne schon
     /// gewählte. Ohne Eingabe die häufigsten; beim Tippen die passenden und, wenn es die Antwort
     /// noch nicht gibt, oben „neu anlegen“.
     fn opts(&self, key: &str, v: Vec<(String, usize, bool)>) -> ModelRc<ShOpt> {
-        let likes = self.discover_likes(key);
+        let parents = self.parent_choice(key);
+        let keep = |e: &store::Entry| related(e, &parents);
+        let likes = self.discover_likes(key, &keep);
         ModelRc::new(VecModel::from(
             v.into_iter()
                 .map(|(text, count, new)| ShOpt {
@@ -619,7 +655,10 @@ impl App {
             .map(|c| store::fold_key(&shown(key, c)))
             .collect();
         let mut known: Vec<(String, usize)> = Vec::new();
-        for (a, n) in self.discover_answers(key) {
+        // Figuren nur aus Themes mit dem gewählten Spiel bzw. Anime (sonst Cyberpunk bei Kirby).
+        let parents = self.parent_choice(key);
+        let keep = |e: &store::Entry| related(e, &parents);
+        for (a, n) in self.discover_answers(key, &keep) {
             let a = shown(key, &a);
             match known
                 .iter_mut()
@@ -1086,6 +1125,14 @@ fn add_tag(values: &mut Vec<String>, tag: &str) {
     values.push(tag);
 }
 
+/// Passt das Theme zu den gewählten übergeordneten Antworten? Ohne Auswahl immer.
+fn related(e: &store::Entry, parents: &[(&str, Vec<String>)]) -> bool {
+    parents.is_empty()
+        || parents
+            .iter()
+            .any(|(p, vals)| vals.iter().any(|v| e.has_value(p, v)))
+}
+
 fn strings(v: Vec<String>) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(
         v.into_iter().map(SharedString::from).collect::<Vec<_>>(),
@@ -1319,6 +1366,19 @@ mod anim_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn characters_follow_the_chosen_game() {
+        let e = |game: &str| store::Entry {
+            details: [("game".to_string(), game.to_string())].into(),
+            ..Default::default()
+        };
+        let kirby = vec![("game", vec![store::fold_key("Kirby")])];
+        assert!(related(&e("Kirby, Metroid"), &kirby));
+        assert!(!related(&e("Cyberpunk 2077"), &kirby));
+        // Noch kein Spiel gewählt: alle Figuren als Vorschlag.
+        assert!(related(&e("Cyberpunk 2077"), &[]));
+    }
 
     #[test]
     fn tags_skip_duplicates_and_stop_at_max() {

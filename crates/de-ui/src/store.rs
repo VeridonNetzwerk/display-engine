@@ -334,6 +334,23 @@ pub fn questions_for<S: AsRef<str>>(cats: &[S]) -> Vec<(&'static str, &'static s
     v
 }
 
+/// Übergeordnete Fragen zu `key` in den gewählten Kategorien: die erste Frage einer Kategorie,
+/// wenn `key` dort eine spätere ist (Figur → Spiel bzw. Anime, Modell → Marke).
+pub fn parent_questions<S: AsRef<str>>(cats: &[S], key: &str) -> Vec<&'static str> {
+    let mut v = Vec::new();
+    for c in cats {
+        let qs = questions(c.as_ref());
+        if let Some(first) = qs.first()
+            && *first != key
+            && qs.contains(&key)
+            && !v.contains(first)
+        {
+            v.push(*first);
+        }
+    }
+    v
+}
+
 /// Höchstens so viele Kategorien je Theme.
 pub const MAX_CATEGORIES: usize = 3;
 
@@ -1004,6 +1021,13 @@ mod tests {
             categories_of(&s(&["gaming", "anime", "film", "music"]), "", &[], "x").len(),
             MAX_CATEGORIES
         );
+        // Figuren hängen am Spiel bzw. Anime, die erste Frage an nichts.
+        assert_eq!(
+            parent_questions(&["gaming", "anime"], "character"),
+            vec!["game", "anime"]
+        );
+        assert_eq!(parent_questions(&["anime"], "anime"), Vec::<&str>::new());
+        assert_eq!(parent_questions(&["vehicles"], "model"), vec!["brand"]);
         // Fragen beider Kategorien, „Figur“ nur einmal.
         assert_eq!(
             questions_for(&["anime", "film"]),
