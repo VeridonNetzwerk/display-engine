@@ -128,6 +128,9 @@ export global Dc {
     in property <string> live-id;
     in property <int> live-state;
     in property <image> live-frame;
+    // 3 = Fehler. Hinweise nach der ersten Messung (leer und geprüft: alles in Ordnung).
+    in property <[string]> live-issues;
+    in property <bool> live-checked;
     callback live-toggle(string);
     // „Theme melden“: Dialog, Grund (Index in ReportDialog.keys), Freitext.
     in-out property <bool> report-open;
@@ -1035,7 +1038,7 @@ export component DiscoverPage inherits HorizontalLayout {
                             background: lvr.on ? #ffffff : Pal.bad;
                         }
                         Text {
-                            text: !lvr.on ? T.tr("dc.live.start", T.rev) : Dc.live-state == 1 ? T.tr("dc.live.loading", T.rev) : T.tr("dc.live.stop", T.rev);
+                            text: !lvr.on || Dc.live-state == 3 ? T.tr("dc.live.start", T.rev) : Dc.live-state == 1 ? T.tr("dc.live.loading", T.rev) : T.tr("dc.live.stop", T.rev);
                             color: #ffffff;
                             font-size: 11.5px;
                             font-weight: 600;
@@ -1047,6 +1050,28 @@ export component DiscoverPage inherits HorizontalLayout {
                         clicked => {
                             Dc.live-toggle(Dc.current.id);
                         }
+                    }
+                }
+            }
+            // Ergebnis der Live-Vorschau: Fehler oder Messwerte ohne Wert auf diesem PC.
+            if Dc.live-id == Dc.current.id && Dc.live-checked: Rectangle {
+                border-radius: 8px;
+                background: Dc.live-issues.length == 0 ? Pal.ok.with-alpha(0.12) : Dc.live-state == 3 ? Pal.bad.with-alpha(0.14) : Pal.warn.with-alpha(0.14);
+                VerticalLayout {
+                    padding: 8px;
+                    spacing: 3px;
+                    Text {
+                        text: Dc.live-issues.length == 0 ? "✓ " + T.tr("dc.live.ok", T.rev) : Dc.live-state == 3 ? T.tr("dc.live.failed", T.rev) : T.tr("dc.live.issues", T.rev);
+                        color: Pal.text;
+                        font-size: 12px;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                    }
+                    for s in Dc.live-issues: Text {
+                        text: "• " + s;
+                        color: Pal.muted;
+                        font-size: 11.5px;
+                        wrap: word-wrap;
                     }
                 }
             }

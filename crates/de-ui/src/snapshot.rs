@@ -202,7 +202,14 @@ fn snapshot_share_dialog() {
     d.set_selected(items[0].id.clone());
     d.set_similar(ModelRc::new(VecModel::from(items[1..].to_vec())));
     w.set_tab(1);
+    // Live-Vorschau mit einem Hinweis (Messwert ohne Wert auf diesem PC).
+    d.set_live_id(items[0].id.clone());
+    d.set_live_state(2);
+    d.set_live_checked(true);
+    d.set_live_issues(strings(&["FPS (Spiel): auf deinem PC gerade kein Wert"]));
     grab(&win, size, &dir.join("discover-tiles.png"));
+    d.set_live_id("".into());
+    d.set_live_checked(false);
     d.set_full_view(true);
     grab(&win, size, &dir.join("discover-full.png"));
 

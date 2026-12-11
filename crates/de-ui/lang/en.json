@@ -1032,5 +1032,9 @@
   "sh.q.seasonal.occasion": "For which occasion?",
   "sh.qh.seasonal.occasion": "e.g. Christmas, Halloween, New Year",
   "dc.q.artist": "Artist",
-  "dc.q.occasion": "Occasion"
+  "dc.q.occasion": "Occasion",
+  "dc.live.ok": "Runs with your readings without errors.",
+  "dc.live.issues": "Runs, but not everything has a value here:",
+  "dc.live.failed": "Doesn't run on your PC:",
+  "dc.live.missing": "{0}: no value on your PC right now"
 }

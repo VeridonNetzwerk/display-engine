@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Live-Vorschau in „Entdecken“: Das gewählte Theme läuft im Detailbereich mit den echten
 //! Messwerten dieses PCs (CPU, Grafikkarte, Uhrzeit …) statt als vorher aufgenommenes GIF.
-//! Startet nur auf Knopfdruck: Nicht installierte Themes werden dafür in einen Zwischenordner
-//! geladen (geprüft wie beim Installieren), nicht in die Bibliothek.
+//! Startet beim Auswählen eines Themes von selbst (Knopf zum Anhalten). Nicht installierte
+//! Themes werden dafür in einen Zwischenordner geladen (geprüft wie beim Installieren), nicht
+//! in die Bibliothek. Fehler und Messwerte ohne Wert auf diesem PC stehen unter dem Bild.
 
 use super::*;
 use crate::Dc;
@@ -50,10 +51,11 @@ fn to_buffer(img: &image::RgbaImage) -> SharedPixelBuffer<Rgba8Pixel> {
 impl App {
     /// Knopf „Live-Vorschau“: starten oder (läuft schon für dieses Theme) beenden.
     pub(super) fn live_toggle(&mut self, id: String) {
-        let running = self
-            .window
-            .as_ref()
-            .is_some_and(|w| w.global::<Dc>().get_live_id() == id.as_str());
+        // Nach einem Fehler startet der Knopf neu, statt nur aufzuräumen.
+        let running = self.window.as_ref().is_some_and(|w| {
+            let g = w.global::<Dc>();
+            g.get_live_id() == id.as_str() && g.get_live_state() != 3
+        });
         if running {
             self.live_stop();
             return;
@@ -68,6 +70,8 @@ impl App {
             let g = w.global::<Dc>();
             g.set_live_id(id.clone().into());
             g.set_live_state(1);
+            g.set_live_issues(Default::default());
+            g.set_live_checked(false);
         }
         std::thread::spawn(move || {
             let path = match local {
@@ -90,7 +94,39 @@ impl App {
             let g = w.global::<Dc>();
             g.set_live_id("".into());
             g.set_live_state(0);
+            g.set_live_issues(Default::default());
+            g.set_live_checked(false);
         }
+    }
+
+    /// Theme ausgewählt: Live-Vorschau starten, wenn sie nicht schon dafür läuft.
+    pub(super) fn live_auto(&mut self, id: &str) {
+        let running = self
+            .window
+            .as_ref()
+            .is_some_and(|w| w.global::<Dc>().get_live_id() == id);
+        if !running && !id.is_empty() {
+            self.live_toggle(id.to_string());
+        }
+    }
+
+    /// Hinweise nach der ersten Messung (Messwerte ohne Wert auf diesem PC).
+    fn live_checked(&mut self, run_id: u64, missing: Vec<String>) {
+        if run_id != LIVE_GEN.load(Ordering::SeqCst) {
+            return;
+        }
+        let Some(w) = &self.window else { return };
+        let german = de_ui::i18n::current() == de_ui::i18n::Lang::De;
+        let names: Vec<slint::SharedString> = missing
+            .iter()
+            .map(|id| {
+                let (de, en) = de_sensors::labels(id);
+                tf("dc.live.missing", &[("0", if german { &de } else { &en })]).into()
+            })
+            .collect();
+        let g = w.global::<Dc>();
+        g.set_live_issues(slint::ModelRc::new(slint::VecModel::from(names)));
+        g.set_live_checked(true);
     }
 
     fn live_frame(&mut self, run_id: u64, buf: SharedPixelBuffer<Rgba8Pixel>) {
@@ -110,12 +146,19 @@ impl App {
         g.set_live_state(2);
     }
 
+    /// Fehler bleibt unter dem Bild stehen (Zustand 3), statt nur kurz als Meldung.
     fn live_failed(&mut self, run_id: u64, err: String) {
         if run_id != LIVE_GEN.load(Ordering::SeqCst) {
             return;
         }
-        self.live_stop();
-        self.show_toast(tf("dc.live.err", &[("0", &err)]));
+        LIVE_GEN.fetch_add(1, Ordering::SeqCst);
+        if let Some(w) = &self.window {
+            let g = w.global::<Dc>();
+            g.set_live_state(3);
+            g.set_live_checked(true);
+            let msg: slint::SharedString = err.into();
+            g.set_live_issues(slint::ModelRc::new(slint::VecModel::from(vec![msg])));
+        }
     }
 }
 
@@ -152,6 +195,7 @@ fn run(run_id: u64, path: PathBuf) {
         }
     };
     let started = Instant::now();
+    let mut checked = false;
     while LIVE_GEN.load(Ordering::SeqCst) == run_id && started.elapsed() < MAX_RUN {
         let t = Instant::now();
         let frame = match src.next_frame() {
@@ -164,6 +208,11 @@ fn run(run_id: u64, path: PathBuf) {
         };
         let buf = to_buffer(&frame.image);
         post(move |a| a.live_frame(run_id, buf));
+        if !checked {
+            checked = true;
+            let missing = src.missing_sensors();
+            post(move |a| a.live_checked(run_id, missing));
+        }
         let wait = frame.delay.max(MIN_FRAME).saturating_sub(t.elapsed());
         std::thread::sleep(wait);
     }

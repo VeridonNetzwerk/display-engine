@@ -1528,6 +1528,7 @@ pub fn wire(w: &AppWindow) {
             }
             a.push_discover();
             a.discover_anim_update();
+            a.live_auto(id.as_str());
         });
     });
     g.on_hover(|id, on| {

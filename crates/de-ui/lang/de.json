@@ -1032,5 +1032,9 @@
   "sh.q.seasonal.occasion": "Zu welchem Anlass?",
   "sh.qh.seasonal.occasion": "z. B. Weihnachten, Halloween, Neujahr",
   "dc.q.artist": "Künstler",
-  "dc.q.occasion": "Anlass"
+  "dc.q.occasion": "Anlass",
+  "dc.live.ok": "Läuft mit deinen Werten ohne Fehler.",
+  "dc.live.issues": "Läuft, aber nicht alles hat bei dir einen Wert:",
+  "dc.live.failed": "Läuft auf deinem PC nicht:",
+  "dc.live.missing": "{0}: auf deinem PC gerade kein Wert"
 }

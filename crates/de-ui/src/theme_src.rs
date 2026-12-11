@@ -77,6 +77,16 @@ impl ThemeSource {
         })
     }
 
+    /// Sensoren, die das Theme braucht und die bei der letzten Messung keinen Wert hatten
+    /// (gibt es auf diesem PC nicht oder gerade nicht, z. B. FPS ohne laufendes Spiel).
+    pub fn missing_sensors(&self) -> Vec<String> {
+        self.ids
+            .iter()
+            .filter(|i| !self.values.contains_key(*i))
+            .cloned()
+            .collect()
+    }
+
     /// Ton des Themes abspielen, solange diese Quelle lebt.
     pub fn with_audio(mut self) -> Self {
         let pkg = self.renderer.package();
