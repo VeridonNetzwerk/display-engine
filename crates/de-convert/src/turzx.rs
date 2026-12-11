@@ -9,7 +9,7 @@ use crate::colors;
 use crate::common::{Builder, range_of, value_format};
 use crate::nrbf::{self, Graph, Object, Value};
 use crate::{ConvertError, Imported};
-use de_theme::model::{Align, ClockFormat, Layer, ValueFormat};
+use de_theme::model::{Align, ClockFormat, Layer, Rect, ValueFormat};
 
 /// Klassen, die in TURZX-Dateien vorkommen dürfen. `ns` ist der Namensraum der Wurzel.
 fn allowed(class: &str, ns: &str) -> bool {
@@ -342,6 +342,7 @@ fn bind_data(name: &str) -> Bind {
             )),
         ),
         "CpuTemp" => Sensor("cpu.temp", Some(NEEDS_PAWNIO)),
+        "CpuFan" => bind_turtheme("CPUFAN", ""),
         _ => Lost(NO_SENSOR.0, NO_SENSOR.1),
     }
 }
@@ -1264,11 +1265,28 @@ fn data_item(g: &Graph, b: &mut Builder, item: &Object) {
     let x = g.int(item, "posX").unwrap_or(0) as f32;
     let y = g.int(item, "posY").unwrap_or(0) as f32;
     let px = size.max(6.0);
-    let style = b.style("Arial", true, px, col, Align::Left, &mut why);
-    let mut rect = b.text_rect(x, y, px, Align::Left, 1.2);
-    if !long && interval > 0 && len > 0 {
-        // Jede Ziffer in einer eigenen Zelle: Breite wie im Original.
-        rect = b.rect(x, y, (interval * len) as f32, px * 1.2);
+    // Zeichenzelle aus der Datei: Ziffern füllen ihre Höhe `H` (Arial-Ziffern sind 0,716 Em
+    // hoch, das passt zu size). Unser Text sitzt senkrecht mittig im Rechteck, also genau
+    // in der Zelle.
+    let cell_h = font
+        .and_then(|f| g.int(f, "H"))
+        .filter(|h| *h > 0)
+        .map_or(px * 0.716, |h| h as f32);
+    let numeric = !long && interval > 0 && len > 0;
+    // Zahlen stehen rechtsbündig in `strLen` Zellen („xx846“: zwei leere Zellen vorn).
+    let align = if numeric { Align::Right } else { Align::Left };
+    let style = b.style("Arial", true, px, col, align, &mut why);
+    let rect = if numeric {
+        b.rect(x, y, (interval * len) as f32, cell_h)
+    } else {
+        Rect {
+            h: cell_h / b.h,
+            ..b.text_rect(x, y, px, Align::Left, 1.2)
+        }
+    };
+    // Arial-Ziffern sind 0,556 Em breit; weicht die Zellbreite deutlich ab, stehen die Ziffern
+    // enger oder weiter als im Original.
+    if numeric && (interval as f32 - px * 0.556).abs() > 1.5 {
         why.push((
             "Ziffern in normalem Abstand statt in festen Zellen".into(),
             "digits with normal spacing instead of fixed cells".into(),
