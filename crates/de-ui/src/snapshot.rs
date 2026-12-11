@@ -269,6 +269,19 @@ fn snapshot_share_dialog() {
     d.set_author("".into());
     d.set_head_kind(0);
 
+    // Konverter: Export-Karte mit Theme-Auswahl.
+    let cv = w.global::<crate::Cv>();
+    cv.set_export_choices(strings(&[
+        "Gerade umgewandelt: Call of the Night",
+        "Neon Anime",
+        "Datasheet",
+    ]));
+    cv.set_export_choice(0);
+    cv.set_formats("TURZX (*.turtheme) · Bezel (*.bezeltheme) · turing-smart-screen, Ordner mit theme.yaml (*.yaml) · libre-panel, Ordner mit theme.json (*.json) · Display Engine (*.detheme)".into());
+    w.set_tab(2);
+    grab(&win, size, &dir.join("converter.png"));
+    w.set_tab(1);
+
     // Editor: Menüband, Leinwand, Explorer und Eigenschaften.
     let e = w.global::<Ed>();
     e.set_has_theme(true);

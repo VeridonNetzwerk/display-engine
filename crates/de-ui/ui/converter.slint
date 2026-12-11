@@ -2,23 +2,13 @@
 // Konverter: fremde Themes öffnen, Verlustbericht ansehen, als .detheme speichern oder zeigen.
 
 import { ScrollView } from "std-widgets.slint";
-import { Pal, T, Icons, Icon, PrimaryButton, Button2, Card, Badge, Label, Toggle } from "theme.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, Card, Badge, Label, Dropdown } from "theme.slint";
 
 export struct CvEntry {
     element: string,
     // 0 übernommen, 1 angenähert, 2 verloren
     status: int,
     reason: string,
-}
-
-// Ein Zielformat für den Export.
-export struct CvTarget {
-    key: string,
-    name: string,
-    hint: string,
-    // false: (noch) nicht möglich, `hint` sagt warum
-    available: bool,
-    checked: bool,
 }
 
 export global Cv {
@@ -34,16 +24,20 @@ export global Cv {
     in property <[string]> notes;
     in property <string> error;
     in property <string> saved;
-    // Export: Name des Themes, das exportiert würde ("" = keins)
+    // Export: Name des Themes, das exportiert würde ("" = keins), Auswahl, Formate (Text)
     in property <string> export-source;
-    in-out property <[CvTarget]> targets;
+    in property <[string]> export-choices;
+    in-out property <int> export-choice: -1;
+    in property <string> formats;
     in-out property <int> filter: -1;
     callback open();
     callback save();
     callback show();
     callback edit();
     callback export();
-    callback set-target(int, bool);
+    callback export-choose(int);
+    // Seite geöffnet: Theme-Auswahl auffrischen
+    callback opened();
 }
 
 component Count inherits Rectangle {
@@ -118,6 +112,9 @@ component EntryRow inherits Rectangle {
 }
 
 export component ConverterPage inherits Rectangle {
+    init => {
+        Cv.opened();
+    }
     HorizontalLayout {
         padding: 20px;
         spacing: 16px;
@@ -217,50 +214,38 @@ export component ConverterPage inherits Rectangle {
             }
             Card {
                 title: T.tr("cv.export_title", T.rev);
-                Label {
-                    text: Cv.export-source == "" ? T.tr("cv.export_none", T.rev) : T.tr("cv.export_text", T.rev) + " „" + Cv.export-source + "“";
+                // Welches Theme: einfach auswählen, nichts vorher öffnen.
+                if Cv.export-choices.length == 0: Label {
+                    text: T.tr("cv.export_none", T.rev);
                     wrap: word-wrap;
                 }
-                for tg[i] in Cv.targets: HorizontalLayout {
-                    spacing: 10px;
-                    padding-top: 2px;
-                    padding-bottom: 2px;
-                    VerticalLayout {
-                        alignment: center;
-                        horizontal-stretch: 1;
-                        Text {
-                            text: tg.name;
-                            color: tg.available ? Pal.text : Pal.dim;
-                            font-size: 13px;
-                            font-weight: 600;
-                        }
-                        Text {
-                            text: tg.hint;
-                            color: Pal.dim;
-                            font-size: 11px;
-                            wrap: word-wrap;
+                if Cv.export-choices.length > 0: VerticalLayout {
+                    spacing: 4px;
+                    Text {
+                        text: T.tr("cv.export_which", T.rev);
+                        color: Pal.muted;
+                        font-size: 12px;
+                    }
+                    Dropdown {
+                        options: Cv.export-choices;
+                        index <=> Cv.export-choice;
+                        changed(i) => {
+                            Cv.export-choose(i);
                         }
                     }
-                    VerticalLayout {
-                        alignment: center;
-                        if tg.available: Toggle {
-                            checked: tg.checked;
-                            toggled(on) => {
-                                Cv.set-target(i, on);
-                            }
-                        }
-                        if !tg.available: Badge {
-                            text: T.tr("cv.target_later", T.rev);
-                        }
-                    }
+                }
+                Label {
+                    text: T.tr("cv.export_how", T.rev) + " " + Cv.formats;
+                    wrap: word-wrap;
+                    font-size: 12px;
                 }
                 HorizontalLayout {
                     alignment: start;
                     Button2 {
                         width: 240px;
                         text: T.tr("cv.export", T.rev);
-                        icon: Icons.folder;
-                        enabled: Cv.export-source != "";
+                        icon: Icons.upload;
+                        enabled: Cv.export-choice >= 0;
                         clicked => {
                             Cv.export();
                         }

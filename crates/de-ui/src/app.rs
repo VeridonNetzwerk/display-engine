@@ -353,10 +353,9 @@ impl App {
         routines::wire(&w);
         self.editor.push_all(&w);
         self.converter.push(&w);
-        w.global::<crate::Cv>()
-            .set_export_source(self.export_name().into());
         self.editor.start_timer();
         self.window = Some(w);
+        self.push_export();
         self.push_prefs();
         self.update_check();
         if self.thumbs.is_empty() {
@@ -1047,10 +1046,7 @@ impl App {
     pub fn select_tile(&mut self, id: u64) {
         self.selected = Some(id);
         self.push_selection();
-        if let Some(w) = &self.window {
-            w.global::<crate::Cv>()
-                .set_export_source(self.export_name().into());
-        }
+        self.push_export();
         self.request_preview(None);
     }
 
@@ -1825,8 +1821,7 @@ impl App {
     pub fn converter_push(&self) {
         if let Some(w) = &self.window {
             self.converter.push(w);
-            w.global::<crate::Cv>()
-                .set_export_source(self.export_name().into());
+            self.push_export();
         }
     }
 
@@ -1847,20 +1842,84 @@ impl App {
         (item.kind == Kind::Theme).then(|| item.path.clone())
     }
 
-    pub fn export_name(&self) -> String {
-        if self.editor.has_theme() {
-            return self.editor.name();
+    /// Themes, die man exportieren kann: (Schlüssel, Anzeige). Umgewandeltes, das im Editor,
+    /// dann alle Themes der Bibliothek.
+    pub fn export_choices(&self) -> Vec<(String, String)> {
+        let mut v = Vec::new();
+        if let Some(p) = self.converter.converted() {
+            v.push((
+                "conv".to_string(),
+                tf("cv.src_conv", &[("0", &p.theme.meta.name)]),
+            ));
         }
-        self.export_item()
-            .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().to_string()))
-            .unwrap_or_default()
+        if self.editor.has_theme() {
+            v.push((
+                "editor".to_string(),
+                tf("cv.src_editor", &[("0", &self.editor.name())]),
+            ));
+        }
+        for it in self.library.items.iter().filter(|i| i.kind == Kind::Theme) {
+            let name = it
+                .path
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_default();
+            v.push((format!("lib:{}", it.id), name));
+        }
+        v
+    }
+
+    /// Gewähltes Theme für den Export: das ausdrücklich gewählte, sonst das umgewandelte, das im
+    /// Editor, das in der Bibliothek ausgewählte oder das erste.
+    pub fn export_key(&self) -> Option<String> {
+        let c = self.export_choices();
+        let has = |k: &str| c.iter().any(|x| x.0 == k);
+        let sel = self
+            .export_item()
+            .and(self.selected)
+            .map(|id| format!("lib:{id}"));
+        [
+            Some(self.converter.export_pick.clone()),
+            Some("conv".to_string()),
+            Some("editor".to_string()),
+            sel,
+        ]
+        .into_iter()
+        .flatten()
+        .find(|k| !k.is_empty() && has(k))
+        .or_else(|| c.first().map(|x| x.0.clone()))
+    }
+
+    /// Theme-Auswahl der Export-Karte füllen.
+    fn push_export(&self) {
+        let Some(w) = &self.window else { return };
+        let c = self.export_choices();
+        let key = self.export_key();
+        let g = w.global::<crate::Cv>();
+        let i = c.iter().position(|x| Some(&x.0) == key.as_ref());
+        g.set_export_choices(slint::ModelRc::new(slint::VecModel::from(
+            c.iter()
+                .map(|x| slint::SharedString::from(x.1.as_str()))
+                .collect::<Vec<_>>(),
+        )));
+        g.set_export_choice(i.map_or(-1, |i| i as i32));
+        g.set_export_source(i.map(|i| c[i].1.clone()).unwrap_or_default().into());
     }
 
     pub fn export_source(&mut self) -> Option<(de_theme::Package, String)> {
-        if let Some(p) = self.editor.package() {
+        let key = self.export_key()?;
+        if key == "conv" {
+            let p = self.converter.converted()?.clone();
+            let name = p.theme.meta.name.clone();
+            return Some((p, name));
+        }
+        if key == "editor"
+            && let Some(p) = self.editor.package()
+        {
             return Some((p.clone(), self.editor.name()));
         }
-        let path = self.export_item()?;
+        let id: u64 = key.strip_prefix("lib:")?.parse().ok()?;
+        let path = self.library.get(id)?.path.clone();
         match de_theme::Package::load(&path) {
             Ok(p) => {
                 let name = p.theme.meta.name.clone();
