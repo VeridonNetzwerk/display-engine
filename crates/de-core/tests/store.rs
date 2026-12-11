@@ -186,3 +186,25 @@ fn consent_is_stored_per_key() {
     c.grant(&d, "123").unwrap();
     assert!(Consent::load(&d).value.has("123"));
 }
+
+#[test]
+fn themes_are_shown_whole_unless_chosen_otherwise() {
+    let d = dir("fit");
+    let mut l = Library::default();
+    let a = l.add(&d.join("a.detheme")).unwrap();
+    let b = l.add(&d.join("b.detheme")).unwrap();
+    let img = l.add(&d.join("c.png")).unwrap();
+    assert_eq!(l.get(a).unwrap().kind, Kind::Theme);
+    assert_eq!(l.get(a).unwrap().fit, Fit::Contain);
+    assert_eq!(l.get(img).unwrap().fit, Fit::Fill);
+    // Alte Bibliothek: Theme mit „Füllen“, nicht selbst gewählt → wird „Einpassen“.
+    l.get_mut(a).unwrap().fit = Fit::Fill;
+    // Selbst gewählt bleibt.
+    l.get_mut(b).unwrap().fit = Fit::Fill;
+    l.get_mut(b).unwrap().fit_chosen = true;
+    l.save(&d).unwrap();
+    let back = Library::load(&d).value;
+    assert_eq!(back.get(a).unwrap().fit, Fit::Contain);
+    assert_eq!(back.get(b).unwrap().fit, Fit::Fill);
+    assert_eq!(back.get(img).unwrap().fit, Fit::Fill);
+}

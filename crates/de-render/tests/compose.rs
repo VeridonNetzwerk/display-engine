@@ -399,3 +399,38 @@ fn scaled_fast_path_matches_general_path() {
         }
     }
 }
+
+#[test]
+fn contain_keeps_exact_canvas_one_to_one_on_92() {
+    // Themes stehen auf „Einpassen“. Ein Theme in genau der Leinwandgröße muss trotzdem
+    // 1:1 erscheinen wie mit „Füllen“ (nicht um den verdeckten Rand verkleinert).
+    let m = Catalog::builtin().find("turzx-9.2-usb").unwrap().clone();
+    let src = RgbaImage::from_pixel(1920, 480, RED);
+    let place = |fit| Placement {
+        fit,
+        rotation: Rotation::R90,
+        ..Placement::default()
+    };
+    let a = compose(&src, m.framebuffer, m.visible, &place(Fit::Fill));
+    let b = compose(&src, m.framebuffer, m.visible, &place(Fit::Contain));
+    assert_eq!(a, b);
+}
+
+#[test]
+fn small_theme_is_shown_whole_with_contain() {
+    // 3,5″-Theme (480 × 320, 3:2) auf einem 4:1-Display: ganz sichtbar, links und rechts schwarz.
+    let mut src = RgbaImage::from_pixel(480, 320, RED);
+    for x in 0..480 {
+        src.put_pixel(x, 0, BLUE);
+        src.put_pixel(x, 319, GREEN);
+    }
+    let (fb, vis) = full(1920, 480);
+    let out = compose(&src, fb, vis, &p(Fit::Contain));
+    assert!(close(*out.get_pixel(960, 0), BLUE), "obere Kante bleibt");
+    assert!(
+        close(*out.get_pixel(960, 479), GREEN),
+        "untere Kante bleibt"
+    );
+    assert!(close(*out.get_pixel(100, 240), BLACK));
+    assert!(close(*out.get_pixel(960, 240), RED));
+}

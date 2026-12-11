@@ -92,8 +92,9 @@ fn transform(
     // gestaucht, nichts fällt weg: TurzxOpenSource nennt für das 9,2″ eine Ausgabe von 464
     // statt der 480 der Hersteller-Themes. Alles andere 1:1 an den Ursprung, der verdeckte Teil
     // fällt weg.
+    // „Einpassen“ zählt hier wie „Füllen“: das Bild hat schon genau die Größe der Leinwand.
     if (src.width(), src.height()) == (design.width, design.height)
-        && p.fit == Fit::Fill
+        && p.fit != Fit::Stretch
         && (p.zoom - 1.0).abs() < 1e-6
     {
         if !p.vendor_canvas {

@@ -94,6 +94,10 @@ pub struct Item {
     /// Favorit (privat, nur in dieser Bibliothek).
     #[serde(default, skip_serializing_if = "is_false")]
     pub favorite: bool,
+    /// Einpassung selbst gewählt. Sonst zeigen Themes sich ganz („Einpassen“): ein Theme in
+    /// anderem Seitenverhältnis als das Display würde mit „Füllen“ abgeschnitten.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub fit_chosen: bool,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -211,6 +215,9 @@ impl Library {
         let max = l.value.items.iter().map(|i| i.id).max().unwrap_or(0);
         l.value.next_id = l.value.next_id.max(max + 1);
         for i in &mut l.value.items {
+            if i.kind == Kind::Theme && !i.fit_chosen && i.fit == Fit::Fill {
+                i.fit = Fit::Contain;
+            }
             i.zoom = i.zoom.clamp(10, 1000);
             i.interval = i.interval.clamp(1, 3600);
             i.rate = i.rate.clamp(1, 30);
@@ -278,7 +285,11 @@ impl Library {
             id,
             path: path.to_path_buf(),
             kind,
-            fit: Fit::Fill,
+            fit: if kind == Kind::Theme {
+                Fit::Contain
+            } else {
+                Fit::Fill
+            },
             zoom: 100,
             offset: (0, 0),
             foreground: None,
@@ -291,6 +302,7 @@ impl Library {
             speed: hundred(),
             props: Default::default(),
             favorite: false,
+            fit_chosen: false,
         });
         id
     }

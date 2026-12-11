@@ -1117,11 +1117,15 @@ impl App {
             w.get_offset_y(),
         );
         if let Some(item) = self.library.get_mut(id) {
-            item.fit = match fit {
+            let fit = match fit {
                 1 => LibFit::Contain,
                 2 => LibFit::Stretch,
                 _ => LibFit::Fill,
             };
+            if fit != item.fit {
+                item.fit_chosen = true;
+            }
+            item.fit = fit;
             item.zoom = (zoom.round() as u32).clamp(10, 1000);
             item.offset = (ox, oy);
         }
@@ -1215,7 +1219,12 @@ impl App {
 
     pub fn reset_placement(&mut self) {
         if let Some(item) = self.selected.and_then(|id| self.library.get_mut(id)) {
-            item.fit = LibFit::Fill;
+            item.fit = if item.kind == Kind::Theme {
+                LibFit::Contain
+            } else {
+                LibFit::Fill
+            };
+            item.fit_chosen = false;
             item.zoom = 100;
             item.offset = (0, 0);
         }
