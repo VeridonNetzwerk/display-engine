@@ -1,0 +1,176 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@200;300;400;500&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0}
+/* Szene: Tag- und Nachtfarben */
+.app { --s1: #8fc9ec; --s2: #d8eef0; --s3: #f8efe2; --glow: #fff7df; --orb: #fffaf0; --cloud: #ffffff;
+  --m1a: #9dbfd2; --m1b: #cfe2e4; --m2b: #c3dccd; --m3a: #e4ede0; --m3b: #f4f2e8;
+  --isle: #8eb1bd; --isletop: #7da994; --bloom: #f8dfe8; --lantern: #f0e2c8; }
+.app { --m2a: #7faeb0; }
+.app.night { --s1: #0d1430; --s2: #26305a; --s3: #4a4470; --glow: #b9c8ff; --orb: #f3f1ff; --cloud: #3b4677;
+  --m1a: #2c3866; --m1b: #3d4677; --m2a: #222b52; --m2b: #2f3864; --m3a: #1b2240; --m3b: #232a4a;
+  --isle: #34406e; --isletop: #3f5a6e; --bloom: #d9b9d6; --lantern: #ffcf7a; }
+.scene .moon-cut, .scene .stars, .scene .lights { opacity: 0; transition: opacity 1.2s; }
+.app.night .scene .moon-cut, .app.night .scene .stars, .app.night .scene .lights { opacity: 1; }
+.app.night .scene .rays { opacity: 0; }
+.scene .rays { animation: sway 14s ease-in-out infinite; transition: opacity 1.2s; }
+@keyframes sway { 50% { transform: rotate(3deg); } }
+.scene .c-far { animation: drift 90s linear infinite; }
+@keyframes drift { from { transform: translateX(-60px); } 50% { transform: translateX(60px); } to { transform: translateX(-60px); } }
+.scene .isles { animation: bob 8s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-10px); } }
+.scene .branch .lantern { animation: swing 5s ease-in-out infinite; transform-box: fill-box; }
+@keyframes swing { 50% { rotate: 6deg; } }
+.app.night .scene .lglow { opacity: .55; animation: flick 3s ease-in-out infinite; }
+@keyframes flick { 50% { opacity: .35; } }
+.scene .stars circle { animation: tw 3s ease-in-out infinite; }
+@keyframes tw { 50% { opacity: .2; } }
+.scene stop, .scene path, .scene circle, .scene rect { transition: fill 1.2s, stop-color 1.2s; }
+
+
+/* Linke Spalte: wie der Titel in der Referenz, nur mit dem laufenden Theme */
+.brand { font: 500 13px "Jost"; letter-spacing: .38em; color: var(--soft); text-shadow: none !important; }
+.now small { font: 400 13px "Jost"; color: var(--soft); }
+.nowname { margin: 2px 0 10px; font: 200 46px/0.98 "Jost"; letter-spacing: -.01em; text-shadow: 0 2px 22px #ffffffc0; min-height: 92px; display: flex; align-items: flex-end; }
+.app.night .nowname { text-shadow: 0 2px 22px #000c; }
+.nowname.swap { animation: swapname .7s cubic-bezier(.2, .9, .2, 1); }
+@keyframes swapname { 0% { opacity: 0; transform: translateY(14px); filter: blur(6px); letter-spacing: .08em; } }
+.devpill { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 14px; border-radius: 999px; border: 0; background: var(--card); cursor: pointer; font: 500 14px "Jost"; box-shadow: 0 2px 10px #12141814; }
+.devpill svg { width: 16px; height: 16px; fill: none; stroke: var(--ink); stroke-width: 1.8; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat { position: relative; background: var(--card); border-radius: 24px; padding: 12px 14px 14px; box-shadow: 0 4px 16px #12141812; }
+.stat small { font: 400 12px "Jost"; color: var(--soft); }
+.stat b { display: block; font: 500 38px/1 "Jost"; margin-top: 6px; letter-spacing: -.02em; }
+.stat b sup { font-size: 12px; font-weight: 400; margin-left: 2px; vertical-align: 18px; }
+.stat .round { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; }
+.stat .round svg { width: 14px; height: 14px; }
+.stat b span { display: inline-block; }
+.stat b span.tick { animation: tick .4s ease-out; }
+@keyframes tick { 0% { transform: translateY(-8px); opacity: 0; } }
+.side { gap: 16px; }
+
+
+/* Meldung mit Knopf, Rechtsklick-Menü, Ablegen */
+.toast.show { pointer-events: auto; }
+.toast .undo { border: 0; background: none; color: var(--gold); font: 500 14px "Jost"; cursor: pointer; padding: 0 0 0 6px; }
+.menu { position: absolute; z-index: 25; min-width: 210px; padding: 6px; border-radius: 18px; background: var(--card); box-shadow: 0 16px 40px #12141830; animation: pop .18s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes pop { from { opacity: 0; transform: scale(.94) translateY(-4px); } }
+.menu button { display: flex; width: 100%; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border: 0; border-radius: 12px; background: none; cursor: pointer; font: 400 14px "Jost"; text-align: left; }
+.menu button:hover, .menu button:focus-visible { background: #12141810; outline: none; }
+.app.night .menu button:hover { background: #ffffff12; }
+.menu button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.menu button kbd { margin-left: auto; font: 400 11px "Jost"; color: var(--soft); }
+.menu hr { border: 0; height: 1px; background: var(--line); margin: 4px 8px; }
+.menu .bad { color: #c4485e; }
+.dropzone { position: absolute; inset: 14px; z-index: 30; border-radius: 26px; border: 2px dashed var(--gold); background: #f6f1e6cc; backdrop-filter: blur(6px); display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.app.night .dropzone { background: #1b2234cc; }
+.app.drag .dropzone { opacity: 1; }
+.dropzone div { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.dropzone svg { width: 46px; height: 46px; fill: none; stroke: var(--ink); stroke-width: 1.5; animation: bob 1.4s ease-in-out infinite; }
+.dropzone b { font: 300 30px "Jost"; }
+.dropzone small { color: var(--soft); font-size: 13px; }
+.tile.added { animation: arrive .7s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes arrive { 0% { opacity: 0; transform: translateY(-40px) rotate(-6deg) scale(.8); } }
+.tile.gone { animation: gone .35s ease-in forwards; }
+@keyframes gone { to { opacity: 0; transform: scale(.85) translateY(10px); filter: blur(4px); } }
+
+
+.app{position:relative;width:1280px;height:400px;overflow:hidden;font-family:Jost,sans-serif;color:#121418;--card:#fff;--soft:#5d6b78}
+.app.night{color:#eef3fb;--card:#1f2740;--soft:#a7b2c8}
+.scene *{animation:none!important}
+.scene .isles g:nth-child(2), .scene rect[fill="url(#fall)"], .scene .branch{display:none}
+.scene .isles{display:none}
+.copy{position:absolute;left:64px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:14px;width:520px}
+.wm{font:500 15px Jost;letter-spacing:.42em}
+.title{font:200 58px/1.02 Jost;letter-spacing:-.01em;margin:0;text-shadow:0 2px 26px #ffffffd0}
+.night .title{text-shadow:0 2px 26px #000a}
+.sub{font:400 17px/1.45 Jost;color:var(--soft);max-width:440px}
+.panel{position:absolute;right:70px;top:118px;width:600px;height:150px;border-radius:22px;background:#121418;padding:10px;box-shadow:0 30px 60px #12141840;transform:rotate(-3deg)}
+.screen{height:100%;border-radius:14px;background:linear-gradient(115deg,#ff8f6b,#d9466f 55%,#6b2a6e);display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;padding:0 26px;color:#fff;gap:18px}
+.screen small{font:400 13px Jost;opacity:.85;display:block}
+.screen b{font:300 44px/1 Jost}
+.screen b sup{font-size:14px}
+.bar{height:6px;border-radius:3px;background:#ffffff44;margin-top:10px}
+.bar i{display:block;height:100%;border-radius:3px;background:#fff}
+.glint{position:absolute;right:58px;top:96px;width:34px;height:34px}
+</style></head><body>
+<div class="app" id="a">
+<svg viewBox="0 0 1340 860" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%" class="scene">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--s1)"/><stop offset=".5" style="stop-color:var(--s2)"/><stop offset="1" style="stop-color:var(--s3)"/></linearGradient>
+        <radialGradient id="glow" cx=".74" cy=".2" r=".5"><stop offset="0" style="stop-color:var(--glow)"/><stop offset=".2" style="stop-color:var(--glow);stop-opacity:.55"/><stop offset="1" style="stop-color:var(--glow);stop-opacity:0"/></radialGradient>
+        <linearGradient id="m1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--m1a)"/><stop offset="1" style="stop-color:var(--m1b)"/></linearGradient>
+        <linearGradient id="m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--m2a)"/><stop offset="1" style="stop-color:var(--m2b)"/></linearGradient>
+        <linearGradient id="m3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--m3a)"/><stop offset="1" style="stop-color:var(--m3b)"/></linearGradient>
+        <linearGradient id="fall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        <filter id="soft"><feGaussianBlur stdDeviation="6"/></filter>
+      </defs>
+      <rect width="1340" height="860" fill="url(#sky)"/>
+      <!-- Sterne (nur nachts) -->
+      <g class="stars" fill="#fff"><circle cx="1128" cy="217" r="0.5" style="animation-delay:-2.48s"/><circle cx="1169" cy="157" r="1.3" style="animation-delay:-2.45s"/><circle cx="1016" cy="348" r="1.3" style="animation-delay:-1.28s"/><circle cx="1013" cy="175" r="1.6" style="animation-delay:-1.35s"/><circle cx="1247" cy="37" r="0.6" style="animation-delay:-1.54s"/><circle cx="1001" cy="215" r="0.5" style="animation-delay:-2.89s"/><circle cx="1017" cy="296" r="1.7" style="animation-delay:-1.37s"/><circle cx="1325" cy="295" r="1.5" style="animation-delay:-2.47s"/><circle cx="1251" cy="59" r="1.2" style="animation-delay:-0.18s"/><circle cx="1264" cy="335" r="1.5" style="animation-delay:-2.22s"/><circle cx="935" cy="399" r="1.8" style="animation-delay:-2.04s"/><circle cx="1145" cy="200" r="1.1" style="animation-delay:-1.20s"/><circle cx="954" cy="245" r="1.2" style="animation-delay:-0.94s"/><circle cx="1057" cy="11" r="0.8" style="animation-delay:-2.85s"/><circle cx="1081" cy="185" r="0.7" style="animation-delay:-2.07s"/><circle cx="1316" cy="46" r="1.6" style="animation-delay:-2.54s"/><circle cx="1061" cy="187" r="0.7" style="animation-delay:-1.07s"/><circle cx="988" cy="319" r="1.4" style="animation-delay:-2.52s"/><circle cx="981" cy="334" r="1.0" style="animation-delay:-2.40s"/><circle cx="1302" cy="170" r="0.6" style="animation-delay:-2.40s"/><circle cx="953" cy="335" r="0.7" style="animation-delay:-1.83s"/><circle cx="1220" cy="242" r="1.5" style="animation-delay:-2.81s"/><circle cx="1026" cy="123" r="1.7" style="animation-delay:-1.76s"/><circle cx="1194" cy="264" r="1.1" style="animation-delay:-2.48s"/><circle cx="1027" cy="66" r="1.3" style="animation-delay:-0.46s"/><circle cx="1045" cy="9" r="1.8" style="animation-delay:-1.32s"/></g>
+      <rect width="1340" height="860" fill="url(#glow)"/>
+      <!-- Sonne bzw. Mond -->
+      <circle class="sun" cx="992" cy="172" r="54" style="fill:var(--orb)"/>
+      <circle class="moon-cut" cx="1014" cy="156" r="48" style="fill:var(--s1)"/>
+      <!-- Lichtstrahlen (nur tags) -->
+      <g class="rays" style="transform-origin:992px 172px">
+        <path d="M992 172 L1340 40 L1340 110Z M992 172 L1340 300 L1340 380Z M992 172 L700 860 L820 860Z M992 172 L1200 860 L1330 860Z M992 172 L380 860 L470 860Z" fill="#fff" opacity=".16"/>
+      </g>
+      <!-- Wolkenbänder, ziehen langsam -->
+      <g class="clouds c-far" style="fill:var(--cloud)" opacity=".8">
+        <path d="M-40 300 q50 -50 120 -26 q40 -54 112 -20 q66 -12 84 40 q52 6 42 44 H-60 q-36 -14 18 -38z"/>
+        <path d="M520 220 q44 -40 104 -16 q36 -40 96 -8 q54 -6 64 32 q38 6 26 32 H508 q-32 -16 12 -40z"/>
+        <path d="M1150 330 q34 -30 80 -12 q30 -30 74 -4 q44 -2 48 26 q30 4 20 24 H1140 q-26 -10 10 -34z"/>
+      </g>
+      <!-- schwebende Inseln mit Wasserfall -->
+      <g class="isles">
+        <g transform="translate(860 250)">
+          <path d="M0 10 q80 -18 160 0 q-26 80 -80 120 q-54 -40 -80 -120z" style="fill:var(--isle)"/>
+          <path d="M4 12 q76 -22 152 0 q-12 -18 -36 -22 q-40 -24 -80 0 q-24 4 -36 22z" style="fill:var(--isletop)"/>
+          <path d="M50 -6 q8 -40 4 -60 M56 -50 q-20 -6 -26 4 q14 2 26 -4 q18 -14 30 -4 q-14 10 -30 4" style="stroke:var(--isle);fill:var(--isletop)" stroke-width="3"/>
+          <rect x="118" y="20" width="6" height="150" fill="url(#fall)"/>
+        </g>
+        <g transform="translate(210 360) scale(.6)">
+          <path d="M0 10 q80 -18 160 0 q-26 80 -80 120 q-54 -40 -80 -120z" style="fill:var(--isle)" opacity=".8"/>
+          <path d="M4 12 q76 -22 152 0 q-12 -18 -36 -22 q-40 -24 -80 0 q-24 4 -36 22z" style="fill:var(--isletop)" opacity=".8"/>
+          <rect x="40" y="20" width="6" height="120" fill="url(#fall)"/>
+        </g>
+      </g>
+      <path d="M0 540 Q140 430 300 480 Q420 400 560 470 Q700 420 840 470 Q1000 400 1160 470 Q1260 430 1340 450 V860 H0z" fill="url(#m1)"/>
+      <path d="M0 640 Q180 560 400 600 Q600 540 820 600 Q1060 560 1340 580 V860 H0z" fill="url(#m2)"/>
+      <path d="M0 730 Q260 680 520 712 Q760 690 1000 700 Q1200 690 1340 700 V860 H0z" fill="url(#m3)"/>
+      <!-- Lichter im Tal (nur nachts) -->
+      <g class="lights" fill="#ffd98a"><circle cx="420" cy="628" r="2.5"/><circle cx="436" cy="634" r="2"/><circle cx="452" cy="626" r="2.5"/><circle cx="880" cy="612" r="2"/><circle cx="896" cy="618" r="2.5"/><circle cx="1180" cy="640" r="2"/></g>
+      <!-- Zweig mit Blüten vorne rechts -->
+      <g class="branch" transform="translate(1340 -10) scale(-1.15 1.15)">
+        <path d="M0 70 C120 90 210 150 300 150 C360 150 420 120 470 140" stroke="#5e4a44" stroke-width="10" fill="none" stroke-linecap="round"/>
+        <path d="M180 128 C210 90 250 80 290 88 M330 150 C350 180 380 196 410 196" stroke="#5e4a44" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <g style="fill:var(--bloom)" stroke="#e8a8bd" stroke-width="1.5">
+          <circle cx="300" cy="146" r="14"/><circle cx="330" cy="162" r="12"/><circle cx="276" cy="162" r="11"/><circle cx="290" cy="86" r="13"/><circle cx="314" cy="98" r="10"/>
+          <circle cx="430" cy="130" r="13"/><circle cx="456" cy="150" r="11"/><circle cx="214" cy="116" r="10"/><circle cx="120" cy="96" r="12"/><circle cx="150" cy="112" r="9"/>
+          <circle cx="400" cy="196" r="11"/><circle cx="420" cy="204" r="8"/>
+        </g>
+        <g fill="#fff"><circle cx="300" cy="146" r="4"/><circle cx="290" cy="86" r="4"/><circle cx="430" cy="130" r="4"/><circle cx="120" cy="96" r="3.5"/><circle cx="400" cy="196" r="3"/></g>
+        <!-- Laterne, leuchtet nachts -->
+        <g class="lantern" transform="translate(372 150)">
+          <path d="M0 0 v26" stroke="#5e4a44" stroke-width="2"/>
+          <rect x="-12" y="26" width="24" height="32" rx="10" style="fill:var(--lantern)"/>
+          <rect x="-8" y="22" width="16" height="6" rx="2" fill="#5e4a44"/>
+          <circle class="lglow" cx="0" cy="42" r="40" fill="#ffcf7a" opacity="0" filter="url(#soft)"/>
+        </g>
+      </g>
+    </svg>
+<div class="copy">
+  <div class="wm">DISPLAY ENGINE</div>
+  <h1 class="title">Themes für die kleinen Bildschirme im PC</h1>
+  <div class="sub">Quelloffen, offline, ohne Konto. Für TURZX, Turing Smart Screen, Thermalright und ähnliche.</div>
+</div>
+<div class="panel"><div class="screen">
+  <div><small>CPU</small><b>62<sup>°C</sup></b><div class="bar"><i style="width:62%"></i></div></div>
+  <div><small>Grafikkarte</small><b>48<sup>°C</sup></b><div class="bar"><i style="width:48%"></i></div></div>
+  <div><small>Uhrzeit</small><b>21:14</b><div class="bar"><i style="width:30%"></i></div></div>
+</div></div>
+<svg class="glint" viewBox="0 0 20 20"><path d="M10 0 Q10 10 20 10 Q10 10 10 20 Q10 10 0 10 Q10 10 10 0Z" fill="#c8a35a"/></svg>
+</div>
+<script>if(location.search.includes("night"))document.getElementById("a").classList.add("night")</script>
+</body></html>

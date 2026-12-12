@@ -1,29 +1,94 @@
-# Display Engine
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-banner-night.png">
+  <img alt="Display Engine: Themes für die kleinen Bildschirme im PC" src="docs/assets/readme-banner.png">
+</picture>
 
-Ein Programm für die kleinen USB-Bildschirme im PC (TURZX, Turing Smart Screen,
-Thermalright und ähnliche). Quelloffen, offline, ohne Telemetrie und ohne Konto.
+<p align="center">
+  <a href="#installieren">Installieren</a> &nbsp;·&nbsp;
+  <a href="#was-es-kann">Was es kann</a> &nbsp;·&nbsp;
+  <a href="#kommandozeile">Kommandozeile</a> &nbsp;·&nbsp;
+  <a href="https://github.com/VeridonNetzwerk/display-engine/issues">Fehler melden</a>
+</p>
 
-**Stand:** frühe Entwicklung. Geprüft ist bisher nur der TURZX 9,2" über USB. Die Treiber für
-Turing Rev. A–D, WeAct und Thermalright sind geschrieben, aber an keinem echten Gerät getestet.
-Entwurf: [docs/design](docs/design/2026-11-28-display-engine-design.md).
+<p align="center">
+  <img alt="Lizenz GPL-3.0-or-later" src="https://img.shields.io/badge/Lizenz-GPL--3.0--or--later-c8a35a?style=flat-square">
+  <img alt="Windows" src="https://img.shields.io/badge/System-Windows-121418?style=flat-square">
+  <img alt="Rust und Slint" src="https://img.shields.io/badge/Rust-Slint-5d6b78?style=flat-square">
+</p>
+
+Display Engine bringt Bilder, Videos und Live-Themes mit Sensorwerten auf die kleinen
+USB-Bildschirme im PC: TURZX, Turing Smart Screen, Thermalright und ähnliche. Quelloffen,
+offline, ohne Telemetrie und ohne Konto.
+
+> **Stand:** frühe Entwicklung. Geprüft ist bisher nur der TURZX 9,2″ über USB. Die Treiber
+> für Turing Rev. A–D, WeAct und Thermalright sind geschrieben, aber an keinem echten Gerät
+> getestet. Entwurf: [docs/design](docs/design/2026-11-28-display-engine-design.md).
 
 ## Was es kann
 
-- **Bibliothek:** Bilder, GIFs, Videos, Diashows, Webseiten, gespiegelte Fenster und Themes
-  per Klick auf ein Display bringen.
-- **Themes mit Sensoren:** CPU (auch Temperatur und Leistung), Grafikkarte, Arbeitsspeicher,
-  Laufwerke, Netzwerk, Spiel-FPS, Wetter, Uhrzeit und mehr, live auf dem Display. Themes
-  können auch Ton abspielen.
-- **Theme-Editor:** eigene Themes mit Text, Bildern, Balken und Sensorwerten bauen.
-- **Konverter:** Themes von TURZX, Turing Smart Screen, libre-panel und Bezel übernehmen.
-- **Entdecken:** Themes aus einer öffentlichen Sammlung suchen, ansehen und kostenlos
-  herunterladen. Eigene Themes lassen sich direkt aus dem Programm teilen.
-- **Mehrere Displays, Playlists und Profile:** jedem Display etwas anderes zeigen,
-  Einträge im Wechsel abspielen, ganze Zusammenstellungen speichern.
-- **Testassistent:** prüft Rand, Farben und Drehung eines Displays; Farben lassen sich nach
-  Auge kalibrieren.
-- **Infobereich und Autostart:** läuft auf Wunsch beim Anmelden unsichtbar im Infobereich.
-- **Kommandozeile `de`:** alles Wichtige auch ohne Fenster steuern.
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**Bibliothek**<br>
+Bilder, GIFs, Videos, Diashows, Webseiten, gespiegelte Fenster und Themes per Klick aufs
+Display bringen.
+
+</td>
+<td width="50%" valign="top">
+
+**Themes mit Sensoren**<br>
+CPU (auch Temperatur und Leistung), Grafikkarte, Arbeitsspeicher, Laufwerke, Netzwerk,
+Spiel-FPS, Wetter, Uhrzeit und mehr, live auf dem Display. Themes können auch Ton abspielen.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Theme-Editor**<br>
+Eigene Themes mit Text, Bildern, Balken und Sensorwerten bauen.
+
+</td>
+<td valign="top">
+
+**Konverter**<br>
+Themes von TURZX, Turing Smart Screen, libre-panel und Bezel übernehmen.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Entdecken**<br>
+Themes aus einer öffentlichen Sammlung suchen, ansehen und kostenlos herunterladen. Eigene
+Themes direkt aus dem Programm teilen, auch als Fork eines anderen Themes.
+
+</td>
+<td valign="top">
+
+**Mehrere Displays, Playlists, Profile**<br>
+Jedem Display etwas anderes zeigen, Einträge im Wechsel abspielen, ganze Zusammenstellungen
+speichern.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Testassistent**<br>
+Prüft Rand, Farben und Drehung eines Displays. Farben lassen sich nach Auge kalibrieren.
+
+</td>
+<td valign="top">
+
+**Infobereich, Autostart, Kommandozeile**<br>
+Läuft auf Wunsch beim Anmelden unsichtbar im Infobereich. Mit `de` geht alles Wichtige
+auch ohne Fenster.
+
+</td>
+</tr>
+</table>
 
 ## Installieren
 
