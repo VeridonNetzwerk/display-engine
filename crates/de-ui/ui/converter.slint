@@ -186,8 +186,9 @@ export component ConverterPage inherits Rectangle {
                         color: Pal.muted;
                         font-size: 12px;
                     }
+                    // Höhe nach der Form des Themes (hochkant höher), Breite ist die Spalte
                     Rectangle {
-                        height: 220px;
+                        height: Math.max(160px, Math.min(self.width * Math.max(1, Cv.preview.height) / Math.max(1, Cv.preview.width), 520px));
                         background: #000;
                         border-radius: 8px;
                         clip: true;

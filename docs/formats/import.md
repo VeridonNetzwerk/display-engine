@@ -101,7 +101,13 @@ echten Dateien noch **ungeprüft**.
 - `GPU.MEMORY` (alt): als Text ist das belegter VRAM. Als Balken oder Ring meint Turing Prozent;
   das geht verloren.
 - Schriften aus `../../fonts/<FONT>` werden ins Theme eingebettet, wenn sie da sind.
-- Wetter, Ping, eigene Python-Sensoren und RGB-Licht: verloren.
+- Wetter als Text: `TEMPERATURE`, `TEMPERATURE_FELT`, `HUMIDITY` werden zu `weather.temp`,
+  `weather.feels`, `weather.humidity`, `WEATHER_DESCRIPTION` zu `{weather.condition}`
+  (**angenähert**: Wetter von Display Engine statt OpenWeatherMap). `UPDATE_TIME` geht verloren.
+- Ping, eigene Python-Sensoren und RGB-Licht: verloren.
+- Turing füllt Zahlen links mit Leerzeichen auf (`MIN_SIZE`, sonst die Vorgabe aus `stats.py`, z. B.
+  5 bei Laufwerken). Bei Schrift mit fester Breite steht das Textende damit fest; Display Engine
+  setzt solchen Text deshalb rechtsbündig bis dorthin.
 - Zahlen erscheinen im Format von Display Engine (deutsches Komma, Leerzeichen vor `%`).
 
 ## libre-panel `theme.json`

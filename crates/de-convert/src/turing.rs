@@ -477,7 +477,11 @@ fn static_text(cx: &mut Ctx, key: &str, v: &Yaml) {
         cx.b.report.lost(key, "leerer Text", "empty text");
         return;
     }
-    let mut why = Vec::new();
+    text_with(cx, key, v, text, Vec::new());
+}
+
+/// Text an der Stelle eines Elements (fester Text oder mit Platzhaltern wie `{weather.condition}`).
+fn text_with(cx: &mut Ctx, key: &str, v: &Yaml, text: String, mut why: Vec<(String, String)>) {
     let (mut style, px) = text_style(cx, v, &mut why);
     let (x, y) = (Ctx::num(v, "X", 0.0) as f32, Ctx::num(v, "Y", 0.0) as f32);
     let (rect, align) = anchored(&cx.b, v, x, y, px);
@@ -542,6 +546,28 @@ fn element(cx: &mut Ctx, path: &[String], v: &Yaml) {
     } else {
         path.iter().map(String::as_str).collect()
     };
+    // Wetter: Display Engine holt es selbst (Ort in den Einstellungen), nur als Text.
+    if parent.first() == Some(&"WEATHER") && kind == "TEXT" {
+        let why = vec![(
+            "Wetter von Display Engine (Ort in den Einstellungen), nicht von OpenWeatherMap".into(),
+            "weather from Display Engine (place in the settings), not from OpenWeatherMap".into(),
+        )];
+        let sensor = match parent.get(1).copied() {
+            Some("TEMPERATURE") => Some("weather.temp"),
+            Some("TEMPERATURE_FELT") => Some("weather.feels"),
+            Some("HUMIDITY") => Some("weather.humidity"),
+            _ => None,
+        };
+        if let Some(s) = sensor {
+            let show_unit = yaml_bool(&v["SHOW_UNIT"]).unwrap_or(true);
+            sensor_text(cx, &key, v, s, show_unit, why);
+            return;
+        }
+        if parent.get(1) == Some(&"WEATHER_DESCRIPTION") {
+            text_with(cx, &key, v, "{weather.condition}".into(), why);
+            return;
+        }
+    }
     if matches!(
         parent.first(),
         Some(&"CUSTOM") | Some(&"WEATHER") | Some(&"PING")
@@ -707,7 +733,22 @@ fn sensor_text(
 ) {
     let (mut style, px) = text_style(cx, v, &mut why);
     let (x, y) = (Ctx::num(v, "X", 0.0) as f32, Ctx::num(v, "Y", 0.0) as f32);
-    let (rect, align) = anchored(&cx.b, v, x, y, px);
+    let (mut rect, mut align) = anchored(&cx.b, v, x, y, px);
+    // turing-smart-screen füllt die Zahl links mit Leerzeichen auf MIN_SIZE Zeichen auf und
+    // hängt die Einheit an. Bei Schrift mit fester Breite heißt das: das Ende des Textes steht
+    // fest. Nachbau: rechtsbündig bis dorthin.
+    if align == Align::Left
+        && let Some(adv) = mono_advance(&cx.b.pkg, &style.font, px)
+    {
+        let (min, unit) = turing_padding(key);
+        let min = Ctx::num(v, "MIN_SIZE", min as f64).max(0.0) as usize;
+        let unit = if show_unit { unit } else { 0 };
+        if min > 0 {
+            let w = (min + unit) as f32 * adv;
+            rect = cx.b.rect(x, rect.y * cx.b.h, w, rect.h * cx.b.h);
+            align = Align::Right;
+        }
+    }
     style.align = align;
     let (format, exact) = value_format(s, show_unit);
     if !exact {
@@ -729,6 +770,40 @@ fn sensor_text(
         style,
     });
     cx.b.result(key, why);
+}
+
+/// Mindestbreite der Zahl und Zeichen der Einheit, wie turing-smart-screen sie ohne
+/// MIN_SIZE im Theme nimmt (aus dessen `library/stats.py`).
+fn turing_padding(key: &str) -> (usize, usize) {
+    let k = key.to_ascii_uppercase();
+    let has = |s: &str| k.contains(s);
+    if k.starts_with("WEATHER.") {
+        (0, 0)
+    } else if has("PERCENT") {
+        (3, 1)
+    } else if has("TEMPERATURE") {
+        (3, 2)
+    } else if has("FREQUENCY") {
+        (4, 4)
+    } else if has("FPS") {
+        (4, 4)
+    } else if k.starts_with("DISK.") {
+        (5, 2)
+    } else if k.starts_with("MEMORY.") || has("GPU.MEMORY") {
+        (5, 2)
+    } else {
+        (0, 0)
+    }
+}
+
+/// Zeichenbreite in Pixeln, wenn die (eingepackte) Schrift feste Breite hat.
+fn mono_advance(pkg: &de_theme::Package, font: &str, px: f32) -> Option<f32> {
+    use ab_glyph::Font;
+    let f = ab_glyph::FontRef::try_from_slice(pkg.assets.get(font)?).ok()?;
+    let em = f.units_per_em()?;
+    let adv = |c: char| f.h_advance_unscaled(f.glyph_id(c));
+    let (a0, aw, ai) = (adv('0'), adv('W'), adv('i'));
+    (a0 > 0.0 && (a0 - aw).abs() < 1.0 && (a0 - ai).abs() < 1.0).then_some(a0 / em * px)
 }
 
 fn radial(cx: &mut Ctx, key: &str, v: &Yaml, s: &str, mut why: Vec<(String, String)>) {
@@ -856,6 +931,9 @@ fn turing_path(sensor: &str, text: bool) -> Option<&'static str> {
         ("net.up", true) => "NET.ETH.UPLOAD.TEXT",
         ("net.down", true) => "NET.ETH.DOWNLOAD.TEXT",
         ("uptime", true) => "UPTIME.FORMATTED.TEXT",
+        ("weather.temp", true) => "WEATHER.TEMPERATURE",
+        ("weather.feels", true) => "WEATHER.TEMPERATURE_FELT",
+        ("weather.humidity", true) => "WEATHER.HUMIDITY",
         _ => return None,
     })
 }

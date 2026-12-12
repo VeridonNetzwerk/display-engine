@@ -586,11 +586,13 @@ fn turing_yaml_imports() {
         .iter()
         .map(|l| de_theme::edit::kind_of(l))
         .collect();
-    // Bild, Text, CPU-Text, Balken, (Feld), CPU-Temperatur, Ring, (Feld hinter der Uhr), Uhr
+    // Bild, Text, CPU-Text, Balken, (Feld), CPU-Temperatur, Ring, (Feld hinter der Uhr), Uhr,
+    // (Feld), Wetter-Temperatur
     assert_eq!(
         kinds,
         [
-            "image", "text", "sensor", "bar", "rect", "sensor", "ring", "rect", "clock"
+            "image", "text", "sensor", "bar", "rect", "sensor", "ring", "rect", "clock", "rect",
+            "sensor"
         ]
     );
     let st = |k: &str| {
@@ -606,7 +608,7 @@ fn turing_yaml_imports() {
         "kein Ausbruch über .."
     );
     assert_eq!(st("CPU.TEMPERATURE.TEXT"), Some(Status::Approx));
-    assert_eq!(st("WEATHER.TEMPERATURE.TEXT"), Some(Status::Lost));
+    assert_eq!(st("WEATHER.TEMPERATURE.TEXT"), Some(Status::Approx));
     assert_eq!(st("CPU.PERCENTAGE.GRAPH"), Some(Status::Taken));
     assert_eq!(
         st("MEMORY.VIRTUAL.LINE_GRAPH"),

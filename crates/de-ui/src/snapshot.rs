@@ -331,6 +331,9 @@ fn snapshot_share_dialog() {
     ])));
     cv.set_fonts_missing(true);
     grab(&win, size, &dir.join("converter-fonts.png"));
+    // hochkant: Vorschau wird höher
+    cv.set_preview(pic(480, 800, [120, 150, 170]));
+    grab(&win, size, &dir.join("converter-portrait.png"));
     cv.set_has_result(false);
     w.set_tab(1);
 
