@@ -51,14 +51,15 @@ pub fn set_priority(high: bool) {
 #[cfg(not(windows))]
 pub fn set_priority(_high: bool) {}
 
-/// Wählbare Akzentfarben (alle mit gut lesbarer weißer Schrift darauf).
+/// Wählbare Akzentfarben für Auswahl und Hervorhebung. Hauptknöpfe sind immer schwarz
+/// (tags) bzw. hell (nachts); der Akzent färbt Auswahlrahmen, Reiter und Markierungen.
 pub(super) const ACCENTS: [u32; 8] = [
-    0x5865f2, // Indigo (Standard)
+    0xc8a35a, // Gold (Standard, Stil „Brise“)
     0x7c3aed, // Violett
     0x2563eb, // Blau
     0x0e8a9a, // Petrol
     0x16a34a, // Grün
-    0xd97706, // Bernstein
+    0x5865f2, // Indigo
     0xdb2777, // Pink
     0xdc2626, // Rot
 ];

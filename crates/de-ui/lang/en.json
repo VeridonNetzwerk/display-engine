@@ -1115,5 +1115,9 @@
   "sensor.weather.temp": "Weather: temperature",
   "sensor.weather.feels": "Weather: feels like",
   "sensor.weather.humidity": "Weather: humidity",
-  "sensor.weather.wind": "Weather: wind"
+  "sensor.weather.wind": "Weather: wind",
+  "side.now": "Now showing",
+  "side.nothing": "Nothing on the display yet",
+  "side.day": "Day",
+  "side.night": "Night"
 }

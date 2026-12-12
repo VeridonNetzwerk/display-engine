@@ -538,8 +538,8 @@ export component DiscoverPage inherits HorizontalLayout {
     vertical-stretch: 1;
     // ---- Kategorien und Displaygrößen (wie die Seitenleiste in Wallpaper Engine) ----
     Rectangle {
-        min-width: 160px;
-        preferred-width: 200px;
+        min-width: 150px;
+        preferred-width: 180px;
         horizontal-stretch: 0;
         background: Pal.panel;
         border-radius: 10px;
@@ -693,7 +693,7 @@ export component DiscoverPage inherits HorizontalLayout {
                 }
             }
             Dropdown {
-                width: 150px;
+                width: 130px;
                 y: 1px;
                 options: [T.tr("dc.sort.new", T.rev), T.tr("dc.sort.name", T.rev), T.tr("dc.sort.author", T.rev), T.tr("dc.sort.popular", T.rev), T.tr("dc.sort.trend", T.rev), T.tr("dc.sort.downloads", T.rev)];
                 index <=> Dc.sort;
@@ -704,9 +704,7 @@ export component DiscoverPage inherits HorizontalLayout {
             Rectangle {
                 horizontal-stretch: 1;
             }
-            if !Dc.full-view: TileSizeSlider {
-                height: 34px;
-            }
+            // Kachelgröße: gemeinsamer Regler in der Bibliothek (Vw.tile)
             HorizontalLayout {
                 spacing: 2px;
                 IconButton {

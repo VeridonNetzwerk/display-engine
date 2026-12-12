@@ -331,6 +331,7 @@ impl App {
         };
         w.global::<T>()
             .on_tr(|key, _rev| SharedString::from(i18n::t(key.as_str())));
+        crate::scene::apply(&w);
         w.set_version(env!("CARGO_PKG_VERSION").into());
         w.set_tiles(ModelRc::from(self.tiles.clone()));
         w.set_displays(ModelRc::from(self.displays.clone()));

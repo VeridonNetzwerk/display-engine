@@ -15,6 +15,7 @@
 mod app;
 mod converter;
 mod editor;
+mod scene;
 mod single;
 #[cfg(test)]
 mod snapshot;
