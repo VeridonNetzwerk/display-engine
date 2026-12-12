@@ -401,16 +401,31 @@ fn anchored(b: &Builder, v: &Yaml, x: f32, y: f32, px: f32) -> (Rect, Align) {
     };
     let line = 1.2;
     let h = px * line;
-    let top = match c.next() {
+    let vert = c.next();
+    let w = Ctx::num(v, "WIDTH", 0.0) as f32;
+    let hh = Ctx::num(v, "HEIGHT", 0.0) as f32;
+    if w > 0.0 && hh > 0.0 {
+        return (b.rect(x, y, w, hh), align);
+    }
+    // Mit WIDTH (ohne HEIGHT) ist X/Y bei turing-smart-screen die linke obere Ecke eines
+    // Kastens WIDTH × FONT_SIZE; ANCHOR sagt nur, wo der Text darin sitzt.
+    let y = if w > 0.0 {
+        match vert {
+            Some('m') => y + px / 2.0,
+            Some('b') | Some('d') => y + px,
+            _ => y,
+        }
+    } else {
+        y
+    };
+    let top = match vert {
         Some('m') => y - h / 2.0,
         Some('s') => y - px * 0.93,
         Some('b') | Some('d') => y - h,
         _ => y,
     };
-    let w = Ctx::num(v, "WIDTH", 0.0) as f32;
-    let hh = Ctx::num(v, "HEIGHT", 0.0) as f32;
-    if w > 0.0 && hh > 0.0 {
-        return (b.rect(x, y, w, hh), align);
+    if w > 0.0 {
+        return (b.rect(x, top, w, h), align);
     }
     (b.text_rect(x, top, px, align, line), align)
 }
@@ -428,11 +443,12 @@ fn text_box(cx: &mut Ctx, v: &Yaml, rect: Rect, chars: usize, px: f32, align: Al
         Align::Right => rect.x + rect.w - width,
     };
     cx.b.push(Layer::Rect {
+        // turing-smart-screen nimmt FONT_SIZE als Höhe des Kastens, nicht die Zeilenhöhe.
         rect: Rect {
             x,
             y: rect.y,
             w: width,
-            h: rect.h,
+            h: rect.h.min(px / cx.b.h),
         },
         color: colors::hex(col),
         radius: 0.0,

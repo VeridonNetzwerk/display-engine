@@ -563,8 +563,10 @@ STATS:
     TEMPERATURE:
       TEXT:
         SHOW: True
-        X: 0
-        Y: 0
+        X: 270
+        Y: 200
+        WIDTH: 200
+        ANCHOR: rt
 "##;
 
 fn turing_dir() -> PathBuf {
@@ -621,6 +623,15 @@ fn turing_yaml_imports() {
         None,
         "SHOW: False wird nicht gemeldet"
     );
+    match &*t.layers[10] {
+        // Mit WIDTH ist X der linke Rand des Kastens, ANCHOR r richtet darin rechts aus.
+        Layer::Sensor { rect, style, .. } => {
+            assert_eq!((rect.x * 480.0).round(), 270.0);
+            assert_eq!((rect.w * 480.0).round(), 200.0);
+            assert_eq!(style.align, de_theme::model::Align::Right);
+        }
+        l => panic!("{l:?}"),
+    }
     match &*t.layers[6] {
         Layer::Ring { start, sweep, .. } => {
             // PIL 120° (vier Uhr) → bei uns 210°, Umfang 300°
