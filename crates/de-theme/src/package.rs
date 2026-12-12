@@ -5,7 +5,7 @@
 //! Platte entpackt, sondern nur über ihren Namen im Speicher gelesen. Grenzen schützen vor
 //! übergroßen oder absichtlich kaputten Dateien.
 
-use crate::model::{FORMAT, Layer, Theme, VERSION, parse_color};
+use crate::model::{FORMAT, ForkOf, Layer, Theme, VERSION, parse_color};
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::Path;
@@ -107,6 +107,37 @@ pub fn read_preview(path: &Path) -> Option<Vec<u8>> {
         .read_to_end(&mut buf)
         .ok()?;
     (buf.len() as u64 <= MAX_FILE_BYTES).then_some(buf)
+}
+
+/// Nur `preview.gif` (kurze Vorschau-Animation) aus einer `.detheme`-Datei.
+fn read_anim(path: &Path) -> Option<Vec<u8>> {
+    let f = std::fs::File::open(path).ok()?;
+    let mut z = zip::ZipArchive::new(f).ok()?;
+    let mut e = z.by_name("preview.gif").ok()?;
+    let mut buf = Vec::new();
+    (&mut e)
+        .take(MAX_FILE_BYTES + 1)
+        .read_to_end(&mut buf)
+        .ok()?;
+    (buf.len() as u64 <= MAX_FILE_BYTES).then_some(buf)
+}
+
+/// Eigene Version („Fork“) von `src` als neue Datei `dst` anlegen. Name bekommt `name`,
+/// Urheber wird geleert (das ist jetzt, wer den Fork teilt), `fork_of` nennt das Vorbild.
+/// Hat `src` selbst schon ein Vorbild und `parent` ist `None`, bleibt dieses stehen. Vorschau
+/// und Animation werden mitkopiert. `dst` darf nicht schon existieren.
+pub fn fork(src: &Path, dst: &Path, name: &str, parent: Option<ForkOf>) -> Result<(), ThemeError> {
+    if dst.exists() {
+        return Err(ThemeError::Io(format!("{} existiert schon", dst.display())));
+    }
+    let mut pkg = Package::load(src)?;
+    let meta = &mut pkg.theme.meta;
+    if parent.is_some() {
+        meta.fork_of = parent;
+    }
+    meta.name = name.to_string();
+    meta.author.clear();
+    pkg.save_with_previews(dst, read_preview(src).as_deref(), read_anim(src).as_deref())
 }
 
 impl Package {

@@ -685,6 +685,7 @@ export component AppWindow inherits Window {
     callback close-to-tray-changed(bool);
     callback edit-selected();
     callback share-selected();
+    callback fork-selected();
     callback close-clicked();
 
     property <DisplayEntry> current: root.displays[root.display-index];
@@ -1729,6 +1730,15 @@ export component AppWindow inherits Window {
                     icon: Icons.edit;
                     clicked => {
                         root.edit-selected();
+                    }
+                }
+                if root.selected-id >= 0 && root.selected-kind == 6: Button2 {
+                    compact: true;
+                    horizontal-stretch: 1;
+                    text: T.tr("props.fork_theme", T.rev);
+                    icon: Icons.copy;
+                    clicked => {
+                        root.fork-selected();
                     }
                 }
                 if root.selected-id >= 0 && root.selected-kind == 6: Button2 {

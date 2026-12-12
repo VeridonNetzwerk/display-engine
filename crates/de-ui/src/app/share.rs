@@ -283,8 +283,32 @@ impl App {
             .as_ref()
             .map(|t| t.meta.origin.clone())
             .unwrap_or_default();
-        g.set_origin(origin.into());
-        g.set_original_author("".into());
+        g.set_origin(origin.clone().into());
+        // Fork: Vorbild nennen; war es umgewandelt, ist dessen Urheber schon bekannt.
+        let fork = theme.as_ref().and_then(|t| t.meta.fork_of.clone());
+        let parent = fork
+            .as_ref()
+            .filter(|f| !f.id.is_empty())
+            .and_then(|f| self.discover_entry(&f.id));
+        g.set_fork(
+            fork.as_ref()
+                .map(|f| {
+                    if f.author.is_empty() {
+                        format!("„{}“", f.name)
+                    } else {
+                        format!("„{}“ ({})", f.name, f.author)
+                    }
+                })
+                .unwrap_or_default()
+                .into(),
+        );
+        g.set_original_author(
+            parent
+                .filter(|p| !origin.is_empty() && !p.original_author.is_empty())
+                .map(|p| p.original_author)
+                .unwrap_or_default()
+                .into(),
+        );
         g.set_terms_open(false);
         match self.thumbs.get(&id) {
             Some(t) => {

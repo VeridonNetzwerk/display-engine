@@ -93,6 +93,20 @@ pub struct Entry {
     pub sized: std::collections::BTreeMap<String, String>,
     /// Kurze Vorschau-Animation (GIF), relativ zur Liste (leer: keine).
     pub anim: String,
+    /// Eigene Version eines anderen Themes: dessen Kennung, Name und Urheber.
+    pub fork_of: Option<ForkOf>,
+}
+
+/// Vorbild eines Forks in der Liste. Eigene, nachsichtige Form (unbekannte Felder werden
+/// übergangen), damit neuere Listen ältere Versionen nicht stören.
+#[derive(Debug, Clone, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct ForkOf {
+    pub id: String,
+    /// Name des Vorbilds („title“ wie bei den Einträgen).
+    #[serde(alias = "name")]
+    pub title: String,
+    pub author: String,
 }
 
 impl Entry {
@@ -1261,5 +1275,21 @@ mod tests {
             sha256(b"abc").unwrap(),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
+    }
+
+    #[test]
+    fn fork_of_is_read_leniently() {
+        let e: Entry = serde_json::from_str(
+            r#"{"id": "neon-rot", "title": "Neon Rot",
+                "fork_of": {"id": "neon", "title": "Neon", "author": "anna", "neu": 1}}"#,
+        )
+        .unwrap();
+        let f = e.fork_of.unwrap();
+        assert_eq!(
+            (f.id.as_str(), f.title.as_str(), f.author.as_str()),
+            ("neon", "Neon", "anna")
+        );
+        let e: Entry = serde_json::from_str(r#"{"id": "x"}"#).unwrap();
+        assert!(e.fork_of.is_none());
     }
 }

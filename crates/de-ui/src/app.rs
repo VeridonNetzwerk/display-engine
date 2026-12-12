@@ -28,6 +28,7 @@ use std::time::Duration;
 
 mod color;
 mod discover;
+mod fork;
 pub(crate) mod help;
 mod lists;
 mod live;
@@ -2252,6 +2253,11 @@ fn wire(w: &AppWindow) {
     w.on_edit_selected(|| {
         if crate::editor::confirm_discard() {
             with_app(|a| a.edit_selected());
+        }
+    });
+    w.on_fork_selected(|| {
+        if crate::editor::confirm_discard() {
+            with_app(|a| a.fork_selected());
         }
     });
     let weak = w.as_weak();

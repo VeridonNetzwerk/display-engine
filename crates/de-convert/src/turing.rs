@@ -793,13 +793,9 @@ fn turing_padding(key: &str) -> (usize, usize) {
         (3, 1)
     } else if has("TEMPERATURE") {
         (3, 2)
-    } else if has("FREQUENCY") {
+    } else if has("FREQUENCY") || has("FPS") {
         (4, 4)
-    } else if has("FPS") {
-        (4, 4)
-    } else if k.starts_with("DISK.") {
-        (5, 2)
-    } else if k.starts_with("MEMORY.") || has("GPU.MEMORY") {
+    } else if k.starts_with("DISK.") || k.starts_with("MEMORY.") || has("GPU.MEMORY") {
         (5, 2)
     } else {
         (0, 0)

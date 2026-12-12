@@ -22,6 +22,8 @@ export struct DcItem {
     license: string,
     // „Format · Urheber des Originals“, leer bei eigenen Themes.
     ported: string,
+    // Fork: Name · Urheber des Vorbilds (leer: kein Fork)
+    fork: string,
     preview: image,
     has-preview: bool,
     fits: bool,
@@ -107,6 +109,8 @@ export global Dc {
     callback download(string);
     // Installiertes Theme wieder entfernen
     callback remove(string);
+    // Eigene Version anlegen und im Editor öffnen
+    callback fork(string);
     callback show-in-library(string);
     callback open-repo();
     // Eigene Sammlungen: Filter „“ (alle) oder „c<Nummer>“.
@@ -1216,6 +1220,13 @@ export component DiscoverPage inherits HorizontalLayout {
                     }
                 }
                 IconButton {
+                    icon: Icons.copy;
+                    tooltip: T.tr("dc.fork", T.rev);
+                    clicked => {
+                        Dc.fork(Dc.current.id);
+                    }
+                }
+                IconButton {
                     icon: Icons.flag;
                     tooltip: T.tr("rp.open", T.rev);
                     clicked => {
@@ -1308,7 +1319,7 @@ export component DiscoverPage inherits HorizontalLayout {
                 color: Pal.text2;
             }
             Label {
-                text: T.tr("dc.category", T.rev) + ": " + Dc.current.category + "\n" + T.tr("dc.made_for", T.rev) + ": " + Dc.current.display + "\n" + T.tr("dc.fits_sizes", T.rev) + ": " + Dc.current.screen + "\n" + T.tr("dc.size", T.rev) + ": " + Dc.current.size + "\n" + T.tr("dc.license", T.rev) + ": " + Dc.current.license + (Dc.current.ported != "" ? "\n" + T.tr("dc.ported", T.rev) + ": " + Dc.current.ported : "") + (Dc.current.tags != "" ? "\n" + T.tr("dc.tags", T.rev) + ": " + Dc.current.tags : "");
+                text: T.tr("dc.category", T.rev) + ": " + Dc.current.category + "\n" + T.tr("dc.made_for", T.rev) + ": " + Dc.current.display + "\n" + T.tr("dc.fits_sizes", T.rev) + ": " + Dc.current.screen + "\n" + T.tr("dc.size", T.rev) + ": " + Dc.current.size + "\n" + T.tr("dc.license", T.rev) + ": " + Dc.current.license + (Dc.current.fork != "" ? "\n" + T.tr("dc.fork_of", T.rev) + ": " + Dc.current.fork : "") + (Dc.current.ported != "" ? "\n" + T.tr("dc.ported", T.rev) + ": " + Dc.current.ported : "") + (Dc.current.tags != "" ? "\n" + T.tr("dc.tags", T.rev) + ": " + Dc.current.tags : "");
                 wrap: word-wrap;
                 font-size: 12px;
             }

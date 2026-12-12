@@ -13,5 +13,5 @@ pub mod package;
 pub mod render;
 
 pub use model::{Layer, Theme};
-pub use package::{Package, ThemeError, preview_png, read_preview};
+pub use package::{Package, ThemeError, fork, preview_png, read_preview};
 pub use render::Renderer;

@@ -313,6 +313,23 @@ pub struct Meta {
     /// ursprünglichen Urheber.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub origin: String,
+    /// Eigene Version („Fork“) eines Themes aus „Entdecken“: welches Theme das Vorbild ist.
+    /// Beim Teilen zeigt „Entdecken“ dann „Fork von …“ mit Verweis auf das Original.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fork_of: Option<ForkOf>,
+}
+
+/// Vorbild eines Forks (siehe [`Meta::fork_of`]).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ForkOf {
+    /// Kennung in „Entdecken“ (leer: Vorbild war nicht geteilt).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub id: String,
+    /// Name und Urheber des Vorbilds, wie sie beim Forken bekannt waren.
+    pub name: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub author: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -52,6 +52,13 @@ Optional: Kennung aus dem Gerätekatalog, z. B. `turzx-9.2-usb`. Im Editor heiß
 ist oder genau dessen Bildspeichergröße hat, gilt in der Bibliothek als passend und wird 1:1
 gezeigt; der verdeckte Rand fällt weg.
 
+## Eigene Version eines Themes (`meta.fork_of`)
+
+Optional. Ein „Fork“ ist eine eigene Version eines anderen Themes, angelegt mit **Forken** in
+der Bibliothek oder in „Entdecken“. `fork_of` nennt das Vorbild: `id` (Kennung in „Entdecken“,
+leer, wenn das Vorbild nicht geteilt war), `name` und `author`. Wird der Fork geteilt, prüft
+der Server die Kennung und „Entdecken“ zeigt „Fork von …“ mit dem Original.
+
 ## Effekte und Animation (`fx`)
 
 Jede Ebene kann ein Objekt `fx` haben. Alle Felder sind optional; fehlt `fx`, gilt der Standard.

@@ -93,6 +93,7 @@ Display Engine ignoriert sie.
 | `size` | – | Größe in Bytes (nur zur Anzeige) |
 | `added` | – | Datum `JJJJ-MM-TT`, für „Neueste zuerst“ |
 | `ported_from`, `original_author` | – | nur bei umgewandelten Themes: Ursprungsformat (z. B. `TURZX (.turtheme)`) und Urheber des Originals (je höchstens 100 Zeichen) |
+| `fork_of` | – | nur bei Forks: Vorbild als `{"id", "title", "author"}` (`id` leer, wenn das Vorbild nicht in „Entdecken“ ist) |
 
 ### Begriffsgruppen (`terms`)
 

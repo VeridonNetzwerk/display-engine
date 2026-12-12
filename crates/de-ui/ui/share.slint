@@ -71,6 +71,8 @@ export global Sh {
     in-out property <bool> terms-open;
     // Umgewandelt aus einem fremden Format (leer: eigenes Theme).
     in property <string> origin;
+    // Fork: „Name“ (von Urheber) des Vorbilds, leer: kein Fork
+    in property <string> fork;
     in-out property <string> original-author;
     in property <[ShSub]> subs;
     callback sign-in();
@@ -659,6 +661,11 @@ export component ShareDialog inherits Rectangle {
                                     }
                                 }
                             }
+                        }
+                        if Sh.fork != "": Label {
+                            text: T.tr("sh.fork_hint", T.rev) + " " + Sh.fork + ". " + T.tr("sh.fork_hint2", T.rev);
+                            wrap: word-wrap;
+                            font-size: 12px;
                         }
                         // Umgewandelte Themes: Wer hat das Original gemacht?
                         if Sh.origin != "": VerticalLayout {

@@ -322,3 +322,48 @@ fn asset_uses_counts_layers_and_existing_asset_becomes_layer() {
     assert_eq!(p.assets.len(), 1);
     p.validate().unwrap();
 }
+
+#[test]
+fn fork_copies_theme_and_names_the_original() {
+    use de_theme::model::ForkOf;
+    let d = std::env::temp_dir().join(format!("de-fork-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let (src, dst, dst2) = (
+        d.join("a.detheme"),
+        d.join("b.detheme"),
+        d.join("c.detheme"),
+    );
+    for f in [&src, &dst, &dst2] {
+        let _ = std::fs::remove_file(f);
+    }
+    let mut p = pkg();
+    p.theme.meta.author = "Anna".into();
+    p.theme
+        .layers
+        .push(edit::new_layer("clock", &p.theme.canvas).unwrap().into());
+    p.save_with_previews(&src, Some(&png(8, 2)), Some(b"GIF89a"))
+        .unwrap();
+    let parent = ForkOf {
+        id: "neon".into(),
+        name: "Neon".into(),
+        author: "Anna".into(),
+    };
+    de_theme::fork(&src, &dst, "Neon (Fork)", Some(parent.clone())).unwrap();
+    let f = Package::load(&dst).unwrap();
+    assert_eq!(f.theme.layers, p.theme.layers);
+    assert_eq!(f.theme.meta.name, "Neon (Fork)");
+    assert_eq!(f.theme.meta.author, "", "Urheber ist jetzt, wer teilt");
+    assert_eq!(f.theme.meta.fork_of.as_ref(), Some(&parent));
+    let z = zip::ZipArchive::new(std::fs::File::open(&dst).unwrap()).unwrap();
+    assert!(z.file_names().any(|n| n == "preview.png"));
+    assert!(z.file_names().any(|n| n == "preview.gif"));
+    // Fork eines Forks ohne neues Vorbild: das alte bleibt.
+    de_theme::fork(&dst, &dst2, "Noch einer", None).unwrap();
+    let g = Package::load(&dst2).unwrap();
+    assert_eq!(g.theme.meta.fork_of, Some(parent));
+    // Nie überschreiben.
+    assert!(de_theme::fork(&src, &dst, "x", None).is_err());
+    // Ohne Vorbild bleibt das Feld weg (ältere Versionen lesen die Datei weiter).
+    let json = serde_json::to_string(&p.theme).unwrap();
+    assert!(!json.contains("fork_of"));
+}

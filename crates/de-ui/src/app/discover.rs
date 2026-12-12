@@ -48,6 +48,8 @@ pub struct State {
     state: i32,
     message: String,
     downloading: HashSet<String>,
+    /// Nach dem Herunterladen forken (Kennung), siehe `discover_fork`.
+    fork_after: Option<String>,
     failed: HashSet<String>,
     /// Heruntergeladene Themes: Kennung → Bibliothekseintrag
     in_library: HashMap<String, u64>,
@@ -545,9 +547,42 @@ impl App {
         });
     }
 
+    /// Eigene Version eines Themes aus „Entdecken“ anlegen (vorher herunterladen, falls nötig).
+    fn discover_fork(&mut self, id: String) {
+        if let Some(path) = self.discover_installed_path(&id) {
+            let parent = self.discover_entry(&id).map(|e| de_theme::model::ForkOf {
+                id: e.id,
+                name: e.title,
+                author: e.author,
+            });
+            self.fork_path(&path, parent);
+        } else {
+            self.discover.fork_after = Some(id.clone());
+            self.discover_download(id);
+        }
+    }
+
+    /// Kennung in „Entdecken“ eines heruntergeladenen Bibliothekseintrags.
+    pub(super) fn discover_id_of(&self, lib: u64) -> Option<String> {
+        self.discover
+            .in_library
+            .iter()
+            .find(|(_, l)| **l == lib)
+            .map(|(id, _)| id.clone())
+    }
+
     fn discover_done(&mut self, id: String, r: Result<PathBuf, String>) {
         self.discover.downloading.remove(&id);
+        let fork = self.discover.fork_after.as_deref() == Some(id.as_str());
+        if fork {
+            self.discover.fork_after = None;
+        }
         match r {
+            Ok(path) if fork => {
+                self.discover_done(id.clone(), Ok(path));
+                self.discover_fork(id);
+                return;
+            }
             Ok(path) => {
                 self.theme_meta.borrow_mut().clear();
                 let lib_id = self
@@ -836,6 +871,18 @@ impl App {
             .into(),
             size: size_text(e.size).into(),
             license: e.license.clone().into(),
+            fork: e
+                .fork_of
+                .as_ref()
+                .map(|f| {
+                    if f.author.is_empty() {
+                        f.title.clone()
+                    } else {
+                        format!("{} · {}", f.title, f.author)
+                    }
+                })
+                .unwrap_or_default()
+                .into(),
             ported: if e.ported_from.is_empty() {
                 String::new()
             } else {
@@ -1574,6 +1621,11 @@ pub fn wire(w: &AppWindow) {
     });
     g.on_remove(|id| {
         with_app(|a| a.discover_remove(id.to_string()));
+    });
+    g.on_fork(|id| {
+        if crate::editor::confirm_discard() {
+            with_app(|a| a.discover_fork(id.to_string()));
+        }
     });
     g.on_show_in_library(|id| {
         with_app(|a| a.discover_show(id.to_string()));

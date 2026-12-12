@@ -173,6 +173,10 @@ fn snapshot_share_dialog() {
     w.set_preview(pic(1920, 480, [255, 80, 200]));
     w.set_preview_aspect(4.0);
     grab(&win, size, &dir.join("library-preview-wide.png"));
+    // Theme gewählt: Bearbeiten, Forken, Teilen.
+    w.set_selected_kind(6);
+    grab(&win, size, &dir.join("library-theme.png"));
+    w.set_selected_kind(0);
     w.set_has_preview(false);
     w.set_selected_id(-1);
 
