@@ -136,233 +136,237 @@ export component ConverterPage inherits Rectangle {
     HorizontalLayout {
         padding: 20px;
         spacing: 16px;
-        // Links: Öffnen, Vorschau, Aktionen
-        VerticalLayout {
+        // Links: Öffnen, Vorschau, Aktionen – scrollbar, wenn die Liste der Schriften u. a.
+        // nicht mehr ins Fenster passt.
+        ScrollView {
             width: 46%;
-            spacing: 14px;
-            alignment: start;
-            Text {
-                text: T.tr("cv.title", T.rev);
-                color: Pal.text;
-                font-size: 17px;
-                font-weight: 650;
-            }
-            Label {
-                text: T.tr("cv.intro", T.rev);
-                wrap: word-wrap;
-            }
-            HorizontalLayout {
-                spacing: 10px;
+            VerticalLayout {
+                spacing: 14px;
                 alignment: start;
-                PrimaryButton {
-                    width: 200px;
-                    text: T.tr("cv.open", T.rev);
-                    clicked => {
-                        Cv.open();
-                    }
-                }
-            }
-            if Cv.error != "": Rectangle {
-                border-radius: 10px;
-                background: Pal.bad.with-alpha(0.12);
-                border-width: 1px;
-                border-color: Pal.bad.with-alpha(0.5);
-                VerticalLayout {
-                    padding: 10px;
-                    Text {
-                        text: Cv.error;
-                        color: Pal.bad;
-                        wrap: word-wrap;
-                    }
-                }
-            }
-            if Cv.has-result: Card {
-                title: Cv.name;
+                padding-right: 8px;
                 Text {
-                    text: Cv.format + " · " + Cv.size;
-                    color: Pal.muted;
-                    font-size: 12px;
-                }
-                Rectangle {
-                    height: 220px;
-                    background: #000;
-                    border-radius: 8px;
-                    clip: true;
-                    Image {
-                        source: Cv.preview;
-                        image-fit: contain;
-                        width: parent.width;
-                        height: parent.height;
-                    }
+                    text: T.tr("cv.title", T.rev);
+                    color: Pal.text;
+                    font-size: 17px;
+                    font-weight: 650;
                 }
                 Label {
-                    text: T.tr("cv.preview_hint", T.rev);
-                    font-size: 11px;
+                    text: T.tr("cv.intro", T.rev);
                     wrap: word-wrap;
                 }
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: 10px;
+                    alignment: start;
                     PrimaryButton {
-                        text: T.tr("cv.show", T.rev);
+                        width: 200px;
+                        text: T.tr("cv.open", T.rev);
                         clicked => {
-                            Cv.show();
-                        }
-                    }
-                    Button2 {
-                        text: T.tr("cv.save", T.rev);
-                        icon: Icons.save;
-                        clicked => {
-                            Cv.save();
-                        }
-                    }
-                    Button2 {
-                        text: T.tr("cv.edit", T.rev);
-                        icon: Icons.edit;
-                        clicked => {
-                            Cv.edit();
+                            Cv.open();
                         }
                     }
                 }
-                if Cv.video-missing: Rectangle {
-                    border-radius: 8px;
-                    background: Pal.bad.with-alpha(0.10);
+                if Cv.error != "": Rectangle {
+                    border-radius: 10px;
+                    background: Pal.bad.with-alpha(0.12);
+                    border-width: 1px;
+                    border-color: Pal.bad.with-alpha(0.5);
                     VerticalLayout {
-                        padding: 8px;
-                        spacing: 6px;
+                        padding: 10px;
                         Text {
-                            text: T.tr("cv.video_missing", T.rev);
-                            color: Pal.text;
-                            font-size: 12px;
+                            text: Cv.error;
+                            color: Pal.bad;
                             wrap: word-wrap;
                         }
-                        HorizontalLayout {
-                            alignment: start;
-                            Button2 {
-                                text: T.tr("cv.pick_video", T.rev);
-                                compact: true;
-                                clicked => {
-                                    Cv.pick-video();
-                                }
-                            }
-                        }
                     }
                 }
-                if Cv.fonts.length > 0: Rectangle {
-                    border-radius: 8px;
-                    background: Cv.fonts-missing ? Pal.warn.with-alpha(0.10) : Pal.text.with-alpha(0.04);
-                    VerticalLayout {
-                        padding: 8px;
-                        spacing: 6px;
-                        Text {
-                            text: T.tr("cv.fonts_title", T.rev);
-                            color: Pal.text;
-                            font-size: 12px;
-                            font-weight: 600;
-                        }
-                        for f in Cv.fonts: HorizontalLayout {
-                            spacing: 8px;
-                            VerticalLayout {
-                                alignment: center;
-                                horizontal-stretch: 1;
-                                Text {
-                                    text: f.family;
-                                    color: Pal.text;
-                                    font-size: 12px;
-                                    overflow: elide;
-                                }
-                                Text {
-                                    text: f.state;
-                                    color: f.ok ? Pal.text.with-alpha(0.6) : Pal.warn;
-                                    font-size: 11px;
-                                    wrap: word-wrap;
-                                }
-                            }
-                            if f.page != "": VerticalLayout {
-                                alignment: center;
-                                horizontal-stretch: 0;
-                                Button2 {
-                                    width: 150px;
-                                    text: T.tr("cv.open_dafont", T.rev);
-                                    compact: true;
-                                    clicked => {
-                                        Cv.open-font-page(f.page);
-                                    }
-                                }
-                            }
-                            if !f.busy: VerticalLayout {
-                                alignment: center;
-                                horizontal-stretch: 0;
-                                Button2 {
-                                    width: 130px;
-                                    text: T.tr("cv.pick_font", T.rev);
-                                    compact: true;
-                                    clicked => {
-                                        Cv.pick-font(f.family);
-                                    }
-                                }
-                            }
-                        }
-                        if Cv.fonts-missing: Text {
-                            text: T.tr("cv.fonts_missing", T.rev);
-                            color: Pal.text.with-alpha(0.7);
-                            font-size: 11px;
-                            wrap: word-wrap;
-                        }
-                        if Cv.fonts-missing: HorizontalLayout {
-                            alignment: start;
-                            Button2 {
-                                text: T.tr("cv.pick_fonts", T.rev);
-                                compact: true;
-                                clicked => {
-                                    Cv.pick-fonts();
-                                }
-                            }
-                        }
-                    }
-                }
-                if Cv.saved != "": Text {
-                    text: Cv.saved;
-                    color: Pal.ok;
-                    font-size: 12px;
-                    wrap: word-wrap;
-                }
-            }
-            Card {
-                title: T.tr("cv.export_title", T.rev);
-                // Welches Theme: einfach auswählen, nichts vorher öffnen.
-                if Cv.export-choices.length == 0: Label {
-                    text: T.tr("cv.export_none", T.rev);
-                    wrap: word-wrap;
-                }
-                if Cv.export-choices.length > 0: VerticalLayout {
-                    spacing: 4px;
+                if Cv.has-result: Card {
+                    title: Cv.name;
                     Text {
-                        text: T.tr("cv.export_which", T.rev);
+                        text: Cv.format + " · " + Cv.size;
                         color: Pal.muted;
                         font-size: 12px;
                     }
-                    Dropdown {
-                        options: Cv.export-choices;
-                        index <=> Cv.export-choice;
-                        changed(i) => {
-                            Cv.export-choose(i);
+                    Rectangle {
+                        height: 220px;
+                        background: #000;
+                        border-radius: 8px;
+                        clip: true;
+                        Image {
+                            source: Cv.preview;
+                            image-fit: contain;
+                            width: parent.width;
+                            height: parent.height;
                         }
                     }
+                    Label {
+                        text: T.tr("cv.preview_hint", T.rev);
+                        font-size: 11px;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        PrimaryButton {
+                            text: T.tr("cv.show", T.rev);
+                            clicked => {
+                                Cv.show();
+                            }
+                        }
+                        Button2 {
+                            text: T.tr("cv.save", T.rev);
+                            icon: Icons.save;
+                            clicked => {
+                                Cv.save();
+                            }
+                        }
+                        Button2 {
+                            text: T.tr("cv.edit", T.rev);
+                            icon: Icons.edit;
+                            clicked => {
+                                Cv.edit();
+                            }
+                        }
+                    }
+                    if Cv.video-missing: Rectangle {
+                        border-radius: 8px;
+                        background: Pal.bad.with-alpha(0.10);
+                        VerticalLayout {
+                            padding: 8px;
+                            spacing: 6px;
+                            Text {
+                                text: T.tr("cv.video_missing", T.rev);
+                                color: Pal.text;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                Button2 {
+                                    text: T.tr("cv.pick_video", T.rev);
+                                    compact: true;
+                                    clicked => {
+                                        Cv.pick-video();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if Cv.fonts.length > 0: Rectangle {
+                        border-radius: 8px;
+                        background: Cv.fonts-missing ? Pal.warn.with-alpha(0.10) : Pal.text.with-alpha(0.04);
+                        VerticalLayout {
+                            padding: 8px;
+                            spacing: 6px;
+                            Text {
+                                text: T.tr("cv.fonts_title", T.rev);
+                                color: Pal.text;
+                                font-size: 12px;
+                                font-weight: 600;
+                            }
+                            for f in Cv.fonts: HorizontalLayout {
+                                spacing: 8px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 1;
+                                    Text {
+                                        text: f.family;
+                                        color: Pal.text;
+                                        font-size: 12px;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: f.state;
+                                        color: f.ok ? Pal.text.with-alpha(0.6) : Pal.warn;
+                                        font-size: 11px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                                if f.page != "": VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 0;
+                                    Button2 {
+                                        width: 150px;
+                                        text: T.tr("cv.open_dafont", T.rev);
+                                        compact: true;
+                                        clicked => {
+                                            Cv.open-font-page(f.page);
+                                        }
+                                    }
+                                }
+                                if !f.busy: VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 0;
+                                    Button2 {
+                                        width: 130px;
+                                        text: T.tr("cv.pick_font", T.rev);
+                                        compact: true;
+                                        clicked => {
+                                            Cv.pick-font(f.family);
+                                        }
+                                    }
+                                }
+                            }
+                            if Cv.fonts-missing: Text {
+                                text: T.tr("cv.fonts_missing", T.rev);
+                                color: Pal.text.with-alpha(0.7);
+                                font-size: 11px;
+                                wrap: word-wrap;
+                            }
+                            if Cv.fonts-missing: HorizontalLayout {
+                                alignment: start;
+                                Button2 {
+                                    text: T.tr("cv.pick_fonts", T.rev);
+                                    compact: true;
+                                    clicked => {
+                                        Cv.pick-fonts();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if Cv.saved != "": Text {
+                        text: Cv.saved;
+                        color: Pal.ok;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
                 }
-                Label {
-                    text: T.tr("cv.export_how", T.rev) + " " + Cv.formats;
-                    wrap: word-wrap;
-                    font-size: 12px;
-                }
-                HorizontalLayout {
-                    alignment: start;
-                    Button2 {
-                        width: 240px;
-                        text: T.tr("cv.export", T.rev);
-                        icon: Icons.upload;
-                        enabled: Cv.export-choice >= 0;
-                        clicked => {
-                            Cv.export();
+                Card {
+                    title: T.tr("cv.export_title", T.rev);
+                    // Welches Theme: einfach auswählen, nichts vorher öffnen.
+                    if Cv.export-choices.length == 0: Label {
+                        text: T.tr("cv.export_none", T.rev);
+                        wrap: word-wrap;
+                    }
+                    if Cv.export-choices.length > 0: VerticalLayout {
+                        spacing: 4px;
+                        Text {
+                            text: T.tr("cv.export_which", T.rev);
+                            color: Pal.muted;
+                            font-size: 12px;
+                        }
+                        Dropdown {
+                            options: Cv.export-choices;
+                            index <=> Cv.export-choice;
+                            changed(i) => {
+                                Cv.export-choose(i);
+                            }
+                        }
+                    }
+                    Label {
+                        text: T.tr("cv.export_how", T.rev) + " " + Cv.formats;
+                        wrap: word-wrap;
+                        font-size: 12px;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        Button2 {
+                            width: 240px;
+                            text: T.tr("cv.export", T.rev);
+                            icon: Icons.upload;
+                            enabled: Cv.export-choice >= 0;
+                            clicked => {
+                                Cv.export();
+                            }
                         }
                     }
                 }
