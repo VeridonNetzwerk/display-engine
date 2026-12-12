@@ -9,6 +9,22 @@ turing-smart-screen-python, libre-panel (`docs/THEMES.md`) und Bezel (Theme-Mode
 `bezel-core`). Code daraus wurde nicht übernommen. Die Zuordnung habe ich an deren
 Beispieldateien geprüft (siehe [Phase 5](../phases/phase-5.md)).
 
+## Schriften, die nicht installiert sind
+
+Für jede Schrift, die auf diesem PC fehlt, sucht der Konverter der Reihe nach:
+
+1. neben der Theme-Datei und in deren Unterordnern `font`/`fonts` (bei TURZX auch im
+   `fonts`-Ordner der Hersteller-App, wenn das Theme darin liegt),
+2. im Zwischenspeicher `%APPDATA%\Display Engine\font-cache\`,
+3. im Internet bei Fontsource (`api.fontsource.org`, Dateien von `cdn.jsdelivr.net`). Dort gibt
+   es nur frei lizenzierte Schriften (OFL, Apache u. a., darunter alle Google Fonts). Gesendet
+   wird nur der Name der Schrift. Geladen werden normal und fett als TTF; die Lizenz steht in der
+   Liste.
+
+Was gefunden wird, packt der Konverter ins Theme. Was nicht gefunden wird (z. B. DS-Digital, das
+nicht frei ist), wird ersetzt. In der Liste „Schriften, die auf diesem PC nicht installiert sind“
+kann man dann für jede Schrift eine Datei wählen, wie beim Hintergrundvideo.
+
 ## Sicherheit
 
 - `.turtheme` und `.data` sind .NET-BinaryFormatter-Dateien (NRBF). Display Engine hat dafür

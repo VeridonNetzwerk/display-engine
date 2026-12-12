@@ -11,6 +11,13 @@ export struct CvEntry {
     reason: string,
 }
 
+export struct CvFont {
+    family: string,
+    state: string,
+    ok: bool,
+    busy: bool,
+}
+
 export global Cv {
     in property <bool> has-result;
     in property <string> name;
@@ -26,7 +33,8 @@ export global Cv {
     in property <string> saved;
     // Hintergrundvideo nicht gefunden: Knopf „Video auswählen …“
     in property <bool> video-missing;
-    // Schriften nicht installiert: Knopf „Schriften auswählen …“
+    // Nicht installierte Schriften: Name, was daraus wurde; fonts-missing: welche fehlen noch
+    in property <[CvFont]> fonts;
     in property <bool> fonts-missing;
     // Export: Name des Themes, das exportiert würde ("" = keins), Auswahl, Formate (Text)
     in property <string> export-source;
@@ -42,6 +50,7 @@ export global Cv {
     callback export-choose(int);
     callback pick-video();
     callback pick-fonts();
+    callback pick-font(string);
     // Seite geöffnet: Theme-Auswahl auffrischen
     callback opened();
 }
@@ -235,19 +244,56 @@ export component ConverterPage inherits Rectangle {
                         }
                     }
                 }
-                if Cv.fonts-missing: Rectangle {
+                if Cv.fonts.length > 0: Rectangle {
                     border-radius: 8px;
-                    background: Pal.warn.with-alpha(0.10);
+                    background: Cv.fonts-missing ? Pal.warn.with-alpha(0.10) : Pal.text.with-alpha(0.04);
                     VerticalLayout {
                         padding: 8px;
                         spacing: 6px;
                         Text {
-                            text: T.tr("cv.fonts_missing", T.rev);
+                            text: T.tr("cv.fonts_title", T.rev);
                             color: Pal.text;
                             font-size: 12px;
+                            font-weight: 600;
+                        }
+                        for f in Cv.fonts: HorizontalLayout {
+                            spacing: 8px;
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Text {
+                                    text: f.family;
+                                    color: Pal.text;
+                                    font-size: 12px;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: f.state;
+                                    color: f.ok ? Pal.text.with-alpha(0.6) : Pal.warn;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                            if !f.busy: VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 0;
+                                Button2 {
+                                    width: 130px;
+                                    text: T.tr("cv.pick_font", T.rev);
+                                    compact: true;
+                                    clicked => {
+                                        Cv.pick-font(f.family);
+                                    }
+                                }
+                            }
+                        }
+                        if Cv.fonts-missing: Text {
+                            text: T.tr("cv.fonts_missing", T.rev);
+                            color: Pal.text.with-alpha(0.7);
+                            font-size: 11px;
                             wrap: word-wrap;
                         }
-                        HorizontalLayout {
+                        if Cv.fonts-missing: HorizontalLayout {
                             alignment: start;
                             Button2 {
                                 text: T.tr("cv.pick_fonts", T.rev);

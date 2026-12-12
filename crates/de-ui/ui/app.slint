@@ -1645,11 +1645,12 @@ export component AppWindow inherits Window {
                 padding: 10px;
                 padding-bottom: 12px;
                 spacing: 8px;
-                // großes Bild in der Form des Displays (liegend flach, hochkant hoch), damit das
+                // großes Bild in der Form des Displays (liegend flach, hochkant bis 420 px hoch; 320 px =
+                // Spaltenbreite ohne Rand, feste Werte gegen Layout-Schleifen), damit das
                 // Display-Bild das Feld ausfüllt statt als Streifen darin zu stehen
                 Rectangle {
                     height: root.has-preview
-                        ? Math.max(60px, Math.min(self.width / Math.max(0.05, root.preview-aspect), rightcol.height * 0.5))
+                        ? Math.max(60px, Math.min(320px / Math.max(0.05, root.preview-aspect), 420px))
                         : 230px;
                     background: Pal.black;
                     border-radius: 12px;

@@ -26,6 +26,8 @@ pub struct Report {
     pub entries: Vec<Entry>,
     /// Hinweise zum ganzen Theme (nicht an ein Element gebunden).
     pub notes: Vec<(String, String)>,
+    /// Schriftfamilien, die weder installiert noch auffindbar waren (ersetzt), je einmal.
+    pub fonts_missing: Vec<String>,
 }
 
 impl Report {

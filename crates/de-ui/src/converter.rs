@@ -5,7 +5,7 @@
 //! „Dateityp“.
 
 use crate::editor::{file_stem_for, themes_dir};
-use crate::{AppWindow, Cv, CvEntry};
+use crate::{AppWindow, Cv, CvEntry, CvFont};
 use de_convert::{Imported, Status};
 use de_ui::i18n::{self, Lang, t, tf};
 use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
@@ -32,9 +32,30 @@ pub struct Converter {
     source: Option<PathBuf>,
     /// Selbst nachgereichtes Video und Schriften (bleiben für dieselbe Datei erhalten).
     extras: de_convert::Extras,
+    /// Schriften, die nicht installiert waren, und was daraus wurde (für dieselbe Datei).
+    fonts: Vec<(String, FontState)>,
+    /// Schon im Internet gesucht (je Datei nur einmal).
+    asked: Vec<String>,
     /// Wohin das Ergebnis gespeichert wurde (dann nicht noch einmal speichern).
     saved: Option<PathBuf>,
     error: String,
+}
+
+/// Was mit einer nicht installierten Schrift passiert ist.
+#[derive(Debug, Clone, PartialEq)]
+enum FontState {
+    /// Wird im Internet gesucht.
+    Searching,
+    /// Aus dem Internet (oder dem Zwischenspeicher davon), mit Lizenz.
+    Web(String),
+    /// Selbst ausgewählte bzw. neben dem Theme gefundene Datei.
+    File(String),
+    /// Nicht gefunden (Fehlertext, leer = gibt es dort nicht).
+    Missing(String),
+}
+
+fn font_cache() -> Option<PathBuf> {
+    de_core::paths::config_dir().map(|d| d.join("font-cache"))
 }
 
 fn german() -> bool {
@@ -61,13 +82,29 @@ impl Converter {
         let de = german();
         let t_ = &r.package.theme;
         g.set_has_result(true);
-        g.set_fonts_missing(
-            r.report
-                .entries
-                .iter()
-                .filter(|e| e.status == Status::Approx)
-                .any(|e| e.de.contains("fehlt auf diesem PC")),
-        );
+        let rows: Vec<CvFont> = self
+            .fonts
+            .iter()
+            .map(|(fam, st)| {
+                let (state, ok, busy) = match st {
+                    FontState::Searching => (t("cv.font.searching"), false, true),
+                    FontState::Web(lic) if lic.is_empty() => (t("cv.font.web"), true, false),
+                    FontState::Web(lic) => (format!("{} ({lic})", t("cv.font.web")), true, false),
+                    FontState::File(f) if f.is_empty() => (t("cv.font.found"), true, false),
+                    FontState::File(f) => (tf("cv.font.file", &[("file", f)]), true, false),
+                    FontState::Missing(e) if e.is_empty() => (t("cv.font.missing"), false, false),
+                    FontState::Missing(e) => (tf("cv.font.offline", &[("error", e)]), false, false),
+                };
+                CvFont {
+                    family: fam.clone().into(),
+                    state: state.into(),
+                    ok,
+                    busy,
+                }
+            })
+            .collect();
+        g.set_fonts_missing(rows.iter().any(|r| !r.ok && !r.busy));
+        g.set_fonts(ModelRc::new(VecModel::from(rows)));
         g.set_video_missing(
             r.report
                 .entries
@@ -132,6 +169,8 @@ impl Converter {
     pub fn import(&mut self, p: &Path) {
         if self.source.as_deref() != Some(p) {
             self.extras = Default::default();
+            self.fonts.clear();
+            self.asked.clear();
         }
         let extras = self.extras.clone();
         self.import_with(p, extras);
@@ -139,8 +178,56 @@ impl Converter {
 
     /// Wie `import`, mit selbst gewähltem Hintergrundvideo und Schriften.
     fn import_with(&mut self, p: &Path, extras: de_convert::Extras) {
-        let r = de_convert::import_with(p, &extras);
+        let mut extras = extras;
+        let mut r = de_convert::import_with(p, &extras);
+        // Fehlende Schriften, die schon einmal aus dem Internet kamen: ohne Netz nehmen.
+        if let (Ok(i), Some(cache)) = (&r, font_cache()) {
+            let mut more = false;
+            for fam in &i.report.fonts_missing {
+                let files = de_ui::webfonts::cached(fam, &cache);
+                if !files.is_empty() {
+                    for f in files {
+                        if !extras.fonts.contains(&f) {
+                            extras.fonts.push(f);
+                            more = true;
+                        }
+                    }
+                    self.set_font(fam, FontState::Web(String::new()));
+                }
+            }
+            if more {
+                r = de_convert::import_with(p, &extras);
+            }
+        }
         self.extras = extras;
+        if let Ok(i) = &r {
+            for fam in &i.report.fonts_missing {
+                if !self.fonts.iter().any(|(f, _)| f.eq_ignore_ascii_case(fam)) {
+                    self.fonts.push((fam.clone(), FontState::Searching));
+                }
+            }
+            // Was jetzt eingepackt ist, war nicht mehr „fehlend“: Zustand bleibt (Web/Datei).
+            for (fam, st) in &mut self.fonts {
+                if !i
+                    .report
+                    .fonts_missing
+                    .iter()
+                    .any(|m| m.eq_ignore_ascii_case(fam))
+                    && matches!(st, FontState::Searching | FontState::Missing(_))
+                {
+                    *st = FontState::File(String::new());
+                }
+            }
+            let new: Vec<String> = self
+                .to_search()
+                .into_iter()
+                .filter(|f| !self.asked.contains(f))
+                .collect();
+            if !new.is_empty() {
+                self.asked.extend(new.iter().cloned());
+                search_fonts(p.to_path_buf(), new);
+            }
+        }
         match r {
             Ok(i) => {
                 self.result = Some(i);
@@ -228,6 +315,103 @@ fn pick_video() {
         let mut x = a.converter.extras.clone();
         x.video = Some(v);
         a.converter.import_with(&src, x);
+        a.converter_push();
+    });
+}
+
+impl Converter {
+    fn set_font(&mut self, fam: &str, st: FontState) {
+        match self
+            .fonts
+            .iter_mut()
+            .find(|(f, _)| f.eq_ignore_ascii_case(fam))
+        {
+            Some((_, s)) => *s = st,
+            None => self.fonts.push((fam.to_string(), st)),
+        }
+    }
+
+    /// Schriften, die gerade gesucht werden sollen (und als gesucht markiert).
+    fn to_search(&self) -> Vec<String> {
+        self.fonts
+            .iter()
+            .filter(|(_, s)| *s == FontState::Searching)
+            .map(|(f, _)| f.clone())
+            .collect()
+    }
+}
+
+/// Nicht installierte Schriften im Internet suchen (Fontsource, nur frei lizenzierte), im
+/// Hintergrund. Gefundene kommen in den Zwischenspeicher und die Datei wird neu umgewandelt.
+fn search_fonts(src: PathBuf, families: Vec<String>) {
+    let Some(cache) = font_cache() else {
+        return;
+    };
+    std::thread::spawn(move || {
+        let found: Vec<(String, Result<Option<de_ui::webfonts::Found>, String>)> = families
+            .into_iter()
+            .map(|f| {
+                let r = de_ui::webfonts::fetch(&f, &cache);
+                (f, r)
+            })
+            .collect();
+        crate::app::post(move |a| {
+            // Inzwischen eine andere Datei geöffnet oder verworfen: nichts tun.
+            if a.converter.source.as_deref() != Some(src.as_path()) || a.converter.result.is_none()
+            {
+                return;
+            }
+            let mut x = a.converter.extras.clone();
+            let mut any = false;
+            for (fam, r) in found {
+                match r {
+                    Ok(Some(f)) => {
+                        for p in f.files {
+                            if !x.fonts.contains(&p) {
+                                x.fonts.push(p);
+                            }
+                        }
+                        a.converter.set_font(&fam, FontState::Web(f.license));
+                        any = true;
+                    }
+                    Ok(None) => a
+                        .converter
+                        .set_font(&fam, FontState::Missing(String::new())),
+                    Err(e) => a.converter.set_font(&fam, FontState::Missing(e)),
+                }
+            }
+            if any {
+                a.converter.import_with(&src, x);
+            }
+            a.converter_push();
+        });
+    });
+}
+
+/// Datei für eine bestimmte Schrift wählen (auch wenn sie anders heißt) und neu umwandeln.
+fn pick_font(family: slint::SharedString) {
+    let family = family.to_string();
+    let Some(src) = crate::app::with_app(|a| a.converter.source.clone()).flatten() else {
+        return;
+    };
+    let Some(file) = rfd::FileDialog::new()
+        .set_title(tf("cv.pick_font_for", &[("font", &family)]))
+        .add_filter(t("cv.filter_fonts"), &["ttf", "otf", "ttc"])
+        .add_filter(t("cv.filter_all"), &["*"])
+        .set_directory(src.parent().unwrap_or(Path::new(".")))
+        .pick_file()
+    else {
+        return;
+    };
+    crate::app::with_app(|a| {
+        let mut x = a.converter.extras.clone();
+        let name = file
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        x.font_for.insert(family.clone(), file);
+        a.converter.import_with(&src, x);
+        a.converter.set_font(&family, FontState::File(name));
         a.converter_push();
     });
 }
@@ -461,6 +645,7 @@ pub fn wire(w: &AppWindow) {
     g.on_export_choose(choose);
     g.on_pick_video(pick_video);
     g.on_pick_fonts(pick_fonts);
+    g.on_pick_font(pick_font);
     g.on_opened(|| {
         crate::app::with_app(|a| a.converter_push());
     });

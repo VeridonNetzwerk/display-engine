@@ -12,3 +12,4 @@ pub mod terms;
 pub mod theme_src;
 pub mod theme_video;
 pub mod weather;
+pub mod webfonts;

@@ -215,13 +215,27 @@ fn sniff_json(p: &Path) -> Option<Format> {
 pub struct Extras {
     /// Hintergrundvideo (nur `.turtheme`).
     pub video: Option<std::path::PathBuf>,
-    /// Schriftdateien (TTF, OTF, TTC), die nicht installiert sind.
+    /// Schriftdateien (TTF, OTF, TTC), die nicht installiert sind; zugeordnet über ihren Namen.
     pub fonts: Vec<std::path::PathBuf>,
+    /// Für eine Schriftfamilie ausgewählte Datei (Familie → Datei), auch wenn sie anders heißt.
+    pub font_for: std::collections::BTreeMap<String, std::path::PathBuf>,
 }
 
 thread_local! {
     static FONT_SOURCES: std::cell::RefCell<Vec<std::path::PathBuf>> =
         const { std::cell::RefCell::new(Vec::new()) };
+    static FONT_FOR: std::cell::RefCell<std::collections::BTreeMap<String, std::path::PathBuf>> =
+        const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
+}
+
+/// Ausgewählte Datei für eine Schriftfamilie (siehe [`Extras::font_for`]).
+pub(crate) fn chosen_font(family: &str) -> Option<std::path::PathBuf> {
+    FONT_FOR.with(|m| {
+        m.borrow()
+            .iter()
+            .find(|(k, _)| k.trim().eq_ignore_ascii_case(family.trim()))
+            .map(|(_, p)| p.clone())
+    })
 }
 
 /// Schriftquellen der laufenden Umwandlung (siehe [`import_with`]).
@@ -256,8 +270,10 @@ pub fn import(path: &Path) -> Result<Imported, ConvertError> {
 /// Wie [`import`], mit selbst gewähltem Hintergrundvideo und Schriften.
 pub fn import_with(path: &Path, extras: &Extras) -> Result<Imported, ConvertError> {
     FONT_SOURCES.with(|f| *f.borrow_mut() = font_sources(path, extras));
+    FONT_FOR.with(|f| *f.borrow_mut() = extras.font_for.clone());
     let r = import_inner(path, extras);
     FONT_SOURCES.with(|f| f.borrow_mut().clear());
+    FONT_FOR.with(|f| f.borrow_mut().clear());
     r
 }
 

@@ -292,6 +292,40 @@ fn snapshot_share_dialog() {
     cv.set_formats("TURZX (*.turtheme) · Bezel (*.bezeltheme) · turing-smart-screen, Ordner mit theme.yaml (*.yaml) · libre-panel, Ordner mit theme.json (*.json) · Display Engine (*.detheme)".into());
     w.set_tab(2);
     grab(&win, size, &dir.join("converter.png"));
+    // Mit Bericht und Schriften-Liste (geladen, gewählt, gesucht, fehlt).
+    cv.set_has_result(true);
+    cv.set_name("TURNZX ASUS ROG FRONT BASE MOD01".into());
+    cv.set_size("800 × 480".into());
+    let font = |f: &str, s: &str, ok, busy| crate::CvFont {
+        family: f.into(),
+        state: s.into(),
+        ok,
+        busy,
+    };
+    cv.set_fonts(ModelRc::new(VecModel::from(vec![
+        font(
+            "Orbitron",
+            "aus dem Internet geladen und ins Theme gepackt (OFL-1.1)",
+            true,
+            false,
+        ),
+        font(
+            "DS-Digital",
+            "DS-DIGIB.TTF wird verwendet und ins Theme gepackt",
+            true,
+            false,
+        ),
+        font("Share Tech Mono", "wird im Internet gesucht …", false, true),
+        font(
+            "Square Sans Serif 7",
+            "nicht im Internet gefunden – ersetzt, bitte Datei wählen",
+            false,
+            false,
+        ),
+    ])));
+    cv.set_fonts_missing(true);
+    grab(&win, size, &dir.join("converter-fonts.png"));
+    cv.set_has_result(false);
     w.set_tab(1);
 
     // Editor: Menüband, Leinwand, Explorer und Eigenschaften.

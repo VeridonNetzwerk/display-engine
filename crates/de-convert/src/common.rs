@@ -46,16 +46,23 @@ impl Builder {
 
     /// Schrift aus dem Ordner der Hersteller-App ins Theme packen. Gibt den Asset-Namen zurück.
     fn vendor_font(&mut self, family: &str, bold: bool) -> Option<String> {
-        if self.font_dirs.is_empty() {
+        // Für genau diese Schrift ausgewählte Datei (auch wenn sie anders heißt).
+        let chosen = crate::chosen_font(family);
+        if chosen.is_none() && self.font_dirs.is_empty() {
             return None;
         }
-        let dirs = self.font_dirs.clone();
-        let fonts = self
-            .vendor_fonts
-            .get_or_insert_with(|| crate::vendor::scan_fonts(&dirs));
-        let path = crate::vendor::find_font(fonts, alias(family), bold)?
-            .path
-            .clone();
+        let path = match chosen {
+            Some(p) => p,
+            None => {
+                let dirs = self.font_dirs.clone();
+                let fonts = self
+                    .vendor_fonts
+                    .get_or_insert_with(|| crate::vendor::scan_fonts(&dirs));
+                crate::vendor::find_font(fonts, alias(family), bold)?
+                    .path
+                    .clone()
+            }
+        };
         if let Some(done) = self.packed_fonts.get(&path) {
             return done.clone();
         }
@@ -233,6 +240,14 @@ impl Builder {
             found = true;
         }
         if !found {
+            if !self
+                .report
+                .fonts_missing
+                .iter()
+                .any(|f| f.eq_ignore_ascii_case(family.trim()))
+            {
+                self.report.fonts_missing.push(family.trim().to_string());
+            }
             approx.push((
                 format!("Schrift „{family}“ fehlt auf diesem PC, Ersatz: {font}"),
                 format!("font \"{family}\" is not installed, using {font}"),
