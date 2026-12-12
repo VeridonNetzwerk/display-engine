@@ -1650,7 +1650,8 @@ export component AppWindow inherits Window {
                 // Display-Bild das Feld ausfüllt statt als Streifen darin zu stehen
                 Rectangle {
                     height: root.has-preview
-                        ? Math.max(60px, Math.min(320px / Math.max(0.05, root.preview-aspect), 420px))
+                        // Form aus dem Vorschaubild selbst (es ist schon so gedreht wie das Display)
+                        ? Math.max(60px, Math.min(320px * Math.max(1, root.preview.height) / Math.max(1, root.preview.width), 420px))
                         : 230px;
                     background: Pal.black;
                     border-radius: 12px;
