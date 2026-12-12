@@ -210,32 +210,58 @@ fn sniff_json(p: &Path) -> Option<Format> {
 }
 
 /// Fremdes Theme lesen und umwandeln. Das Ergebnis ist geprüft.
-/// Wie [`import`] für eine `.turtheme`, mit selbst gewähltem Hintergrundvideo (wenn der
-/// Konverter es nicht gefunden hat).
-pub fn import_with_video(path: &Path, video: &Path) -> Result<Imported, ConvertError> {
-    if detect(path) != Some(Format::Turtheme) {
-        return import(path);
+/// Was der Nutzer selbst nachreicht, wenn der Konverter es nicht gefunden hat.
+#[derive(Debug, Clone, Default)]
+pub struct Extras {
+    /// Hintergrundvideo (nur `.turtheme`).
+    pub video: Option<std::path::PathBuf>,
+    /// Schriftdateien (TTF, OTF, TTC), die nicht installiert sind.
+    pub fonts: Vec<std::path::PathBuf>,
+}
+
+thread_local! {
+    static FONT_SOURCES: std::cell::RefCell<Vec<std::path::PathBuf>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Schriftquellen der laufenden Umwandlung (siehe [`import_with`]).
+pub(crate) fn extra_font_sources() -> Vec<std::path::PathBuf> {
+    FONT_SOURCES.with(|f| f.borrow().clone())
+}
+
+/// Wo Schriften liegen können, die nicht installiert sind: neben der Theme-Datei, in deren
+/// Unterordnern `font`/`fonts` und die selbst gewählten Dateien.
+fn font_sources(path: &Path, extras: &Extras) -> Vec<std::path::PathBuf> {
+    let mut v = Vec::new();
+    if let Some(dir) = path.parent().filter(|_| path.is_file()).or(Some(path)) {
+        for sub in ["", "font", "fonts", "Font", "Fonts"] {
+            let d = if sub.is_empty() {
+                dir.to_path_buf()
+            } else {
+                dir.join(sub)
+            };
+            if d.is_dir() && !v.contains(&d) {
+                v.push(d);
+            }
+        }
     }
-    let len = std::fs::metadata(path)
-        .map_err(|e| ConvertError::Io(e.to_string()))?
-        .len();
-    if len > nrbf::MAX_INPUT as u64 {
-        return Err(ConvertError::TooLarge);
-    }
-    let bytes = std::fs::read(path).map_err(|e| ConvertError::Io(e.to_string()))?;
-    let stem = path
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| "Theme".into());
-    let mut out = turzx::import_turtheme_full(&bytes, &stem, Some(path), Some(video))?;
-    out.package.theme.meta.origin = Format::Turtheme.name().to_string();
-    out.package
-        .validate()
-        .map_err(|e| ConvertError::Theme(e.to_string()))?;
-    Ok(out)
+    v.extend(extras.fonts.iter().cloned());
+    v
 }
 
 pub fn import(path: &Path) -> Result<Imported, ConvertError> {
+    import_with(path, &Extras::default())
+}
+
+/// Wie [`import`], mit selbst gewähltem Hintergrundvideo und Schriften.
+pub fn import_with(path: &Path, extras: &Extras) -> Result<Imported, ConvertError> {
+    FONT_SOURCES.with(|f| *f.borrow_mut() = font_sources(path, extras));
+    let r = import_inner(path, extras);
+    FONT_SOURCES.with(|f| f.borrow_mut().clear());
+    r
+}
+
+fn import_inner(path: &Path, extras: &Extras) -> Result<Imported, ConvertError> {
     let format = detect(path).ok_or(ConvertError::Unknown)?;
     let stem = path
         .file_stem()
@@ -251,7 +277,9 @@ pub fn import(path: &Path) -> Result<Imported, ConvertError> {
         std::fs::read(path).map_err(|e| ConvertError::Io(e.to_string()))
     };
     let mut out = match format {
-        Format::Turtheme => turzx::import_turtheme_at(&read()?, &stem, Some(path))?,
+        Format::Turtheme => {
+            turzx::import_turtheme_full(&read()?, &stem, Some(path), extras.video.as_deref())?
+        }
         Format::TurzxData => turzx::import_data(&read()?, &stem)?,
         Format::TuringYaml => {
             let p = if path.is_dir() {
@@ -317,8 +345,30 @@ pub fn sample_values() -> de_sensors::Readings {
         ("net.up", 120_000.0),
         ("net.down", 2_400_000.0),
         ("uptime", 18_000.0),
+        ("cpu.fan", 1200.0),
+        ("cpu.voltage", 1.25),
+        ("gpu.voltage", 0.95),
+        ("gpu.vram.load", 50.0),
+        ("mem.free", 7.2e9),
+        ("audio.volume", 60.0),
+        ("game.fps", 144.0),
+        ("input.apm", 180.0),
+        ("weather.temp", 18.0),
+        ("weather.feels", 17.0),
+        ("weather.humidity", 60.0),
+        ("weather.wind", 12.0),
     ] {
         v.insert(k.into(), x);
+    }
+    // Kerne, Laufwerke und Mainboard-Lüfter, damit auch diese Werte etwas zeigen.
+    for n in 0..16 {
+        v.insert(format!("cpu.core.{n}.load"), 20.0 + (n * 7 % 60) as f64);
+    }
+    for n in 0..8 {
+        v.insert(format!("drive.{n}.temp"), 38.0 + n as f64);
+    }
+    for n in 1..=de_sensors::BOARD_FANS {
+        v.insert(format!("board.fan.{n}"), 900.0 + 100.0 * n as f64);
     }
     v
 }

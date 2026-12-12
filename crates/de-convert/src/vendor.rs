@@ -29,15 +29,21 @@ pub struct FontFile {
     bold: bool,
 }
 
-/// Liest die Namen aller Schriften (TTF, OTF, TTC) in `dirs`. Kaputte Dateien fehlen.
+/// Liest die Namen aller Schriften (TTF, OTF, TTC) in `dirs` (Ordner oder Dateien). Kaputte
+/// Dateien fehlen.
 pub fn scan_fonts(dirs: &[PathBuf]) -> Vec<FontFile> {
     let mut out = Vec::new();
     for d in dirs {
-        let Ok(entries) = std::fs::read_dir(d) else {
-            continue;
+        // Auch einzelne Schriftdateien (selbst ausgewählt).
+        let paths: Vec<PathBuf> = if d.is_file() {
+            vec![d.clone()]
+        } else {
+            match std::fs::read_dir(d) {
+                Ok(entries) => entries.flatten().map(|e| e.path()).collect(),
+                Err(_) => continue,
+            }
         };
-        for e in entries.flatten() {
-            let path = e.path();
+        for path in paths {
             let ext = path
                 .extension()
                 .map(|x| x.to_string_lossy().to_ascii_lowercase())

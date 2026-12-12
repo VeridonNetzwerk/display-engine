@@ -9,7 +9,12 @@ fn main() {
     let g = de_convert::nrbf::parse(&bytes).expect("nrbf");
     let root = g.root().unwrap();
     // Felder der Wurzel und Bilder darin
-    let imp = de_convert::import(std::path::Path::new(src)).expect("import");
+    // Weitere Argumente: Schriftdateien, die nicht installiert sind.
+    let extras = de_convert::Extras {
+        fonts: a[3..].iter().map(std::path::PathBuf::from).collect(),
+        ..Default::default()
+    };
+    let imp = de_convert::import_with(std::path::Path::new(src), &extras).expect("import");
     let pkg = &imp.package;
     // Mehrere Bilder mit schwankenden Werten, damit Verläufe etwas zeigen.
     let mut r = de_theme::Renderer::new(pkg.clone(), true);

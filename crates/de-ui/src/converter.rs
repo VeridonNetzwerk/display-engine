@@ -30,6 +30,8 @@ pub struct Converter {
     result: Option<Imported>,
     /// Geöffnete Datei (für „Video auswählen …“).
     source: Option<PathBuf>,
+    /// Selbst nachgereichtes Video und Schriften (bleiben für dieselbe Datei erhalten).
+    extras: de_convert::Extras,
     /// Wohin das Ergebnis gespeichert wurde (dann nicht noch einmal speichern).
     saved: Option<PathBuf>,
     error: String,
@@ -59,6 +61,13 @@ impl Converter {
         let de = german();
         let t_ = &r.package.theme;
         g.set_has_result(true);
+        g.set_fonts_missing(
+            r.report
+                .entries
+                .iter()
+                .filter(|e| e.status == Status::Approx)
+                .any(|e| e.de.contains("fehlt auf diesem PC")),
+        );
         g.set_video_missing(
             r.report
                 .entries
@@ -121,15 +130,17 @@ impl Converter {
 
     /// Datei umwandeln; Fehler landen in der Oberfläche.
     pub fn import(&mut self, p: &Path) {
-        self.import_with(p, None);
+        if self.source.as_deref() != Some(p) {
+            self.extras = Default::default();
+        }
+        let extras = self.extras.clone();
+        self.import_with(p, extras);
     }
 
-    /// Wie `import`, optional mit selbst gewähltem Hintergrundvideo.
-    fn import_with(&mut self, p: &Path, video: Option<&Path>) {
-        let r = match video {
-            Some(v) => de_convert::import_with_video(p, v),
-            None => de_convert::import(p),
-        };
+    /// Wie `import`, mit selbst gewähltem Hintergrundvideo und Schriften.
+    fn import_with(&mut self, p: &Path, extras: de_convert::Extras) {
+        let r = de_convert::import_with(p, &extras);
+        self.extras = extras;
         match r {
             Ok(i) => {
                 self.result = Some(i);
@@ -214,7 +225,36 @@ fn pick_video() {
         return;
     };
     crate::app::with_app(|a| {
-        a.converter.import_with(&src, Some(&v));
+        let mut x = a.converter.extras.clone();
+        x.video = Some(v);
+        a.converter.import_with(&src, x);
+        a.converter_push();
+    });
+}
+
+/// Fehlende Schriften selbst wählen (z. B. aus dem Download des Themes) und neu umwandeln.
+/// Sie werden ins Theme gepackt.
+fn pick_fonts() {
+    let Some(src) = crate::app::with_app(|a| a.converter.source.clone()).flatten() else {
+        return;
+    };
+    let Some(files) = rfd::FileDialog::new()
+        .set_title(t("cv.pick_fonts"))
+        .add_filter(t("cv.filter_fonts"), &["ttf", "otf", "ttc"])
+        .add_filter(t("cv.filter_all"), &["*"])
+        .set_directory(src.parent().unwrap_or(Path::new(".")))
+        .pick_files()
+    else {
+        return;
+    };
+    crate::app::with_app(|a| {
+        let mut x = a.converter.extras.clone();
+        for f in files {
+            if !x.fonts.contains(&f) {
+                x.fonts.push(f);
+            }
+        }
+        a.converter.import_with(&src, x);
         a.converter_push();
     });
 }
@@ -420,6 +460,7 @@ pub fn wire(w: &AppWindow) {
     g.on_export(export);
     g.on_export_choose(choose);
     g.on_pick_video(pick_video);
+    g.on_pick_fonts(pick_fonts);
     g.on_opened(|| {
         crate::app::with_app(|a| a.converter_push());
     });

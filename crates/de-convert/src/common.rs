@@ -17,7 +17,8 @@ pub struct Builder {
     pub w: f32,
     pub h: f32,
     fonts: Option<Vec<String>>,
-    /// Ordner mit Schriften der Hersteller-App (nur auf diesem PC, z. B. `C:\TURZX\fonts`).
+    /// Ordner und Dateien mit Schriften, die nicht installiert sein müssen: neben der
+    /// Theme-Datei (auch `font/`, `fonts/`), selbst ausgewählte und die der Hersteller-App.
     pub font_dirs: Vec<PathBuf>,
     vendor_fonts: Option<Vec<crate::vendor::FontFile>>,
     /// Schriftdatei → Asset im Theme (jede Datei nur einmal einpacken).
@@ -37,7 +38,7 @@ impl Builder {
             w: width as f32,
             h: height as f32,
             fonts: None,
-            font_dirs: Vec::new(),
+            font_dirs: crate::extra_font_sources(),
             vendor_fonts: None,
             packed_fonts: HashMap::new(),
         }
@@ -193,7 +194,10 @@ impl Builder {
         } else {
             // Kantige Anzeigeschriften ohne Stärke im Namen (z. B. „GeForce“): breite, fette
             // Technik-Schrift statt der runden Segoe UI.
-            const DISPLAY: [&str; 6] = ["geforce", "digital", "lcd", "tech", "orbitron", "agency"];
+            const DISPLAY: [&str; 9] = [
+                "geforce", "digital", "lcd", "tech", "orbitron", "agency", "square", "segment",
+                "led",
+            ];
             let lower = family.to_ascii_lowercase();
             if DISPLAY.iter().any(|d| lower.contains(d)) {
                 &["Bahnschrift Bold", "Bahnschrift SemiBold"]

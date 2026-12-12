@@ -26,6 +26,8 @@ export global Cv {
     in property <string> saved;
     // Hintergrundvideo nicht gefunden: Knopf „Video auswählen …“
     in property <bool> video-missing;
+    // Schriften nicht installiert: Knopf „Schriften auswählen …“
+    in property <bool> fonts-missing;
     // Export: Name des Themes, das exportiert würde ("" = keins), Auswahl, Formate (Text)
     in property <string> export-source;
     in property <[string]> export-choices;
@@ -39,6 +41,7 @@ export global Cv {
     callback export();
     callback export-choose(int);
     callback pick-video();
+    callback pick-fonts();
     // Seite geöffnet: Theme-Auswahl auffrischen
     callback opened();
 }
@@ -227,6 +230,30 @@ export component ConverterPage inherits Rectangle {
                                 compact: true;
                                 clicked => {
                                     Cv.pick-video();
+                                }
+                            }
+                        }
+                    }
+                }
+                if Cv.fonts-missing: Rectangle {
+                    border-radius: 8px;
+                    background: Pal.warn.with-alpha(0.10);
+                    VerticalLayout {
+                        padding: 8px;
+                        spacing: 6px;
+                        Text {
+                            text: T.tr("cv.fonts_missing", T.rev);
+                            color: Pal.text;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            Button2 {
+                                text: T.tr("cv.pick_fonts", T.rev);
+                                compact: true;
+                                clicked => {
+                                    Cv.pick-fonts();
                                 }
                             }
                         }
