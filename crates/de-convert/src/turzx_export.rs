@@ -623,8 +623,22 @@ fn font(st: &TextStyle, h: f32, why: &mut Vec<(&'static str, &'static str)>) -> 
         .num("size", (px * 72.0 / 96.0).round())
         .num("interval", 0.0)
         .set("color", color(parse_hex(&st.color)))
-        .set("GrColor", V::Inline(color_empty()))
-        .num("GrDirection", 0)
+        .set(
+            "GrColor",
+            if st.gradient.is_empty() {
+                V::Inline(color_empty())
+            } else {
+                color(parse_hex(&st.gradient))
+            },
+        )
+        .num(
+            "GrDirection",
+            if st.gradient.is_empty() {
+                0
+            } else {
+                st.gradient_dir.min(3) as i32 + 1
+            },
+        )
         .set(
             "alignment",
             V::Obj(Rc::new(
@@ -1073,6 +1087,8 @@ mod tests {
                 color: "#ffffff".into(),
                 align: Align::Left,
                 gdi: false,
+                gradient: String::new(),
+                gradient_dir: 0,
             },
             480.0,
             &mut why,

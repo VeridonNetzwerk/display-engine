@@ -152,6 +152,8 @@ pub struct Metrics {
     pub descent: f32,
     /// Oberlänge, die Windows (GDI+) für den Zeilenkasten nimmt (OS/2 `usWinAscent`).
     pub win_ascent: f32,
+    /// Unterlänge für den Windows-Zeilenkasten (OS/2 `usWinDescent`, positiv).
+    pub win_descent: f32,
 }
 
 impl Metrics {
@@ -168,10 +170,17 @@ impl Metrics {
             .map(|o| o.windows_ascender())
             .filter(|v| *v > 0)
             .unwrap_or(face.ascender());
+        let win_down = face
+            .tables()
+            .os2
+            .map(|o| o.windows_descender().unsigned_abs())
+            .filter(|v| *v > 0)
+            .unwrap_or(face.descender().unsigned_abs());
         Some(Self {
             ascent: face.ascender() as f32 / em,
             descent: face.descender() as f32 / em,
             win_ascent: win as f32 / em,
+            win_descent: win_down as f32 / em,
         })
     }
 }

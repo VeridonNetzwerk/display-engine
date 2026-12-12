@@ -321,6 +321,12 @@ fn check_layer(l: &Layer, assets: &BTreeMap<String, Vec<u8>>) -> Result<(), Stri
         }
         Layer::Text { style, .. } | Layer::Sensor { style, .. } | Layer::Clock { style, .. } => {
             color(&style.color)?;
+            if !style.gradient.is_empty() {
+                color(&style.gradient)?;
+            }
+            if style.gradient_dir > 3 {
+                return Err("Richtung des Farbverlaufs ungültig".into());
+            }
             if style.font.starts_with("assets/") && !assets.contains_key(&style.font) {
                 return Err(format!("Schrift „{}“ fehlt im Theme", style.font));
             }

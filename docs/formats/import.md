@@ -53,6 +53,7 @@ kann man dann für jede Schrift eine Datei wählen, wie beim Hintergrundvideo.
 | Sensorwert | Sensorwert-Ebene | Einheit über `ShowUnit`, wie beim Hersteller als Buchstabe dahinter |
 | Balken | Balken-Ebene | |
 | Bogen (`ArchBar`) | Ring | Breite auf ungerade gerundet, Start = `startPer` × 3,6° |
+| Farbverlauf im Text (`GrDirection` 1–4, `GrColor`) | `gradient`, `gradient_dir` = `GrDirection` − 1 | Verlauf von `color` nach `GrColor` über den Textkasten, den GDI+ misst (Arten wie `LinearGradientMode`). Diagonal am ROG-Vorschaubild nachgemessen, senkrecht und waagerecht an zwei weiteren Themes angesehen, diagonal rückwärts abgeleitet |
 | Zeiger mit Bild (`Clock`) | Bild mit `rotate_from` | Bild um den Drehpunkt `centerX/centerY` in eine durchsichtige Fläche gesetzt (Drehpunkt = Mitte); `angle` = Winkel beim kleinsten Wert (0 = oben), `endAngle` = Umfang. Abgelesen an zwei Beispielen, nicht dokumentiert. Uhrzeiger (`TIME`) noch nicht |
 | Farben | `#RRGGBBAA` | ARGB, benannte .NET-Farben (Tabelle der 140 Webfarben), Systemfarben → Grau |
 | Pfadanimationen, `DataQueue`, `themePic` | – | verloren, mit Hinweis |

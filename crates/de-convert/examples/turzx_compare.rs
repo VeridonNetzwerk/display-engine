@@ -27,7 +27,42 @@ fn main() {
         }
         ours = Some(r.render(&v, &de_theme::clock::now()));
     }
-    let ours = ours.unwrap();
+    let mut ours = ours.unwrap();
+    // DE_CMP_PREVIEW=1: dieselben Werte wie im Vorschaubild der Hersteller-App (lauter 8er,
+    // 12:00, Samstag der 31.), damit beide Bilder pixelgenau vergleichbar sind.
+    if std::env::var_os("DE_CMP_PREVIEW").is_some() {
+        let mut v = base.clone();
+        for (k, x) in [
+            ("cpu.temp", 88.0),
+            ("gpu.temp", 88.0),
+            ("cpu.clock", 4800.0),
+            ("gpu.clock", 1888.0),
+            ("gpu.fan.rpm", 1888.0),
+            ("cpu.fan", 1888.0),
+            ("audio.volume", 100.0),
+            ("cpu.load", 0.0),
+            ("gpu.load", 0.0),
+        ] {
+            v.insert(k.into(), x);
+        }
+        for n in 1..=8 {
+            v.insert(format!("board.fan.{n}"), 1888.0);
+        }
+        for n in 0..8 {
+            v.insert(format!("drive.{n}.temp"), 88.0);
+        }
+        let t = de_theme::clock::LocalTime {
+            year: 2022,
+            month: 12,
+            day: 31,
+            weekday: 6,
+            hour: 12,
+            minute: 0,
+            second: 0,
+        };
+        let mut r = de_theme::Renderer::new(pkg.clone(), true);
+        ours = r.render(&v, &t);
+    }
     let mut stored = None;
     for k in ["themePic"] {
         if let Some(b) = g
@@ -48,7 +83,9 @@ fn main() {
     if let Some(s) = stored {
         let s = image::imageops::resize(&s, w, h, image::imageops::FilterType::Triangle);
         image::imageops::overlay(&mut canvas, &s, (w + 8) as i64, 0);
+        s.save(format!("{out}.orig.png")).ok();
     }
     canvas.save(out).expect("speichern");
+    ours.save(format!("{out}.ours.png")).ok();
     println!("{}", imp.report.to_text(true));
 }

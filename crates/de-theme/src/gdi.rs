@@ -10,7 +10,8 @@ use crate::model::Align;
 use tiny_skia::Pixmap;
 
 /// Zeichnet `text` mit Ankerpunkt `(x, y)`: links oben, oben mittig oder rechts oben am
-/// GDI+-Zeilenkasten. `em`: Em-Höhe in Pixeln. Gibt `false` zurück, wenn GDI+ nicht zeichnen
+/// GDI+-Zeilenkasten. `em`: Em-Höhe in Pixeln. `data`: Schriftdatei aus dem Theme (dann wird
+/// sie statt einer installierten Schrift benutzt). Gibt `false` zurück, wenn GDI+ nicht zeichnen
 /// konnte (dann zeichnet der Aufrufer selbst).
 #[cfg(windows)]
 #[allow(clippy::too_many_arguments)]
@@ -21,16 +22,30 @@ pub fn draw(
     align: Align,
     text: &str,
     family: &str,
+    data: Option<&[u8]>,
     bold: bool,
     em: f32,
     col: [u8; 4],
+    gradient: Option<([u8; 4], u8)>,
 ) -> bool {
     use windows::Win32::Graphics::GdiPlus::*;
     use windows::core::PCWSTR;
 
-    if family.starts_with("assets/") || text.is_empty() || em <= 0.0 || !started() {
+    if text.is_empty() || em <= 0.0 || !started() {
         return false;
     }
+    // Schrift aus dem Theme: über eine eigene Schriftsammlung (nicht installiert).
+    let (collection, name): (*mut GpFontCollection, Vec<u16>) = match data {
+        Some(d) => match private_font(d) {
+            Some((c, n)) => (c as *mut GpFontCollection, n),
+            None => return false,
+        },
+        None if family.starts_with("assets/") => return false,
+        None => (
+            std::ptr::null_mut(),
+            family.encode_utf16().chain(Some(0)).collect(),
+        ),
+    };
     // Nur den Streifen um die Zeile(n) zeichnen, nicht die ganze Leinwand.
     let lines = text.lines().count().max(1) as f32;
     let (cw, ch) = (pm.width() as i32, pm.height() as i32);
@@ -42,9 +57,10 @@ pub fn draw(
     }
     let stride = cw * 4;
     let mut buf = vec![0u8; (stride * h) as usize];
-    let name: Vec<u16> = family.encode_utf16().chain(Some(0)).collect();
     let wtext: Vec<u16> = text.encode_utf16().collect();
-    let argb = (col[3] as u32) << 24 | (col[0] as u32) << 16 | (col[1] as u32) << 8 | col[2] as u32;
+    let argb_of =
+        |c: [u8; 4]| (c[3] as u32) << 24 | (c[0] as u32) << 16 | (c[1] as u32) << 8 | c[2] as u32;
+    let argb = argb_of(col);
     let mut ok = false;
     // SAFETY: Alle GDI+-Objekte werden hier erzeugt und vor dem Verlassen freigegeben; die
     // Bitmap schreibt in `buf`, das länger lebt als sie.
@@ -59,23 +75,27 @@ pub fn draw(
         let mut g: *mut GpGraphics = std::ptr::null_mut();
         let mut fam: *mut GpFontFamily = std::ptr::null_mut();
         let mut font: *mut GpFont = std::ptr::null_mut();
-        let mut brush: *mut GpSolidFill = std::ptr::null_mut();
+        let mut brush: *mut GpBrush = std::ptr::null_mut();
         let mut fmt: *mut GpStringFormat = std::ptr::null_mut();
         if GdipGetImageGraphicsContext(bmp as *mut GpImage, &mut g) == Status(0)
-            && GdipCreateFontFamilyFromName(PCWSTR(name.as_ptr()), std::ptr::null_mut(), &mut fam)
+            && GdipCreateFontFamilyFromName(PCWSTR(name.as_ptr()), collection, &mut fam)
                 == Status(0)
-            && GdipCreateFont(
-                fam,
-                em,
-                if bold {
+            && {
+                // Gewünschter Schnitt; eine Datei aus dem Theme hat oft nur einen.
+                let want = if bold {
                     FontStyleBold.0
                 } else {
                     FontStyleRegular.0
-                },
-                UnitPixel,
-                &mut font,
-            ) == Status(0)
-            && GdipCreateSolidFill(argb, &mut brush) == Status(0)
+                };
+                let styles = [want, FontStyleRegular.0, FontStyleBold.0];
+                styles.iter().any(|s| {
+                    let mut avail = windows::core::BOOL(0);
+                    (collection.is_null()
+                        || (GdipIsStyleAvailable(fam, *s, &mut avail) == Status(0)
+                            && avail.as_bool()))
+                        && GdipCreateFont(fam, em, *s, UnitPixel, &mut font) == Status(0)
+                })
+            }
             && GdipCreateStringFormat(0, 0, &mut fmt) == Status(0)
         {
             let a = match align {
@@ -91,21 +111,63 @@ pub fn draw(
                 Width: 0.0,
                 Height: 0.0,
             };
-            ok = GdipDrawString(
-                g,
-                PCWSTR(wtext.as_ptr()),
-                wtext.len() as i32,
-                font,
-                &rect,
-                fmt,
-                brush as *const GpBrush,
-            ) == Status(0);
+            // Farbverlauf über den Textkasten, den GDI+ misst (so wie die TURZX-App;
+            // nachgemessen am Vorschaubild eines ROG-Themes).
+            let mut made = false;
+            if let Some((c2, dir)) = gradient {
+                let mut bb = RectF::default();
+                if GdipMeasureString(
+                    g,
+                    PCWSTR(wtext.as_ptr()),
+                    wtext.len() as i32,
+                    font,
+                    &rect,
+                    fmt,
+                    &mut bb,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                ) == Status(0)
+                    && bb.Width > 0.0
+                    && bb.Height > 0.0
+                {
+                    let mode = LinearGradientMode(dir.min(3) as i32);
+                    let mut lb: *mut GpLineGradient = std::ptr::null_mut();
+                    if GdipCreateLineBrushFromRect(
+                        &bb,
+                        argb,
+                        argb_of(c2),
+                        mode,
+                        WrapModeTile,
+                        &mut lb,
+                    ) == Status(0)
+                    {
+                        brush = lb as *mut GpBrush;
+                        made = true;
+                    }
+                }
+            }
+            if !made {
+                let mut sf: *mut GpSolidFill = std::ptr::null_mut();
+                if GdipCreateSolidFill(argb, &mut sf) == Status(0) {
+                    brush = sf as *mut GpBrush;
+                }
+            }
+            ok = !brush.is_null()
+                && GdipDrawString(
+                    g,
+                    PCWSTR(wtext.as_ptr()),
+                    wtext.len() as i32,
+                    font,
+                    &rect,
+                    fmt,
+                    brush as *const GpBrush,
+                ) == Status(0);
         }
         if !fmt.is_null() {
             GdipDeleteStringFormat(fmt);
         }
         if !brush.is_null() {
-            GdipDeleteBrush(brush as *mut GpBrush);
+            GdipDeleteBrush(brush);
         }
         if !font.is_null() {
             GdipDeleteFont(font);
@@ -157,11 +219,64 @@ pub fn draw(
     _align: Align,
     _text: &str,
     _family: &str,
+    _data: Option<&[u8]>,
     _bold: bool,
     _em: f32,
     _col: [u8; 4],
+    _gradient: Option<([u8; 4], u8)>,
 ) -> bool {
     false
+}
+
+/// Schriftdatei aus dem Theme als GDI+-Schriftsammlung: (Sammlung, Familienname mit 0 am Ende).
+/// Je Datei einmal angelegt und für die Laufzeit behalten (die Daten auch, GDI+ liest daraus).
+/// Höchstens 64 verschiedene Dateien.
+#[cfg(windows)]
+fn private_font(data: &[u8]) -> Option<(usize, Vec<u16>)> {
+    use std::collections::HashMap;
+    use std::hash::{Hash, Hasher};
+    use std::sync::Mutex;
+    use windows::Win32::Graphics::GdiPlus::*;
+    type Cache = HashMap<u64, Option<(usize, Vec<u16>)>>;
+    static CACHE: Mutex<Option<Cache>> = Mutex::new(None);
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    data.hash(&mut h);
+    let key = h.finish();
+    let mut guard = CACHE.lock().ok()?;
+    let cache = guard.get_or_insert_with(HashMap::new);
+    if let Some(v) = cache.get(&key) {
+        return v.clone();
+    }
+    if cache.len() >= 64 || data.is_empty() || data.len() > i32::MAX as usize {
+        return None;
+    }
+    let bytes: &'static [u8] = Box::leak(data.to_vec().into_boxed_slice());
+    // SAFETY: `bytes` lebt bis zum Prozessende; die Sammlung wird nie freigegeben (sie steht
+    // im Cache). Die Familien aus der Liste gehören der Sammlung und werden nur gelesen.
+    let found = unsafe {
+        let mut c: *mut GpFontCollection = std::ptr::null_mut();
+        let mut out = None;
+        if GdipNewPrivateFontCollection(&mut c) == Status(0)
+            && !c.is_null()
+            && GdipPrivateAddMemoryFont(c, bytes.as_ptr().cast(), bytes.len() as i32) == Status(0)
+        {
+            let mut fams = [std::ptr::null_mut::<GpFontFamily>(); 1];
+            let mut n = 0i32;
+            let mut name = [0u16; 32];
+            if GdipGetFontCollectionFamilyList(c, &mut fams, &mut n) == Status(0)
+                && n > 0
+                && GdipGetFamilyName(fams[0], &mut name, 0) == Status(0)
+            {
+                let end = name.iter().position(|&u| u == 0).unwrap_or(31);
+                let mut v = name[..end].to_vec();
+                v.push(0);
+                out = Some((c as usize, v));
+            }
+        }
+        out
+    };
+    cache.insert(key, found.clone());
+    found
 }
 
 /// `PixelFormat32bppPARGB` aus GdiPlusPixelFormats.h.

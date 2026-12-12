@@ -378,6 +378,8 @@ impl Lp<'_> {
                 color: hex(color),
                 align,
                 gdi: false,
+                gradient: String::new(),
+                gradient_dir: 0,
             }
         } else {
             self.b.style(

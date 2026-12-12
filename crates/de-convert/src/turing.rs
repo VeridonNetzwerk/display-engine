@@ -464,6 +464,8 @@ fn text_style(
             color: colors::hex(col),
             align: Align::Left,
             gdi: false,
+            gradient: String::new(),
+            gradient_dir: 0,
         },
         px,
     )

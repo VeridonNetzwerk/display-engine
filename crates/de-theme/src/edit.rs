@@ -191,6 +191,8 @@ fn style(size: f32, align: Align) -> TextStyle {
         color: "#ffffff".into(),
         align,
         gdi: false,
+        gradient: String::new(),
+        gradient_dir: 0,
     }
 }
 

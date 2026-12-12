@@ -759,6 +759,10 @@ fn turtheme_item(
                 2 => Align::Right,
                 _ => Align::Left,
             };
+            // Farbverlauf: GrDirection 1–4 = GDI+-Verlaufsart + 1 (waagerecht, senkrecht,
+            // diagonal, diagonal rückwärts), von `color` nach `GrColor` über den Textkasten.
+            // Diagonal (3) ist am Vorschaubild nachgemessen, die anderen sind abgeleitet.
+            let mut gradient: Option<([u8; 4], u8)> = None;
             if let Some(f) = font {
                 if g.float(f, "interval").unwrap_or(0.0).abs() > 0.01 {
                     why.push((
@@ -766,15 +770,34 @@ fn turtheme_item(
                         "letter spacing not imported".into(),
                     ));
                 }
-                if g.int(f, "GrDirection").unwrap_or(0) != 0 {
-                    why.push((
+                match (g.int(f, "GrDirection").unwrap_or(0), color(g, f, "GrColor")) {
+                    (0, _) => {}
+                    (d @ 1..=4, Some((c2, _))) => {
+                        if c2 != col {
+                            gradient = Some((c2, (d - 1) as u8));
+                            if d != 3 {
+                                why.push((
+                                    "Richtung des Farbverlaufs abgeleitet, nicht am Original geprüft"
+                                        .into(),
+                                    "gradient direction derived, not checked against the original"
+                                        .into(),
+                                ));
+                            }
+                        }
+                    }
+                    (_, None) => {}
+                    _ => why.push((
                         "Farbverlauf als einfarbiger Text".into(),
                         "gradient shown as a single colour".into(),
-                    ));
+                    )),
                 }
             }
             let mut style = b.style(&fam, bold, px, col, align, &mut why);
             style.gdi = true;
+            if let Some((c2, d)) = gradient {
+                style.gradient = colors::hex(c2);
+                style.gradient_dir = d;
+            }
             let rect = b.text_rect(x, y, px, align, 1.25);
             let show_unit = g.bool(d, "ShowUnit").unwrap_or(true);
             if kind == "Text" || data_name == "StaticText" || data_name.is_empty() {

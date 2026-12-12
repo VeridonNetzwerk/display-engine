@@ -41,7 +41,7 @@ ihn einmal mit den echten Werten des PCs.
 | `graph` | Verlauf | `sensor`, `min`, `max`, `color`, `points` |
 | `clock` | Uhrzeit/Datum | `format`: `time`, `time_seconds`, `date_long`, `date_short`, `date_iso`, `weekday`, `weekday_short`, `weekday_short_en`, `year`, `month`, `day`, `hour`, `hour12`, `minute`, `second` (die letzten sechs zweistellig; `hour12` im 12-Stunden-Takt) |
 
-`style`: `font`, `bold`, `size`, `color`, `align` (`left`, `center`, `right`), `gdi` (optional, `true`: wie Windows GDI+ `DrawString` setzen, für Themes aus der TURZX-App; das Rechteck hängt dann links/mittig/rechts und oben am GDI+-Zeilenkasten, und der Text wird nicht verkleinert). Zu langer Text
+`style`: `font`, `bold`, `size`, `color`, `align` (`left`, `center`, `right`), `gdi` (optional, `true`: wie Windows GDI+ `DrawString` setzen, für Themes aus der TURZX-App; das Rechteck hängt dann links/mittig/rechts und oben am GDI+-Zeilenkasten, und der Text wird nicht verkleinert; Schriften aus dem Theme werden dafür direkt aus der Datei geladen), `gradient` (optional, zweite Farbe: Verlauf von `color` dorthin über den Textkasten) und `gradient_dir` (`0` waagerecht, `1` senkrecht, `2` diagonal von links oben, `3` diagonal von rechts oben). Zu langer Text
 wird kleiner gezeichnet, damit er in `rect` passt.
 
 ## Für welches Display (`meta.display`)

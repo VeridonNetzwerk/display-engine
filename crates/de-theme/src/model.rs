@@ -372,6 +372,17 @@ pub struct TextStyle {
     /// links/mittig/rechts und oben am GDI+-Zeilenkasten, der Text wird nicht verkleinert.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub gdi: bool,
+    /// Farbverlauf von `color` nach dieser Farbe (leer = einfarbig), über den Textkasten.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub gradient: String,
+    /// Richtung des Verlaufs: 0 waagerecht (links → rechts), 1 senkrecht (oben → unten),
+    /// 2 diagonal (links oben → rechts unten), 3 diagonal (rechts oben → links unten).
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub gradient_dir: u8,
+}
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
 }
 
 fn segoe() -> String {

@@ -143,6 +143,8 @@ fn text_and_clock_draw_something() {
         color: "#ffffff".into(),
         align: de_theme::model::Align::Center,
         gdi: false,
+        gradient: String::new(),
+        gradient_dir: 0,
     };
     let mut rd = Renderer::new(
         pkg(vec![Layer::Clock {

@@ -260,6 +260,8 @@ impl Builder {
             color: crate::colors::hex(color),
             align,
             gdi: false,
+            gradient: String::new(),
+            gradient_dir: 0,
         }
     }
 

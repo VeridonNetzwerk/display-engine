@@ -654,6 +654,7 @@ impl Renderer {
                 Align::Right => x + w,
             };
             let em = style.size * ch;
+            let data = self.pkg.assets.get(&style.font).map(|v| v.as_slice());
             if crate::gdi::draw(
                 pm,
                 ax,
@@ -661,9 +662,11 @@ impl Renderer {
                 style.align,
                 text,
                 &style.font,
+                data,
                 style.bold,
                 em,
                 col,
+                parse_color(&style.gradient).map(|c| (c, style.gradient_dir)),
             ) {
                 return;
             }
@@ -737,6 +740,25 @@ impl Renderer {
             Align::Center => x + (w - tw) / 2.0,
             Align::Right => x + w - tw - pad,
         };
+        // Farbverlauf über den Textkasten (wie GDI+: Breite mit Innenabstand, Zeilenhöhe).
+        let grad = parse_color(&style.gradient).map(|c2| {
+            let line = if style.gdi {
+                crate::font::Metrics::of(font.as_slice())
+                    .map_or(ascent - descent, |m| (m.win_ascent + m.win_descent) * size)
+            } else {
+                ascent - descent
+            };
+            let top = if style.gdi { y } else { baseline - ascent };
+            Gradient {
+                x: pen - pad,
+                y: top,
+                w: (tw + 2.0 * pad).max(1.0),
+                h: line.max(1.0),
+                from: col,
+                to: c2,
+                dir: style.gradient_dir,
+            }
+        });
         let mut prev: Option<(&Arc<FontVec>, GlyphId)> = None;
         for (f, c) in &runs {
             let sf = f.as_scaled(scale_for(f, size));
@@ -758,7 +780,20 @@ impl Renderer {
                             mask[i] = (cov.clamp(0.0, 1.0) * 255.0) as u8;
                         }
                     });
-                    blend_mask(pm, bb.min.x as i32, bb.min.y as i32, gw, gh, &mask, col);
+                    match &grad {
+                        Some(gr) => blend_mask_with(
+                            pm,
+                            bb.min.x as i32,
+                            bb.min.y as i32,
+                            gw,
+                            gh,
+                            &mask,
+                            &|px, py| gr.at(px, py),
+                        ),
+                        None => {
+                            blend_mask(pm, bb.min.x as i32, bb.min.y as i32, gw, gh, &mask, col)
+                        }
+                    }
                 }
             }
             pen += sf.h_advance(id);
@@ -996,7 +1031,51 @@ fn arc_cap(
 }
 
 /// Graustufen-Maske (Glyphe) in Farbe auf die Pixmap mischen (vormultipliziert).
+/// Linearer Farbverlauf über ein Rechteck, Richtungen wie GDI+ `LinearGradientMode`.
+struct Gradient {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    from: [u8; 4],
+    to: [u8; 4],
+    dir: u8,
+}
+
+impl Gradient {
+    fn at(&self, px: i32, py: i32) -> [u8; 4] {
+        let u = ((px as f32 + 0.5 - self.x) / self.w).clamp(0.0, 1.0);
+        let v = ((py as f32 + 0.5 - self.y) / self.h).clamp(0.0, 1.0);
+        let t = match self.dir {
+            0 => u,
+            1 => v,
+            2 => (u + v) / 2.0,
+            _ => (1.0 - u + v) / 2.0,
+        };
+        let mix = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * t).round() as u8;
+        [
+            mix(self.from[0], self.to[0]),
+            mix(self.from[1], self.to[1]),
+            mix(self.from[2], self.to[2]),
+            mix(self.from[3], self.to[3]),
+        ]
+    }
+}
+
 fn blend_mask(pm: &mut Pixmap, gx: i32, gy: i32, w: usize, h: usize, mask: &[u8], c: [u8; 4]) {
+    blend_mask_with(pm, gx, gy, w, h, mask, &|_, _| c);
+}
+
+/// Wie [`blend_mask`], Farbe je Pixel.
+fn blend_mask_with(
+    pm: &mut Pixmap,
+    gx: i32,
+    gy: i32,
+    w: usize,
+    h: usize,
+    mask: &[u8],
+    color_at: &dyn Fn(i32, i32) -> [u8; 4],
+) {
     let (pw, ph) = (pm.width() as i32, pm.height() as i32);
     let data = pm.data_mut();
     for row in 0..h as i32 {
@@ -1009,7 +1088,12 @@ fn blend_mask(pm: &mut Pixmap, gx: i32, gy: i32, w: usize, h: usize, mask: &[u8]
             if x < 0 || x >= pw {
                 continue;
             }
-            let cov = mask[(row as usize) * w + col as usize] as u32 * c[3] as u32 / 255;
+            let m = mask[(row as usize) * w + col as usize] as u32;
+            if m == 0 {
+                continue;
+            }
+            let c = color_at(x, y);
+            let cov = m * c[3] as u32 / 255;
             if cov == 0 {
                 continue;
             }
@@ -1115,6 +1199,25 @@ fn needle_angle(fx: &Fx, values: &Readings) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gradient_runs_like_gdi_modes() {
+        let g = |dir| Gradient {
+            x: 0.0,
+            y: 0.0,
+            w: 100.0,
+            h: 100.0,
+            from: [0, 0, 0, 255],
+            to: [200, 200, 200, 255],
+            dir,
+        };
+        // waagerecht: links dunkel, rechts hell; senkrecht: oben dunkel, unten hell
+        assert!(g(0).at(1, 50)[0] < 10 && g(0).at(98, 50)[0] > 190);
+        assert!(g(1).at(50, 1)[0] < 10 && g(1).at(50, 98)[0] > 190);
+        // diagonal: links oben dunkel, rechts unten hell; rückwärts: rechts oben dunkel
+        assert!(g(2).at(1, 1)[0] < 10 && g(2).at(98, 98)[0] > 190);
+        assert!(g(3).at(98, 1)[0] < 10 && g(3).at(1, 98)[0] > 190);
+    }
 
     #[test]
     fn needle_turns_with_its_sensor() {
