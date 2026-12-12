@@ -61,7 +61,18 @@ fn main() {
             second: 0,
         };
         let mut r = de_theme::Renderer::new(pkg.clone(), true);
+        // DE_CMP_SCALE=2: so groß zeichnen wie der Editor (danach zurück auf Leinwandgröße)
+        if let Some(sc) = std::env::var("DE_CMP_SCALE")
+            .ok()
+            .and_then(|s| s.parse().ok())
+        {
+            r.set_scale(sc);
+        }
         ours = r.render(&v, &t);
+        if ours.dimensions() != r.size() {
+            let (w, h) = r.size();
+            ours = image::imageops::resize(&ours, w, h, image::imageops::FilterType::Triangle);
+        }
     }
     let mut stored = None;
     for k in ["themePic"] {

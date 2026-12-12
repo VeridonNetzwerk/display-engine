@@ -160,6 +160,42 @@ fn text_and_clock_draw_something() {
 }
 
 #[test]
+fn text_box_is_tight_and_scale_independent() {
+    for gdi in [false, true] {
+        let style = de_theme::model::TextStyle {
+            font: "Segoe UI".into(),
+            bold: false,
+            size: 0.2,
+            color: "#ffffff".into(),
+            align: de_theme::model::Align::Left,
+            gdi,
+            gradient: String::new(),
+            gradient_dir: 0,
+        };
+        // breites Rechteck, kurzer Text: der Kasten soll nur den Text umfassen
+        let p = pkg(vec![Layer::Text {
+            rect: r(0.1, 0.1, 0.8, 0.3),
+            text: "Hi".into(),
+            style,
+        }]);
+        let mut a = Renderer::new(p.clone(), true);
+        let img1 = a.render(&de_sensors::Readings::new(), &TIME);
+        let b1 = a.text_box(0).expect("Kasten gemerkt");
+        assert!(b1.w < 0.3, "Kasten eng am Text ({b1:?})");
+        assert!(b1.x >= 0.09 && b1.y >= 0.05);
+        let mut b = Renderer::new(p, true);
+        b.set_scale(2.0);
+        let img2 = b.render(&de_sensors::Readings::new(), &TIME);
+        assert_eq!(img2.width(), img1.width() * 2);
+        let b2 = b.text_box(0).unwrap();
+        assert!(
+            (b1.x - b2.x).abs() < 0.02 && (b1.w - b2.w).abs() < 0.02,
+            "{b1:?} {b2:?}"
+        );
+    }
+}
+
+#[test]
 fn graph_keeps_history() {
     let mut rd = Renderer::new(
         pkg(vec![Layer::Graph {

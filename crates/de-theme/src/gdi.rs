@@ -11,8 +11,9 @@ use tiny_skia::Pixmap;
 
 /// Zeichnet `text` mit Ankerpunkt `(x, y)`: links oben, oben mittig oder rechts oben am
 /// GDI+-Zeilenkasten. `em`: Em-Höhe in Pixeln. `data`: Schriftdatei aus dem Theme (dann wird
-/// sie statt einer installierten Schrift benutzt). Gibt `false` zurück, wenn GDI+ nicht zeichnen
-/// konnte (dann zeichnet der Aufrufer selbst).
+/// sie statt einer installierten Schrift benutzt). Gibt `None` zurück, wenn GDI+ nicht zeichnen
+/// konnte (dann zeichnet der Aufrufer selbst). Sonst der Kasten, in dem Schrift liegt
+/// (Pixel: links, oben, rechts, unten).
 #[cfg(windows)]
 #[allow(clippy::too_many_arguments)]
 pub fn draw(
@@ -27,20 +28,20 @@ pub fn draw(
     em: f32,
     col: [u8; 4],
     gradient: Option<([u8; 4], u8)>,
-) -> bool {
+) -> Option<[f32; 4]> {
     use windows::Win32::Graphics::GdiPlus::*;
     use windows::core::PCWSTR;
 
     if text.is_empty() || em <= 0.0 || !started() {
-        return false;
+        return None;
     }
     // Schrift aus dem Theme: über eine eigene Schriftsammlung (nicht installiert).
     let (collection, name): (*mut GpFontCollection, Vec<u16>) = match data {
         Some(d) => match private_font(d) {
             Some((c, n)) => (c as *mut GpFontCollection, n),
-            None => return false,
+            None => return None,
         },
-        None if family.starts_with("assets/") => return false,
+        None if family.starts_with("assets/") => return None,
         None => (
             std::ptr::null_mut(),
             family.encode_utf16().chain(Some(0)).collect(),
@@ -53,7 +54,7 @@ pub fn draw(
     let y1 = ((y + em * (1.6 * lines + 1.0)).ceil() as i32).clamp(0, ch);
     let h = y1 - y0;
     if cw <= 0 || h <= 0 {
-        return false;
+        return None;
     }
     let stride = cw * 4;
     let mut buf = vec![0u8; (stride * h) as usize];
@@ -70,7 +71,7 @@ pub fn draw(
             != Status(0)
             || bmp.is_null()
         {
-            return false;
+            return None;
         }
         let mut g: *mut GpGraphics = std::ptr::null_mut();
         let mut fam: *mut GpFontFamily = std::ptr::null_mut();
@@ -181,8 +182,10 @@ pub fn draw(
         GdipDisposeImage(bmp as *mut GpImage);
     }
     if !ok {
-        return false;
+        return None;
     }
+    // Wo tatsächlich Schrift liegt (für den Auswahlrahmen im Editor).
+    let (mut x0, mut y0b, mut x1, mut y1b) = (i32::MAX, i32::MAX, -1, -1);
     // Vormultipliziertes BGRA über das (ebenfalls vormultiplizierte) RGBA der Leinwand legen.
     let data = pm.data_mut();
     for row in 0..h {
@@ -199,6 +202,13 @@ pub fn draw(
             if sa == 0 {
                 continue;
             }
+            if sa > 8 {
+                let px = (s.as_ptr() as usize - src.as_ptr() as usize) as i32 / 4;
+                x0 = x0.min(px);
+                x1 = x1.max(px);
+                y0b = y0b.min(row);
+                y1b = y1b.max(row);
+            }
             let inv = 255 - sa;
             let over = |sv: u8, dv: u8| (sv as u32 + (dv as u32 * inv + 127) / 255).min(255) as u8;
             d[0] = over(s[2], d[0]);
@@ -207,7 +217,16 @@ pub fn draw(
             d[3] = over(s[3], d[3]);
         }
     }
-    true
+    if x1 < 0 {
+        // nichts Sichtbares (z. B. nur Leerzeichen): gezeichnet, aber ohne Kasten
+        return Some([x, y, x, y]);
+    }
+    Some([
+        x0 as f32,
+        (y0 + y0b) as f32,
+        (x1 + 1) as f32,
+        (y0 + y1b + 1) as f32,
+    ])
 }
 
 #[cfg(not(windows))]
@@ -224,8 +243,8 @@ pub fn draw(
     _em: f32,
     _col: [u8; 4],
     _gradient: Option<([u8; 4], u8)>,
-) -> bool {
-    false
+) -> Option<[f32; 4]> {
+    None
 }
 
 /// Schriftdatei aus dem Theme als GDI+-Schriftsammlung: (Sammlung, Familienname mit 0 am Ende).

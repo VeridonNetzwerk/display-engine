@@ -654,7 +654,8 @@ component FieldRow inherits VerticalLayout {
                     y: (parent.height - self.height) / 2;
                     checked: root.f.value == "true";
                     toggled(b) => {
-                        Ed.field(root.f.key, b ? "true" : "false", false);
+                        // neu laden, sonst zeigt der Haken weiter den alten Wert
+                        Ed.field(root.f.key, b ? "true" : "false", true);
                     }
                 }
             }
@@ -1282,7 +1283,9 @@ export component EditorPage inherits Rectangle {
                             Rectangle {
                                 width: dtl.preferred-width;
                                 background: Pal.black;
+                                // Leiste oben am Reiter (ohne y stünde sie mittig, quer durch den Namen)
                                 Rectangle {
+                                    y: 0;
                                     height: 2px;
                                     background: Pal.accent;
                                 }

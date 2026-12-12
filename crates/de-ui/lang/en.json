@@ -235,7 +235,7 @@
   "ed.err.full": "More than 256 layers are not possible.",
   "ed.saved": "Saved: {name}",
   "ed.ask_save_title": "Save changes?",
-  "ed.ask_save_text": "The theme “{name}” has unsaved changes. Save first?",
+  "ed.ask_save_text": "The theme “{name}” has unsaved changes. Save them? “No” discards the changes, “Cancel” keeps everything open.",
   "ed.new_name": "My theme",
   "dialog.save_theme": "Save theme",
   "dialog.open_theme": "Open theme",

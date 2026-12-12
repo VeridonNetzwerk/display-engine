@@ -30,6 +30,12 @@ pub struct Renderer {
     video_scaled: HashMap<usize, (VideoKey, Option<Pixmap>)>,
     /// Graph-Ebene → letzte Werte.
     history: HashMap<usize, VecDeque<f64>>,
+    /// Zeichnen in einem Vielfachen der Leinwandgröße (Editor: schärfer auf großen Bildschirmen).
+    scale: f32,
+    /// Ebene, die gerade gezeichnet wird.
+    cur_layer: usize,
+    /// Wo der Text einer Ebene beim letzten Zeichnen tatsächlich lag (Anteile der Leinwand).
+    text_boxes: HashMap<usize, Rect>,
     de: bool,
     /// Beim Zeichnen einen neuen Verlaufswert aufnehmen (nicht beim Neuzeichnen im Editor).
     advance: bool,
@@ -51,6 +57,9 @@ impl Renderer {
             video_frames: HashMap::new(),
             video_scaled: HashMap::new(),
             history: HashMap::new(),
+            scale: 1.0,
+            cur_layer: 0,
+            text_boxes: HashMap::new(),
             de: german,
             advance: true,
             anim_t: 0.0,
@@ -140,6 +149,35 @@ impl Renderer {
         (self.pkg.theme.canvas.width, self.pkg.theme.canvas.height)
     }
 
+    /// In einem Vielfachen der Leinwandgröße zeichnen (1 bis 4). Das Bild ist dann so viel
+    /// größer; Lage und Größen bleiben Anteile der Leinwand.
+    pub fn set_scale(&mut self, scale: f32) {
+        let s = if scale.is_finite() {
+            scale.clamp(1.0, 4.0)
+        } else {
+            1.0
+        };
+        if (s - self.scale).abs() > f32::EPSILON {
+            self.scale = s;
+            self.video_scaled.clear();
+        }
+    }
+
+    /// Größe des gezeichneten Bildes.
+    fn px_size(&self) -> (u32, u32) {
+        let (w, h) = self.size();
+        (
+            ((w as f32 * self.scale).round() as u32).max(1),
+            ((h as f32 * self.scale).round() as u32).max(1),
+        )
+    }
+
+    /// Wo der Text der Ebene `i` beim letzten Zeichnen lag (Anteile der Leinwand), wenn sie
+    /// Text ist und ohne Drehung oder Bewegung gezeichnet wurde.
+    pub fn text_box(&self, i: usize) -> Option<Rect> {
+        self.text_boxes.get(&i).copied()
+    }
+
     /// Takt, in dem das Theme neu gezeichnet werden will.
     pub fn refresh_ms(&self) -> u32 {
         let r = self.pkg.theme.canvas.refresh_ms.clamp(100, 60_000);
@@ -181,9 +219,10 @@ impl Renderer {
     }
 
     fn draw_all(&mut self, values: &Readings, time: &LocalTime) -> RgbaImage {
-        let (cw, ch) = self.size();
+        let (cw, ch) = self.px_size();
         let mut pm = Pixmap::new(cw, ch).expect("Leinwandgröße geprüft");
         pm.fill(color(&self.pkg.theme.canvas.background));
+        self.text_boxes.clear();
         let layers = self.pkg.theme.layers.clone();
         for (i, e) in layers.iter().enumerate() {
             if !self.shown(e) {
@@ -194,6 +233,7 @@ impl Renderer {
             if alpha <= 0.002 {
                 continue;
             }
+            self.cur_layer = i;
             if alpha >= 0.999 && tfs.len() == 1 && tfs[0].is_identity() {
                 self.draw(&mut pm, i, &layer, &e.fx, values, time);
                 continue;
@@ -202,6 +242,8 @@ impl Renderer {
                 continue;
             };
             self.draw(&mut tmp, i, &layer, &e.fx, values, time);
+            // gedreht oder bewegt: der gemessene Kasten passt nicht mehr
+            self.text_boxes.remove(&i);
             let paint = PixmapPaint {
                 opacity: alpha,
                 quality: tiny_skia::FilterQuality::Bilinear,
@@ -255,7 +297,7 @@ impl Renderer {
     /// Deckkraft und Lage (eine oder zwei Kopien bei Laufschrift) zum aktuellen Zeitpunkt.
     fn motion(&self, e: &LayerEntry, values: &Readings) -> (f32, Vec<Transform>) {
         let fx = &e.fx;
-        let (cw, ch) = self.size();
+        let (cw, ch) = self.px_size();
         let (cw, ch) = (cw as f32, ch as f32);
         let (x, y, w, h) = self.px(&e.layer_rect());
         let (cx, cy) = (x + w / 2.0, y + h / 2.0);
@@ -315,7 +357,7 @@ impl Renderer {
     }
 
     fn px(&self, r: &Rect) -> (f32, f32, f32, f32) {
-        let (cw, ch) = self.size();
+        let (cw, ch) = self.px_size();
         (
             r.x * cw as f32,
             r.y * ch as f32,
@@ -333,7 +375,7 @@ impl Renderer {
         values: &Readings,
         t: &LocalTime,
     ) {
-        let ch = self.size().1 as f32;
+        let ch = self.px_size().1 as f32;
         match l {
             Layer::Rect {
                 rect,
@@ -645,7 +687,7 @@ impl Renderer {
     /// Eine Zeile Text, senkrecht mittig in `rect`. Zu breiter Text wird kleiner gezeichnet.
     fn text(&mut self, pm: &mut Pixmap, rect: &Rect, text: &str, style: &TextStyle) {
         let (x, y, w, h) = self.px(rect);
-        let ch = self.size().1 as f32;
+        let ch = self.px_size().1 as f32;
         let col = parse_color(&style.color).unwrap_or([255, 255, 255, 255]);
         if style.gdi {
             let ax = match style.align {
@@ -655,7 +697,7 @@ impl Renderer {
             };
             let em = style.size * ch;
             let data = self.pkg.assets.get(&style.font).map(|v| v.as_slice());
-            if crate::gdi::draw(
+            if let Some(b) = crate::gdi::draw(
                 pm,
                 ax,
                 y,
@@ -668,6 +710,7 @@ impl Renderer {
                 col,
                 parse_color(&style.gradient).map(|c| (c, style.gradient_dir)),
             ) {
+                self.note_text_box(b);
                 return;
             }
         }
@@ -760,6 +803,7 @@ impl Renderer {
             }
         });
         let mut prev: Option<(&Arc<FontVec>, GlyphId)> = None;
+        let mut ink: Option<[f32; 4]> = None;
         for (f, c) in &runs {
             let sf = f.as_scaled(scale_for(f, size));
             let id = sf.glyph_id(*c);
@@ -771,6 +815,15 @@ impl Renderer {
             let glyph = id.with_scale_and_position(sf.scale(), ab_glyph::point(pen, baseline));
             if let Some(out) = f.outline_glyph(glyph) {
                 let bb = out.px_bounds();
+                ink = Some(match ink {
+                    None => [bb.min.x, bb.min.y, bb.max.x, bb.max.y],
+                    Some(k) => [
+                        k[0].min(bb.min.x),
+                        k[1].min(bb.min.y),
+                        k[2].max(bb.max.x),
+                        k[3].max(bb.max.y),
+                    ],
+                });
                 let (gw, gh) = (bb.width() as usize, bb.height() as usize);
                 if gw > 0 && gh > 0 {
                     let mut mask = vec![0u8; gw * gh];
@@ -799,6 +852,34 @@ impl Renderer {
             pen += sf.h_advance(id);
             prev = Some((f, id));
         }
+        if let Some(b) = ink {
+            self.note_text_box(b);
+        }
+    }
+
+    /// Gezeichneten Textkasten (Pixel: links, oben, rechts, unten) für die aktuelle Ebene merken.
+    fn note_text_box(&mut self, b: [f32; 4]) {
+        let (cw, ch) = self.px_size();
+        let (cw, ch) = (cw as f32, ch as f32);
+        if b[2] <= b[0] || b[3] <= b[1] {
+            return;
+        }
+        let r = Rect {
+            x: b[0] / cw,
+            y: b[1] / ch,
+            w: (b[2] - b[0]) / cw,
+            h: (b[3] - b[1]) / ch,
+        };
+        self.text_boxes
+            .entry(self.cur_layer)
+            .and_modify(|k| {
+                let (x1, y1) = ((k.x + k.w).max(r.x + r.w), (k.y + k.h).max(r.y + r.h));
+                k.x = k.x.min(r.x);
+                k.y = k.y.min(r.y);
+                k.w = x1 - k.x;
+                k.h = y1 - k.y;
+            })
+            .or_insert(r);
     }
 }
 

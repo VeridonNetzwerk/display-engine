@@ -382,16 +382,25 @@ impl App {
 
     /// Fenster schließen. Mit Tray: Fenster wird freigegeben, Programm läuft weiter.
     pub fn close_window(&mut self) -> slint::CloseRequestResponse {
+        // Ungespeicherte Änderungen im Editor: erst fragen (Speichern, Nicht speichern,
+        // Abbrechen), auch wenn das Fenster nur in den Infobereich geht. Rückfrage ohne
+        // gehaltenen Zustand (der Dialog hat eine eigene Schleife).
+        if self.editor.dirty() {
+            Timer::single_shot(Duration::from_millis(10), || {
+                if !crate::editor::confirm_discard() {
+                    return;
+                }
+                let r = with_app(|a| a.close_window());
+                if matches!(r, Some(slint::CloseRequestResponse::HideWindow))
+                    && let Some(w) =
+                        with_app(|a| a.window.as_ref().map(|w| w.clone_strong())).flatten()
+                {
+                    let _ = w.hide();
+                }
+            });
+            return slint::CloseRequestResponse::KeepWindowShown;
+        }
         if !self.settings.close_to_tray {
-            if self.editor.dirty() {
-                // Rückfrage ohne gehaltenen Zustand (der Dialog hat eine eigene Schleife).
-                Timer::single_shot(Duration::from_millis(10), || {
-                    if crate::editor::confirm_discard() {
-                        let _ = slint::quit_event_loop();
-                    }
-                });
-                return slint::CloseRequestResponse::KeepWindowShown;
-            }
             let _ = slint::quit_event_loop();
             return slint::CloseRequestResponse::HideWindow;
         }

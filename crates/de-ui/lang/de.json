@@ -235,7 +235,7 @@
   "ed.err.full": "Mehr als 256 Ebenen gehen nicht.",
   "ed.saved": "Gespeichert: {name}",
   "ed.ask_save_title": "Änderungen speichern?",
-  "ed.ask_save_text": "Das Theme „{name}“ hat ungespeicherte Änderungen. Vorher speichern?",
+  "ed.ask_save_text": "Das Theme „{name}“ hat ungespeicherte Änderungen. Speichern? „Nein“ verwirft die Änderungen, „Abbrechen“ lässt alles offen.",
   "ed.new_name": "Mein Theme",
   "dialog.save_theme": "Theme speichern",
   "dialog.open_theme": "Theme öffnen",

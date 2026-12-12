@@ -98,6 +98,12 @@ fn german() -> bool {
     i18n::current() == Lang::De
 }
 
+/// Der Editor zeigt die Leinwand meist größer als ihre Pixel: doppelt so groß zeichnen, damit
+/// Schrift und Kanten scharf bleiben (höchstens 2560 Pixel an der längeren Seite).
+fn sharp_scale((w, h): (u32, u32)) -> f32 {
+    (2560.0 / w.max(h).max(1) as f32).clamp(1.0, 2.0)
+}
+
 pub(crate) fn to_image(img: &image::RgbaImage) -> Image {
     let buf =
         SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(img.as_raw(), img.width(), img.height());
@@ -424,6 +430,7 @@ impl Editor {
         let elapsed = self.started.elapsed();
         if let Some(r) = self.renderer.as_mut() {
             r.set_german(german());
+            r.set_scale(sharp_scale(r.size()));
             r.set_anim_time(secs);
             self.videos.sync(r);
             self.videos.update(r, elapsed);
@@ -455,6 +462,7 @@ impl Editor {
         let secs = self.started.elapsed().as_secs_f64();
         if let Some(r) = self.renderer.as_mut() {
             r.set_german(german());
+            r.set_scale(sharp_scale(r.size()));
             r.set_anim_time(secs);
             self.videos.sync(r);
             let img = r.redraw(&values, &de_theme::clock::now());
@@ -476,6 +484,16 @@ impl Editor {
             self.renderer = None;
             self.hist.clear();
         }
+    }
+
+    /// Änderungen verwerfen: ein gespeichertes Theme wird beim nächsten Anzeigen neu von der
+    /// Platte geladen, ein nie gespeichertes geschlossen.
+    pub fn discard(&mut self) {
+        self.reopen = self.path.clone();
+        self.renderer = None;
+        self.hist.clear();
+        self.dirty = false;
+        self.sel = None;
     }
 
     pub fn push_all(&mut self, w: &AppWindow) {
@@ -917,12 +935,36 @@ impl Editor {
         }
     }
 
+    /// Rahmen einer Ebene im Editor: bei Text dort, wo die Schrift wirklich steht (mit etwas
+    /// Luft), sonst das Rechteck der Ebene.
+    fn shown_rect(&self, i: usize) -> Option<de_theme::model::Rect> {
+        let l = self.pkg()?.theme.layers.get(i)?;
+        let base = edit::rect_of(l);
+        let Some(t) = self.renderer.as_ref().and_then(|r| r.text_box(i)) else {
+            return Some(base);
+        };
+        let (cw, ch) = self.renderer.as_ref().map_or((1, 1), |r| r.size());
+        let (px, py) = (3.0 / cw.max(1) as f32, 3.0 / ch.max(1) as f32);
+        Some(de_theme::model::Rect {
+            x: t.x - px,
+            y: t.y - py,
+            w: t.w + 2.0 * px,
+            h: t.h + 2.0 * py,
+        })
+    }
+
+    /// Oberste Ebene unter dem Punkt (Text nur, wo seine Schrift steht).
+    fn layer_at(&self, fx: f32, fy: f32) -> Option<usize> {
+        let n = self.pkg()?.theme.layers.len();
+        (0..n).rev().find(|&i| {
+            self.shown_rect(i)
+                .is_some_and(|r| fx >= r.x && fx <= r.x + r.w && fy >= r.y && fy <= r.y + r.h)
+        })
+    }
+
     fn push_sel(&self, w: &AppWindow) {
         let ed = w.global::<Ed>();
-        let rect = self
-            .sel
-            .and_then(|i| self.pkg().and_then(|p| p.theme.layers.get(i)))
-            .map(|l| edit::rect_of(l));
+        let rect = self.sel.and_then(|i| self.shown_rect(i));
         match rect {
             Some(r) => {
                 ed.set_sel(self.sel.map_or(-1, |i| i as i32));
@@ -959,15 +1001,15 @@ impl Editor {
     }
 
     pub fn press(&mut self, fx: f32, fy: f32, w: &AppWindow) {
-        let Some(p) = self.pkg() else { return };
-        let hit = edit::layer_at(&p.theme, fx, fy);
+        if self.pkg().is_none() {
+            return;
+        }
+        let hit = self.layer_at(fx, fy);
         // Die gewählte Ebene bleibt gegriffen, wenn der Punkt in ihr liegt (auch wenn eine
         // andere darüber liegt). So lassen sich verdeckte Ebenen verschieben.
         let keep = self.sel.filter(|&i| {
-            p.theme.layers.get(i).is_some_and(|l| {
-                let r = edit::rect_of(l);
-                fx >= r.x && fx <= r.x + r.w && fy >= r.y && fy <= r.y + r.h
-            })
+            self.shown_rect(i)
+                .is_some_and(|r| fx >= r.x && fx <= r.x + r.w && fy >= r.y && fy <= r.y + r.h)
         });
         let target = keep.or(hit);
         if target != self.sel {
@@ -1584,7 +1626,16 @@ pub fn confirm_discard() -> bool {
         .show();
     match r {
         rfd::MessageDialogResult::Yes => save(false),
-        rfd::MessageDialogResult::No => true,
+        rfd::MessageDialogResult::No => {
+            // Wie bei Word: „Nicht speichern“ wirft die Änderungen wirklich weg.
+            crate::app::with_app(|a| {
+                a.editor.discard();
+                if let Some(w) = a.window.as_ref() {
+                    a.editor.push_all(w);
+                }
+            });
+            true
+        }
         _ => false,
     }
 }
