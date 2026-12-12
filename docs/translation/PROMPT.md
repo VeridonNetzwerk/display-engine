@@ -1,4 +1,22 @@
-# Übersetzung: Prompt für eine andere KI
+# Übersetzung
+
+## Am einfachsten: Skript mit Ollama
+
+Agenten in VS Code (Cline, Continue usw.) verlieren mit lokalen Modellen bei 1100 Texten leicht
+den Faden. `tools/translate.py` macht das ohne Agent: es schickt die Texte in Paketen an Ollama,
+prüft jede Antwort (Schlüssel, Platzhalter, Uhr-Listen) und speichert nach jedem Paket. Ein
+Abbruch ist kein Problem, ein neuer Start macht weiter.
+
+```
+python tools/translate.py                      # alle 12 Sprachen nacheinander
+python tools/translate.py --lang fr            # nur eine
+python tools/translate.py --model qwen3.6:35b  # anderes Modell (Liste: --list-models)
+```
+
+Danach `cargo test --offline -p de-ui --test i18n` und `cargo test --offline -p de-setup`.
+
+## Prompt für eine andere KI
+
 
 Dieser Prompt ist für ein Sprachmodell gedacht, das das ganze Repository sieht und Dateien
 schreiben kann. Kopiere alles ab „Auftrag“ in den Chat. Pro Durchgang **eine** Sprache, damit
