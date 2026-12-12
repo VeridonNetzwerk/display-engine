@@ -114,6 +114,11 @@ pub fn available() -> Vec<Lang> {
         .collect()
 }
 
+/// Dateicode der aktuellen Sprache („de“, „pt-BR“).
+pub fn code() -> &'static str {
+    LANGS[current().index()].1
+}
+
 /// Name der Sprache in ihrer eigenen Sprache („Français“).
 pub fn native_name(lang: Lang) -> &'static str {
     LANGS[lang.index()].2

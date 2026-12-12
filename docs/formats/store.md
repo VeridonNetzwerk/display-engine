@@ -94,6 +94,38 @@ Display Engine ignoriert sie.
 | `added` | – | Datum `JJJJ-MM-TT`, für „Neueste zuerst“ |
 | `ported_from`, `original_author` | – | nur bei umgewandelten Themes: Ursprungsformat (z. B. `TURZX (.turtheme)`) und Urheber des Originals (je höchstens 100 Zeichen) |
 
+### Begriffsgruppen (`terms`)
+
+Neben `themes` kann `index.json` ein Feld `terms` haben: dieselbe Sache in mehreren Sprachen und
+Schreibweisen. Es kommt aus `terms.json` im Theme-Repository, das die Theme-Prüfung auf der Seite
+„Begriffe“ pflegt.
+
+```json
+"terms": [
+  {"id": "darkblue", "names": {"de": "Dunkelblau", "en": "Dark blue"}, "aliases": ["navy", "Marineblau"]}
+]
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `id` | Kennung, `a-z`, `0-9`, `-`, höchstens 64 Zeichen |
+| `names` | Name je Sprache (Codes wie die Sprachdateien: `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt-BR`, `ru`, `tr`, `zh-CN`, `zh-TW`), je höchstens 60 Zeichen |
+| `aliases` | weitere Schreibweisen in beliebiger Sprache, auch Denglisch und Tippvarianten (höchstens 40) |
+
+Verglichen wird ohne Groß- und Kleinschreibung, Akzente, Leer- und Satzzeichen (ä = ae, ß = ss).
+Jede Schreibweise gehört zu höchstens einer Gruppe.
+
+Was Nutzer in `details` und `tags` eintragen, bleibt unverändert. Display Engine nutzt die
+Gruppen so:
+
+- **Suche:** Gesucht wird in allen Namen und Schreibweisen der Gruppe, egal welche Sprache
+  eingestellt ist.
+- **Filter:** Antworten derselben Gruppe zählen zusammen.
+- **Anzeige:** Gezeigt wird der Name in der eingestellten Sprache, sonst der englische, sonst
+  die Antwort, wie sie getippt wurde.
+
+Ältere Versionen ignorieren das Feld.
+
 ## Was Display Engine prüft
 
 - Nur HTTPS. Pfade dürfen nicht mit `/` beginnen und kein `..`, `\`, `:`, `?` oder `#`

@@ -50,6 +50,9 @@ pub struct Index {
     pub format: u32,
     #[serde(default)]
     pub themes: Vec<Entry>,
+    /// Begriffsgruppen (siehe [`crate::terms`]).
+    #[serde(default)]
+    pub terms: Vec<crate::terms::Group>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Default)]
@@ -117,9 +120,12 @@ impl Entry {
         v
     }
 
-    /// Hat eine Antwort auf `key`, die zu `folded` passt (schon mit [`fold_key`])?
+    /// Hat eine Antwort auf `key`, die zu `folded` passt (schon mit [`crate::terms::key`]: gleiche
+    /// Begriffsgruppe oder gleicher [`fold_key`])?
     pub fn has_value(&self, key: &str, folded: &str) -> bool {
-        self.values(key).iter().any(|v| fold_key(v) == folded)
+        self.values(key)
+            .iter()
+            .any(|v| crate::terms::key(v) == folded)
     }
 
     /// Seitenverhältnis des Vorschaubilds (Breite / Höhe), falls bekannt.
@@ -265,6 +271,17 @@ pub fn search_fields(e: &Entry, extra: &[String]) -> Vec<(String, u32)> {
     );
     v.extend(e.tags.iter().map(|x| (fold(x), 4)));
     v.extend(extra.iter().map(|x| (fold(x), 3)));
+    // Andere Sprachen und Schreibweisen derselben Sache (Begriffsgruppen).
+    crate::terms::with(|t| {
+        for x in e
+            .details
+            .values()
+            .flat_map(|v| v.split(','))
+            .chain(e.tags.iter().map(String::as_str))
+        {
+            v.extend(t.expand(x.trim()).iter().map(|w| (fold(w), 4)));
+        }
+    });
     v.push((fold(&e.original_author), 2));
     v.push((fold(&e.description), 1));
     v
@@ -715,6 +732,7 @@ pub fn parse_index(bytes: &[u8]) -> Result<Vec<Entry>, String> {
             idx.format
         ));
     }
+    crate::terms::set(idx.terms);
     let mut seen = std::collections::HashSet::new();
     Ok(idx
         .themes
@@ -996,6 +1014,28 @@ mod tests {
         assert_eq!(fold("Pokémon Größe"), "pokemon groesse");
         assert_eq!(fold("München"), fold("Muenchen"));
         assert_eq!(fold("鬼滅の刃"), "鬼滅の刃");
+    }
+
+    #[test]
+    fn index_terms_let_any_language_find_and_group_answers() {
+        let json = r#"{"format":1,"themes":[],"terms":[{"id":"darkblue",
+            "names":{"de":"Dunkelblau","en":"Dark blue"},"aliases":["navy"]}]}"#;
+        parse_index(json.as_bytes()).unwrap();
+        let e = Entry {
+            title: "Neon".into(),
+            details: [("color".to_string(), "Dunkelblau".to_string())].into(),
+            tags: vec!["Gaming-Setup".into()],
+            ..Default::default()
+        };
+        let f = search_fields(&e, &[]);
+        assert!(search_score("dark blue", &f).is_some());
+        assert!(search_score("navy", &f).is_some());
+        let other = Entry {
+            details: [("color".to_string(), "navy".to_string())].into(),
+            ..Default::default()
+        };
+        let k = crate::terms::key("dark blue");
+        assert!(e.has_value("color", &k) && other.has_value("color", &k));
     }
 
     #[test]

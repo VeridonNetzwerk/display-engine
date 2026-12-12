@@ -6,6 +6,7 @@ use crate::{Dc, DcCat, DcItem};
 use de_core::settings::DiscoverFilters;
 use de_devices::catalog::Catalog;
 use de_ui::store::{self, Entry};
+use de_ui::terms;
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use std::collections::HashSet;
 use std::path::Path;
@@ -219,7 +220,11 @@ fn detail_lines(e: &Entry) -> String {
                     .collect::<Vec<_>>()
                     .join(", ")
             } else {
-                v.clone()
+                store::detail_values(v)
+                    .iter()
+                    .map(|x| terms::label(x))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             };
             Some(format!("{}: {v}", t(&format!("dc.q.{k}"))))
         })
@@ -274,7 +279,7 @@ impl App {
                 } else {
                     v.to_string()
                 };
-                *out.entry(store::fold_key(&v)).or_default() += likes;
+                *out.entry(terms::key(&v)).or_default() += likes;
             }
         }
         out
@@ -289,10 +294,7 @@ impl App {
         let mut by: HashMap<String, HashMap<String, usize>> = HashMap::new();
         for e in self.discover.entries.iter().filter(|e| keep(e)) {
             for v in e.values(key) {
-                *by.entry(store::fold_key(&v))
-                    .or_default()
-                    .entry(v)
-                    .or_default() += 1;
+                *by.entry(terms::key(&v)).or_default().entry(v).or_default() += 1;
             }
         }
         by.into_values()
@@ -303,7 +305,7 @@ impl App {
                     .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
                     .map(|x| x.0)
                     .unwrap_or_default();
-                (best, n)
+                (terms::label(&best), n)
             })
             .collect()
     }
@@ -801,7 +803,13 @@ impl App {
             title: e.title.clone().into(),
             author: e.author.clone().into(),
             description: e.description.clone().into(),
-            tags: e.tags.join(", ").into(),
+            tags: e
+                .tags
+                .iter()
+                .map(|x| terms::label(x))
+                .collect::<Vec<_>>()
+                .join(", ")
+                .into(),
             category: e
                 .categories
                 .iter()
@@ -1029,7 +1037,7 @@ impl App {
             let mut v: Vec<(String, String)> = e
                 .values(sub_key)
                 .into_iter()
-                .map(|x| (store::fold_key(&x), x))
+                .map(|x| (terms::key(&x), terms::label(&x)))
                 .filter(|(k, _)| !k.is_empty())
                 .collect();
             v.dedup_by(|a, b| a.0 == b.0);
@@ -1204,7 +1212,8 @@ impl App {
                 if store::COLORS.iter().any(|c| c.0 == v) {
                     continue;
                 }
-                let k = store::fold_key(&v);
+                let k = terms::key(&v);
+                let v = terms::label(&v);
                 match free.iter_mut().find(|f| f.0 == k) {
                     Some(f) => f.2 += 1,
                     None => free.push((k, v, 1)),
@@ -1456,7 +1465,7 @@ fn similar<'a>(e: &Entry, all: &'a [Entry]) -> Vec<&'a Entry> {
         firsts
             .iter()
             .flat_map(|f| x.values(f))
-            .map(|v| store::fold_key(&v))
+            .map(|v| terms::key(&v))
             .filter(|v| !v.is_empty())
             .collect()
     };
