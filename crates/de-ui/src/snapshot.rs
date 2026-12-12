@@ -162,6 +162,18 @@ fn snapshot_share_dialog() {
     grab(&win, size, &dir.join("library-tiles.png"));
     w.set_lib_full_view(true);
     grab(&win, size, &dir.join("library-full.png"));
+    // Ausgewählt, Display hochkant (464 × 1920) und liegend (1920 × 480).
+    w.set_selected_id(3);
+    w.set_selected_title("Hochkant 480 x 1920".into());
+    w.set_preview(pic(464, 1920, [255, 200, 60]));
+    w.set_has_preview(true);
+    w.set_preview_aspect(464.0 / 1920.0);
+    grab(&win, size, &dir.join("library-preview-portrait.png"));
+    w.set_preview(pic(1920, 480, [255, 80, 200]));
+    w.set_preview_aspect(4.0);
+    grab(&win, size, &dir.join("library-preview-wide.png"));
+    w.set_has_preview(false);
+    w.set_selected_id(-1);
 
     // Entdecken in der Vollansicht.
     let items: Vec<DcItem> = tiles
