@@ -1005,11 +1005,7 @@ fn turtheme_item(
             );
             b.result(&element, why);
         }
-        "Clock" => b.report.lost(
-            element,
-            "Zeiger-Anzeigen mit Bild gibt es in Display Engine noch nicht",
-            "needle gauges with images are not supported yet",
-        ),
+        "Clock" => needle(g, b, i, item, data_name, sub, &element),
         _ => b
             .report
             .lost(element, "unbekannte Elementart", "unknown element type"),
@@ -1051,6 +1047,140 @@ fn video_crop(g: &Graph, item: &Object) -> Option<de_theme::model::Rect> {
     };
     let whole = c.x < 0.001 && c.y < 0.001 && c.w > 0.999 && c.h > 0.999;
     (!whole).then_some(c)
+}
+
+/// Zeiger mit Bild („Clock“): Das Bild steht mit `posX/posY` (in Bildschirmpixeln) relativ zum
+/// Drehpunkt `centerX/centerY`. Es ist schon in Bildschirmgröße gespeichert (`zoom_rate` gilt
+/// nur im Editor des Herstellers: beim ROG-Theme 0,48, Bild 20 × 167, Drehpunkt 138 px unter der
+/// Spitze – passt ungezoomt zur Nadel im Vorschaubild). `angle` ist der Winkel beim
+/// kleinsten Wert (0 = oben, im Uhrzeigersinn), `endAngle` der Umfang bis zum größten Wert –
+/// abgelesen an der Analoguhr aus turzx_screen_themes (0/360) und der ROG-Tachonadel (235/250,
+/// passt zur Skala im gespeicherten Vorschaubild).
+///
+/// Display Engine dreht Ebenen um ihre Mitte. Deshalb wird das Bild in eine durchsichtige Fläche
+/// gesetzt, deren Mitte der Drehpunkt ist.
+fn needle(
+    g: &Graph,
+    b: &mut Builder,
+    i: usize,
+    item: &Object,
+    data_name: &str,
+    sub: &str,
+    element: &str,
+) {
+    let mut why: Vec<(String, String)> = Vec::new();
+    if matches!(bind_turtheme(data_name, sub), Bind::Clock(..)) {
+        b.report.lost(
+            element,
+            "Uhrzeiger (Zeiger nach der Uhrzeit) gibt es in Display Engine noch nicht",
+            "clock hands (needles driven by the time) are not supported yet",
+        );
+        return;
+    }
+    let Some(sensor) = bar_sensor(g, b, data_name, sub, element, &mut why) else {
+        return;
+    };
+    let Some(bytes) = g
+        .bitmap(item, "O_bitmap")
+        .or_else(|| g.bitmap(item, "bitmap"))
+    else {
+        b.report
+            .lost(element, "kein Bild in der Datei", "no image in the file");
+        return;
+    };
+    let Ok(img) = image::load_from_memory(bytes).map(|i| i.to_rgba8()) else {
+        b.report
+            .lost(element, "Bild ist beschädigt", "image is damaged");
+        return;
+    };
+    let (cx, cy) = (
+        g.int(item, "centerX").unwrap_or(0) as f32,
+        g.int(item, "centerY").unwrap_or(0) as f32,
+    );
+    let (px, py) = (
+        g.int(item, "posX").unwrap_or(0) as f32,
+        g.int(item, "posY").unwrap_or(0) as f32,
+    );
+    if g.bool(item, "moveOpoint") == Some(true)
+        || g.int(item, "o_X").unwrap_or(0) != 0
+        || g.int(item, "o_Y").unwrap_or(0) != 0
+    {
+        why.push((
+            "verschobener Drehpunkt nicht übernommen".into(),
+            "moved pivot not taken over".into(),
+        ));
+    }
+    // Abstand vom Drehpunkt zur weitesten Bildecke.
+    let (iw, ih) = (img.width() as f32, img.height() as f32);
+    let (ox, oy) = (px, py);
+    let r = [(ox, oy), (ox + iw, oy), (ox, oy + ih), (ox + iw, oy + ih)]
+        .iter()
+        .map(|(x, y)| (x * x + y * y).sqrt())
+        .fold(1.0f32, f32::max)
+        .ceil();
+    let side = (2.0 * r) as u32;
+    if side > crate::common::MAX_IMAGE_SIDE {
+        b.report
+            .lost(element, "Bild ist zu groß", "image is too large");
+        return;
+    }
+    let mut pad = image::RgbaImage::new(side, side);
+    image::imageops::overlay(
+        &mut pad,
+        &img,
+        (r + ox).round() as i64,
+        (r + oy).round() as i64,
+    );
+    let mut png = Vec::new();
+    if image::DynamicImage::ImageRgba8(pad)
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .is_err()
+    {
+        b.report
+            .lost(element, "Bild ist beschädigt", "image is damaged");
+        return;
+    }
+    let file = g
+        .str(item, "ImgName")
+        .filter(|n| !n.is_empty())
+        .map(|n| n.rsplit(['/', '\\']).next().unwrap_or(n).to_string())
+        .unwrap_or_else(|| format!("zeiger{}.png", i + 1));
+    let file = match file.rsplit_once('.') {
+        Some((stem, _)) => format!("{stem}.png"),
+        None => format!("{file}.png"),
+    };
+    let Some((src, _, _)) = b.image(&file, &png) else {
+        b.report.lost(
+            element,
+            "Bild ist beschädigt oder zu groß",
+            "image is damaged or too large",
+        );
+        return;
+    };
+    let rect = b.rect(cx - r, cy - r, 2.0 * r, 2.0 * r);
+    let mut start = g.int(item, "angle").unwrap_or(0) as f32 % 360.0;
+    if start > 180.0 {
+        start -= 360.0;
+    }
+    let sweep = (g.int(item, "endAngle").unwrap_or(360) as f32).clamp(-720.0, 720.0);
+    let (min, max) = range_of(sensor);
+    let fx = de_theme::model::Fx {
+        rotate: start,
+        rotate_from: sensor.into(),
+        rotate_min: min,
+        rotate_max: max,
+        rotate_sweep: sweep,
+        ..Default::default()
+    };
+    b.push_fx(
+        Layer::Image {
+            rect,
+            src,
+            cover: false,
+        },
+        fx,
+    );
+    b.result(element, why);
 }
 
 fn bar_sensor(

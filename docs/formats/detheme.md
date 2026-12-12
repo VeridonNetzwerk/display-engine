@@ -75,6 +75,9 @@ Jede Ebene kann ein Objekt `fx` haben. Alle Felder sind optional; fehlt `fx`, gi
 | `fill` | – | `graph`: Farbe der Fläche unter der Linie (sonst Linienfarbe, durchscheinend) |
 | `border`, `border_width` | –, `0` | `graph`: Rahmen in dieser Farbe und Breite (Anteil der Leinwandhöhe) |
 | `line_width` | `0` | `graph`: Linienbreite als Anteil der Leinwandhöhe (0 = Standard) |
+| `rotate_from` | – | Zeiger: Sensor, der die Ebene zusätzlich um ihre Mitte dreht (z. B. Tachonadel als Bild, Drehpunkt in der Bildmitte) |
+| `rotate_min` / `rotate_max` | `0` / `100` | Zeiger: Wertebereich; `rotate_min` dreht um 0°, `rotate_max` um `rotate_sweep` |
+| `rotate_sweep` | `0` | Zeiger: Grad im Uhrzeigersinn über den ganzen Bereich (−720 bis 720); Startwinkel ist `rotate` |
 
 Hat eine Ebene eine Animation, zeichnet Display Engine das Theme 20-mal pro Sekunde neu. Die
 Sensoren werden trotzdem nur im Takt von `canvas.refresh_ms` gelesen.

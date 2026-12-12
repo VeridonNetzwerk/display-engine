@@ -502,6 +502,20 @@ fn check_fx(l: &crate::model::LayerEntry, t: &crate::model::Theme) -> Result<(),
     if !(0.1..=600.0).contains(&fx.period) || !(-360.0..=360.0).contains(&fx.rotate) {
         return Err("Dauer oder Drehung außerhalb des Bereichs".into());
     }
+    if !fx.rotate_from.is_empty() {
+        if de_sensors::unit_of(&fx.rotate_from).is_none() {
+            return Err(format!(
+                "unbekannter Sensor „{}“ für den Zeiger",
+                fx.rotate_from
+            ));
+        }
+        if !(fx.rotate_min.is_finite() && fx.rotate_max.is_finite())
+            || fx.rotate_max <= fx.rotate_min
+            || !(-720.0..=720.0).contains(&fx.rotate_sweep)
+        {
+            return Err("Zeiger: Bereich oder Umfang ungültig".into());
+        }
+    }
     for (id, kind) in [
         (&fx.show_if, "toggle"),
         (&fx.color_from, "color"),

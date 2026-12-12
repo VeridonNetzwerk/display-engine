@@ -198,6 +198,24 @@ pub struct Fx {
     /// Verlauf: Linienbreite als Anteil der Leinwandhöhe (0: Standard).
     #[serde(skip_serializing_if = "is_zero_f32")]
     pub line_width: f32,
+    /// Zeiger: zusätzliche Drehung aus diesem Sensor. Ein Wert zwischen `rotate_min` und
+    /// `rotate_max` dreht um 0 bis `rotate_sweep` Grad (im Uhrzeigersinn) um die Mitte der Ebene.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub rotate_from: String,
+    #[serde(skip_serializing_if = "is_zero_f64")]
+    pub rotate_min: f64,
+    #[serde(skip_serializing_if = "is_hundred")]
+    pub rotate_max: f64,
+    #[serde(skip_serializing_if = "is_zero_f32")]
+    pub rotate_sweep: f32,
+}
+
+fn is_zero_f64(v: &f64) -> bool {
+    *v == 0.0
+}
+
+fn is_hundred(v: &f64) -> bool {
+    *v == 100.0
 }
 
 fn is_zero_u32(v: &u32) -> bool {
@@ -228,6 +246,10 @@ impl Default for Fx {
             fill: String::new(),
             border: String::new(),
             border_width: 0.0,
+            rotate_from: String::new(),
+            rotate_min: 0.0,
+            rotate_max: 100.0,
+            rotate_sweep: 0.0,
             line_width: 0.0,
         }
     }

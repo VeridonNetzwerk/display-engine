@@ -1115,6 +1115,31 @@ pub fn fx_fields(e: &LayerEntry, props: &[UserProp]) -> Vec<Field> {
         f.extend(link("fx_text_from", "text", &fx.text_from));
     }
     f.extend(link("fx_opacity_from", "slider", &fx.opacity_from));
+    // Zeiger: Bild dreht sich mit einem Sensorwert (z. B. Tachonadel).
+    if matches!(e.layer, Layer::Image { .. }) {
+        f.push(field(
+            "fx_rotate_from",
+            FieldKind::Text,
+            fx.rotate_from.clone(),
+        ));
+        if !fx.rotate_from.is_empty() {
+            f.push(field(
+                "fx_rotate_min",
+                FieldKind::Number,
+                fmt_num(fx.rotate_min),
+            ));
+            f.push(field(
+                "fx_rotate_max",
+                FieldKind::Number,
+                fmt_num(fx.rotate_max),
+            ));
+            f.push(field(
+                "fx_rotate_sweep",
+                FieldKind::Number,
+                trim_num(fx.rotate_sweep),
+            ));
+        }
+    }
     f
 }
 
@@ -1153,6 +1178,28 @@ fn set_fx(
         "color_from" => fx.color_from = link("color")?,
         "text_from" if is_text => fx.text_from = link("text")?,
         "opacity_from" => fx.opacity_from = link("slider")?,
+        "rotate_from" => {
+            let v = value.trim();
+            if !v.is_empty() && de_sensors::unit_of(v).is_none() {
+                return Err(FieldError::Choice);
+            }
+            fx.rotate_from = v.to_string();
+        }
+        "rotate_min" => {
+            let v = ranged(value, -1e12, 1e12)?;
+            if v >= fx.rotate_max {
+                return Err(FieldError::Range);
+            }
+            fx.rotate_min = v;
+        }
+        "rotate_max" => {
+            let v = ranged(value, -1e12, 1e12)?;
+            if v <= fx.rotate_min {
+                return Err(FieldError::Range);
+            }
+            fx.rotate_max = v;
+        }
+        "rotate_sweep" => fx.rotate_sweep = ranged(value, -720.0, 720.0)? as f32,
         _ => return Err(FieldError::Unknown),
     }
     Ok(())

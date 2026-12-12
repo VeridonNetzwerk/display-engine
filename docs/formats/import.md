@@ -53,6 +53,7 @@ kann man dann für jede Schrift eine Datei wählen, wie beim Hintergrundvideo.
 | Sensorwert | Sensorwert-Ebene | Einheit über `ShowUnit`, wie beim Hersteller als Buchstabe dahinter |
 | Balken | Balken-Ebene | |
 | Bogen (`ArchBar`) | Ring | Breite auf ungerade gerundet, Start = `startPer` × 3,6° |
+| Zeiger mit Bild (`Clock`) | Bild mit `rotate_from` | Bild um den Drehpunkt `centerX/centerY` in eine durchsichtige Fläche gesetzt (Drehpunkt = Mitte); `angle` = Winkel beim kleinsten Wert (0 = oben), `endAngle` = Umfang. Abgelesen an zwei Beispielen, nicht dokumentiert. Uhrzeiger (`TIME`) noch nicht |
 | Farben | `#RRGGBBAA` | ARGB, benannte .NET-Farben (Tabelle der 140 Webfarben), Systemfarben → Grau |
 | Pfadanimationen, `DataQueue`, `themePic` | – | verloren, mit Hinweis |
 | CPU-Temperatur, -Leistung | `cpu.temp`, `cpu.power` | angenähert: braucht den Treiber PawnIO |

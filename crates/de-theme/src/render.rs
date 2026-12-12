@@ -153,7 +153,13 @@ impl Renderer {
             .theme
             .layers
             .iter()
-            .filter_map(|l| l.sensor().map(str::to_string))
+            .flat_map(|l| {
+                [
+                    l.sensor().map(str::to_string),
+                    Some(l.fx.rotate_from.clone()).filter(|s| !s.is_empty()),
+                ]
+            })
+            .flatten()
             .collect();
         v.sort();
         v.dedup();
@@ -184,7 +190,7 @@ impl Renderer {
                 continue;
             }
             let layer = self.bound_layer(e);
-            let (alpha, tfs) = self.motion(e);
+            let (alpha, tfs) = self.motion(e, values);
             if alpha <= 0.002 {
                 continue;
             }
@@ -247,7 +253,7 @@ impl Renderer {
     }
 
     /// Deckkraft und Lage (eine oder zwei Kopien bei Laufschrift) zum aktuellen Zeitpunkt.
-    fn motion(&self, e: &LayerEntry) -> (f32, Vec<Transform>) {
+    fn motion(&self, e: &LayerEntry, values: &Readings) -> (f32, Vec<Transform>) {
         let fx = &e.fx;
         let (cw, ch) = self.size();
         let (cw, ch) = (cw as f32, ch as f32);
@@ -271,7 +277,7 @@ impl Renderer {
         let ph = (self.anim_t / period).fract() as f32;
         let tau = std::f32::consts::TAU;
         let amt = fx.amount.clamp(0.0, 1.0);
-        let mut angle = fx.rotate;
+        let mut angle = fx.rotate + needle_angle(fx, values);
         let mut scale = 1.0f32;
         let (mut dx, mut dy) = (0.0f32, 0.0f32);
         let mut copies: Vec<(f32, f32)> = vec![(0.0, 0.0)];
@@ -1090,9 +1096,46 @@ fn to_rgba(pm: Pixmap) -> RgbaImage {
     RgbaImage::from_raw(w, h, data).expect("Größe passt")
 }
 
+/// Zeiger: Drehung aus dem Sensorwert (`Fx::rotate_from`), 0 ohne Sensor oder Wert.
+fn needle_angle(fx: &Fx, values: &Readings) -> f32 {
+    if fx.rotate_from.is_empty() || fx.rotate_max <= fx.rotate_min {
+        return 0.0;
+    }
+    let Some(v) = values
+        .get(&fx.rotate_from)
+        .copied()
+        .filter(|v| v.is_finite())
+    else {
+        return 0.0;
+    };
+    let t = ((v - fx.rotate_min) / (fx.rotate_max - fx.rotate_min)).clamp(0.0, 1.0);
+    t as f32 * fx.rotate_sweep
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn needle_turns_with_its_sensor() {
+        let fx = Fx {
+            rotate_from: "cpu.load".into(),
+            rotate_min: 0.0,
+            rotate_max: 100.0,
+            rotate_sweep: 250.0,
+            ..Default::default()
+        };
+        let mut v = Readings::new();
+        assert_eq!(needle_angle(&fx, &v), 0.0);
+        v.insert("cpu.load".into(), 40.0);
+        assert_eq!(needle_angle(&fx, &v), 100.0);
+        // außerhalb des Bereichs: am Anschlag
+        v.insert("cpu.load".into(), 150.0);
+        assert_eq!(needle_angle(&fx, &v), 250.0);
+        v.insert("cpu.load".into(), f64::NAN);
+        assert_eq!(needle_angle(&fx, &v), 0.0);
+        assert_eq!(needle_angle(&Fx::default(), &v), 0.0);
+    }
 
     #[test]
     fn fast_rotation_matches_image_rotation() {

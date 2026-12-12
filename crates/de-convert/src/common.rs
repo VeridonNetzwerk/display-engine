@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 /// Größte Bildkante, die übernommen wird.
-const MAX_IMAGE_SIDE: u32 = 8192;
+pub(crate) const MAX_IMAGE_SIDE: u32 = 8192;
 
 pub struct Builder {
     pub pkg: Package,
