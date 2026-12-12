@@ -302,14 +302,8 @@ pub fn import(yaml_path: &Path) -> Result<Imported, ConvertError> {
             "\"Reverse\" is a display setting in Display Engine (rotate 180°).",
         );
     }
-    let bg = y["display"]["DISPLAY_RGB_LED"].clone();
-    if !bg.is_badvalue() {
-        cx.b.report.lost(
-            "display.DISPLAY_RGB_LED",
-            "Beleuchtung gehört nicht zum Theme",
-            "lighting is not part of a theme",
-        );
-    }
+    // display.DISPLAY_RGB_LED ist die LED-Farbe des Geräts, kein Inhalt des
+    // Themes; sie gehört nicht in den Bericht.
 
     if let Some(h) = y["static_images"].as_hash() {
         for (k, v) in h {

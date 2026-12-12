@@ -484,6 +484,7 @@ author: "Test"
 display:
   DISPLAY_SIZE: 3.5"
   DISPLAY_ORIENTATION: landscape
+  DISPLAY_RGB_LED: 0, 0, 255
 static_images:
   BACKGROUND:
     PATH: background.png
@@ -606,6 +607,11 @@ fn turing_yaml_imports() {
         st("static_images.OUTSIDE"),
         Some(Status::Lost),
         "kein Ausbruch über .."
+    );
+    assert_eq!(
+        st("display.DISPLAY_RGB_LED"),
+        None,
+        "LED-Farbe ist Geräteeinstellung, nicht im Bericht"
     );
     assert_eq!(st("CPU.TEMPERATURE.TEXT"), Some(Status::Approx));
     assert_eq!(st("WEATHER.TEMPERATURE.TEXT"), Some(Status::Approx));
