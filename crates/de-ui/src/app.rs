@@ -162,11 +162,17 @@ pub struct App {
     sensors: sensors::State,
 }
 
+/// Stelle der Sprache in der Auswahl (nur übersetzte Sprachen stehen dort).
 fn lang_index(l: Language) -> i32 {
-    match l {
-        Language::De => 0,
-        Language::En => 1,
-    }
+    i18n::available().iter().position(|x| *x == l).unwrap_or(0) as i32
+}
+
+fn lang_options() -> ModelRc<SharedString> {
+    let v: Vec<SharedString> = i18n::available()
+        .into_iter()
+        .map(|l| i18n::native_name(l).into())
+        .collect();
+    ModelRc::new(VecModel::from(v))
 }
 
 fn kind_badge(k: Kind) -> String {
@@ -328,6 +334,7 @@ impl App {
         w.set_tiles(ModelRc::from(self.tiles.clone()));
         w.set_displays(ModelRc::from(self.displays.clone()));
         w.set_devices(ModelRc::from(self.device_cards.clone()));
+        w.set_language_options(lang_options());
         w.set_language(lang_index(self.settings.language));
         w.set_close_to_tray(self.settings.close_to_tray);
         w.set_lib_full_view(self.settings.library_full_view);
@@ -1988,8 +1995,12 @@ impl App {
     // ------------------------------------------------------------------ Einstellungen
 
     pub fn language_changed(&mut self, idx: i32) {
-        self.settings.language = if idx == 1 { Language::En } else { Language::De };
-        i18n::set(if idx == 1 { Lang::En } else { Lang::De });
+        let lang = i18n::available()
+            .get(idx.max(0) as usize)
+            .copied()
+            .unwrap_or_default();
+        self.settings.language = lang;
+        i18n::set(lang);
         self.schedule_save();
         if let Some(w) = &self.window {
             let g = w.global::<T>();

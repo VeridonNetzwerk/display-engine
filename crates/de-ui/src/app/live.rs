@@ -116,13 +116,9 @@ impl App {
             return;
         }
         let Some(w) = &self.window else { return };
-        let german = de_ui::i18n::current() == de_ui::i18n::Lang::De;
         let names: Vec<slint::SharedString> = missing
             .iter()
-            .map(|id| {
-                let (de, en) = de_sensors::labels(id);
-                tf("dc.live.missing", &[("0", if german { &de } else { &en })]).into()
-            })
+            .map(|id| tf("dc.live.missing", &[("0", &de_ui::i18n::sensor_label(id))]).into())
             .collect();
         let g = w.global::<Dc>();
         g.set_live_issues(slint::ModelRc::new(slint::VecModel::from(names)));

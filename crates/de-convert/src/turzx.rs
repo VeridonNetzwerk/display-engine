@@ -343,6 +343,17 @@ fn bind_data(name: &str) -> Bind {
         ),
         "CpuTemp" => Sensor("cpu.temp", Some(NEEDS_PAWNIO)),
         "CpuFan" => bind_turtheme("CPUFAN", ""),
+        "CpuPower" => Sensor("cpu.power", Some(NEEDS_PAWNIO)),
+        "HDDTemp" => Sensor(
+            "drive.0.temp",
+            Some((
+                "erstes Laufwerk (Nummer 0 in Windows) angenommen",
+                "first drive (number 0 in Windows) assumed",
+            )),
+        ),
+        // So geschrieben in den Dateien der Hersteller-App.
+        "VulomeLoad" | "Volume" => Sensor("audio.volume", None),
+        "GpuRamLoad" => Sensor("gpu.vram.load", None),
         _ => Lost(NO_SENSOR.0, NO_SENSOR.1),
     }
 }
@@ -433,6 +444,16 @@ pub fn import_turtheme_at(
     file_stem: &str,
     path: Option<&std::path::Path>,
 ) -> Result<Imported, ConvertError> {
+    import_turtheme_full(bytes, file_stem, path, None)
+}
+
+/// Wie [`import_turtheme_at`], mit einem selbst gewählten Hintergrundvideo (statt es zu suchen).
+pub fn import_turtheme_full(
+    bytes: &[u8],
+    file_stem: &str,
+    path: Option<&std::path::Path>,
+    chosen_video: Option<&std::path::Path>,
+) -> Result<Imported, ConvertError> {
     let g = nrbf::parse(bytes)?;
     let root = g.root().ok_or(ConvertError::NotTheme)?;
     if !root.class.ends_with(".Theme") {
@@ -471,8 +492,12 @@ pub fn import_turtheme_at(
         .filter_map(|k| g.str(root, k))
         .filter(|v| !v.trim().is_empty())
         .collect();
-    if !names.is_empty() {
-        match path.and_then(|p| find_video(&names, p)) {
+    if !names.is_empty() || chosen_video.is_some() {
+        let found = match chosen_video {
+            Some(v) => Some(v.to_path_buf()),
+            None => path.and_then(|p| find_video(&names, p)),
+        };
+        match found {
             Some(found) => match std::fs::read(&found) {
                 Ok(bytes) if bytes.len() as u64 <= de_theme::package::MAX_FILE_BYTES => {
                     let size = crate::vendor::mp4_size(&bytes);
@@ -481,11 +506,22 @@ pub fn import_turtheme_at(
                         .map(|n| n.to_string_lossy().to_string())
                         .unwrap_or_else(|| "video.mp4".into());
                     if let Ok(src) = de_theme::edit::import_asset(&mut b.pkg, &file, bytes) {
+                        let (de, en) = if chosen_video.is_some() {
+                            (
+                                format!("Video „{file}“ selbst ausgewählt und eingepackt"),
+                                format!("video \"{file}\" chosen by you and packed"),
+                            )
+                        } else {
+                            (
+                                format!("Video „{file}“ aus dem Ordner der Hersteller-App eingepackt"),
+                                format!("video \"{file}\" packed from the vendor app's folder"),
+                            )
+                        };
                         b.report.push(
                             "Hintergrundvideo",
                             crate::report::Status::Taken,
-                            &format!("Video „{file}“ aus dem Ordner der Hersteller-App eingepackt"),
-                            &format!("video \"{file}\" packed from the vendor app's folder"),
+                            &de,
+                            &en,
                         );
                         video = Some((src, size));
                     }
@@ -1291,6 +1327,23 @@ fn data_item(g: &Graph, b: &mut Builder, item: &Object) {
             "Ziffern in normalem Abstand statt in festen Zellen".into(),
             "digits with normal spacing instead of fixed cells".into(),
         ));
+    }
+    if let Some((token, _)) = system_text_token(&name) {
+        // Wetter (und Namen) als Text; lange Texte stehen links.
+        let mut style = style;
+        style.align = Align::Left;
+        why.push((
+            "Wetter von Open-Meteo in eigener Wortwahl".into(),
+            "weather from Open-Meteo in its own wording".into(),
+        ));
+        dedupe(&mut why);
+        b.push(Layer::Text {
+            rect,
+            text: token.into(),
+            style,
+        });
+        b.result(&element, why);
+        return;
     }
     match bind_data(&name) {
         Bind::Sensor(s, r) => {

@@ -28,10 +28,10 @@ use de_core::library::Library;
 use de_core::paths;
 use de_core::playlists::Playlists;
 use de_core::profiles::Profiles;
-use de_core::settings::{Language, Settings};
+use de_core::settings::Settings;
 use de_ui::backend::UsbBackend;
 use de_ui::engine::Engine;
-use de_ui::i18n::{self, Lang};
+use de_ui::i18n;
 
 fn main() {
     // Browser-Helfer ohne Adminrechte (siehe de_media::web_helper): kein Fenster, keine Sperre.
@@ -69,7 +69,8 @@ fn main() {
         .find(|p| p.is_file() && de_convert::detect(p).is_some());
 
     let dir = paths::config_dir();
-    let (settings, library, consent, playlists, profiles) = match &dir {
+    let first_start = dir.as_ref().is_some_and(|d| !Settings::file(d).exists());
+    let (mut settings, library, consent, playlists, profiles) = match &dir {
         Some(d) => (
             Settings::load(d).value,
             Library::load(d).value,
@@ -79,10 +80,16 @@ fn main() {
         ),
         None => Default::default(),
     };
-    i18n::set(match settings.language {
-        Language::De => Lang::De,
-        Language::En => Lang::En,
-    });
+    // Beim ersten Start die Sprache von Windows, wenn sie übersetzt ist (sonst Englisch).
+    if first_start {
+        let sys = de_core::settings::Language::of_system();
+        settings.language = if i18n::available().contains(&sys) {
+            sys
+        } else {
+            de_core::settings::Language::En
+        };
+    }
+    i18n::set(settings.language);
 
     // Ereignisschleife im Hauptthread anlegen, bevor andere Threads Ereignisse schicken.
     // Sonst gehen frühe Meldungen (z. B. die erste Geräteliste) verloren.

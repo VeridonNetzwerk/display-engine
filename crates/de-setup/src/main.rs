@@ -74,7 +74,9 @@ mod app {
             None => Places::system(),
         };
         let uninstall_mode = PAYLOAD.is_empty() || args.iter().any(|a| a == "--uninstall");
-        i18n::set_english(!sys::ui_is_german());
+        i18n::set(i18n::usable(
+            de_core::settings::Language::of_system().index(),
+        ));
         let existing = install::existing(&places);
         i18n::set_versions(
             existing.as_ref().map(|e| e.version.as_str()).unwrap_or(""),
@@ -108,7 +110,13 @@ mod app {
             let st = ui.global::<St>();
             st.set_version(install::VERSION.into());
             st.set_sandbox($ctx.places.sandbox.is_some());
-            st.set_lang(i18n::english() as i32);
+            st.set_lang(i18n::current() as i32);
+            st.set_langs(slint::ModelRc::new(slint::VecModel::from(
+                i18n::available()
+                    .into_iter()
+                    .map(|i| i as i32)
+                    .collect::<Vec<_>>(),
+            )));
             ui.global::<Sp>().set_dark($ctx.dark.get());
             let w = ui.as_weak();
             st.on_drag(move || {
@@ -126,7 +134,7 @@ mod app {
             });
             let c = Rc::downgrade($ctx);
             st.on_set_lang(move |i| {
-                i18n::set_english(i == 1);
+                i18n::set(i.max(0) as usize);
                 if let Some(c) = c.upgrade() {
                     refresh(&c);
                 }
@@ -144,7 +152,7 @@ mod app {
 
     macro_rules! refresh_one {
         ($ui:expr, $ctx:expr) => {{
-            $ui.global::<St>().set_lang(i18n::english() as i32);
+            $ui.global::<St>().set_lang(i18n::current() as i32);
             $ui.global::<Sp>().set_dark($ctx.dark.get());
             let t = $ui.global::<T>();
             t.set_rev(t.get_rev() + 1);

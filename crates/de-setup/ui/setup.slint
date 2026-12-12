@@ -401,11 +401,46 @@ component ThemeSwitch inherits Rectangle {
     }
 }
 
+// Eine Sprache in der Liste: Flagge und Name.
+component LanguageItem inherits Rectangle {
+    in property <image> flag;
+    in property <string> name;
+    in property <bool> on;
+    callback chosen();
+    height: 30px;
+    border-radius: 5px;
+    background: root.on ? Sp.selected : eta.has-hover ? Sp.hover : transparent;
+    HorizontalLayout {
+        padding-left: 10px;
+        spacing: 9px;
+        Image {
+            y: (parent.height - self.height) / 2;
+            source: root.flag;
+            width: 20px;
+            height: 15px;
+        }
+        Text {
+            text: root.name;
+            color: root.on || eta.has-hover ? Sp.text : Sp.text2;
+            font-size: 12.5px;
+            font-weight: root.on ? 600 : 400;
+            vertical-alignment: center;
+        }
+    }
+    eta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.chosen();
+        }
+    }
+}
+
 // Sprachwahl in der Titelleiste: „Flagge Deutsch ▾“ mit Liste darunter.
 component LanguageButton inherits Rectangle {
     in property <int> lang;
     in property <[image]> flags;
     in property <[string]> names;
+    in property <[int]> avail;
     callback chosen(int);
     height: 32px;
     width: lay.preferred-width;
@@ -439,44 +474,37 @@ component LanguageButton inherits Rectangle {
             popup.show();
         }
     }
+    // Zwei Sprachen nebeneinander, mehr untereinander.
     popup := PopupWindow {
-        x: root.width - 312px;
+        x: root.width - self.width;
         y: root.height + 4px;
-        width: 312px;
+        width: root.avail.length <= 2 ? 312px : 220px;
         Rectangle {
             background: Sp.header;
             border-radius: 8px;
             border-width: 1px;
             border-color: Sp.border;
-            HorizontalLayout {
+            if root.avail.length <= 2: HorizontalLayout {
                 padding: 4px;
                 spacing: 4px;
-                for n[i] in root.names: Rectangle {
-                    height: 30px;
-                    border-radius: 5px;
-                    background: i == root.lang ? Sp.selected : eta.has-hover ? Sp.hover : transparent;
-                    HorizontalLayout {
-                        padding-left: 10px;
-                        spacing: 9px;
-                        Image {
-                            y: (parent.height - self.height) / 2;
-                            source: root.flags[i];
-                            width: 20px;
-                            height: 15px;
-                        }
-                        Text {
-                            text: n;
-                            color: i == root.lang || eta.has-hover ? Sp.text : Sp.text2;
-                            font-size: 12.5px;
-                            font-weight: i == root.lang ? 600 : 400;
-                            vertical-alignment: center;
-                        }
+                for li in root.avail: LanguageItem {
+                    flag: root.flags[li];
+                    name: root.names[li];
+                    on: li == root.lang;
+                    chosen => {
+                        root.chosen(li);
                     }
-                    eta := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            root.chosen(i);
-                        }
+                }
+            }
+            if root.avail.length > 2: VerticalLayout {
+                padding: 4px;
+                spacing: 2px;
+                for li in root.avail: LanguageItem {
+                    flag: root.flags[li];
+                    name: root.names[li];
+                    on: li == root.lang;
+                    chosen => {
+                        root.chosen(li);
                     }
                 }
             }
@@ -488,8 +516,11 @@ component LanguageButton inherits Rectangle {
 export global St {
     in property <int> lang;
     // Flaggen aus dem Installer von SpeedScan Manager (vom selben Autor, GPL-3.0).
-    out property <[image]> flags: [@image-url("flags/de-DE.png"), @image-url("flags/en-US.png")];
-    out property <[string]> lang-names: ["Deutsch", "English"];
+    // Reihenfolge wie `LANGS` in i18n.rs.
+    out property <[image]> flags: [@image-url("flags/de-DE.png"), @image-url("flags/en-US.png"), @image-url("flags/es-ES.png"), @image-url("flags/fr-FR.png"), @image-url("flags/it-IT.png"), @image-url("flags/ja-JP.png"), @image-url("flags/ko-KR.png"), @image-url("flags/nl-NL.png"), @image-url("flags/pl-PL.png"), @image-url("flags/pt-BR.png"), @image-url("flags/ru-RU.png"), @image-url("flags/tr-TR.png"), @image-url("flags/zh-CN.png"), @image-url("flags/zh-TW.png")];
+    out property <[string]> lang-names: ["Deutsch", "English", "Español", "Français", "Italiano", "日本語", "한국어", "Nederlands", "Polski", "Português (Brasil)", "Русский", "Türkçe", "简体中文", "繁體中文"];
+    // Nummern der Sprachen, die zur Auswahl stehen (übersetzt).
+    in property <[int]> langs: [0, 1];
     out property <image> logo: @image-url("../../de-ui/ui/icon.png");
     in property <string> version;
     in property <bool> sandbox;
@@ -560,6 +591,7 @@ component TitleBar inherits Rectangle {
                     lang: St.lang;
                     flags: St.flags;
                     names: St.lang-names;
+                    avail: St.langs;
                     chosen(i) => {
                         St.set-lang(i);
                     }

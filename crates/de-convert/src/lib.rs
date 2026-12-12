@@ -210,6 +210,31 @@ fn sniff_json(p: &Path) -> Option<Format> {
 }
 
 /// Fremdes Theme lesen und umwandeln. Das Ergebnis ist geprüft.
+/// Wie [`import`] für eine `.turtheme`, mit selbst gewähltem Hintergrundvideo (wenn der
+/// Konverter es nicht gefunden hat).
+pub fn import_with_video(path: &Path, video: &Path) -> Result<Imported, ConvertError> {
+    if detect(path) != Some(Format::Turtheme) {
+        return import(path);
+    }
+    let len = std::fs::metadata(path)
+        .map_err(|e| ConvertError::Io(e.to_string()))?
+        .len();
+    if len > nrbf::MAX_INPUT as u64 {
+        return Err(ConvertError::TooLarge);
+    }
+    let bytes = std::fs::read(path).map_err(|e| ConvertError::Io(e.to_string()))?;
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "Theme".into());
+    let mut out = turzx::import_turtheme_full(&bytes, &stem, Some(path), Some(video))?;
+    out.package.theme.meta.origin = Format::Turtheme.name().to_string();
+    out.package
+        .validate()
+        .map_err(|e| ConvertError::Theme(e.to_string()))?;
+    Ok(out)
+}
+
 pub fn import(path: &Path) -> Result<Imported, ConvertError> {
     let format = detect(path).ok_or(ConvertError::Unknown)?;
     let stem = path

@@ -1,18 +1,87 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Texte des Installers auf Deutsch und Englisch.
+//! Texte des Installers: `lang/<code>.json` (Schlüssel → Text), Deutsch ist die Quelle.
+//! Fehlt ein Schlüssel, kommt Englisch, dann Deutsch. Halb übersetzte Sprachen stehen nicht
+//! zur Auswahl (siehe [`available`]).
 
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Mutex, OnceLock};
 
-static ENGLISH: AtomicBool = AtomicBool::new(false);
+static CURRENT: AtomicU8 = AtomicU8::new(0);
 static VERSIONS: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
 
-pub fn set_english(en: bool) {
-    ENGLISH.store(en, Ordering::Relaxed);
+/// (Code wie in Display Engine, Name in der eigenen Sprache, Inhalt der Datei)
+pub const LANGS: [(&str, &str, &str); 14] = [
+    ("de", "Deutsch", include_str!("../lang/de.json")),
+    ("en", "English", include_str!("../lang/en.json")),
+    ("es", "Español", include_str!("../lang/es.json")),
+    ("fr", "Français", include_str!("../lang/fr.json")),
+    ("it", "Italiano", include_str!("../lang/it.json")),
+    ("ja", "日本語", include_str!("../lang/ja.json")),
+    ("ko", "한국어", include_str!("../lang/ko.json")),
+    ("nl", "Nederlands", include_str!("../lang/nl.json")),
+    ("pl", "Polski", include_str!("../lang/pl.json")),
+    (
+        "pt-BR",
+        "Português (Brasil)",
+        include_str!("../lang/pt-BR.json"),
+    ),
+    ("ru", "Русский", include_str!("../lang/ru.json")),
+    ("tr", "Türkçe", include_str!("../lang/tr.json")),
+    ("zh-CN", "简体中文", include_str!("../lang/zh-CN.json")),
+    ("zh-TW", "繁體中文", include_str!("../lang/zh-TW.json")),
+];
+
+/// Ab diesem Anteil übersetzter Texte steht eine Sprache zur Auswahl.
+const MIN_COVERAGE: f32 = 0.9;
+
+fn tables() -> &'static Vec<HashMap<String, String>> {
+    static T: OnceLock<Vec<HashMap<String, String>>> = OnceLock::new();
+    T.get_or_init(|| {
+        LANGS
+            .iter()
+            .map(|(_, _, json)| {
+                serde_json::from_str::<HashMap<String, String>>(json)
+                    .map(|mut m| {
+                        m.retain(|k, v| !k.starts_with('_') && !v.trim().is_empty());
+                        m
+                    })
+                    .unwrap_or_default()
+            })
+            .collect()
+    })
 }
 
-pub fn english() -> bool {
-    ENGLISH.load(Ordering::Relaxed)
+/// Sprache nach ihrer Nummer in [`LANGS`].
+pub fn set(index: usize) {
+    CURRENT.store(index.min(LANGS.len() - 1) as u8, Ordering::Relaxed);
+}
+
+pub fn current() -> usize {
+    CURRENT.load(Ordering::Relaxed) as usize
+}
+
+fn coverage(i: usize) -> f32 {
+    let tb = tables();
+    let de = &tb[0];
+    let have = tb[i].keys().filter(|k| de.contains_key(*k)).count();
+    have as f32 / de.len().max(1) as f32
+}
+
+/// Nummern der Sprachen zur Auswahl: Deutsch, Englisch und ausreichend übersetzte.
+pub fn available() -> Vec<usize> {
+    (0..LANGS.len())
+        .filter(|i| *i < 2 || coverage(*i) >= MIN_COVERAGE)
+        .collect()
+}
+
+/// Wie `available`, aber die Sprache selbst, wenn sie übersetzt ist, sonst Englisch.
+pub fn usable(index: usize) -> usize {
+    if available().contains(&index) {
+        index
+    } else {
+        1
+    }
 }
 
 /// Versionen für `{old}` (installiert) und `{new}` (dieser Installer).
@@ -22,354 +91,14 @@ pub fn set_versions(old: &str, new: &str) {
     }
 }
 
-/// (Schlüssel, Deutsch, Englisch)
-const TEXTS: &[(&str, &str, &str)] = &[
-    ("w.title", "Display Engine Setup", "Display Engine Setup"),
-    (
-        "w.title_un",
-        "Display Engine Deinstallation",
-        "Display Engine Uninstall",
-    ),
-    ("w.version", "Version", "Version"),
-    (
-        "w.sandbox",
-        "Testumgebung: Es wird nichts im System geändert.",
-        "Test environment: nothing in the system is changed.",
-    ),
-    ("nav.install", "Installieren", "Install"),
-    ("in.title", "Willkommen", "Welcome"),
-    (
-        "in.title_existing",
-        "Bereits installiert",
-        "Already installed",
-    ),
-    (
-        "in.sub",
-        "Richtet Display Engine auf diesem Computer ein.",
-        "Sets up Display Engine on this computer.",
-    ),
-    (
-        "in.sub_update",
-        "Version {old} ist installiert. Aktualisiere auf {new} – deine Einstellungen bleiben erhalten.",
-        "Version {old} is installed. Update to {new} – your settings are kept.",
-    ),
-    (
-        "in.sub_same",
-        "Version {old} ist schon installiert. Du kannst sie reparieren oder entfernen.",
-        "Version {old} is already installed. You can repair or remove it.",
-    ),
-    (
-        "in.sub_newer",
-        "Eine neuere Version ({old}) ist installiert. Diese Version ist {new}.",
-        "A newer version ({old}) is installed. This version is {new}.",
-    ),
-    ("in.uninstall", "Deinstallieren", "Uninstall"),
-    ("in.dir", "Zielordner", "Destination folder"),
-    (
-        "in.dir_text",
-        "Hier werden die Programmdateien abgelegt.",
-        "The program files are placed here.",
-    ),
-    ("in.browse", "Durchsuchen...", "Browse..."),
-    ("in.options", "Optionen", "Options"),
-    (
-        "in.desktop",
-        "Verknüpfung auf dem Desktop",
-        "Desktop shortcut",
-    ),
-    ("in.startmenu", "Eintrag im Startmenü", "Start menu entry"),
-    (
-        "in.autostart",
-        "Beim Anmelden im Infobereich starten",
-        "Start in the notification area at sign-in",
-    ),
-    (
-        "in.pawnio",
-        "Treiber PawnIO mitinstallieren (empfohlen)",
-        "Also install the PawnIO driver (recommended)",
-    ),
-    (
-        "in.pawnio_hint",
-        "Sehr wichtig für die Funktionen des Programms: Nur damit gibt Windows CPU-Temperatur und CPU-Leistung heraus. Ohne PawnIO fehlen diese Werte in allen Themes.",
-        "Very important for the program's features: only with it does Windows hand out CPU temperature and CPU power. Without PawnIO these values are missing in every theme.",
-    ),
-    ("in.go", "Installieren", "Install"),
-    ("in.go_update", "Aktualisieren", "Update"),
-    ("in.go_repair", "Reparieren", "Repair"),
-    ("in.go_anyway", "Trotzdem installieren", "Install anyway"),
-    (
-        "done.title",
-        "Installation abgeschlossen",
-        "Installation complete",
-    ),
-    (
-        "done.text",
-        "Display Engine ist bereit für deine Displays.",
-        "Display Engine is ready for your displays.",
-    ),
-    ("done.set_up", "EINGERICHTET", "SET UP"),
-    (
-        "done.launch",
-        "Display Engine jetzt starten",
-        "Start Display Engine now",
-    ),
-    ("done.finish", "Fertig", "Finish"),
-    ("done.starting", "Wird gestartet …", "Starting …"),
-    (
-        "done.title_un",
-        "Deinstallation abgeschlossen",
-        "Uninstall complete",
-    ),
-    (
-        "done.text_un",
-        "Display Engine wurde von diesem Computer entfernt.",
-        "Display Engine was removed from this computer.",
-    ),
-    ("done.done", "ERLEDIGT", "DONE"),
-    ("row.installed", "Programm installiert", "Program installed"),
-    ("row.desktop", "Desktop-Verknüpfung", "Desktop shortcut"),
-    (
-        "row.no_desktop",
-        "Keine Desktop-Verknüpfung",
-        "No desktop shortcut",
-    ),
-    ("row.startmenu", "Eintrag im Startmenü", "Start menu entry"),
-    (
-        "row.no_startmenu",
-        "Kein Startmenü-Eintrag",
-        "No start menu entry",
-    ),
-    (
-        "row.autostart",
-        "Autostart eingerichtet",
-        "Autostart set up",
-    ),
-    (
-        "row.autostart_detail",
-        "Startet beim Anmelden im Infobereich",
-        "Starts in the notification area at sign-in",
-    ),
-    ("row.no_autostart", "Kein Autostart", "No autostart"),
-    (
-        "row.pawnio_present",
-        "Treiber PawnIO schon vorhanden",
-        "PawnIO driver already present",
-    ),
-    (
-        "row.pawnio_installed",
-        "Treiber PawnIO installiert",
-        "PawnIO driver installed",
-    ),
-    (
-        "row.pawnio_reboot",
-        "Windows möchte dafür einmal neu starten",
-        "Windows wants to restart once for it",
-    ),
-    (
-        "row.no_pawnio",
-        "Treiber PawnIO nicht gewählt",
-        "PawnIO driver not selected",
-    ),
-    (
-        "row.no_pawnio_detail",
-        "CPU-Temperatur und -Leistung fehlen. Nachholen in Display Engine unter Einstellungen → Sensoren.",
-        "CPU temperature and power are missing. Install later in Display Engine under Settings → Sensors.",
-    ),
-    (
-        "row.pawnio_failed",
-        "Treiber PawnIO nicht installiert",
-        "PawnIO driver not installed",
-    ),
-    (
-        "row.pawnio_failed_detail",
-        "CPU-Temperatur fehlt. In Display Engine unter Einstellungen → Sensoren erneut versuchen.",
-        "CPU temperature is missing. Retry in Display Engine under Settings → Sensors.",
-    ),
-    (
-        "row.files_removed",
-        "Programmdateien entfernt",
-        "Program files removed",
-    ),
-    (
-        "row.links_removed",
-        "Verknüpfungen entfernt",
-        "Shortcuts removed",
-    ),
-    (
-        "row.autostart_removed",
-        "Autostart entfernt",
-        "Autostart removed",
-    ),
-    (
-        "row.data_removed",
-        "Einstellungen gelöscht",
-        "Settings deleted",
-    ),
-    ("row.data_kept", "Einstellungen behalten", "Settings kept"),
-    (
-        "row.data_kept_detail",
-        "Für eine spätere Neuinstallation",
-        "For a later reinstall",
-    ),
-    ("sup.title", "Support & Hilfe", "Support & help"),
-    ("sup.sub", "Wir sind für dich da.", "We are here for you."),
-    ("sup.bug", "Bug gefunden?", "Found a bug?"),
-    (
-        "sup.bug_text",
-        "Issue auf GitHub mit Displaymodell und Fehlerbeschreibung erstellen.",
-        "Open an issue on GitHub with the display model and a description of the problem.",
-    ),
-    (
-        "sup.bug_link",
-        "GitHub Issue melden →",
-        "Report a GitHub issue →",
-    ),
-    ("sup.idea", "Verbesserungsidee?", "Got an idea?"),
-    (
-        "sup.idea_text",
-        "Ideen und Vorschläge auf GitHub teilen.",
-        "Share ideas and suggestions on GitHub.",
-    ),
-    ("sup.idea_link", "GitHub Feedback →", "GitHub feedback →"),
-    ("sup.help", "Hilfe benötigt?", "Need help?"),
-    (
-        "sup.help_text",
-        "In der README findest du Antworten auf häufige Fragen.",
-        "The README answers common questions.",
-    ),
-    ("sup.help_link", "README öffnen →", "Open README →"),
-    (
-        "run.title",
-        "Display Engine läuft gerade",
-        "Display Engine is running",
-    ),
-    (
-        "run.text",
-        "Damit die Dateien ersetzt werden können, wird das Programm beendet. Ungespeicherte Änderungen im Theme-Editor gehen dabei verloren.",
-        "The program will be closed so its files can be replaced. Unsaved changes in the theme editor will be lost.",
-    ),
-    ("run.cancel", "Abbrechen", "Cancel"),
-    ("run.ok", "Beenden und fortfahren", "Close and continue"),
-    ("un.bar", "Deinstallation", "Uninstall"),
-    (
-        "un.title",
-        "Display Engine deinstallieren",
-        "Uninstall Display Engine",
-    ),
-    (
-        "un.sub",
-        "Entfernt das Programm, die Verknüpfungen und den Autostart.",
-        "Removes the program, the shortcuts and the autostart.",
-    ),
-    ("un.settings", "Einstellungen", "Settings"),
-    (
-        "un.settings_text",
-        "Einstellungen, Playlists und Themes liegen in %AppData%.",
-        "Settings, playlists and themes are stored in %AppData%.",
-    ),
-    (
-        "un.remove_data",
-        "Einstellungen, Playlists und Themes ebenfalls löschen",
-        "Also delete settings, playlists and themes",
-    ),
-    (
-        "un.better",
-        "Wie können wir uns verbessern?",
-        "How can we improve?",
-    ),
-    (
-        "un.better_text",
-        "Teile uns deine Ideen und Vorschläge auf GitHub mit.",
-        "Share your ideas and suggestions with us on GitHub.",
-    ),
-    ("un.go", "Deinstallieren", "Uninstall"),
-    ("un.close", "Schließen", "Close"),
-    (
-        "un.thanks",
-        "Danke fürs Ausprobieren!",
-        "Thanks for trying it!",
-    ),
-    (
-        "un.thanks_text",
-        "Sag uns auf GitHub, was wir besser machen können.",
-        "Tell us on GitHub what we can do better.",
-    ),
-    (
-        "un.confirm_title",
-        "Deinstallation bestätigen",
-        "Confirm uninstall",
-    ),
-    (
-        "un.confirm_text",
-        "Möchtest du Display Engine wirklich deinstallieren?",
-        "Do you really want to uninstall Display Engine?",
-    ),
-    ("un.confirm_ok", "Ja, deinstallieren", "Yes, uninstall"),
-    (
-        "p.stop",
-        "Display Engine wird beendet …",
-        "Closing Display Engine …",
-    ),
-    ("p.file", "Kopiere", "Copying"),
-    (
-        "p.registry",
-        "Eintrag unter „Apps“ …",
-        "Entry under “Apps” …",
-    ),
-    ("p.links", "Verknüpfungen …", "Shortcuts …"),
-    ("p.autostart", "Autostart …", "Autostart …"),
-    (
-        "p.pawnio",
-        "Treiber PawnIO für CPU-Temperatur …",
-        "PawnIO driver for CPU temperature …",
-    ),
-    ("p.done", "Fertig", "Done"),
-    ("p.remove", "Entferne", "Removing"),
-    ("p.data", "Lösche Einstellungen …", "Deleting settings …"),
-    ("p.removed", "Entfernt", "Removed"),
-    (
-        "err.relative",
-        "Bitte einen vollständigen Ordnerpfad angeben, z. B. C:\\Program Files\\Display Engine.",
-        "Please enter a full folder path, e.g. C:\\Program Files\\Display Engine.",
-    ),
-    (
-        "err.protected",
-        "Dieser Ordner ist für Windows oder andere Programme reserviert. Bitte einen eigenen Unterordner wählen.",
-        "This folder is reserved for Windows or other programs. Please choose a subfolder of its own.",
-    ),
-    (
-        "err.notdir",
-        "An diesem Ort liegt eine Datei, kein Ordner.",
-        "There is a file at this location, not a folder.",
-    ),
-    (
-        "err.notempty",
-        "Der Ordner enthält schon andere Dateien. Bitte einen leeren Ordner wählen.",
-        "The folder already contains other files. Please choose an empty folder.",
-    ),
-    (
-        "err.failed",
-        "Das hat nicht geklappt:",
-        "That did not work:",
-    ),
-    (
-        "err.not_installed",
-        "Display Engine ist auf diesem Computer nicht installiert.",
-        "Display Engine is not installed on this computer.",
-    ),
-    (
-        "err.still_running",
-        "Display Engine ließ sich nicht beenden. Bitte über das Symbol im Infobereich beenden und erneut versuchen.",
-        "Display Engine could not be closed. Please exit it from its notification-area icon and try again.",
-    ),
-];
-
 pub fn tr(key: &str) -> String {
-    let en = english();
-    let s = TEXTS
-        .iter()
-        .find(|(k, _, _)| *k == key)
-        .map(|(_, de, e)| if en { *e } else { *de })
+    let tb = tables();
+    let cur = current();
+    let s = tb[cur]
+        .get(key)
+        .or_else(|| tb[1].get(key))
+        .or_else(|| tb[0].get(key))
+        .map(String::as_str)
         .unwrap_or(key);
     if !s.contains('{') {
         return s.to_string();
@@ -401,7 +130,7 @@ mod tests {
                     if !key.contains('.') || key.contains(' ') || key.contains('{') {
                         continue;
                     }
-                    if !TEXTS.iter().any(|(k, _, _)| *k == key) {
+                    if !tables()[0].contains_key(&key) || !tables()[1].contains_key(&key) {
                         missing.push(key);
                     }
                 }
@@ -410,10 +139,31 @@ mod tests {
         missing.sort();
         missing.dedup();
         assert!(missing.is_empty(), "fehlen: {missing:?}");
-        let mut keys: Vec<_> = TEXTS.iter().map(|t| t.0).collect();
-        keys.sort();
-        keys.dedup();
-        assert_eq!(keys.len(), TEXTS.len(), "doppelte Schlüssel");
+        assert_eq!(
+            tables()[0].len(),
+            tables()[1].len(),
+            "DE und EN haben verschiedene Schlüssel"
+        );
+    }
+
+    #[test]
+    fn translations_only_use_known_keys_and_placeholders() {
+        for (i, (code, _, json)) in LANGS.iter().enumerate() {
+            let m: HashMap<String, String> =
+                serde_json::from_str(json).unwrap_or_else(|e| panic!("lang/{code}.json: {e}"));
+            for (k, v) in &m {
+                if k.starts_with('_') || v.trim().is_empty() {
+                    continue;
+                }
+                let src = tables()[0]
+                    .get(k)
+                    .unwrap_or_else(|| panic!("lang/{code}.json: unbekannter Schlüssel {k}"));
+                for p in ["{old}", "{new}"] {
+                    assert_eq!(src.contains(p), v.contains(p), "lang/{code}.json {k}: {p}");
+                }
+            }
+            let _ = i;
+        }
     }
 
     #[test]

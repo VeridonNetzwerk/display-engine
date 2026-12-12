@@ -24,6 +24,8 @@ export global Cv {
     in property <[string]> notes;
     in property <string> error;
     in property <string> saved;
+    // Hintergrundvideo nicht gefunden: Knopf „Video auswählen …“
+    in property <bool> video-missing;
     // Export: Name des Themes, das exportiert würde ("" = keins), Auswahl, Formate (Text)
     in property <string> export-source;
     in property <[string]> export-choices;
@@ -36,6 +38,7 @@ export global Cv {
     callback edit();
     callback export();
     callback export-choose(int);
+    callback pick-video();
     // Seite geöffnet: Theme-Auswahl auffrischen
     callback opened();
 }
@@ -205,6 +208,30 @@ export component ConverterPage inherits Rectangle {
                         }
                     }
                 }
+                if Cv.video-missing: Rectangle {
+                    border-radius: 8px;
+                    background: Pal.bad.with-alpha(0.10);
+                    VerticalLayout {
+                        padding: 8px;
+                        spacing: 6px;
+                        Text {
+                            text: T.tr("cv.video_missing", T.rev);
+                            color: Pal.text;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            Button2 {
+                                text: T.tr("cv.pick_video", T.rev);
+                                compact: true;
+                                clicked => {
+                                    Cv.pick-video();
+                                }
+                            }
+                        }
+                    }
+                }
                 if Cv.saved != "": Text {
                     text: Cv.saved;
                     color: Pal.ok;
@@ -317,9 +344,13 @@ export component ConverterPage inherits Rectangle {
                 }
             }
             if Cv.has-result: ScrollView {
+                // Oben anfangen: sonst verteilt sich freier Platz (z. B. bei wenigen
+                // Einträgen oder gefilterter Liste) auf die Hinweise und sie werden riesig.
                 VerticalLayout {
                     spacing: 6px;
+                    alignment: start;
                     for n in Cv.notes: Rectangle {
+                        vertical-stretch: 0;
                         border-radius: 8px;
                         background: Pal.info.with-alpha(0.10);
                         VerticalLayout {

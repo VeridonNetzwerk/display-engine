@@ -62,7 +62,51 @@ const MONTHS_EN: [&str; 12] = [
     "December",
 ];
 
+/// Namen und Datumsmuster einer Sprache (aus den Sprachdateien der Oberfläche).
+/// Muster: `{d}` Tag, `{m}` Monat (beide zweistellig), `{y}` Jahr, `{day}` Tag ohne
+/// führende Null, `{weekday}` Wochentag, `{month}` Monatsname.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Names {
+    /// Ab Sonntag.
+    pub days: [String; 7],
+    pub days_short: [String; 7],
+    pub months: [String; 12],
+    pub date_short: String,
+    pub date_long: String,
+}
+
+static NAMES: std::sync::RwLock<Option<Names>> = std::sync::RwLock::new(None);
+
+/// Namen für alle folgenden Uhr-Ebenen; `None`: eingebaute Namen (Deutsch/Englisch).
+pub fn set_names(n: Option<Names>) {
+    if let Ok(mut g) = NAMES.write() {
+        *g = n;
+    }
+}
+
 pub fn format(t: &LocalTime, f: ClockFormat, de: bool) -> String {
+    if let Ok(g) = NAMES.read()
+        && let Some(n) = g.as_ref()
+        && f != ClockFormat::WeekdayShortEn
+    {
+        let wd = (t.weekday % 7) as usize;
+        let mo = (t.month.clamp(1, 12) - 1) as usize;
+        let fill = |p: &str| {
+            p.replace("{weekday}", &n.days[wd])
+                .replace("{month}", &n.months[mo])
+                .replace("{day}", &t.day.to_string())
+                .replace("{d}", &format!("{:02}", t.day))
+                .replace("{m}", &format!("{:02}", t.month))
+                .replace("{y}", &t.year.to_string())
+        };
+        match f {
+            ClockFormat::Weekday => return n.days[wd].clone(),
+            ClockFormat::WeekdayShort => return n.days_short[wd].clone(),
+            ClockFormat::DateLong => return fill(&n.date_long),
+            ClockFormat::DateShort => return fill(&n.date_short),
+            _ => {}
+        }
+    }
     let day = (if de { DAYS_DE } else { DAYS_EN })[(t.weekday % 7) as usize];
     let month = (if de { MONTHS_DE } else { MONTHS_EN })[(t.month.clamp(1, 12) - 1) as usize];
     match f {

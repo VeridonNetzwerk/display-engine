@@ -105,8 +105,7 @@ pub(crate) fn to_image(img: &image::RgbaImage) -> Image {
 }
 
 fn sensor_label(id: &str) -> String {
-    let (de, en) = de_sensors::labels(id);
-    if german() { de } else { en }
+    i18n::sensor_label(id)
 }
 
 /// Art einer Datei im Theme: `image`, `font`, `video`, `audio` oder `file`.
@@ -813,7 +812,11 @@ impl Editor {
                 .list()
                 .into_iter()
                 .map(|s| {
-                    let l = if german() { s.label_de } else { s.label_en };
+                    let l = i18n::lookup(&format!("sensor.{}", s.id)).unwrap_or(if german() {
+                        s.label_de
+                    } else {
+                        s.label_en
+                    });
                     (s.id, l)
                 })
                 .collect();

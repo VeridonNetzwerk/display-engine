@@ -4,6 +4,9 @@
 use de_ui::i18n::{self, DE_JSON, EN_JSON, Lang};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Die Sprache ist global: Tests, die sie umstellen, laufen nacheinander.
+static LANG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn keys(json: &str) -> BTreeSet<String> {
     serde_json::from_str::<BTreeMap<String, String>>(json)
         .unwrap()
@@ -90,6 +93,7 @@ fn every_used_key_exists() {
 
 #[test]
 fn placeholders_are_replaced_and_language_switches() {
+    let _guard = LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     i18n::set(Lang::En);
     assert_eq!(i18n::tf("toast.shown", &[("display", "X")]), "Shown on X");
     i18n::set(Lang::De);
@@ -98,4 +102,90 @@ fn placeholders_are_replaced_and_language_switches() {
         "Gezeigt auf X"
     );
     assert_eq!(i18n::t("gibt.es.nicht"), "gibt.es.nicht");
+}
+
+/// Platzhalter `{name}` in einem Text, sortiert.
+fn placeholders(s: &str) -> Vec<String> {
+    let mut v = Vec::new();
+    let mut rest = s;
+    while let Some(i) = rest.find('{') {
+        rest = &rest[i + 1..];
+        let Some(j) = rest.find('}') else { break };
+        let name = &rest[..j];
+        if !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+            v.push(name.to_string());
+        }
+        rest = &rest[j + 1..];
+    }
+    v.sort();
+    v
+}
+
+/// Übersetzungen (auch halb fertige): gültiges JSON, nur Schlüssel aus de.json, dieselben
+/// Platzhalter, Kalenderlisten mit 7 bzw. 12 Namen.
+#[test]
+fn translations_fit_the_german_source() {
+    let de: BTreeMap<String, String> = serde_json::from_str(DE_JSON).unwrap();
+    for (_, code, _, json) in i18n::LANGS {
+        let map: BTreeMap<String, String> = serde_json::from_str(json)
+            .unwrap_or_else(|e| panic!("lang/{code}.json ist kein gültiges JSON: {e}"));
+        let mut problems = Vec::new();
+        for (k, v) in &map {
+            if k.starts_with('_') {
+                continue;
+            }
+            let Some(src) = de.get(k) else {
+                problems.push(format!("unbekannter Schlüssel {k}"));
+                continue;
+            };
+            if v.trim().is_empty() {
+                continue;
+            }
+            if placeholders(v) != placeholders(src) {
+                problems.push(format!(
+                    "{k}: Platzhalter {:?} statt {:?}",
+                    placeholders(v),
+                    placeholders(src)
+                ));
+            }
+            let want = match k.as_str() {
+                "clock.days" | "clock.days_short" => 7,
+                "clock.months" => 12,
+                _ => 0,
+            };
+            if want > 0 && v.split(',').filter(|s| !s.trim().is_empty()).count() != want {
+                problems.push(format!("{k}: braucht {want} Namen, mit Komma getrennt"));
+            }
+        }
+        assert!(
+            problems.is_empty(),
+            "lang/{code}.json:\n{}",
+            problems.join("\n")
+        );
+    }
+}
+
+#[test]
+fn only_translated_languages_are_offered() {
+    let _guard = LANG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    i18n::set(Lang::De);
+    let a = i18n::available();
+    assert!(a.contains(&Lang::De) && a.contains(&Lang::En));
+    for l in a {
+        assert!(
+            matches!(l, Lang::De | Lang::En) || i18n::coverage(l) >= i18n::MIN_COVERAGE,
+            "{l:?} ist kaum übersetzt"
+        );
+    }
+    // Missing keys fall back to English, then German.
+    i18n::set(Lang::Fr);
+    if i18n::coverage(Lang::Fr) == 0.0 {
+        assert_eq!(i18n::t("tab.library"), {
+            i18n::set(Lang::En);
+            let en = i18n::t("tab.library");
+            i18n::set(Lang::Fr);
+            en
+        });
+    }
+    i18n::set(Lang::De);
 }

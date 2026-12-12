@@ -639,6 +639,7 @@ export component AppWindow inherits Window {
     in property <NoticeData> notice;
     in property <[DeviceCardData]> devices;
     in-out property <int> language: 0;
+    in property <[string]> language-options: ["Deutsch", "English"];
     in-out property <bool> close-to-tray: true;
     in property <string> version;
     in property <string> toast;
@@ -2432,6 +2433,7 @@ export component AppWindow inherits Window {
             if root.settings-open: SettingsDialog {
                 open <=> root.settings-open;
                 language <=> root.language;
+                language-options: root.language-options;
                 close-to-tray <=> root.close-to-tray;
                 version: root.version;
                 language-changed(i) => {

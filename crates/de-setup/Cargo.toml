@@ -16,6 +16,7 @@ de-core = { path = "../de-core" }
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "unstable-winit-030"] }
 miniz_oxide = "0.8"
 rfd = "0.18"
+serde_json.workspace = true
 
 [build-dependencies]
 slint-build = "1.19"

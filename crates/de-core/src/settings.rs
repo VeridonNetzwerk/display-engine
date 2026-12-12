@@ -6,12 +6,104 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+/// Sprache der Oberfläche (dieselbe Auswahl wie bei SpeedScan Manager).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum Language {
     #[default]
     De,
     En,
+    Es,
+    Fr,
+    It,
+    Ja,
+    Ko,
+    Nl,
+    Pl,
+    PtBr,
+    Ru,
+    Tr,
+    ZhCn,
+    ZhTw,
+}
+
+impl Language {
+    /// Alle Sprachen in fester Reihenfolge (Index = Nummer in `de_ui::i18n::Lang`).
+    pub const ALL: [Language; 14] = [
+        Language::De,
+        Language::En,
+        Language::Es,
+        Language::Fr,
+        Language::It,
+        Language::Ja,
+        Language::Ko,
+        Language::Nl,
+        Language::Pl,
+        Language::PtBr,
+        Language::Ru,
+        Language::Tr,
+        Language::ZhCn,
+        Language::ZhTw,
+    ];
+
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|l| *l == self).unwrap_or(0)
+    }
+
+    pub fn from_index(i: usize) -> Self {
+        Self::ALL.get(i).copied().unwrap_or_default()
+    }
+
+    /// Sprache zu einer Windows-Sprachkennung (LANGID, z. B. von `GetUserDefaultUILanguage`).
+    /// Unbekannte Sprachen: Englisch.
+    pub fn from_windows(langid: u16) -> Self {
+        match (langid & 0x3ff, langid >> 10) {
+            (0x07, _) => Language::De,
+            (0x0a, _) => Language::Es,
+            (0x0c, _) => Language::Fr,
+            (0x10, _) => Language::It,
+            (0x11, _) => Language::Ja,
+            (0x12, _) => Language::Ko,
+            (0x13, _) => Language::Nl,
+            (0x15, _) => Language::Pl,
+            (0x16, _) => Language::PtBr,
+            (0x19, _) => Language::Ru,
+            (0x1f, _) => Language::Tr,
+            // Chinesisch: 0x0804 (VR China) und 0x1004 (Singapur) vereinfacht, sonst traditionell.
+            (0x04, 0x02 | 0x04) => Language::ZhCn,
+            (0x04, _) => Language::ZhTw,
+            _ => Language::En,
+        }
+    }
+
+    /// Sprache der Windows-Oberfläche.
+    pub fn of_system() -> Self {
+        #[cfg(windows)]
+        {
+            // SAFETY: Ohne Argumente.
+            let id = unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() };
+            Self::from_windows(id)
+        }
+        #[cfg(not(windows))]
+        Language::En
+    }
+}
+
+#[cfg(test)]
+mod language_tests {
+    use super::Language;
+
+    #[test]
+    fn windows_language_ids() {
+        assert_eq!(Language::from_windows(0x0407), Language::De);
+        assert_eq!(Language::from_windows(0x0c07), Language::De);
+        assert_eq!(Language::from_windows(0x0409), Language::En);
+        assert_eq!(Language::from_windows(0x0416), Language::PtBr);
+        assert_eq!(Language::from_windows(0x0804), Language::ZhCn);
+        assert_eq!(Language::from_windows(0x0404), Language::ZhTw);
+        assert_eq!(Language::from_windows(0x0c04), Language::ZhTw);
+        assert_eq!(Language::from_windows(0x0418), Language::En);
+    }
 }
 
 /// Aussehen des Programms.

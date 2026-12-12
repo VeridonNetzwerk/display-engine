@@ -28,6 +28,8 @@ pub struct Converter {
     /// Zuletzt gewähltes Exportformat (steht im Dialog oben).
     last_format: String,
     result: Option<Imported>,
+    /// Geöffnete Datei (für „Video auswählen …“).
+    source: Option<PathBuf>,
     /// Wohin das Ergebnis gespeichert wurde (dann nicht noch einmal speichern).
     saved: Option<PathBuf>,
     error: String,
@@ -57,6 +59,12 @@ impl Converter {
         let de = german();
         let t_ = &r.package.theme;
         g.set_has_result(true);
+        g.set_video_missing(
+            r.report
+                .entries
+                .iter()
+                .any(|e| e.element == "Hintergrundvideo" && e.status == Status::Lost),
+        );
         g.set_name(t_.meta.name.clone().into());
         g.set_format(r.format.name().into());
         g.set_size(format!("{} × {}", t_.canvas.width, t_.canvas.height).into());
@@ -113,9 +121,19 @@ impl Converter {
 
     /// Datei umwandeln; Fehler landen in der Oberfläche.
     pub fn import(&mut self, p: &Path) {
-        match de_convert::import(p) {
+        self.import_with(p, None);
+    }
+
+    /// Wie `import`, optional mit selbst gewähltem Hintergrundvideo.
+    fn import_with(&mut self, p: &Path, video: Option<&Path>) {
+        let r = match video {
+            Some(v) => de_convert::import_with_video(p, v),
+            None => de_convert::import(p),
+        };
+        match r {
             Ok(i) => {
                 self.result = Some(i);
+                self.source = Some(p.to_path_buf());
                 self.saved = None;
                 self.error.clear();
             }
@@ -177,6 +195,26 @@ fn open() {
     };
     crate::app::with_app(|a| {
         a.converter.import(&p);
+        a.converter_push();
+    });
+}
+
+/// Hintergrundvideo selbst wählen und die Datei noch einmal umwandeln.
+fn pick_video() {
+    let Some(src) = crate::app::with_app(|a| a.converter.source.clone()).flatten() else {
+        return;
+    };
+    let Some(v) = rfd::FileDialog::new()
+        .set_title(t("cv.pick_video"))
+        .add_filter(t("cv.filter_video"), &["mp4", "webm", "mkv", "mov", "avi"])
+        .add_filter(t("cv.filter_all"), &["*"])
+        .set_directory(src.parent().unwrap_or(Path::new(".")))
+        .pick_file()
+    else {
+        return;
+    };
+    crate::app::with_app(|a| {
+        a.converter.import_with(&src, Some(&v));
         a.converter_push();
     });
 }
@@ -381,6 +419,7 @@ pub fn wire(w: &AppWindow) {
     g.on_edit(edit);
     g.on_export(export);
     g.on_export_choose(choose);
+    g.on_pick_video(pick_video);
     g.on_opened(|| {
         crate::app::with_app(|a| a.converter_push());
     });

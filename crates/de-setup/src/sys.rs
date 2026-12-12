@@ -316,13 +316,6 @@ pub fn open_url(url: &str) {
     }
 }
 
-/// Ist die Windows-Oberfläche auf Deutsch?
-pub fn ui_is_german() -> bool {
-    // SAFETY: Ohne Argumente.
-    let id = unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() };
-    id & 0x3ff == 0x07
-}
-
 /// Löscht `exe` (das laufende Programm) und danach den Ordner, wenn er leer ist. Läuft nach dem
 /// Ende dieses Prozesses in einer unsichtbaren Eingabeaufforderung.
 pub fn delete_self_later(exe: &Path, dir: &Path) {
