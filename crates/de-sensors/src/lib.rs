@@ -25,6 +25,8 @@ mod fps;
 #[cfg(windows)]
 mod gpu;
 #[cfg(windows)]
+mod input;
+#[cfg(windows)]
 mod nvapi;
 #[cfg(windows)]
 mod nvml;
@@ -53,6 +55,8 @@ pub enum Unit {
     Fps,
     /// Kilometer pro Stunde (Wind).
     Kmh,
+    /// Ereignisse pro Minute (Eingaben).
+    PerMinute,
     Volt,
 }
 
@@ -120,6 +124,12 @@ const FIXED: &[(&str, Unit, &str, &str)] = &[
     ("gpu.voltage", Unit::Volt, "GPU-Spannung", "GPU voltage"),
     ("game.fps", Unit::Fps, "Spiel-FPS", "Game FPS"),
     (
+        "input.apm",
+        Unit::PerMinute,
+        "Eingaben pro Minute",
+        "Actions per minute",
+    ),
+    (
         "weather.temp",
         Unit::Celsius,
         "Wetter: Temperatur",
@@ -148,6 +158,7 @@ const ON_DEMAND: &[&str] = &[
     "cpu.fan",
     "gpu.voltage",
     "game.fps",
+    "input.apm",
     "weather.temp",
     "weather.feels",
     "weather.humidity",
@@ -217,6 +228,7 @@ pub fn format(value: f64, unit: Unit, de: bool) -> String {
         Unit::Rpm => format!("{} {}", num(value, 0), if de { "U/min" } else { "RPM" }),
         Unit::Fps => format!("{} FPS", num(value, 0)),
         Unit::Kmh => format!("{} km/h", num(value, 0)),
+        Unit::PerMinute => format!("{} APM", num(value, 0)),
         Unit::Volt => format!("{} V", num(value, 3)),
         Unit::Bytes | Unit::BytesPerSec => {
             let units = ["B", "KB", "MB", "GB", "TB"];
@@ -319,6 +331,11 @@ pub struct Hub {
     fps: Option<fps::Fps>,
     #[cfg(windows)]
     fps_used: Option<std::time::Instant>,
+    /// Zählung für `input.apm` und wann sie zuletzt gebraucht wurde.
+    #[cfg(windows)]
+    apm: Option<input::Apm>,
+    #[cfg(windows)]
+    apm_used: Option<std::time::Instant>,
     /// Super-I/O des Mainboards (über PawnIO), Versuch wie bei `cpu`.
     #[cfg(windows)]
     board: Option<superio::Board>,
@@ -351,6 +368,10 @@ impl Hub {
             fps: None,
             #[cfg(windows)]
             fps_used: None,
+            #[cfg(windows)]
+            apm: None,
+            #[cfg(windows)]
+            apm_used: None,
             #[cfg(windows)]
             board: None,
             #[cfg(windows)]
@@ -517,6 +538,7 @@ impl Hub {
             out.insert("gpu.voltage".into(), v);
         }
         self.game_fps(has("game.fps"), out);
+        self.input_apm(has("input.apm"), out);
         let mut gpu_tag = None;
         if want("gpu.") {
             let main = self.gpu.get_or_insert_with(gpu::MainGpu::find).as_ref();
@@ -578,6 +600,34 @@ impl Hub {
 
 #[cfg(windows)]
 impl Hub {
+    /// Eingaben pro Minute. Die Zählung startet beim ersten Bedarf und endet, wenn 30 s lang
+    /// kein Theme den Wert braucht.
+    fn input_apm(&mut self, wanted: bool, out: &mut Readings) {
+        use std::time::{Duration, Instant};
+        let now = Instant::now();
+        if !wanted {
+            if self
+                .apm_used
+                .is_some_and(|t| now - t > Duration::from_secs(30))
+            {
+                self.apm = None;
+                self.apm_used = None;
+            }
+            return;
+        }
+        if self.apm.is_none()
+            && self
+                .apm_used
+                .is_none_or(|t| now - t > Duration::from_secs(60))
+        {
+            self.apm = input::Apm::start();
+        }
+        self.apm_used = Some(now);
+        if let Some(v) = self.apm.as_mut().and_then(|a| a.read()) {
+            out.insert("input.apm".into(), v);
+        }
+    }
+
     /// Spiel-FPS. Die Sitzung startet beim ersten Bedarf und endet, wenn 30 s lang kein Theme
     /// den Wert braucht. Scheitert der Start (keine Rechte), wird es erst nach 60 s neu versucht.
     fn game_fps(&mut self, wanted: bool, out: &mut Readings) {

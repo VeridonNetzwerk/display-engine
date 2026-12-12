@@ -1187,6 +1187,7 @@ fn demo_value(id: &str, t: f64) -> f64 {
         Some(Unit::Fps) => 120.0 + 25.0 * w,
         Some(Unit::Volt) => 1.2 + 0.05 * w,
         Some(Unit::Kmh) => 14.0 + 5.0 * w,
+        Some(Unit::PerMinute) => 180.0 + 40.0 * w,
         Some(Unit::Seconds) => 5.0 * 3600.0 + t,
         Some(Unit::BytesPerSec) => 25e6 + 20e6 * w,
         Some(Unit::Bytes) if total => 32e9,

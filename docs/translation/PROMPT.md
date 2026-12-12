@@ -125,7 +125,8 @@ Jede Datei ist ein flaches JSON-Objekt aus Schlüssel und Text. Die Zieldateien 
 - Beim ersten Start nehmen App und Installer die Windows-Sprache, wenn sie übersetzt ist.
   Sonst nehmen sie Englisch.
 - Fehlende Texte fallen auf Englisch zurück, für Deutsch auf Deutsch.
-- Noch nicht sprachabhängig, auch bei fertiger Übersetzung:
-  - Zahlenformat (Dezimalkomma nur bei Deutsch)
-  - Konverter-Berichte und Meldungen des Theme-Servers (Deutsch oder Englisch)
-  - Wetterbeschreibung (Deutsch oder Englisch)
+- Diese Texte sind bei allen Sprachen außer Deutsch einheitlich Englisch:
+  - Konverter-Berichte
+  - Meldungen des Theme-Servers
+  - Wetterbeschreibung und Ortssuche
+  - Zahlenformat (Dezimalpunkt; das Dezimalkomma gibt es nur bei Deutsch)

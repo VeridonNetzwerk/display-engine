@@ -133,6 +133,11 @@ fn system_text_token(name: &str) -> Option<(&'static str, bool)> {
     }
 }
 
+const BOARD_FAN_GUESS: (&str, &str) = (
+    "Anschluss am Mainboard angenommen (im Editor änderbar); braucht PawnIO, nur Nuvoton NCT6798D",
+    "board header assumed (changeable in the editor); needs PawnIO, Nuvoton NCT6798D only",
+);
+
 /// `.turtheme`: DataName (+ SubName) laut TURZX-Datenliste.
 fn bind_turtheme(name: &str, sub: &str) -> Bind {
     use Bind::*;
@@ -154,6 +159,20 @@ fn bind_turtheme(name: &str, sub: &str) -> Bind {
             Some((
                 "Mainboard-Lüfter 2 (bei ASUS der CPU-Anschluss); braucht PawnIO, nur Nuvoton NCT6798D",
                 "board fan 2 (the CPU header on ASUS); needs PawnIO, Nuvoton NCT6798D only",
+            )),
+        ),
+        // Welcher Anschluss am Mainboard das ist, steht nicht in der Datei: angenommen wie
+        // bei ASUS mit NCT6798D (1 = Gehäuse 1, 2 = CPU, 3 = Gehäuse 2, 4 = Gehäuse 3,
+        // 6 = Pumpe). Im Editor lässt sich der Lüfter umstellen.
+        "CASEFAN1" => Sensor("board.fan.1", Some(BOARD_FAN_GUESS)),
+        "CASEFAN2" => Sensor("board.fan.3", Some(BOARD_FAN_GUESS)),
+        "CASEFAN3" => Sensor("board.fan.4", Some(BOARD_FAN_GUESS)),
+        "WATERPUMP" => Sensor("board.fan.6", Some(BOARD_FAN_GUESS)),
+        "APM" => Sensor(
+            "input.apm",
+            Some((
+                "als Tasten und Mausklicks pro Minute gedeutet",
+                "read as key presses and mouse clicks per minute",
             )),
         ),
         "CPUVOLTAGE" => Sensor(
@@ -188,6 +207,24 @@ fn bind_turtheme(name: &str, sub: &str) -> Bind {
             ),
             _ => Lost(NO_SENSOR.0, NO_SENSOR.1),
         },
+        // Belegung eines Laufwerks; die Nummer sagt nicht, welcher Buchstabe gemeint ist.
+        "HDDUSED" => match sub.trim() {
+            d if d.len() == 1 && d.chars().all(|c| c.is_ascii_alphabetic()) => Sensor(
+                drive_load(d),
+                Some(("als belegt in % gedeutet", "read as used in %")),
+            ),
+            _ => Sensor(
+                "disk.C.load",
+                Some((
+                    "Laufwerk C:, belegt in %, angenommen",
+                    "drive C:, used in %, assumed",
+                )),
+            ),
+        },
+        "RAMVALID_GB" => Sensor(
+            "mem.free",
+            Some(("als freier Arbeitsspeicher gedeutet", "read as free memory")),
+        ),
         "DRVLOAD" => match sub.trim() {
             d if d.len() == 1 && d.chars().all(|c| c.is_ascii_alphabetic()) => {
                 Sensor(drive_load(d), None)
@@ -263,6 +300,7 @@ fn turtheme_format(name: &str, sensor: &str) -> (ValueFormat, &'static str, bool
         "RAM_GB" | "RAMTOTAL_GB" => (ValueFormat::Gb, "G", true),
         "UPSPEED" | "DOWNDSPEED" => (ValueFormat::KbS, "KB/s", true),
         "RAMVALID" => (ValueFormat::Mb, "M", true),
+        "RAMVALID_GB" => (ValueFormat::Gb, "G", true),
         "HDDTEMP" | "CPUTEMP" => (ValueFormat::Value, "°", true),
         "GPUFAN" | "CPUFAN" => (ValueFormat::Value, "R", true),
         "CPUVOLTAGE" | "GPUVOLTAGE" => (ValueFormat::Value2, "V", false),

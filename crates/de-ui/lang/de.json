@@ -1083,6 +1083,7 @@
   "sensor.gpu.power": "GPU-Leistung",
   "sensor.gpu.voltage": "GPU-Spannung",
   "sensor.game.fps": "Spiel-FPS",
+  "sensor.input.apm": "Eingaben pro Minute",
   "sensor.weather.temp": "Wetter: Temperatur",
   "sensor.weather.feels": "Wetter: gefühlt",
   "sensor.weather.humidity": "Wetter: Luftfeuchte",

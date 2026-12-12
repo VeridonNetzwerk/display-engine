@@ -37,6 +37,8 @@ Beispieldateien geprüft (siehe [Phase 5](../phases/phase-5.md)).
 | CPU-Temperatur, -Leistung | `cpu.temp`, `cpu.power` | angenähert: braucht den Treiber PawnIO |
 | Spiel-FPS (`FPS`) | `game.fps` | angenähert: Programm im Vordergrund, Adminrechte |
 | Wetter (`Weather`) | Text `{weather.text}` | angenähert: Open-Meteo, eigene Wortwahl |
+| Gehäuselüfter, Pumpe (`CASEFAN1–3`, `WATERPUMP`) | `board.fan.1/3/4/6` | angenähert: Anschluss angenommen (ASUS, NCT6798D), PawnIO |
+| `APM` | `input.apm` | angenähert: als Tasten und Mausklicks pro Minute gedeutet |
 
 **Text:** Die Hersteller-App zeichnet Text mit GDI+ `DrawString` an `(posX, posY)`. Der
 Konverter setzt bei Text-Ebenen `gdi: true`; unter Windows zeichnet Display Engine sie dann
