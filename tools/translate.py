@@ -247,6 +247,8 @@ def translate_file(host, model, lang, folder, size, redo, out_dir, limit=None):
     done = {} if redo else load(target)
     # Vorhandenes nur behalten, wenn es noch passt (Quelle kann sich geändert haben).
     done = {k: v for k, v in done.items() if k in de and check(k, de[k], v) is None}
+    # Absichtlich leere Quelltexte bleiben leer, da gibt es nichts zu übersetzen.
+    done.update({k: "" for k in de if not de[k].strip()})
     todo = [k for k in de if k not in done]
     name = folder.parent.name
     print(f"  {name}: {len(done)}/{len(de)} schon fertig, {len(todo)} offen")
@@ -294,6 +296,8 @@ def translate_file(host, model, lang, folder, size, redo, out_dir, limit=None):
                         pending.remove(k)
                         failed.pop(k, None)
                 save(target, de, done)
+    if not todo and (out_dir or folder).joinpath(f"{lang}.json").exists():
+        save(target, de, done)  # z. B. neu dazugekommene leere Texte
     return failed
 
 
