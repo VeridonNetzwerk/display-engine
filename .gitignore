@@ -4,3 +4,6 @@
 *@SynoEAStream
 Thumbs.db
 /.superpowers/
+
+# lokaler API-Schlüssel für tools/translate.py, nie einchecken
+/tools/translate.key

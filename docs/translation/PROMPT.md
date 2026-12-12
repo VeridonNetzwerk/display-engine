@@ -1,17 +1,22 @@
 # Übersetzung
 
-## Am einfachsten: Skript mit Ollama
+## Am einfachsten: Skript mit lokaler KI (Magnitude oder Ollama)
 
-Agenten in VS Code (Cline, Continue usw.) verlieren mit lokalen Modellen bei 1100 Texten leicht
-den Faden. `tools/translate.py` macht das ohne Agent: es schickt die Texte in Paketen an Ollama,
-prüft jede Antwort (Schlüssel, Platzhalter, Uhr-Listen) und speichert nach jedem Paket. Ein
-Abbruch ist kein Problem, ein neuer Start macht weiter.
+Agenten in VS Code (Cline, Kilo Code usw.) verlieren mit lokalen Modellen bei 1100 Texten leicht
+den Faden. `tools/translate.py` macht das ohne Agent: es schickt die Texte in Paketen an die
+lokale KI, prüft jede Antwort (Schlüssel, Platzhalter, Uhr-Listen) und speichert nach jedem
+Paket. Ein Abbruch ist kein Problem, ein neuer Start macht weiter.
 
 ```
-python tools/translate.py                      # alle 12 Sprachen nacheinander
+python tools/translate.py                      # alle 12 Sprachen nacheinander, über Magnitude
 python tools/translate.py --lang fr            # nur eine
-python tools/translate.py --model qwen3.6:35b  # anderes Modell (Liste: --list-models)
+python tools/translate.py --backend ollama --model qwen3.6:35b-a3b
+python tools/translate.py --list-models
 ```
+
+Magnitude: Adresse `http://127.0.0.1:10100/inference/v1`, das Modell muss geladen sein. Den
+API-Schlüssel liest das Skript aus `MAGNITUDE_API_KEY`, aus `tools/translate.key` (steht in
+`.gitignore`, **nie einchecken**) oder aus `~/.magnitude/config.json`.
 
 Danach `cargo test --offline -p de-ui --test i18n` und `cargo test --offline -p de-setup`.
 

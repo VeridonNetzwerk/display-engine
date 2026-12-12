@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Übersetzt die Sprachdateien von Display Engine mit einer lokalen KI (Ollama).
+"""Übersetzt die Sprachdateien von Display Engine mit einer lokalen KI (Magnitude oder Ollama).
 
 Das Skript schickt die Texte in kleinen Paketen an das Modell, prüft jede Antwort
 (Schlüssel, Platzhalter, Uhr-Listen) und speichert nach jedem Paket. Bricht es ab, macht ein
@@ -8,11 +8,15 @@ leer (die App zeigt dort Englisch) und steht am Ende in der Liste.
 
 Aufruf (im Ordner des Repositorys):
 
-    python tools/translate.py                     # alle Sprachen nacheinander
+    python tools/translate.py                     # alle Sprachen nacheinander (Magnitude)
     python tools/translate.py --lang fr ja        # nur diese
-    python tools/translate.py --model qwen3.6:35b-a3b
+    python tools/translate.py --backend ollama --model qwen3.6:35b-a3b
     python tools/translate.py --redo              # alles neu übersetzen
     python tools/translate.py --list-models
+
+Magnitude: Adresse http://127.0.0.1:10100/inference/v1 (OpenAI-kompatibel). Den API-Schlüssel
+nimmt das Skript aus MAGNITUDE_API_KEY, aus tools/translate.key (von Git ignoriert, nie
+einchecken) oder aus der Konfiguration von Magnitude (~/.magnitude/config.json).
 
 Danach prüfen:  cargo test --offline -p de-ui --test i18n   und   cargo test --offline -p de-setup
 Nur Python 3.9+ nötig, keine Pakete.
@@ -46,6 +50,69 @@ LANGS = {
 }
 
 PREFERRED_MODELS = ["qwen3.6:35b-a3b", "qwen3.6:35b", "qwen3.8:27b-mtp-q4_K_M"]
+
+MAGNITUDE = "http://127.0.0.1:10100/inference/v1"
+OLLAMA = "http://localhost:11434"
+
+
+class Backend:
+    """Magnitude (OpenAI-kompatibel, mit Schlüssel) oder Ollama."""
+
+    def __init__(self, kind, host, key):
+        self.kind, self.host, self.key = kind, host.rstrip("/"), key
+
+    def headers(self):
+        h = {"Content-Type": "application/json"}
+        if self.key:
+            h["Authorization"] = "Bearer " + self.key
+        return h
+
+    def models(self):
+        if self.kind == "ollama":
+            return [m["name"] for m in http(f"{self.host}/api/tags", timeout=10).get("models", [])]
+        return [m["id"] for m in http(f"{self.host}/models", timeout=10, headers=self.headers())
+                .get("data", [])]
+
+    def chat(self, model, messages):
+        if self.kind == "ollama":
+            body = {
+                "model": model, "stream": False, "format": "json", "think": False,
+                "options": {"temperature": 0.2, "num_ctx": 16384}, "messages": messages,
+            }
+            try:
+                return http(f"{self.host}/api/chat", body)["message"]["content"]
+            except urllib.error.HTTPError as e:
+                if e.code != 400:
+                    raise
+                body.pop("think")  # ältere Ollama-Versionen kennen "think" nicht
+                return http(f"{self.host}/api/chat", body)["message"]["content"]
+        body = {
+            "model": model, "messages": messages, "temperature": 0.2, "max_tokens": 8192,
+            "response_format": {"type": "json_object"}, "reasoning_effort": "none",
+        }
+        try:
+            r = http(f"{self.host}/chat/completions", body, headers=self.headers())
+        except urllib.error.HTTPError as e:
+            if e.code != 400:
+                raise
+            for k in ("reasoning_effort", "response_format"):
+                body.pop(k)
+            r = http(f"{self.host}/chat/completions", body, headers=self.headers())
+        return r["choices"][0]["message"].get("content") or ""
+
+
+def magnitude_key():
+    import os
+    if os.environ.get("MAGNITUDE_API_KEY"):
+        return os.environ["MAGNITUDE_API_KEY"].strip()
+    f = Path(__file__).with_name("translate.key")
+    if f.is_file():
+        return f.read_text(encoding="utf-8").strip()
+    try:
+        cfg = json.loads((Path.home() / ".magnitude" / "config.json").read_text(encoding="utf-8"))
+        return (cfg.get("network") or {}).get("apiKey") or None
+    except (OSError, json.JSONDecodeError):
+        return None
 
 SYSTEM = """You translate the user interface of "Display Engine", a Windows app for small USB
 displays inside PC cases (sensor values like CPU temperature, clocks, themes, images, videos).
@@ -96,15 +163,12 @@ def check(key, src, out):
     return None
 
 
-def http(url, body=None, timeout=900):
+def http(url, body=None, timeout=900, headers=None):
     data = None if body is None else json.dumps(body).encode()
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(url, data=data,
+                                 headers=headers or {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8"))
-
-
-def models(host):
-    return [m["name"] for m in http(f"{host}/api/tags", timeout=10).get("models", [])]
 
 
 def ask(host, model, lang, batch):
@@ -117,23 +181,8 @@ def ask(host, model, lang, batch):
         "REFERENCE:\n" + json.dumps(ref, ensure_ascii=False, indent=1) + "\n\n"
         "Answer: one flat JSON object with the keys of SOURCE and the translations as strings."
     )
-    body = {
-        "model": model,
-        "stream": False,
-        "format": "json",
-        "think": False,
-        "options": {"temperature": 0.2, "num_ctx": 16384},
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
-    }
-    try:
-        text = http(f"{host}/api/chat", body)["message"]["content"]
-    except urllib.error.HTTPError as e:
-        if e.code == 400 and "think" in body:
-            # ältere Ollama-Versionen kennen "think" nicht
-            body.pop("think")
-            text = http(f"{host}/api/chat", body)["message"]["content"]
-        else:
-            raise
+    text = host.chat(model, [{"role": "system", "content": SYSTEM},
+                             {"role": "user", "content": user}])
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
@@ -253,8 +302,10 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--lang", nargs="*", default=list(LANGS), help="Sprachcodes (Vorgabe: alle)")
-    ap.add_argument("--model", help="Ollama-Modell (Vorgabe: ein großes Qwen, falls da)")
-    ap.add_argument("--host", default="http://localhost:11434", help="Adresse von Ollama")
+    ap.add_argument("--backend", choices=["magnitude", "ollama"], default="magnitude",
+                    help="welches Programm die KI ausführt (Vorgabe: magnitude)")
+    ap.add_argument("--model", help="Modell (Vorgabe: das erste von Magnitude bzw. ein Qwen)")
+    ap.add_argument("--host", help=f"Adresse (Vorgabe: {MAGNITUDE} bzw. {OLLAMA})")
     ap.add_argument("--batch", type=int, default=30, help="Texte pro Paket (Vorgabe 30)")
     ap.add_argument("--redo", action="store_true", help="vorhandene Übersetzungen verwerfen")
     ap.add_argument("--list-models", action="store_true", help="Modelle von Ollama anzeigen")
@@ -262,18 +313,28 @@ def main():
     ap.add_argument("--out-dir", type=Path, help="(zum Testen) Dateien hierhin statt nach lang/")
     a = ap.parse_args()
 
+    if a.backend == "ollama":
+        backend = Backend("ollama", a.host or OLLAMA, None)
+    else:
+        backend = Backend("magnitude", a.host or MAGNITUDE, magnitude_key())
     try:
-        have = models(a.host)
+        have = backend.models()
+    except urllib.error.HTTPError as e:
+        hint = " Schlüssel falsch? (MAGNITUDE_API_KEY oder tools/translate.key)" if e.code == 401 else ""
+        sys.exit(f"{a.backend} lehnt ab ({e.code}).{hint}")
     except (urllib.error.URLError, OSError) as e:
-        sys.exit(f"Ollama antwortet nicht unter {a.host} ({e}). Läuft Ollama?")
+        sys.exit(f"{a.backend} antwortet nicht unter {backend.host} ({e}). Läuft es, Modell geladen?")
     if a.list_models:
         print("\n".join(have))
         return
-    model = a.model or next((m for m in PREFERRED_MODELS if m in have), None)
+    if a.backend == "ollama":
+        model = a.model or next((m for m in PREFERRED_MODELS if m in have), None)
+    else:
+        model = a.model or (have[0] if have else None)
     if not model:
         sys.exit("Kein Modell gewählt. Mit --model angeben, Liste mit --list-models.")
     if model not in have:
-        sys.exit(f"Modell {model} gibt es in Ollama nicht. Liste mit --list-models.")
+        sys.exit(f"Modell {model} gibt es in {a.backend} nicht. Liste mit --list-models.")
     bad = [l for l in a.lang if l not in LANGS]
     if bad:
         sys.exit(f"Unbekannte Sprache(n): {bad}. Möglich: {', '.join(LANGS)}")
@@ -288,7 +349,7 @@ def main():
             out = a.out_dir / folder.parent.name if a.out_dir else None
             if out:
                 out.mkdir(parents=True, exist_ok=True)
-            failed = translate_file(a.host, model, lang, folder, a.batch, a.redo, out, a.limit)
+            failed = translate_file(backend, model, lang, folder, a.batch, a.redo, out, a.limit)
             if failed:
                 report[f"{lang} / {folder.parent.name}"] = failed
 
