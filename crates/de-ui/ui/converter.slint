@@ -13,6 +13,8 @@ export struct CvEntry {
 
 export struct CvFont {
     family: string,
+    // Seite zum Selbst-Laden (dafont), sonst leer
+    page: string,
     state: string,
     ok: bool,
     busy: bool,
@@ -51,6 +53,7 @@ export global Cv {
     callback pick-video();
     callback pick-fonts();
     callback pick-font(string);
+    callback open-font-page(string);
     // Seite geöffnet: Theme-Auswahl auffrischen
     callback opened();
 }
@@ -272,6 +275,18 @@ export component ConverterPage inherits Rectangle {
                                     color: f.ok ? Pal.text.with-alpha(0.6) : Pal.warn;
                                     font-size: 11px;
                                     wrap: word-wrap;
+                                }
+                            }
+                            if f.page != "": VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 0;
+                                Button2 {
+                                    width: 150px;
+                                    text: T.tr("cv.open_dafont", T.rev);
+                                    compact: true;
+                                    clicked => {
+                                        Cv.open-font-page(f.page);
+                                    }
                                 }
                             }
                             if !f.busy: VerticalLayout {

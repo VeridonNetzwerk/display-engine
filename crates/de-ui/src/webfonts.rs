@@ -5,6 +5,11 @@
 //! Gesucht wird nach dem Familiennamen. Geladen werden normal und fett (oder die nächsten
 //! Stärken) als TTF in einen Zwischenspeicher (`<Konfig>/font-cache/`), damit jede Schrift nur
 //! einmal aus dem Netz kommt. Gesendet wird nur der Name der Schrift.
+//!
+//! Gibt es die Schrift dort nicht, wird ihre Seite auf dafont.com nachgeschlagen (nur die
+//! Schriftseite, die laut robots.txt abgerufen werden darf). Laden lässt Display Engine von dort
+//! nichts: `dl.dafont.com` verbietet automatische Abrufe. Der Nutzer öffnet die Seite im Browser,
+//! lädt die ZIP selbst und wählt sie aus ([`unpack_zip`]).
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -159,6 +164,110 @@ pub fn cached(family: &str, cache: &Path) -> Vec<PathBuf> {
     out
 }
 
+/// Schriftseite auf dafont.com mit der dort angegebenen Lizenz (nur ein Hinweis von dafont).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Dafont {
+    pub page: String,
+    pub license: String,
+}
+
+/// Seitenname bei dafont: klein, alles außer Buchstaben/Ziffern wird `-`.
+fn dafont_slug(family: &str) -> String {
+    let mut s = String::new();
+    for c in family.trim().chars() {
+        if c.is_ascii_alphanumeric() {
+            s.push(c.to_ascii_lowercase());
+        } else if !s.ends_with('-') {
+            s.push('-');
+        }
+    }
+    s.trim_matches('-').to_string()
+}
+
+/// Lizenz aus einer dafont-Schriftseite (Text des Links auf `faq.php#copyright`).
+fn dafont_license(html: &str) -> Option<String> {
+    if !html.contains("dl.dafont.com/dl/?f=") {
+        return None;
+    }
+    let l = html
+        .split("faq.php#copyright\">")
+        .nth(1)
+        .and_then(|r| r.split('<').next())
+        .unwrap_or("")
+        .trim();
+    Some(l.chars().take(60).collect())
+}
+
+/// Schriftseite auf dafont.com suchen. `Ok(None)`: gibt es dort nicht.
+pub fn dafont(family: &str) -> Result<Option<Dafont>, String> {
+    let slug = dafont_slug(family);
+    if slug.is_empty() {
+        return Ok(None);
+    }
+    let page = format!("https://www.dafont.com/{slug}.font");
+    let (status, body) = crate::store::request("GET", &page, &[], None, MAX_JSON)?;
+    if status == 404 {
+        return Ok(None);
+    }
+    if status != 200 {
+        return Err(format!("dafont antwortet mit {status}"));
+    }
+    Ok(dafont_license(&String::from_utf8_lossy(&body)).map(|license| Dafont { page, license }))
+}
+
+/// Schriften (TTF, OTF, TTC) aus einer ZIP in `cache/zip-<Name>/` auspacken. Nur Dateinamen
+/// (keine Pfade aus dem Archiv), jede höchstens 16 MB.
+pub fn unpack_zip(zip: &Path, cache: &Path) -> Result<Vec<PathBuf>, String> {
+    use std::io::Read;
+    let f = std::fs::File::open(zip).map_err(|e| e.to_string())?;
+    let mut a = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
+    let stem = zip
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let dir = cache.join(format!("zip-{}", safe(&stem)));
+    let mut out = Vec::new();
+    for i in 0..a.len().min(500) {
+        let mut e = a.by_index(i).map_err(|e| e.to_string())?;
+        if !e.is_file() || e.size() > MAX_FONT as u64 {
+            continue;
+        }
+        let name = e
+            .name()
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or("")
+            .to_string();
+        let lower = name.to_ascii_lowercase();
+        if !(lower.ends_with(".ttf") || lower.ends_with(".otf") || lower.ends_with(".ttc")) {
+            continue;
+        }
+        let mut bytes = Vec::new();
+        (&mut e)
+            .take(MAX_FONT as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|e| e.to_string())?;
+        if bytes.len() > MAX_FONT || de_convert::vendor::font_names(&bytes).is_none() {
+            continue;
+        }
+        let ext = &lower[lower.rfind('.').unwrap_or(0)..];
+        let base = &name[..name.len() - ext.len()];
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let path = dir.join(format!("{}{ext}", safe(base)));
+        std::fs::write(&path, &bytes).map_err(|e| e.to_string())?;
+        out.push(path);
+    }
+    Ok(out)
+}
+
+/// Passende Datei für eine Familie unter `files` (normal bevorzugt), sonst die erste.
+pub fn best_for(family: &str, files: &[PathBuf]) -> Option<PathBuf> {
+    let fonts = de_convert::vendor::scan_fonts(files);
+    de_convert::vendor::find_font(&fonts, &family.trim().to_lowercase(), false)
+        .map(|f| f.path.clone())
+        .or_else(|| files.first().cloned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,12 +299,46 @@ mod tests {
             "Square Sans Serif 7",
         ] {
             let r = fetch(fam, &dir);
-            println!("{fam}: {r:?}");
+            println!("{fam}: {r:?} / dafont: {:?}", dafont(fam));
             if let Ok(Some(f)) = &r {
                 assert_eq!(cached(fam, &dir).len(), f.files.len());
             }
         }
         assert!(matches!(fetch("Orbitron", &dir), Ok(Some(_))));
+    }
+
+    #[test]
+    fn dafont_page_names_and_license() {
+        assert_eq!(dafont_slug("DS-Digital"), "ds-digital");
+        assert_eq!(dafont_slug("Square Sans Serif 7"), "square-sans-serif-7");
+        assert_eq!(dafont_slug("  "), "");
+        let html = r#"<a href="./faq.php#copyright">100% Free</a></div><div class="dlbox"><a class="dl" href="//dl.dafont.com/dl/?f=x">"#;
+        assert_eq!(dafont_license(html).as_deref(), Some("100% Free"));
+        // Seite ohne Download (z. B. Suche): keine Schrift
+        assert_eq!(dafont_license("<html>nichts</html>"), None);
+    }
+
+    #[test]
+    fn zip_gives_only_font_files_without_paths() {
+        use std::io::Write;
+        let dir = std::env::temp_dir().join("de-zip-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let font = std::fs::read(r"C:\Windows\Fonts\arial.ttf").unwrap();
+        let zp = dir.join("Pack.ZIP");
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&zp).unwrap());
+        let o = zip::write::SimpleFileOptions::default();
+        z.start_file("../../evil/Arial.TTF", o).unwrap();
+        z.write_all(&font).unwrap();
+        z.start_file("README.TXT", o).unwrap();
+        z.write_all(b"hi").unwrap();
+        z.start_file("Fake.TTF", o).unwrap();
+        z.write_all(b"not a font").unwrap();
+        z.finish().unwrap();
+        let files = unpack_zip(&zp, &dir.join("cache")).unwrap();
+        assert_eq!(files.len(), 1);
+        assert!(files[0].starts_with(dir.join("cache").join("zip-Pack")));
+        assert_eq!(best_for("Arial", &files), Some(files[0].clone()));
     }
 
     #[test]

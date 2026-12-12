@@ -56,7 +56,7 @@ fn reports_dir() -> Option<PathBuf> {
 
 /// Öffnet eine Adresse oder einen Ordner mit dem Standardprogramm von Windows.
 #[cfg(windows)]
-pub(super) fn open_external(target: &str) {
+pub(crate) fn open_external(target: &str) {
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     use windows::core::{HSTRING, w};
@@ -74,7 +74,7 @@ pub(super) fn open_external(target: &str) {
 }
 
 #[cfg(not(windows))]
-pub(super) fn open_external(_target: &str) {}
+pub(crate) fn open_external(_target: &str) {}
 
 fn family_name(f: Family) -> &'static str {
     match f {

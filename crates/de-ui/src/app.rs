@@ -28,7 +28,7 @@ use std::time::Duration;
 
 mod color;
 mod discover;
-mod help;
+pub(crate) mod help;
 mod lists;
 mod live;
 mod multi;

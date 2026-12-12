@@ -1251,6 +1251,7 @@ dependencies = [
  "slint-build",
  "tray-icon",
  "windows",
+ "zip 4.6.1",
 ]
 
 [[package]]

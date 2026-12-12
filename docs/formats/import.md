@@ -21,6 +21,11 @@ Für jede Schrift, die auf diesem PC fehlt, sucht der Konverter der Reihe nach:
    wird nur der Name der Schrift. Geladen werden normal und fett als TTF; die Lizenz steht in der
    Liste.
 
+4. Gibt es sie dort nicht, schlägt er die Schriftseite auf dafont.com nach und zeigt die Lizenz,
+   die dafont angibt (nur ein Hinweis). Herunterladen muss man selbst: `dl.dafont.com` verbietet
+   in seiner robots.txt automatische Abrufe. „Auf dafont öffnen“ öffnet die Seite im Browser,
+   die geladene ZIP nimmt „Datei wählen …“ direkt (Schriften werden ausgepackt).
+
 Was gefunden wird, packt der Konverter ins Theme. Was nicht gefunden wird (z. B. DS-Digital, das
 nicht frei ist), wird ersetzt. In der Liste „Schriften, die auf diesem PC nicht installiert sind“
 kann man dann für jede Schrift eine Datei wählen, wie beim Hintergrundvideo.

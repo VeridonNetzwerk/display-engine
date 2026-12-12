@@ -297,6 +297,11 @@ fn snapshot_share_dialog() {
     cv.set_name("TURNZX ASUS ROG FRONT BASE MOD01".into());
     cv.set_size("800 × 480".into());
     let font = |f: &str, s: &str, ok, busy| crate::CvFont {
+        page: if f == "DS-Digital" {
+            "https://www.dafont.com/ds-digital.font".into()
+        } else {
+            "".into()
+        },
         family: f.into(),
         state: s.into(),
         ok,
@@ -311,8 +316,8 @@ fn snapshot_share_dialog() {
         ),
         font(
             "DS-Digital",
-            "DS-DIGIB.TTF wird verwendet und ins Theme gepackt",
-            true,
+            "auf dafont.com (Lizenz laut dafont: Shareware) – dort laden, dann die ZIP mit „Datei wählen …“",
+            false,
             false,
         ),
         font("Share Tech Mono", "wird im Internet gesucht …", false, true),

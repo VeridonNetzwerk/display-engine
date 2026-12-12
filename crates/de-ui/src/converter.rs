@@ -52,6 +52,8 @@ enum FontState {
     File(String),
     /// Nicht gefunden (Fehlertext, leer = gibt es dort nicht).
     Missing(String),
+    /// Nicht frei herunterladbar, aber auf dafont.com (Seite, Lizenz laut dafont): selbst laden.
+    Dafont(String, String),
 }
 
 fn font_cache() -> Option<PathBuf> {
@@ -86,7 +88,19 @@ impl Converter {
             .fonts
             .iter()
             .map(|(fam, st)| {
+                let page = match st {
+                    FontState::Dafont(p, _) => p.clone(),
+                    _ => String::new(),
+                };
                 let (state, ok, busy) = match st {
+                    FontState::Dafont(_, lic) => (
+                        tf(
+                            "cv.font.dafont",
+                            &[("license", if lic.is_empty() { "?" } else { lic })],
+                        ),
+                        false,
+                        false,
+                    ),
                     FontState::Searching => (t("cv.font.searching"), false, true),
                     FontState::Web(lic) if lic.is_empty() => (t("cv.font.web"), true, false),
                     FontState::Web(lic) => (format!("{} ({lic})", t("cv.font.web")), true, false),
@@ -96,6 +110,7 @@ impl Converter {
                     FontState::Missing(e) => (tf("cv.font.offline", &[("error", e)]), false, false),
                 };
                 CvFont {
+                    page: page.into(),
                     family: fam.clone().into(),
                     state: state.into(),
                     ok,
@@ -348,11 +363,20 @@ fn search_fonts(src: PathBuf, families: Vec<String>) {
         return;
     };
     std::thread::spawn(move || {
-        let found: Vec<(String, Result<Option<de_ui::webfonts::Found>, String>)> = families
+        type Res = (
+            Result<Option<de_ui::webfonts::Found>, String>,
+            Option<de_ui::webfonts::Dafont>,
+        );
+        let found: Vec<(String, Res)> = families
             .into_iter()
             .map(|f| {
                 let r = de_ui::webfonts::fetch(&f, &cache);
-                (f, r)
+                // Nicht frei zu laden: Seite auf dafont nachschlagen (laden muss man dort selbst).
+                let d = match &r {
+                    Ok(Some(_)) => None,
+                    _ => de_ui::webfonts::dafont(&f).ok().flatten(),
+                };
+                (f, (r, d))
             })
             .collect();
         crate::app::post(move |a| {
@@ -363,7 +387,12 @@ fn search_fonts(src: PathBuf, families: Vec<String>) {
             }
             let mut x = a.converter.extras.clone();
             let mut any = false;
-            for (fam, r) in found {
+            for (fam, (r, d)) in found {
+                if let (false, Some(d)) = (matches!(r, Ok(Some(_))), d) {
+                    a.converter
+                        .set_font(&fam, FontState::Dafont(d.page, d.license));
+                    continue;
+                }
                 match r {
                     Ok(Some(f)) => {
                         for p in f.files {
@@ -388,6 +417,26 @@ fn search_fonts(src: PathBuf, families: Vec<String>) {
     });
 }
 
+fn is_zip(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip"))
+}
+
+/// ZIP ließ sich nicht verwenden: in der Fehlerzeile des Konverters zeigen.
+fn zip_error(e: &str) {
+    let msg = tf("cv.font.zip_error", &[("error", e)]);
+    crate::app::with_app(|a| {
+        a.converter.error = msg;
+        a.converter_push();
+    });
+}
+
+/// Schriftseite (dafont) im Browser öffnen. Nur Adressen von dafont.com.
+fn open_font_page(url: slint::SharedString) {
+    if url.starts_with("https://www.dafont.com/") {
+        crate::app::help::open_external(&url);
+    }
+}
+
 /// Datei für eine bestimmte Schrift wählen (auch wenn sie anders heißt) und neu umwandeln.
 fn pick_font(family: slint::SharedString) {
     let family = family.to_string();
@@ -396,15 +445,46 @@ fn pick_font(family: slint::SharedString) {
     };
     let Some(file) = rfd::FileDialog::new()
         .set_title(tf("cv.pick_font_for", &[("font", &family)]))
-        .add_filter(t("cv.filter_fonts"), &["ttf", "otf", "ttc"])
+        .add_filter(t("cv.filter_fonts"), &["ttf", "otf", "ttc", "zip"])
         .add_filter(t("cv.filter_all"), &["*"])
         .set_directory(src.parent().unwrap_or(Path::new(".")))
         .pick_file()
     else {
         return;
     };
+    // ZIP (z. B. von dafont): Schriften auspacken, die passende nehmen, die anderen (fett …)
+    // stehen auch bereit.
+    let mut more = Vec::new();
+    let file = if is_zip(&file) {
+        let Some(cache) = font_cache() else {
+            return;
+        };
+        match de_ui::webfonts::unpack_zip(&file, &cache) {
+            Ok(files) => match de_ui::webfonts::best_for(&family, &files) {
+                Some(best) => {
+                    more = files;
+                    best
+                }
+                None => {
+                    zip_error(&t("cv.font.zip_empty"));
+                    return;
+                }
+            },
+            Err(e) => {
+                zip_error(&e);
+                return;
+            }
+        }
+    } else {
+        file
+    };
     crate::app::with_app(|a| {
         let mut x = a.converter.extras.clone();
+        for f in more {
+            if !x.fonts.contains(&f) {
+                x.fonts.push(f);
+            }
+        }
         let name = file
             .file_name()
             .map(|n| n.to_string_lossy().to_string())
@@ -424,16 +504,29 @@ fn pick_fonts() {
     };
     let Some(files) = rfd::FileDialog::new()
         .set_title(t("cv.pick_fonts"))
-        .add_filter(t("cv.filter_fonts"), &["ttf", "otf", "ttc"])
+        .add_filter(t("cv.filter_fonts"), &["ttf", "otf", "ttc", "zip"])
         .add_filter(t("cv.filter_all"), &["*"])
         .set_directory(src.parent().unwrap_or(Path::new(".")))
         .pick_files()
     else {
         return;
     };
+    let cache = font_cache();
+    let mut all = Vec::new();
+    for f in files {
+        if is_zip(&f) {
+            match cache.as_ref().map(|c| de_ui::webfonts::unpack_zip(&f, c)) {
+                Some(Ok(v)) => all.extend(v),
+                Some(Err(e)) => zip_error(&e),
+                None => {}
+            }
+        } else {
+            all.push(f);
+        }
+    }
     crate::app::with_app(|a| {
         let mut x = a.converter.extras.clone();
-        for f in files {
+        for f in all {
             if !x.fonts.contains(&f) {
                 x.fonts.push(f);
             }
@@ -646,6 +739,7 @@ pub fn wire(w: &AppWindow) {
     g.on_pick_video(pick_video);
     g.on_pick_fonts(pick_fonts);
     g.on_pick_font(pick_font);
+    g.on_open_font_page(open_font_page);
     g.on_opened(|| {
         crate::app::with_app(|a| a.converter_push());
     });

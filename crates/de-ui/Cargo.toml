@@ -27,6 +27,7 @@ slint = { version = "1.19", default-features = false, features = ["std", "compat
 serde.workspace = true
 serde_json.workspace = true
 rfd = "0.18"
+zip = { version = "4.6.1", default-features = false, features = ["deflate"] }
 tray-icon = "0.27"
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 
