@@ -293,8 +293,8 @@ pub fn import(yaml_path: &Path) -> Result<Imported, ConvertError> {
         cx.b.pkg.theme.meta.author = a.chars().take(80).collect();
     }
     cx.b.report.note(
-        "Zahlen erscheinen im Format von Display Engine (z. B. „45 %“, deutsches Komma).",
-        "Numbers use Display Engine's format (for example \"45 %\").",
+        "Einheiten wie im Original („45%“, „ 326 G“), Kommazahlen mit deutschem Komma.",
+        "Units as in the original (\"45%\", \" 326 G\"), decimals in Display Engine's format.",
     );
     if orient.starts_with("reverse") {
         cx.b.report.note(
@@ -589,7 +589,13 @@ fn element(cx: &mut Ctx, path: &[String], v: &Yaml) {
         );
         return;
     }
-    let stat = stat_of(&parent, kind);
+    // PERCENT_TEXT zeigt immer den Prozentwert (DISK.USED.TEXT dagegen belegte GB).
+    let stat_kind = if last == "PERCENT_TEXT" {
+        "PERCENT_TEXT"
+    } else {
+        kind
+    };
+    let stat = stat_of(&parent, stat_kind);
     let mut why = Vec::new();
     match stat {
         Stat::Lost(de, en) => {
@@ -760,10 +766,19 @@ fn sensor_text(
         }
     }
     style.align = align;
-    let (format, exact) = value_format(s, show_unit);
-    if !exact {
-        why.push(("Einheit wird mitgezeigt".into(), "unit is shown".into()));
-    }
+    // Einheit genau wie turing-smart-screen (library/stats.py): direkt an die Zahl gehängt
+    // („42%“, „63°C“, „ 2.50 GHz“, „ 8192 M“, „ 326 G“). Mit unserer Schreibweise („42 %“)
+    // rückten die Ziffern im rechtsbündigen Feld um ein Zeichen nach links.
+    let (format, suffix) = match turing_unit(key, s) {
+        Some((f, u)) if show_unit => (f, u.to_string()),
+        _ => {
+            let (format, exact) = value_format(s, show_unit);
+            if !exact {
+                why.push(("Einheit wird mitgezeigt".into(), "unit is shown".into()));
+            }
+            (format, String::new())
+        }
+    };
     let chars = Ctx::num(v, "MIN_SIZE", 0.0).max(5.0) as usize;
     if text_box(cx, v, rect, chars, px, align) {
         why.push((
@@ -776,10 +791,29 @@ fn sensor_text(
         sensor: s.into(),
         format,
         prefix: String::new(),
-        suffix: String::new(),
+        suffix,
         style,
     });
     cx.b.result(key, why);
+}
+
+/// Zahlenformat und Einheit, die turing-smart-screen für diesen Wert anzeigt (aus dessen
+/// `library/stats.py`). `None`: keine passende Entsprechung, dann unser übliches Format.
+fn turing_unit(key: &str, sensor: &str) -> Option<(ValueFormat, &'static str)> {
+    use de_sensors::Unit;
+    if key.to_ascii_uppercase().starts_with("WEATHER.") {
+        return None;
+    }
+    match de_sensors::unit_of(sensor)? {
+        Unit::Percent => Some((ValueFormat::Value, "%")),
+        Unit::Celsius => Some((ValueFormat::Value, "°C")),
+        Unit::Mhz => Some((ValueFormat::Ghz, " GHz")),
+        Unit::Fps => Some((ValueFormat::Value, " FPS")),
+        // Laufwerke in G (Gigabyte), Arbeits- und Grafikspeicher in M (Megabyte)
+        Unit::Bytes if sensor.starts_with("disk.") => Some((ValueFormat::Gb, " G")),
+        Unit::Bytes => Some((ValueFormat::Mb, " M")),
+        _ => None,
+    }
 }
 
 /// Mindestbreite der Zahl und Zeichen der Einheit, wie turing-smart-screen sie ohne

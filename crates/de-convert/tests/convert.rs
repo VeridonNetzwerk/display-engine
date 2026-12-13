@@ -969,3 +969,58 @@ fn bezel_export_reads_back() {
     assert!(v["elements"][0]["id"].is_u64());
     assert!(z.by_name("assets/bild.png").is_ok());
 }
+
+#[test]
+fn turing_percent_text_and_units_match_the_original() {
+    let d = tmp("turing-units").join("themes").join("Einheiten");
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::write(
+        d.join("theme.yaml"),
+        r#"---
+author: "Test"
+display:
+  DISPLAY_SIZE: 3.5"
+  DISPLAY_ORIENTATION: landscape
+STATS:
+  CPU:
+    PERCENTAGE:
+      TEXT:
+        SHOW: True
+        X: 10
+        Y: 10
+  DISK:
+    USED:
+      PERCENT_TEXT:
+        SHOW: True
+        X: 10
+        Y: 50
+      TEXT:
+        SHOW: True
+        X: 10
+        Y: 90
+"#,
+    )
+    .unwrap();
+    let i = de_convert::import(&d).unwrap();
+    let got: Vec<(String, String)> = i
+        .package
+        .theme
+        .layers
+        .iter()
+        .filter_map(|l| match &l.layer {
+            de_theme::model::Layer::Sensor { sensor, suffix, .. } => {
+                Some((sensor.clone(), suffix.clone()))
+            }
+            _ => None,
+        })
+        .collect();
+    // PERCENT_TEXT ist der Prozentwert, TEXT die belegten GB; Einheiten wie in stats.py.
+    assert_eq!(
+        got,
+        [
+            ("cpu.load".to_string(), "%".to_string()),
+            ("disk.C.load".to_string(), "%".to_string()),
+            ("disk.C.used".to_string(), " G".to_string()),
+        ]
+    );
+}
