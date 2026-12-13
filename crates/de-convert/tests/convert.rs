@@ -988,6 +988,17 @@ STATS:
         SHOW: True
         X: 10
         Y: 10
+  GPU:
+    MEMORY_PERCENT:
+      TEXT:
+        SHOW: True
+        X: 200
+        Y: 10
+    FPS:
+      TEXT:
+        SHOW: True
+        X: 200
+        Y: 50
   DISK:
     USED:
       PERCENT_TEXT:
@@ -1019,6 +1030,8 @@ STATS:
         got,
         [
             ("cpu.load".to_string(), "%".to_string()),
+            ("gpu.vram.load".to_string(), "%".to_string()),
+            ("game.fps".to_string(), " FPS".to_string()),
             ("disk.C.load".to_string(), "%".to_string()),
             ("disk.C.used".to_string(), " G".to_string()),
         ]

@@ -199,11 +199,27 @@ fn stat_of(path: &[&str], kind: &str) -> Stat {
         ["CPU", "PERCENTAGE", ..] => Sensor("cpu.load", None),
         ["CPU", "FREQUENCY", ..] => Sensor("cpu.clock", UNIT),
         ["CPU", "TEMPERATURE", ..] => NO_CPU_TEMP,
+        // Original in Prozent; wir messen U/min (über PawnIO, wie die CPU-Temperatur).
+        ["CPU", "FAN_SPEED", ..] => Sensor(
+            "cpu.fan",
+            Some((
+                "U/min statt Prozent; braucht den Treiber PawnIO (pawnio.eu) und Adminrechte",
+                "rpm instead of percent; needs the PawnIO driver (pawnio.eu) and admin rights",
+            )),
+        ),
         ["GPU", "PERCENTAGE", ..] => Sensor("gpu.load", None),
         ["GPU", "TEMPERATURE", ..] => Sensor("gpu.temp", None),
         ["GPU", "FREQUENCY", ..] => Sensor("gpu.clock", UNIT),
         ["GPU", "FAN_SPEED", ..] => Sensor("gpu.fan", None),
         ["GPU", "MEMORY_USED", ..] => Sensor("gpu.vram.used", UNIT),
+        ["GPU", "MEMORY_PERCENT", ..] => Sensor("gpu.vram.load", None),
+        ["GPU", "FPS", ..] => Sensor(
+            "game.fps",
+            Some((
+                "FPS des Spiels im Vordergrund; braucht Adminrechte",
+                "FPS of the game in the foreground; needs admin rights",
+            )),
+        ),
         ["GPU", "MEMORY_TOTAL", ..] => Sensor("gpu.vram.total", UNIT),
         // Alte Schreibweise: Text = belegter Speicher, Balken/Ring = Prozent (gibt es nicht).
         ["GPU", "MEMORY", ..] if kind == "TEXT" => Sensor("gpu.vram.used", UNIT),
@@ -727,6 +743,10 @@ fn has(v: &Yaml, k: &str) -> bool {
 
 fn minmax(v: &Yaml, s: &str) -> (f64, f64) {
     let (d0, d1) = range_of(s);
+    // Das Original zählt in Prozent, wir in U/min: dessen Grenzen passen nicht.
+    if s == "cpu.fan" {
+        return (d0, d1);
+    }
     let min = Ctx::num(v, "MIN_VALUE", if has(v, "MAX_VALUE") { 0.0 } else { d0 });
     let mut max = Ctx::num(
         v,
@@ -959,6 +979,8 @@ fn turing_path(sensor: &str, text: bool) -> Option<&'static str> {
         ("gpu.fan", _) => "GPU.FAN_SPEED",
         ("gpu.vram.used", true) => "GPU.MEMORY_USED",
         ("gpu.vram.total", true) => "GPU.MEMORY_TOTAL",
+        ("gpu.vram.load", _) => "GPU.MEMORY_PERCENT",
+        ("game.fps", _) => "GPU.FPS",
         ("mem.load", true) => "MEMORY.VIRTUAL.PERCENT_TEXT",
         ("mem.load", false) => "MEMORY.VIRTUAL",
         ("mem.used", true) => "MEMORY.VIRTUAL.USED",
