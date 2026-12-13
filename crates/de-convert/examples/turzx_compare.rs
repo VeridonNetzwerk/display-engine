@@ -80,12 +80,11 @@ fn main() {
             .obj(root, k)
             .and_then(|o| g.bitmap(o, "Data"))
             .or_else(|| g.bitmap(root, k))
+            && let Ok(i) = image::load_from_memory(b)
         {
-            if let Ok(i) = image::load_from_memory(b) {
-                println!("gespeichertes Bild: {k} {}x{}", i.width(), i.height());
-                stored = Some(i.to_rgba8());
-                break;
-            }
+            println!("gespeichertes Bild: {k} {}x{}", i.width(), i.height());
+            stored = Some(i.to_rgba8());
+            break;
         }
     }
     let (w, h) = ours.dimensions();

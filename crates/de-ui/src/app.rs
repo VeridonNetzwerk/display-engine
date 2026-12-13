@@ -322,6 +322,7 @@ impl App {
             w.window().set_minimized(false);
             return;
         }
+        let _ = self.engine.send(Cmd::Watch(true));
         let w = match AppWindow::new() {
             Ok(w) => w,
             Err(e) => {
@@ -413,6 +414,7 @@ impl App {
         self.converter.suspend();
         Timer::single_shot(Duration::from_millis(50), || {
             with_app(|a| {
+                let _ = a.engine.send(Cmd::Watch(false));
                 a.window = None;
                 a.preview = None;
                 a.thumbs.clear();

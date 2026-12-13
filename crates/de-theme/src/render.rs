@@ -43,6 +43,27 @@ pub struct Renderer {
     anim_t: f64,
     /// Vom Nutzer gesetzte Werte eigener Eigenschaften (`id` → Text).
     props: HashMap<String, String>,
+    /// Fertig gerasterter Text je Ebene. Text ändert sich meist nur im Sensortakt, gezeichnet
+    /// wird bei Animationen aber 30-mal pro Sekunde; das Rastern ist der teuerste Teil.
+    stamps: HashMap<usize, Stamp>,
+}
+
+/// Gerasterter Text einer Ebene: nur der Bereich mit Schrift, vormultipliziert.
+struct Stamp {
+    key: StampKey,
+    x: i32,
+    y: i32,
+    img: Option<Pixmap>,
+    /// Textkasten wie beim Rastern gemessen.
+    text_box: Option<Rect>,
+}
+
+#[derive(PartialEq)]
+struct StampKey {
+    text: String,
+    style: TextStyle,
+    rect: [u32; 4],
+    size: (u32, u32),
 }
 
 /// Takt bei animierten Themes (30 Bilder/s).
@@ -64,6 +85,7 @@ impl Renderer {
             advance: true,
             anim_t: 0.0,
             props: HashMap::new(),
+            stamps: HashMap::new(),
         }
     }
 
@@ -133,6 +155,8 @@ impl Renderer {
         if self.images.len() > 64 {
             self.images.clear();
         }
+        // Schriften können sich geändert haben.
+        self.stamps.clear();
         &mut self.pkg
     }
 
@@ -399,14 +423,7 @@ impl Renderer {
                 if let Some(img) = img {
                     let ox = x + (w - img.width() as f32) / 2.0;
                     let oy = y + (h - img.height() as f32) / 2.0;
-                    pm.draw_pixmap(
-                        ox.round() as i32,
-                        oy.round() as i32,
-                        img.as_ref(),
-                        &PixmapPaint::default(),
-                        Transform::identity(),
-                        None,
-                    );
+                    blit_over(pm, ox.round() as i32, oy.round() as i32, img);
                 }
             }
             Layer::Video {
@@ -429,14 +446,7 @@ impl Renderer {
                     if let Some((_, Some(img))) = self.video_scaled.get(&i) {
                         let ox = x + (w - img.width() as f32) / 2.0;
                         let oy = y + (h - img.height() as f32) / 2.0;
-                        pm.draw_pixmap(
-                            ox.round() as i32,
-                            oy.round() as i32,
-                            img.as_ref(),
-                            &PixmapPaint::default(),
-                            Transform::identity(),
-                            None,
-                        );
+                        blit_over(pm, ox.round() as i32, oy.round() as i32, img);
                     }
                     return;
                 }
@@ -453,21 +463,14 @@ impl Renderer {
                     Some(img) => {
                         let ox = x + (w - img.width() as f32) / 2.0;
                         let oy = y + (h - img.height() as f32) / 2.0;
-                        pm.draw_pixmap(
-                            ox.round() as i32,
-                            oy.round() as i32,
-                            img.as_ref(),
-                            &PixmapPaint::default(),
-                            Transform::identity(),
-                            None,
-                        );
+                        blit_over(pm, ox.round() as i32, oy.round() as i32, &img);
                     }
                     None => fill_round(pm, x, y, w, h, 0.0, color("#000000")),
                 }
             }
             Layer::Text { rect, text, style } => {
                 let text = system_texts(text, self.de);
-                self.text(pm, rect, &text, style)
+                self.text_cached(pm, rect, &text, style)
             }
             Layer::Sensor {
                 rect,
@@ -484,7 +487,7 @@ impl Renderer {
                         None => format!("{v:.0}"),
                     }),
                 };
-                self.text(pm, rect, &format!("{prefix}{v}{suffix}"), style);
+                self.text_cached(pm, rect, &format!("{prefix}{v}{suffix}"), style);
             }
             Layer::Clock {
                 rect,
@@ -492,7 +495,7 @@ impl Renderer {
                 style,
             } => {
                 let s = clock::format(t, *format, self.de);
-                self.text(pm, rect, &s, style);
+                self.text_cached(pm, rect, &s, style);
             }
             Layer::Bar {
                 rect,
@@ -685,6 +688,53 @@ impl Renderer {
     }
 
     /// Eine Zeile Text, senkrecht mittig in `rect`. Zu breiter Text wird kleiner gezeichnet.
+    /// Wie [`Self::text`], aber mit fertig gerastertem Text aus dem Zwischenspeicher, solange
+    /// sich Text, Stil, Lage und Größe nicht ändern. Gleiches Ergebnis: Schrift wird ohnehin
+    /// mit „darüberlegen“ (vormultipliziert) auf die Leinwand gemischt.
+    fn text_cached(&mut self, pm: &mut Pixmap, rect: &Rect, text: &str, style: &TextStyle) {
+        let layer = self.cur_layer;
+        let key = StampKey {
+            text: text.to_string(),
+            style: style.clone(),
+            rect: rect_bits(*rect),
+            size: (pm.width(), pm.height()),
+        };
+        if self.stamps.get(&layer).is_none_or(|s| s.key != key) {
+            let Some(mut scratch) = Pixmap::new(pm.width(), pm.height()) else {
+                self.text(pm, rect, text, style);
+                return;
+            };
+            let before = self.text_boxes.remove(&layer);
+            self.text(&mut scratch, rect, text, style);
+            let text_box = self.text_boxes.remove(&layer);
+            if let Some(b) = before {
+                self.text_boxes.insert(layer, b);
+            }
+            let (x, y, img) = crop_ink(&scratch);
+            self.stamps.insert(
+                layer,
+                Stamp {
+                    key,
+                    x,
+                    y,
+                    img,
+                    text_box,
+                },
+            );
+        }
+        let Some(s) = self.stamps.get(&layer) else {
+            return;
+        };
+        if let Some(img) = &s.img {
+            blit_over(pm, s.x, s.y, img);
+        }
+        if let Some(r) = s.text_box {
+            let (cw, ch) = self.px_size();
+            let (cw, ch) = (cw as f32, ch as f32);
+            self.note_text_box([r.x * cw, r.y * ch, (r.x + r.w) * cw, (r.y + r.h) * ch]);
+        }
+    }
+
     fn text(&mut self, pm: &mut Pixmap, rect: &Rect, text: &str, style: &TextStyle) {
         let (x, y, w, h) = self.px(rect);
         let ch = self.px_size().1 as f32;
@@ -1189,6 +1239,72 @@ fn blend_mask_with(
     }
 }
 
+/// `src` an ganzzahliger Stelle über `pm` legen (vormultipliziert, „darüber“). Wie
+/// `draw_pixmap` ohne Drehung und mit voller Deckkraft, aber ein Vielfaches schneller:
+/// deckende Pixel werden kopiert, durchsichtige übersprungen.
+fn blit_over(pm: &mut Pixmap, x: i32, y: i32, src: &Pixmap) {
+    let (pw, ph) = (pm.width() as i32, pm.height() as i32);
+    let (sw, sh) = (src.width() as i32, src.height() as i32);
+    let (x0, y0) = (x.max(0), y.max(0));
+    let (x1, y1) = ((x + sw).min(pw), (y + sh).min(ph));
+    if x0 >= x1 || y0 >= y1 {
+        return;
+    }
+    let n = (x1 - x0) as usize * 4;
+    let sdata = src.data();
+    let ddata = pm.data_mut();
+    for row in y0..y1 {
+        let so = (((row - y) * sw + (x0 - x)) * 4) as usize;
+        let d0 = ((row * pw + x0) * 4) as usize;
+        let s = &sdata[so..so + n];
+        let d = &mut ddata[d0..d0 + n];
+        for (sp, dp) in s.as_chunks::<4>().0.iter().zip(d.as_chunks_mut::<4>().0) {
+            match sp[3] {
+                0 => {}
+                255 => dp.copy_from_slice(sp),
+                a => {
+                    let inv = 255 - a as u32;
+                    for k in 0..4 {
+                        dp[k] = (sp[k] as u32 + (dp[k] as u32 * inv + 127) / 255).min(255) as u8;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Der Bereich mit Inhalt (Deckkraft > 0) als eigenes Bild: (links, oben, Bild).
+fn crop_ink(pm: &Pixmap) -> (i32, i32, Option<Pixmap>) {
+    let (w, h) = (pm.width() as usize, pm.height() as usize);
+    let data = pm.data();
+    let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0, 0);
+    for y in 0..h {
+        let row = &data[y * w * 4..(y + 1) * w * 4];
+        let px = row.as_chunks::<4>().0;
+        let Some(first) = px.iter().position(|p| p[3] != 0) else {
+            continue;
+        };
+        let last = px.iter().rposition(|p| p[3] != 0).unwrap_or(first);
+        x0 = x0.min(first);
+        x1 = x1.max(last + 1);
+        y0 = y0.min(y);
+        y1 = y + 1;
+    }
+    if x0 >= x1 || y0 >= y1 {
+        return (0, 0, None);
+    }
+    let Some(mut out) = Pixmap::new((x1 - x0) as u32, (y1 - y0) as u32) else {
+        return (0, 0, None);
+    };
+    let ow = (x1 - x0) * 4;
+    let dst = out.data_mut();
+    for (i, y) in (y0..y1).enumerate() {
+        let src = &data[(y * w + x0) * 4..(y * w + x0) * 4 + ow];
+        dst[i * ow..(i + 1) * ow].copy_from_slice(src);
+    }
+    (x0 as i32, y0 as i32, Some(out))
+}
+
 fn scaled_image(bytes: &[u8], w: u32, h: u32, cover: bool) -> Option<Pixmap> {
     if w == 0 || h == 0 {
         return None;
@@ -1280,6 +1396,53 @@ fn needle_angle(fx: &Fx, values: &Readings) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blit_over_matches_draw_pixmap() {
+        let mut src = Pixmap::new(5, 3).unwrap();
+        // deckend, halb durchsichtig (vormultipliziert), leer
+        for (i, p) in src.data_mut().as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let v: [u8; 4] = match i % 3 {
+                0 => [200, 30, 10, 255],
+                1 => [60, 20, 90, 128],
+                _ => [0, 0, 0, 0],
+            };
+            p.copy_from_slice(&v);
+        }
+        let mut a = Pixmap::new(8, 6).unwrap();
+        a.fill(Color::from_rgba8(10, 120, 200, 255));
+        let mut b = a.clone();
+        blit_over(&mut a, 2, 1, &src);
+        b.draw_pixmap(
+            2,
+            1,
+            src.as_ref(),
+            &PixmapPaint::default(),
+            Transform::identity(),
+            None,
+        );
+        for (x, y) in a.data().iter().zip(b.data()) {
+            assert!((*x as i32 - *y as i32).abs() <= 1, "{x} gegen {y}");
+        }
+        // teilweise außerhalb: kein Absturz, nur der sichtbare Teil
+        blit_over(&mut a, -3, 4, &src);
+        blit_over(&mut a, 7, -2, &src);
+        blit_over(&mut a, 100, 100, &src);
+    }
+
+    #[test]
+    fn crop_ink_keeps_only_painted_area() {
+        let mut pm = Pixmap::new(10, 8).unwrap();
+        let i = (3 * 10 + 4) * 4;
+        pm.data_mut()[i..i + 4].copy_from_slice(&[9, 9, 9, 255]);
+        let j = (5 * 10 + 6) * 4;
+        pm.data_mut()[j..j + 4].copy_from_slice(&[1, 1, 1, 1]);
+        let (x, y, img) = crop_ink(&pm);
+        let img = img.unwrap();
+        assert_eq!((x, y, img.width(), img.height()), (4, 3, 3, 3));
+        assert_eq!(&img.data()[0..4], &[9, 9, 9, 255]);
+        assert!(crop_ink(&Pixmap::new(4, 4).unwrap()).2.is_none());
+    }
 
     #[test]
     fn gradient_runs_like_gdi_modes() {

@@ -145,6 +145,10 @@ fn main() {
         .name("engine".into())
         .spawn(move || engine.run(engine_rx, |ev| app::post(move |a| a.on_engine(ev))))
         .expect("Engine-Thread");
+    if start_hidden {
+        // Ohne Fenster seltener nach Geräten suchen (Fenster öffnen schaltet zurück).
+        let _ = engine_tx.send(de_ui::engine::Cmd::Watch(false));
+    }
 
     if !start_hidden {
         app::with_app(|a| {

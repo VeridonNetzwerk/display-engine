@@ -15,6 +15,12 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 pub const SCAN_INTERVAL: Duration = Duration::from_secs(2);
+/// Suchabstand, wenn niemand zuschaut (Fenster zu) und kein Display auf Wiederkehr wartet.
+/// Spart dauerhaft Rechenzeit (eine Suche kostet einige Millisekunden).
+pub const SCAN_INTERVAL_IDLE: Duration = Duration::from_secs(10);
+/// Ab diesem Bildabstand braucht es den feinen Windows-Zeitgeber nicht (Sensor-Themes,
+/// Diashows). Der feine Zeitgeber kostet systemweit Strom.
+const FINE_TIMER_BELOW: Duration = Duration::from_millis(100);
 
 /// Ein gefundenes Gerät (oder das virtuelle Display).
 #[derive(Debug, Clone, PartialEq)]
@@ -103,6 +109,9 @@ pub enum Cmd {
     },
     /// Neue Liste virtueller Displays (Modell-IDs); danach wird neu gesucht.
     SetVirtual(Vec<String>),
+    /// Das Fenster ist offen (`true`) oder zu. Mit offenem Fenster wird öfter nach Geräten
+    /// gesucht und auf laufende Hersteller-Programme geprüft.
+    Watch(bool),
     Rescan,
     Quit,
 }
@@ -141,6 +150,8 @@ struct Slot {
     stats: FrameStats,
     /// Kodiert Animationsbilder in einem eigenen Thread (falls das Display das kann).
     pipe: Option<Pipe>,
+    /// Abstand zum nächsten Animationsbild (zuletzt).
+    step: Duration,
 }
 
 /// Ergebnis des Kodier-Threads: das Bild (für erneutes Senden) und die kodierten Daten.
@@ -296,6 +307,13 @@ impl Drop for FineTimer {
     }
 }
 
+/// Nächster Termin: im Takt bleiben, aber nie in der Vergangenheit (zu spät: sofort weiter,
+/// statt eine ganze Bildzeit zu warten).
+fn next_due(due: Option<Instant>, now: Instant, delay: Duration) -> Instant {
+    let next = due.unwrap_or(now) + delay;
+    next.max(Instant::now().max(now))
+}
+
 /// Spielraum beim Begrenzen der Bildrate.
 const SLACK: Duration = Duration::from_millis(2);
 
@@ -308,6 +326,8 @@ pub struct Engine<B: Backend> {
     last_report: Option<Event>,
     /// Kürzester Abstand zwischen zwei Bildern an ein Display (Bildraten-Grenze).
     min_interval: Duration,
+    /// Fenster offen: öfter suchen.
+    watching: bool,
 }
 
 impl<B: Backend> Engine<B> {
@@ -320,7 +340,28 @@ impl<B: Backend> Engine<B> {
             vendor_apps: Vec::new(),
             last_report: None,
             min_interval: Duration::from_secs(1) / 30,
+            watching: true,
         }
+    }
+
+    /// Abstand bis zur nächsten Gerätesuche.
+    fn scan_interval(&self) -> Duration {
+        let waiting = self
+            .slots
+            .values()
+            .any(|s| s.conn.is_none() && (s.frame.is_some() || s.anim.is_some()));
+        if self.watching || waiting {
+            SCAN_INTERVAL
+        } else {
+            SCAN_INTERVAL_IDLE
+        }
+    }
+
+    /// Läuft eine schnelle Animation (feiner Zeitgeber nötig)?
+    fn needs_fine_timer(&self) -> bool {
+        self.slots
+            .values()
+            .any(|s| s.conn.is_some() && s.anim.is_some() && s.step < FINE_TIMER_BELOW)
     }
 
     /// Endlosschleife für den Engine-Thread.
@@ -328,12 +369,12 @@ impl<B: Backend> Engine<B> {
         for e in self.scan() {
             emit(e);
         }
-        let mut next_scan = Instant::now() + SCAN_INTERVAL;
+        let mut next_scan = Instant::now() + self.scan_interval();
         let mut fine_timer = FineTimer::default();
         loop {
-            // Während Animationen laufen: Windows-Zeitgeber auf 1 ms (sonst 15,6 ms Stufen,
-            // die bei 30 Bildern/s sichtbar ruckeln).
-            fine_timer.set(self.next_due().is_some());
+            // Während schneller Animationen: Windows-Zeitgeber auf 1 ms (sonst 15,6 ms Stufen,
+            // die bei 30 Bildern/s sichtbar ruckeln). Bei Sensor-Themes im Sekundentakt nicht.
+            fine_timer.set(self.needs_fine_timer());
             let deadline = self.next_due().map_or(next_scan, |d| d.min(next_scan));
             let wait = deadline.saturating_duration_since(Instant::now());
             let mut events = match rx.recv_timeout(wait) {
@@ -346,7 +387,10 @@ impl<B: Backend> Engine<B> {
             let now = Instant::now();
             if now >= next_scan {
                 events.extend(self.scan());
-                next_scan = now + SCAN_INTERVAL;
+                next_scan = now + self.scan_interval();
+            } else {
+                // Fenster geöffnet oder Display verloren: nicht länger als nötig warten.
+                next_scan = next_scan.min(now + self.scan_interval());
             }
             events.extend(self.tick(now));
             for e in events {
@@ -393,6 +437,11 @@ impl<B: Backend> Engine<B> {
                 self.last_report = None;
                 self.scan()
             }
+            Cmd::Watch(on) => {
+                let was = self.watching;
+                self.watching = on;
+                if on && !was { self.scan() } else { Vec::new() }
+            }
             Cmd::Quit => Vec::new(),
         }
     }
@@ -400,7 +449,11 @@ impl<B: Backend> Engine<B> {
     /// Fragt die Geräteliste ab, trennt verschwundene Geräte und verbindet wiederkehrende neu.
     pub fn scan(&mut self) -> Vec<Event> {
         let found = self.backend.scan();
-        self.vendor_apps = self.backend.vendor_apps();
+        // Hersteller-Programme sieht man nur im Fenster; ohne Fenster nur prüfen, wenn ein
+        // Display nicht verbunden ist (dann erklären sie, warum).
+        if self.watching || self.slots.values().any(|s| s.present && s.conn.is_none()) {
+            self.vendor_apps = self.backend.vendor_apps();
+        }
         for slot in self.slots.values_mut() {
             slot.present = false;
         }
@@ -428,6 +481,7 @@ impl<B: Backend> Engine<B> {
                             due: None,
                             stats: FrameStats::default(),
                             pipe: None,
+                            step: Duration::ZERO,
                         },
                     );
                 }
@@ -551,6 +605,14 @@ impl<B: Backend> Engine<B> {
             }
         }
         let (img, delay) = got?;
+        slot.step = delay;
+        // Unverändertes Bild (Sensorwerte gleich geblieben): nicht neu kodieren und senden.
+        // Nur ohne Bild in der Kodier-Warteschlange, sonst bliebe dort ein anderes stehen.
+        let pipe_idle = slot.pipe.as_ref().is_none_or(|p| p.in_flight == 0);
+        if pipe_idle && slot.conn.is_some() && slot.frame.as_ref() == Some(&img) {
+            slot.due = Some(next_due(slot.due, now, delay));
+            return None;
+        }
         let waited = t_wait.elapsed();
         let conn = slot.conn.as_mut()?;
         let t_send = Instant::now();
@@ -580,13 +642,7 @@ impl<B: Backend> Engine<B> {
         slot.stats
             .record(key, waited, t_send.elapsed(), Instant::now());
         // Takt halten; ist das Senden zu langsam, wird übersprungen statt nachgeholt.
-        let mut next = slot.due.unwrap_or(now) + delay;
-        let after = Instant::now().max(now);
-        if next <= after {
-            // Zu spät: sofort weiter, statt eine ganze Bildzeit zu warten.
-            next = after;
-        }
-        slot.due = Some(next);
+        slot.due = Some(next_due(slot.due, now, delay));
         match sent {
             Ok(()) => None,
             Err(e) => {

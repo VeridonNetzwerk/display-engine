@@ -489,37 +489,6 @@ component Tile inherits Rectangle {
     }
 }
 
-component Step inherits HorizontalLayout {
-    in property <string> num;
-    in property <string> text;
-    in property <bool> highlight;
-    spacing: 10px;
-    Rectangle {
-        width: 22px;
-        height: 22px;
-        border-radius: 11px;
-        background: root.highlight ? Pal.warn.with-alpha(0.2) : Pal.card2;
-        border-width: 1px;
-        border-color: root.highlight ? Pal.warn : Pal.line;
-        Text {
-            text: root.num;
-            color: root.highlight ? Pal.warn : Pal.muted;
-            font-size: 11px;
-            font-weight: 700;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-        }
-    }
-    Text {
-        text: root.text;
-        color: root.highlight ? Pal.text : Pal.text2;
-        font-size: 12px;
-        wrap: word-wrap;
-        vertical-alignment: center;
-    }
-}
-
-
 // Navigationspille in der Seitenleiste: aktiv schwarz (tags) bzw. hell (nachts).
 component TabBox inherits Rectangle {
     in property <string> text;

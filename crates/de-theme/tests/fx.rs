@@ -248,3 +248,27 @@ fn video_crop_shows_only_the_cut_out() {
     }
     assert!(p.validate().is_err());
 }
+
+/// Text wird zwischengespeichert: gleiches Bild beim zweiten Mal, neues Bild nach einer
+/// Änderung des Textes.
+#[test]
+fn cached_text_matches_and_follows_changes() {
+    let mut p = pkg_with_rect();
+    let l = edit::new_layer("text", &p.theme.canvas).unwrap();
+    p.theme.layers.push(l.into());
+    let t = de_theme::clock::now();
+    let mut fresh = Renderer::new(p.clone(), true);
+    let first = fresh.redraw(&Readings::new(), &t);
+    let mut r = Renderer::new(p.clone(), true);
+    let _ = r.redraw(&Readings::new(), &t);
+    let again = r.redraw(&Readings::new(), &t);
+    assert_eq!(first, again);
+    assert!(
+        r.text_box(1).is_some(),
+        "Textkasten auch aus dem Zwischenspeicher"
+    );
+    let i = r.package().theme.layers.len() - 1;
+    edit::set_field(&mut r.package_mut().theme, Some(i), "text", "Ganz anders").unwrap();
+    let changed = r.redraw(&Readings::new(), &t);
+    assert_ne!(again, changed);
+}

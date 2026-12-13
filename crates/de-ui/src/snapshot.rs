@@ -241,7 +241,7 @@ fn snapshot_share_dialog() {
 
     // Favoriten, Sammlung, Autorenseite, Melden, Update.
     d.set_full_view(false);
-    let favs: Vec<DcItem> = items.iter().enumerate().map(|(_, x)| x.clone()).collect();
+    let favs: Vec<DcItem> = items.to_vec();
     d.set_items(ModelRc::new(VecModel::from(favs.clone())));
     d.set_current(favs[0].clone());
     let cat = |k: &str, l: &str, n: i32| DcCat {

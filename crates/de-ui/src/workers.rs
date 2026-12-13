@@ -58,16 +58,27 @@ pub fn spawn_render(done: impl Fn(RenderDone) + Send + 'static) -> Sender<Render
         .name("render".into())
         .spawn(move || {
             let mut cache = Cache::default();
+            // Liegt gerade ein Quellbild im Zwischenspeicher?
+            let mut cached = false;
             loop {
-                // Nach 5 s ohne Auftrag das zwischengespeicherte Quellbild freigeben.
-                let first = match rx.recv_timeout(std::time::Duration::from_secs(5)) {
+                // Nach 5 s ohne Auftrag das zwischengespeicherte Quellbild freigeben; danach
+                // ohne Zeitgrenze warten (kein Aufwachen im Leerlauf).
+                let next = if cached {
+                    rx.recv_timeout(std::time::Duration::from_secs(5))
+                } else {
+                    rx.recv()
+                        .map_err(|_| std::sync::mpsc::RecvTimeoutError::Disconnected)
+                };
+                let first = match next {
                     Ok(j) => j,
                     Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                         cache = Cache::default();
+                        cached = false;
                         continue;
                     }
                     Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
                 };
+                cached = true;
                 // Alle wartenden Aufträge holen: Sendeaufträge werden alle erledigt,
                 // von reinen Vorschauen nur die neueste.
                 let mut pending = vec![first];

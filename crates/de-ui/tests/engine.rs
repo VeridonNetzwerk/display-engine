@@ -471,3 +471,38 @@ fn frames_just_under_the_limit_are_not_halved() {
         "nächstes Bild nach 33 ms, nicht nach 66 ms"
     );
 }
+
+/// Liefert zweimal dasselbe Bild, dann ein anderes (wie ein Sensor-Theme, dessen Werte sich
+/// erst nach einer Weile ändern).
+struct SameThenNew(u8);
+
+impl Animation for SameThenNew {
+    fn next(&mut self) -> Result<(RgbaImage, Duration), String> {
+        self.0 += 1;
+        let v = if self.0 <= 3 { 7 } else { 9 };
+        Ok((
+            RgbaImage::from_pixel(480, 1920, image::Rgba([v, 0, 0, 255])),
+            Duration::from_secs(1),
+        ))
+    }
+}
+
+#[test]
+fn unchanged_frames_are_not_sent_again() {
+    let (mut e, log) = setup(vec![dev("A", Some("turzx-9.2-usb"))]);
+    e.handle(Cmd::Play {
+        key: "A".into(),
+        anim: Box::new(SameThenNew(0)),
+    });
+    assert_eq!(log.lock().unwrap().frames, vec![7]);
+    for _ in 0..3 {
+        let due = e.next_due().expect("läuft weiter");
+        e.tick(due);
+    }
+    assert_eq!(
+        log.lock().unwrap().frames,
+        vec![7, 9],
+        "gleiche Bilder nicht erneut, das geänderte sofort"
+    );
+    assert!(e.next_due().is_some(), "Takt läuft auch ohne Senden weiter");
+}
