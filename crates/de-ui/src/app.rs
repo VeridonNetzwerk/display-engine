@@ -109,6 +109,8 @@ pub struct App {
     display_keys: Vec<String>,
     user_picked_display: bool,
     tiles: Rc<VecModel<TileData>>,
+    /// Mehrfachauswahl in der Bibliothek (Haken auf den Kacheln).
+    checked: std::collections::BTreeSet<u64>,
     displays: Rc<VecModel<DisplayEntry>>,
     device_cards: Rc<VecModel<DeviceCardData>>,
     thumbs: HashMap<u64, Thumb>,
@@ -243,6 +245,7 @@ impl App {
             display_keys: Vec::new(),
             user_picked_display: false,
             tiles: Rc::new(VecModel::default()),
+            checked: Default::default(),
             displays: Rc::new(VecModel::default()),
             device_cards: Rc::new(VecModel::default()),
             thumbs: HashMap::new(),
@@ -782,6 +785,7 @@ impl App {
             on_display: self.on_display.get(&key) == Some(&id),
             kind: kind.into(),
             sub: sub.into(),
+            checked: self.checked.contains(&id),
             fit: self.item_fit(id).0,
             fav: item.favorite,
             aspect: thumb.map_or(4.0, |t| {
@@ -830,6 +834,66 @@ impl App {
         if let Some(w) = &self.window {
             w.set_library_count(self.library.items.len() as i32);
         }
+        self.push_checked();
+    }
+
+    // ------------------------------------------------------------------ Mehrfachauswahl
+
+    fn push_checked(&mut self) {
+        let lib = &self.library;
+        self.checked.retain(|id| lib.get(*id).is_some());
+        if let Some(w) = &self.window {
+            w.set_checked_count(self.checked.len() as i32);
+        }
+    }
+
+    pub fn toggle_check(&mut self, id: i32) {
+        let Ok(id) = u64::try_from(id) else { return };
+        if !self.checked.remove(&id) {
+            self.checked.insert(id);
+        }
+        self.update_tile(id);
+        self.push_checked();
+    }
+
+    /// Alle gerade sichtbaren Kacheln (nach Suche und Filter) abhaken.
+    pub fn check_all(&mut self) {
+        let ids: Vec<u64> = self.tiles.iter().map(|t| t.id as u64).collect();
+        self.checked.extend(ids.iter().copied());
+        for id in ids {
+            self.update_tile(id);
+        }
+        self.push_checked();
+    }
+
+    pub fn clear_checks(&mut self) {
+        let ids: Vec<u64> = std::mem::take(&mut self.checked).into_iter().collect();
+        for id in ids {
+            self.update_tile(id);
+        }
+        self.push_checked();
+    }
+
+    /// Alle abgehakten Einträge aus der Bibliothek nehmen (Dateien bleiben liegen).
+    pub fn remove_checked(&mut self) {
+        let ids: Vec<u64> = std::mem::take(&mut self.checked).into_iter().collect();
+        if ids.is_empty() {
+            return;
+        }
+        for &id in &ids {
+            self.library.remove(id);
+            self.share_forget(id);
+            self.forget_item_in_playlists(id);
+            self.thumbs.remove(&id);
+            if self.selected == Some(id) {
+                self.selected = None;
+                self.preview = None;
+            }
+        }
+        self.save_now();
+        self.rebuild_tiles();
+        self.push_selection();
+        self.show_toast(tf("lib.sel.removed", &[("0", &ids.len().to_string())]));
     }
 
     fn update_tile(&mut self, id: u64) {
@@ -2197,6 +2261,18 @@ fn wire(w: &AppWindow) {
     });
     w.on_remove_selected(|| {
         with_app(|a| a.remove_selected());
+    });
+    w.on_toggle_check(|id| {
+        with_app(|a| a.toggle_check(id));
+    });
+    w.on_check_all(|| {
+        with_app(|a| a.check_all());
+    });
+    w.on_clear_checks(|| {
+        with_app(|a| a.clear_checks());
+    });
+    w.on_remove_checked(|| {
+        with_app(|a| a.remove_checked());
     });
     w.on_toggle_fav(|id| {
         with_app(|a| a.toggle_fav(id));

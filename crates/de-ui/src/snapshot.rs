@@ -173,6 +173,19 @@ fn snapshot_share_dialog() {
     w.global::<crate::Vw>().set_right_collapsed(true);
     grab(&win, size, &dir.join("library-collapsed.png"));
     w.global::<crate::Vw>().set_right_collapsed(false);
+    let picked: Vec<TileData> = tiles
+        .iter()
+        .enumerate()
+        .map(|(i, t)| TileData {
+            checked: i != 1,
+            ..t.clone()
+        })
+        .collect();
+    w.set_tiles(ModelRc::new(VecModel::from(picked)));
+    w.set_checked_count(2);
+    grab(&win, size, &dir.join("library-checked.png"));
+    w.set_checked_count(0);
+    w.set_tiles(ModelRc::new(VecModel::from(tiles.clone())));
     w.set_lib_full_view(true);
     grab(&win, size, &dir.join("library-full.png"));
     // Ausgewählt, Display hochkant (464 × 1920) und liegend (1920 × 480).

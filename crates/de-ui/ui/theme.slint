@@ -732,6 +732,37 @@ export component CardShell inherits Rectangle {
     @children
 }
 
+// Haken für die Mehrfachauswahl (oben links auf einer Kachel).
+export component CheckDot inherits Rectangle {
+    in property <bool> checked;
+    out property <bool> hov: cta.has-hover;
+    callback toggled;
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.checked ? Pal.accent : (root.hov ? #121418f0 : #121418a8);
+    border-width: root.checked ? 0px : 1.5px;
+    border-color: #ffffffd8;
+    drop-shadow-blur: 6px;
+    drop-shadow-color: #00000066;
+    animate background { duration: 100ms; }
+    if root.checked: Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 14px;
+        height: 14px;
+        stroke-width: 2.8px;
+        d: Icons.check;
+        color: #121418;
+    }
+    cta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.toggled();
+        }
+    }
+}
+
 // Kleiner dunkler Knopf auf einer Kachel (Installieren, Anzeigen …).
 export component CardPill inherits Rectangle {
     in property <string> icon;

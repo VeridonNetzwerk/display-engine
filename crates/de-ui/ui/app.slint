@@ -2,7 +2,7 @@
 // Hauptfenster von Display Engine.
 
 import { ScrollView, LineEdit, Palette } from "std-widgets.slint";
-import { Pal, Scene, Mark, Wordmark, Glass, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, DSlider, Card, Badge, Label, SectionTitle, Vw, TileSizeSlider, CardShell, CardPill, Splitter } from "theme.slint";
+import { Pal, Scene, Mark, Wordmark, Glass, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, DSlider, Card, Badge, Label, SectionTitle, Vw, TileSizeSlider, CardShell, CardPill, Splitter, CheckDot } from "theme.slint";
 import { EditorPage, Ed, EdLayer, EdField, EdProp, EdAsset, EdInfo, PickItem } from "editor.slint";
 import { ConverterPage, Cv, CvEntry } from "converter.slint";
 import { Pl, PlItem, PlEntry, Pr, PrItem, Ro, RoItem, Vd, AddVirtualCard } from "multi.slint";
@@ -25,6 +25,8 @@ export struct TileData {
     kind: string,
     // zweite Zeile der Kachel: Art (wenn gemischt) und Größe der Quelle
     sub: string,
+    // abgehakt (Mehrfachauswahl)
+    checked: bool,
     // passt aufs gewählte Display: 0 genau, 1 skaliert, 2 passt nicht, -1 unbekannt
     fit: int,
     // Seitenverhältnis des Vorschaubilds (Breite / Höhe), für die Vollansicht
@@ -236,12 +238,15 @@ component FullTile inherits Rectangle {
     callback select;
     callback activate;
     callback fav;
+    // Mehrfachauswahl läuft: Klick hakt ab statt auszuwählen
+    in property <bool> selecting;
+    callback check;
     property <length> img-h: min(root.max-image-height, (root.width - 14px) / max(0.05, root.data.aspect));
     height: self.img-h + 54px;
     background: Pal.card;
     border-radius: 20px;
-    border-width: root.selected ? 2.5px : 1px;
-    border-color: root.selected ? Pal.accent : Pal.card-line;
+    border-width: root.selected || root.data.checked ? 2.5px : 1px;
+    border-color: root.selected || root.data.checked ? Pal.accent : Pal.card-line;
     drop-shadow-blur: 12px;
     drop-shadow-offset-y: 3px;
     drop-shadow-color: root.selected ? Pal.accent.with-alpha(0.3) : (Pal.light ? #1214181a : #00000040);
@@ -353,10 +358,25 @@ component FullTile inherits Rectangle {
     fta := TouchArea {
         mouse-cursor: pointer;
         clicked => {
-            root.select();
+            if root.selecting {
+                root.check();
+            } else {
+                root.select();
+            }
         }
         double-clicked => {
-            root.activate();
+            if !root.selecting {
+                root.activate();
+            }
+        }
+    }
+    fcheck := CheckDot {
+        x: 15px;
+        y: 15px;
+        visible: fta.has-hover || self.hov || root.selecting || root.data.checked;
+        checked: root.data.checked;
+        toggled => {
+            root.check();
         }
     }
 }
@@ -373,22 +393,31 @@ component Tile inherits Rectangle {
     // „Anzeigen“ auf der Kachel (nur bei eingeklappter rechter Spalte)
     callback show;
     in property <bool> can-show: true;
+    // Mehrfachauswahl läuft: Klick hakt ab statt auszuwählen
+    in property <bool> selecting;
+    callback check;
     property <string> key: "lib:" + root.data.id;
     card := CardShell {
         width: parent.width;
         height: parent.height;
-        selected: root.selected;
+        selected: root.selected || root.data.checked;
         source: Vw.hover-shown == root.key ? Vw.hover-frame : root.data.thumb;
         has-source: root.data.has-thumb || Vw.hover-shown == root.key;
         title: root.data.title;
         subtitle: root.data.sub;
         footer-right: 26px;
-        hold-hover: hta.has-hover || showp.hov;
+        hold-hover: hta.has-hover || showp.hov || tcheck.hov;
         clicked => {
-            root.select();
+            if root.selecting {
+                root.check();
+            } else {
+                root.select();
+            }
         }
         activate => {
-            root.activate();
+            if !root.selecting {
+                root.activate();
+            }
         }
         hover-changed(on) => {
             Vw.hover(root.key, on);
@@ -405,7 +434,7 @@ component Tile inherits Rectangle {
             vertical-alignment: center;
         }
         if root.data.on-display: Rectangle {
-            x: card.img-x + 8px;
+            x: card.img-x + (tcheck.visible ? 38px : 8px);
             y: card.img-y + 8px;
             height: 22px;
             width: odl.preferred-width + 20px;
@@ -453,6 +482,15 @@ component Tile inherits Rectangle {
             text: T.tr("props.show", T.rev);
             clicked => {
                 root.show();
+            }
+        }
+        tcheck := CheckDot {
+            x: card.img-x + 7px;
+            y: card.img-y + 7px;
+            visible: card.hovered || root.selecting || root.data.checked;
+            checked: root.data.checked;
+            toggled => {
+                root.check();
             }
         }
         // Favorit: Herz; sichtbar, wenn Favorit oder unter der Maus
@@ -693,6 +731,12 @@ export component AppWindow inherits Window {
     callback clear-foreground();
     callback interval-changed();
     callback remove-selected();
+    // Mehrfachauswahl in der Bibliothek
+    in property <int> checked-count;
+    callback toggle-check(int);
+    callback check-all();
+    callback clear-checks();
+    callback remove-checked();
     callback filter-changed();
     callback reset-filter();
     callback placement-changed();
@@ -1393,6 +1437,54 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
+                // Mehrfachauswahl: Anzahl und was damit geht
+                if root.checked-count > 0: Rectangle {
+                    height: 44px;
+                    border-radius: 22px;
+                    background: Pal.accent-soft;
+                    border-width: 1px;
+                    border-color: Pal.accent.with-alpha(0.5);
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 6px;
+                        spacing: 8px;
+                        Text {
+                            text: root.checked-count + " " + T.tr("lib.sel.chosen", T.rev);
+                            color: Pal.text;
+                            font-size: 13px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        Button2 {
+                            y: (parent.height - self.height) / 2;
+                            compact: true;
+                            text: T.tr("lib.sel.all", T.rev);
+                            icon: Icons.check;
+                            clicked => {
+                                root.check-all();
+                            }
+                        }
+                        Button2 {
+                            y: (parent.height - self.height) / 2;
+                            compact: true;
+                            text: T.tr("lib.sel.none", T.rev);
+                            icon: Icons.close;
+                            clicked => {
+                                root.clear-checks();
+                            }
+                        }
+                        Button2 {
+                            y: (parent.height - self.height) / 2;
+                            compact: true;
+                            text: T.tr("lib.sel.remove", T.rev);
+                            icon: Icons.trash;
+                            clicked => {
+                                root.remove-checked();
+                            }
+                        }
+                    }
+                }
                 // Filter links (einblendbar) und Kacheln
                 tilearea := HorizontalLayout {
                     vertical-stretch: 1;
@@ -1510,6 +1602,10 @@ export component AppWindow inherits Window {
                             for t in root.tiles: FullTile {
                                 data: t;
                                 selected: t.id == root.selected-id;
+                                selecting: root.checked-count > 0;
+                                check => {
+                                    root.toggle-check(t.id);
+                                }
                                 // Hochkant-Bilder höchstens 3/4 der sichtbaren Höhe
                                 max-image-height: max(160px, full.visible-height * 0.75);
                                 select => {
@@ -1541,6 +1637,10 @@ export component AppWindow inherits Window {
                             data: t;
                             selected: t.id == root.selected-id;
                             can-show: root.current.state != 3;
+                            selecting: root.checked-count > 0;
+                            check => {
+                                root.toggle-check(t.id);
+                            }
                             show => {
                                 root.selected-id = t.id;
                                 root.activate-tile(t.id);
