@@ -158,6 +158,7 @@ fn snapshot_share_dialog() {
         thumb: pic(*w, *h, *c),
         has_thumb: true,
         kind: if i == 0 { "THEME".into() } else { "".into() },
+        sub: format!("{w} × {h}").into(),
         fit: if i == 2 { 2 } else { 0 },
         on_display: i == 0,
         fav: i == 1,
@@ -169,6 +170,9 @@ fn snapshot_share_dialog() {
     w.set_tiles(ModelRc::new(VecModel::from(tiles.clone())));
     w.set_tab(0);
     grab(&win, size, &dir.join("library-tiles.png"));
+    w.global::<crate::Vw>().set_right_collapsed(true);
+    grab(&win, size, &dir.join("library-collapsed.png"));
+    w.global::<crate::Vw>().set_right_collapsed(false);
     w.set_lib_full_view(true);
     grab(&win, size, &dir.join("library-full.png"));
     // Ausgewählt, Display hochkant (464 × 1920) und liegend (1920 × 480).
@@ -235,6 +239,9 @@ fn snapshot_share_dialog() {
     d.set_live_checked(true);
     d.set_live_issues(strings(&["FPS (Spiel): auf deinem PC gerade kein Wert"]));
     grab(&win, size, &dir.join("discover-tiles.png"));
+    w.global::<crate::Vw>().set_right_collapsed(true);
+    grab(&win, size, &dir.join("discover-collapsed.png"));
+    w.global::<crate::Vw>().set_right_collapsed(false);
     d.set_live_id("".into());
     d.set_live_checked(false);
     d.set_full_view(true);

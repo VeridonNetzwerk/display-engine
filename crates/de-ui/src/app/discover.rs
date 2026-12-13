@@ -649,6 +649,7 @@ impl App {
     /// Maus über einer Kachel (`on`) oder weg. Weg erst kurz später, damit der Wechsel zwischen
     /// Kachel und Knopf darauf nicht flackert.
     fn discover_hover(&mut self, id: String, on: bool) {
+        self.tile_hover(format!("dc:{id}"), on);
         if on {
             self.discover.hover = id;
             self.discover.hover_leaving = false;

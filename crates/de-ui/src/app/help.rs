@@ -468,6 +468,8 @@ impl App {
         g.set_tour_total(TOUR.len() as i32);
         match self.tour_step {
             Some(s) => {
+                // Der Rundgang zeigt auf die rechte Spalte: aufklappen (nur für jetzt).
+                w.global::<crate::Vw>().set_right_collapsed(false);
                 g.set_tour_open(true);
                 g.set_tour_step(s as i32);
                 g.set_tour_title(t(&format!("tour.{}.title", TOUR[s])).into());

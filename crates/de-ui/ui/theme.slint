@@ -597,10 +597,183 @@ export component SectionTitle inherits Text {
     letter-spacing: 1.2px;
 }
 
-// Kachelgröße in Bibliothek und „Entdecken“ (kleinste Kantenlänge in px, gespeichert).
+// Kachelgröße in Bibliothek und „Entdecken“ (kleinste Kantenlänge in px, gespeichert),
+// Breiten der Seitenleisten und Live-Bild der Kachel unter der Maus.
 export global Vw {
     in-out property <float> tile: 150;
     callback tile-done();
+    // Breiten in px: Bibliothek rechts und Filter links, „Entdecken“ links und rechts.
+    in-out property <float> lib-right: 344;
+    in-out property <float> lib-filter: 200;
+    in-out property <float> dc-left: 180;
+    in-out property <float> dc-right: 300;
+    // Rechte Spalte eingeklappt (Knopf in der Titelleiste).
+    in-out property <bool> right-collapsed: false;
+    callback panes-done();
+    // Kachel unter der Maus („lib:<id>“ oder „dc:<id>“) und ihr Live-Bild mit echten Werten.
+    callback hover(string, bool);
+    in property <string> hover-shown;
+    in property <image> hover-frame;
+}
+
+// Griff zum Ändern einer Spaltenbreite. `sign` −1, wenn Ziehen nach links die Spalte verbreitert.
+export component Splitter inherits Rectangle {
+    in property <float> sign: 1;
+    callback drag(length);
+    callback done();
+    width: 8px;
+    Rectangle {
+        x: (parent.width - 3px) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 3px;
+        height: Math.min(48px, parent.height);
+        border-radius: 1.5px;
+        background: sta.pressed ? Pal.accent : sta.has-hover ? Pal.accent.with-alpha(0.6) : transparent;
+        animate background { duration: 120ms; }
+    }
+    sta := TouchArea {
+        mouse-cursor: ew-resize;
+        moved => {
+            if self.pressed {
+                root.drag((self.mouse-x - self.pressed-x) * root.sign);
+            }
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.up {
+                root.done();
+            }
+        }
+    }
+}
+
+// Karte für Bibliothek und „Entdecken“: Bild mit runden Ecken, darunter Titel und eine zweite
+// Zeile. Unter der Maus leicht hervorgehoben; Abzeichen und Knöpfe kommen als Kinder darüber
+// (Lage über `img-x`, `img-y`, `img-w`, `img-h`).
+export component CardShell inherits Rectangle {
+    in property <bool> selected;
+    in property <image> source;
+    in property <bool> has-source;
+    in property <string> title;
+    in property <string> subtitle;
+    // Platz rechts unten für Herz bzw. Daumen
+    in property <length> footer-right: 0px;
+    // Maus über einem Knopf auf der Karte zählt als über der Karte
+    in property <bool> hold-hover;
+    out property <bool> hovered: ta.has-hover || root.hold-hover;
+    out property <length> img-x: 7px;
+    out property <length> img-y: 7px;
+    out property <length> img-w: root.width - 14px;
+    out property <length> img-h: root.height - 52px;
+    callback clicked;
+    callback activate;
+    callback hover-changed(bool);
+    changed hovered => {
+        root.hover-changed(self.hovered);
+    }
+    border-radius: 20px;
+    background: root.hovered && !root.selected ? Pal.btn-hover : Pal.card;
+    border-width: root.selected ? 2.5px : 1px;
+    border-color: root.selected ? Pal.accent : root.hovered ? Pal.line : Pal.card-line;
+    drop-shadow-blur: root.hovered || root.selected ? 22px : 10px;
+    drop-shadow-offset-y: root.hovered ? 8px : 3px;
+    drop-shadow-color: root.selected ? Pal.accent.with-alpha(0.35) : (Pal.light ? #1214181c : #00000045);
+    animate drop-shadow-blur, drop-shadow-offset-y { duration: 200ms; easing: ease-out; }
+    animate background, border-color { duration: 140ms; }
+    Rectangle {
+        x: root.img-x;
+        y: root.img-y;
+        width: root.img-w;
+        height: root.img-h;
+        border-radius: 14px;
+        background: Pal.black;
+        clip: true;
+        if root.has-source: Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.source;
+            image-fit: cover;
+        }
+        if !root.has-source: Icon {
+            width: 28px;
+            height: 28px;
+            d: Icons.image;
+            color: Pal.dim;
+        }
+    }
+    VerticalLayout {
+        x: 14px;
+        y: root.height - 43px;
+        width: root.width - 24px - root.footer-right;
+        height: 36px;
+        spacing: 0px;
+        Text {
+            text: root.title;
+            color: Pal.text;
+            font-size: 13px;
+            font-weight: 500;
+            overflow: elide;
+        }
+        Text {
+            text: root.subtitle;
+            color: Pal.muted;
+            font-size: 11px;
+            overflow: elide;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+        double-clicked => {
+            root.activate();
+        }
+    }
+    @children
+}
+
+// Kleiner dunkler Knopf auf einer Kachel (Installieren, Anzeigen …).
+export component CardPill inherits Rectangle {
+    in property <string> icon;
+    in property <string> text;
+    in property <color> tint: #121418e0;
+    in property <color> tint-hover: #2a2e36;
+    in property <bool> busy;
+    out property <bool> hov: pta.has-hover;
+    callback clicked;
+    height: 26px;
+    width: pll.preferred-width + 22px;
+    border-radius: 13px;
+    background: root.hov && !root.busy ? root.tint-hover : root.tint;
+    drop-shadow-blur: 6px;
+    drop-shadow-color: #00000066;
+    pll := HorizontalLayout {
+        x: 10px;
+        spacing: 5px;
+        Icon {
+            y: (parent.height - self.height) / 2;
+            width: 13px;
+            height: 13px;
+            stroke-width: 2.2px;
+            d: root.icon;
+            color: white;
+        }
+        Text {
+            text: root.text;
+            color: white;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    pta := TouchArea {
+        mouse-cursor: root.busy ? default : pointer;
+        clicked => {
+            if !root.busy {
+                root.clicked();
+            }
+        }
+    }
 }
 
 // Regler für die Kachelgröße (neben den Ansichtsknöpfen).

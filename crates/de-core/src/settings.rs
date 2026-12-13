@@ -143,6 +143,29 @@ pub struct DiscoverFilters {
     pub hide_installed: bool,
 }
 
+/// Breiten der Seitenleisten in Bibliothek und „Entdecken“ (px) und eingeklappte rechte Spalte.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Panes {
+    pub lib_right: u32,
+    pub lib_filter: u32,
+    pub dc_left: u32,
+    pub dc_right: u32,
+    pub right_collapsed: bool,
+}
+
+impl Default for Panes {
+    fn default() -> Self {
+        Panes {
+            lib_right: 344,
+            lib_filter: 200,
+            dc_left: 180,
+            dc_right: 300,
+            right_collapsed: false,
+        }
+    }
+}
+
 /// Eigene Sammlung in „Entdecken“ (nur auf diesem Rechner): Name und Theme-Kennungen.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -217,6 +240,8 @@ pub struct Settings {
     pub discover_full_view: bool,
     /// Kachelgröße (kleinste Kante in px) in Bibliothek und „Entdecken“.
     pub tile_size: u32,
+    /// Breiten der Seitenleisten, rechte Spalte eingeklappt.
+    pub panes: Panes,
     /// `None`: noch nie gefiltert, dann zeigt „Entdecken“ zuerst die eigene Displaygröße.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub discover_filters: Option<DiscoverFilters>,
@@ -263,6 +288,7 @@ impl Default for Settings {
             library_full_view: false,
             discover_full_view: false,
             tile_size: 150,
+            panes: Panes::default(),
             discover_filters: None,
             check_updates: true,
             collections: Vec::new(),

@@ -30,6 +30,7 @@ mod color;
 mod discover;
 mod fork;
 pub(crate) mod help;
+mod hover;
 mod lists;
 mod live;
 mod multi;
@@ -161,6 +162,7 @@ pub struct App {
     tour_step: Option<usize>,
     /// Einstellungsseite „Sensoren“ und Wetterabruf.
     sensors: sensors::State,
+    hover: hover::State,
 }
 
 /// Stelle der Sprache in der Auswahl (nur übersetzte Sprachen stehen dort).
@@ -282,6 +284,7 @@ impl App {
             assist: None,
             tour_step: None,
             sensors: Default::default(),
+            hover: Default::default(),
         }
     }
 
@@ -341,6 +344,15 @@ impl App {
         w.set_lib_full_view(self.settings.library_full_view);
         w.global::<crate::Vw>()
             .set_tile(self.settings.tile_size.clamp(90, 300) as f32);
+        {
+            let p = &self.settings.panes;
+            let g = w.global::<crate::Vw>();
+            g.set_lib_right(p.lib_right.clamp(280, 620) as f32);
+            g.set_lib_filter(p.lib_filter.clamp(150, 340) as f32);
+            g.set_dc_left(p.dc_left.clamp(140, 360) as f32);
+            g.set_dc_right(p.dc_right.clamp(240, 560) as f32);
+            g.set_right_collapsed(p.right_collapsed);
+        }
         w.global::<crate::Dc>()
             .set_full_view(self.settings.discover_full_view);
         self.discover_restore_filters(&w);
@@ -358,6 +370,7 @@ impl App {
         lists::wire(&w);
         stats::wire(&w);
         live::wire(&w);
+        hover::wire(&w);
         routines::wire(&w);
         self.editor.push_all(&w);
         self.converter.push(&w);
@@ -744,6 +757,22 @@ impl App {
         let title = item.title();
         let thumb = self.thumbs.get(&id);
         let key = self.current_key().unwrap_or_default();
+        // Art nur zeigen, wenn die Bibliothek verschiedene Arten enthält.
+        let kind = if self.library_mixed() {
+            kind_badge(item.kind)
+        } else {
+            String::new()
+        };
+        let size = self
+            .item_fit(id)
+            .1
+            .map(|(w, h)| format!("{w} × {h}"))
+            .unwrap_or_default();
+        let sub = [kind.as_str(), size.as_str()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
         Some(TileData {
             id: id as i32,
             title: title.into(),
@@ -751,13 +780,8 @@ impl App {
             has_thumb: thumb.is_some(),
             missing: self.missing.get(&id).copied().unwrap_or(false),
             on_display: self.on_display.get(&key) == Some(&id),
-            // Art nur zeigen, wenn die Bibliothek verschiedene Arten enthält.
-            kind: if self.library_mixed() {
-                kind_badge(item.kind)
-            } else {
-                String::new()
-            }
-            .into(),
+            kind: kind.into(),
+            sub: sub.into(),
             fit: self.item_fit(id).0,
             fav: item.favorite,
             aspect: thumb.map_or(4.0, |t| {
@@ -2179,6 +2203,23 @@ fn wire(w: &AppWindow) {
     });
     w.on_filter_changed(|| {
         with_app(|a| a.filter_changed());
+    });
+    w.global::<crate::Vw>().on_panes_done(|| {
+        with_app(|a| {
+            let Some(w) = &a.window else { return };
+            let g = w.global::<crate::Vw>();
+            let panes = de_core::settings::Panes {
+                lib_right: g.get_lib_right().round() as u32,
+                lib_filter: g.get_lib_filter().round() as u32,
+                dc_left: g.get_dc_left().round() as u32,
+                dc_right: g.get_dc_right().round() as u32,
+                right_collapsed: g.get_right_collapsed(),
+            };
+            if a.settings.panes != panes {
+                a.settings.panes = panes;
+                a.schedule_save();
+            }
+        });
     });
     w.global::<crate::Vw>().on_tile_done(|| {
         with_app(|a| {

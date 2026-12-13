@@ -2,7 +2,7 @@
 // Hauptfenster von Display Engine.
 
 import { ScrollView, LineEdit, Palette } from "std-widgets.slint";
-import { Pal, Scene, Mark, Wordmark, Glass, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, DSlider, Card, Badge, Label, SectionTitle, Vw, TileSizeSlider } from "theme.slint";
+import { Pal, Scene, Mark, Wordmark, Glass, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, DSlider, Card, Badge, Label, SectionTitle, Vw, TileSizeSlider, CardShell, CardPill, Splitter } from "theme.slint";
 import { EditorPage, Ed, EdLayer, EdField, EdProp, EdAsset, EdInfo, PickItem } from "editor.slint";
 import { ConverterPage, Cv, CvEntry } from "converter.slint";
 import { Pl, PlItem, PlEntry, Pr, PrItem, Ro, RoItem, Vd, AddVirtualCard } from "multi.slint";
@@ -23,6 +23,8 @@ export struct TileData {
     on-display: bool,
     // leer = Bild, sonst Art-Abzeichen (GIF, VIDEO, DIASHOW)
     kind: string,
+    // zweite Zeile der Kachel: Art (wenn gemischt) und Größe der Quelle
+    sub: string,
     // passt aufs gewählte Display: 0 genau, 1 skaliert, 2 passt nicht, -1 unbekannt
     fit: int,
     // Seitenverhältnis des Vorschaubilds (Breite / Höhe), für die Vollansicht
@@ -359,7 +361,8 @@ component FullTile inherits Rectangle {
     }
 }
 
-// Kachel als Karte (Stil „Brise“): Bild mit runden Ecken, darunter Name, Art und Herz.
+// Kachel als Karte (gleiche Karte wie in „Entdecken“): Bild, darunter Name und Art bzw. Größe,
+// rechts das Herz. Unter der Maus läuft ein Theme mit den echten Werten dieses PCs.
 component Tile inherits Rectangle {
     in property <TileData> data;
     in property <bool> selected;
@@ -367,53 +370,43 @@ component Tile inherits Rectangle {
     callback select;
     callback activate;
     callback fav;
-    border-radius: 20px;
-    background: Pal.card;
-    border-width: root.selected ? 2.5px : 1px;
-    border-color: root.selected ? Pal.accent : Pal.card-line;
-    drop-shadow-blur: ta.has-hover || root.selected ? 22px : 10px;
-    drop-shadow-offset-y: ta.has-hover ? 8px : 3px;
-    drop-shadow-color: root.selected ? Pal.accent.with-alpha(0.35) : (Pal.light ? #1214181c : #00000045);
-    animate drop-shadow-blur, drop-shadow-offset-y { duration: 200ms; easing: ease-out; }
-    animate border-color { duration: 160ms; }
-    img := Rectangle {
-        x: 7px;
-        y: 7px;
-        width: parent.width - 14px;
-        height: parent.height - 46px;
-        border-radius: 14px;
-        background: Pal.black;
-        clip: true;
-        if root.data.has-thumb: Image {
-            width: parent.width;
-            height: parent.height;
-            source: root.data.thumb;
-            image-fit: cover;
+    // „Anzeigen“ auf der Kachel (nur bei eingeklappter rechter Spalte)
+    callback show;
+    in property <bool> can-show: true;
+    property <string> key: "lib:" + root.data.id;
+    card := CardShell {
+        width: parent.width;
+        height: parent.height;
+        selected: root.selected;
+        source: Vw.hover-shown == root.key ? Vw.hover-frame : root.data.thumb;
+        has-source: root.data.has-thumb || Vw.hover-shown == root.key;
+        title: root.data.title;
+        subtitle: root.data.sub;
+        footer-right: 26px;
+        hold-hover: hta.has-hover || showp.hov;
+        clicked => {
+            root.select();
+        }
+        activate => {
+            root.activate();
+        }
+        hover-changed(on) => {
+            Vw.hover(root.key, on);
         }
         if root.data.missing: Text {
+            x: card.img-x;
+            y: card.img-y;
+            width: card.img-w;
+            height: card.img-h;
             text: T.tr("lib.file_missing", T.rev);
             color: Pal.bad;
             font-size: 12px;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
-        if !root.data.has-thumb && !root.data.missing: Icon {
-            d: Icons.image;
-            color: Pal.dim;
-            width: 28px;
-            height: 28px;
-        }
-        // Glanz, der beim Überfahren über das Bild zieht
-        Rectangle {
-            x: ta.has-hover ? parent.width : -parent.width * 0.6;
-            width: parent.width * 0.5;
-            height: parent.height;
-            background: @linear-gradient(100deg, #ffffff00 0%, #ffffff38 50%, #ffffff00 100%);
-            animate x { duration: ta.has-hover ? 700ms : 0ms; easing: ease-in-out; }
-        }
         if root.data.on-display: Rectangle {
-            x: 8px;
-            y: 8px;
+            x: card.img-x + 8px;
+            y: card.img-y + 8px;
             height: 22px;
             width: odl.preferred-width + 20px;
             border-radius: 11px;
@@ -437,9 +430,9 @@ component Tile inherits Rectangle {
                 }
             }
         }
-        if root.data.fit == 2: Rectangle {
-            x: parent.width - self.width - 8px;
-            y: 8px;
+        if root.data.fit == 2 && !showp.visible: Rectangle {
+            x: card.img-x + card.img-w - self.width - 8px;
+            y: card.img-y + 8px;
             width: 22px;
             height: 22px;
             border-radius: 11px;
@@ -451,42 +444,24 @@ component Tile inherits Rectangle {
                 color: #1e1f22;
             }
         }
-    }
-    HorizontalLayout {
-        x: 14px;
-        y: parent.height - 38px;
-        width: parent.width - 22px;
-        height: 32px;
-        spacing: 6px;
-        Text {
-            text: root.data.title;
-            color: Pal.text;
-            font-size: 13px;
-            font-weight: 500;
-            vertical-alignment: center;
-            overflow: elide;
-            horizontal-stretch: 1;
-        }
-        if root.data.kind != "" && ta.has-hover: Rectangle {
-            y: (parent.height - self.height) / 2;
-            height: 20px;
-            width: kt.preferred-width + 14px;
-            border-radius: 16px;
-            border-width: 1px;
-            border-color: Pal.line;
-            kt := Text {
-                text: root.data.kind;
-                color: Pal.muted;
-                font-size: 10px;
-                font-weight: 500;
-                horizontal-alignment: center;
-                vertical-alignment: center;
+        // Rechte Spalte eingeklappt: direkt aufs Display schicken
+        showp := CardPill {
+            visible: Vw.right-collapsed && card.hovered && !root.data.missing && root.can-show;
+            x: card.img-x + card.img-w - self.width - 7px;
+            y: card.img-y + 7px;
+            icon: Icons.play;
+            text: T.tr("props.show", T.rev);
+            clicked => {
+                root.show();
             }
         }
-        // Favorit: Herz; sichtbar, wenn Favorit oder beim Überfahren
+        // Favorit: Herz; sichtbar, wenn Favorit oder unter der Maus
         Rectangle {
-            width: 24px;
-            opacity: root.data.fav || ta.has-hover || hta.has-hover ? 1 : 0;
+            x: card.width - 38px;
+            y: card.height - 40px;
+            width: 30px;
+            height: 32px;
+            opacity: root.data.fav || card.hovered ? 1 : 0;
             animate opacity { duration: 120ms; }
             Icon {
                 width: 16px;
@@ -495,27 +470,11 @@ component Tile inherits Rectangle {
                 color: root.data.fav ? #e0567f : hta.has-hover ? Pal.text : Pal.muted;
                 fill: root.data.fav ? #e0567f : transparent;
             }
-        }
-    }
-    ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.select();
-        }
-        double-clicked => {
-            root.activate();
-        }
-    }
-    // Klickfläche fürs Herz liegt über der Kachel
-    Rectangle {
-        x: parent.width - 36px;
-        y: parent.height - 38px;
-        width: 30px;
-        height: 32px;
-        hta := TouchArea {
-            mouse-cursor: pointer;
-            clicked => {
-                root.fav();
+            hta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.fav();
+                }
             }
         }
     }
@@ -1438,10 +1397,22 @@ export component AppWindow inherits Window {
                 tilearea := HorizontalLayout {
                     vertical-stretch: 1;
                     spacing: 10px;
-                    if root.filters-open: Rectangle {
-                        width: 200px;
+                    if root.filters-open: fpanel := Rectangle {
+                        min-width: 150px;
+                        preferred-width: Vw.lib-filter * 1px;
+                        max-width: Vw.lib-filter * 1px;
                         background: Pal.panel;
                         border-radius: 10px;
+                        Splitter {
+                            x: parent.width - self.width;
+                            height: parent.height;
+                            drag(d) => {
+                                Vw.lib-filter = Math.clamp(fpanel.width / 1px + d / 1px, 150, 340);
+                            }
+                            done => {
+                                Vw.panes-done();
+                            }
+                        }
                         VerticalLayout {
                             padding: 12px;
                             spacing: 8px;
@@ -1561,14 +1532,19 @@ export component AppWindow inherits Window {
                         property <length> min-w: Vw.tile * 1px;
                         property <int> cols: Math.max(1, Math.floor((self.visible-width + gap) / (min-w + gap)));
                         property <length> tw: (self.visible-width - (cols - 1) * gap) / cols;
-                        content-height: Math.ceil(root.tiles.length / cols) * (tw + 40px + gap);
+                        content-height: Math.ceil(root.tiles.length / cols) * (tw + 46px + gap);
                         for t[i] in root.tiles: Tile {
                             x: Math.mod(i, grid.cols) * (grid.tw + grid.gap);
-                            y: Math.floor(i / grid.cols) * (grid.tw + 40px + grid.gap);
+                            y: Math.floor(i / grid.cols) * (grid.tw + 46px + grid.gap);
                             width: grid.tw;
-                            height: grid.tw + 40px;
+                            height: grid.tw + 46px;
                             data: t;
                             selected: t.id == root.selected-id;
+                            can-show: root.current.state != 3;
+                            show => {
+                                root.selected-id = t.id;
+                                root.activate-tile(t.id);
+                            }
                             select => {
                                 root.selected-id = t.id;
                                 root.select-tile(t.id);
@@ -1776,9 +1752,22 @@ export component AppWindow inherits Window {
         }
 
         // ================= rechte Spalte (nur Bibliothek) =================
-        if root.tab == 0: rightcol := Glass {
-            width: 344px;
+        if root.tab == 0 && !Vw.right-collapsed: rightcol := Glass {
+            min-width: 280px;
+            preferred-width: Vw.lib-right * 1px;
+            max-width: Vw.lib-right * 1px;
             clip: true;
+            Splitter {
+                x: 0;
+                height: parent.height;
+                sign: -1;
+                drag(d) => {
+                    Vw.lib-right = Math.clamp(rightcol.width / 1px + d / 1px, 280, 620);
+                }
+                done => {
+                    Vw.panes-done();
+                }
+            }
             // Rundgang: Lage des gezeigten Elements melden (es kann sich verschieben).
             Timer {
                 interval: 50ms;
@@ -1807,7 +1796,7 @@ export component AppWindow inherits Window {
                 Rectangle {
                     height: root.has-preview
                         // Form aus dem Vorschaubild selbst (es ist schon so gedreht wie das Display)
-                        ? Math.max(60px, Math.min(320px * Math.max(1, root.preview.height) / Math.max(1, root.preview.width), 420px))
+                        ? Math.max(60px, Math.min((Math.min(Vw.lib-right * 1px, 620px) - 24px) * Math.max(1, root.preview.height) / Math.max(1, root.preview.width), 420px))
                         : 230px;
                     background: Pal.black;
                     border-radius: 18px;
@@ -2670,10 +2659,19 @@ export component AppWindow inherits Window {
             }
         }
         HorizontalLayout {
-            x: parent.width - 138px;
+            property <bool> has-side: root.tab == 0 || root.tab == 1;
+            x: parent.width - self.width;
             y: 0;
-            width: 138px;
+            width: self.has-side ? 184px : 138px;
             height: 36px;
+            // Rechte Spalte (Bibliothek, „Entdecken“) ein- und ausklappen
+            if self.has-side: WinButton {
+                icon: Vw.right-collapsed ? Icons.chevron-left : Icons.chevron-right;
+                clicked => {
+                    Vw.right-collapsed = !Vw.right-collapsed;
+                    Vw.panes-done();
+                }
+            }
             WinButton {
                 icon: "M6 12 L18 12";
                 clicked => {

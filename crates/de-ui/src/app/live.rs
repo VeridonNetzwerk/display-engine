@@ -160,7 +160,7 @@ impl App {
 }
 
 /// Theme-Datei in den Zwischenordner laden und wie beim Installieren prüfen.
-fn download(e: &store::Entry) -> Result<PathBuf, String> {
+pub(super) fn download(e: &store::Entry) -> Result<PathBuf, String> {
     let dir = cache_dir();
     let fin = dir.join(format!("{}.detheme", e.id));
     if let Ok(bytes) = std::fs::read(&fin)

@@ -3,7 +3,7 @@
 // Kostenlos, ohne Konto und ohne Bezahlung.
 
 import { ScrollView, LineEdit, TextEdit } from "std-widgets.slint";
-import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label, Badge, Toggle, Vw, TileSizeSlider } from "theme.slint";
+import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label, Badge, Toggle, Vw, TileSizeSlider, CardShell, Splitter } from "theme.slint";
 
 export struct DcItem {
     id: string,
@@ -154,7 +154,7 @@ component InstallPill inherits Rectangle {
     in property <string> item-id;
     callback install;
     callback remove;
-    property <bool> hov: pta.has-hover;
+    out property <bool> hov: pta.has-hover;
     height: 26px;
     width: pll.preferred-width + 22px;
     border-radius: 13px;
@@ -182,9 +182,6 @@ component InstallPill inherits Rectangle {
     }
     pta := TouchArea {
         mouse-cursor: root.state == 1 ? default : pointer;
-        changed has-hover => {
-            Dc.hover(root.item-id, self.has-hover);
-        }
         clicked => {
             if root.state == 2 {
                 root.remove();
@@ -195,44 +192,37 @@ component InstallPill inherits Rectangle {
     }
 }
 
-// Kachel als Karte wie in der Bibliothek: Bild mit runden Ecken, darunter Name und Autor.
+// Kachel: dieselbe Karte wie in der Bibliothek, darunter Name und Urheber. Unter der Maus läuft
+// das Theme mit den echten Werten dieses PCs.
 component DcCard inherits Rectangle {
     in property <DcItem> item;
     in property <bool> active;
     callback clicked;
     callback activate;
-    border-radius: 20px;
-    background: Pal.card;
-    border-width: root.active ? 2.5px : 1px;
-    border-color: root.active ? Pal.accent : Pal.card-line;
-    drop-shadow-blur: cta.has-hover || root.active ? 22px : 10px;
-    drop-shadow-offset-y: cta.has-hover ? 8px : 3px;
-    drop-shadow-color: root.active ? Pal.accent.with-alpha(0.35) : (Pal.light ? #1214181c : #00000045);
-    animate drop-shadow-blur, drop-shadow-offset-y { duration: 200ms; easing: ease-out; }
-    Rectangle {
-        x: 7px;
-        y: 7px;
-        width: parent.width - 14px;
-        height: parent.height - 50px;
-        border-radius: 14px;
-        background: Pal.black;
-        clip: true;
-        if root.item.has-preview: Image {
-            width: parent.width;
-            height: parent.height;
-            source: Dc.anim-id == root.item.id ? Dc.anim-frame : root.item.preview;
-            image-fit: cover;
+    property <string> key: "dc:" + root.item.id;
+    card := CardShell {
+        width: parent.width;
+        height: parent.height;
+        selected: root.active;
+        source: Vw.hover-shown == root.key ? Vw.hover-frame : Dc.anim-id == root.item.id ? Dc.anim-frame : root.item.preview;
+        has-source: root.item.has-preview || Vw.hover-shown == root.key;
+        title: root.item.title;
+        subtitle: root.item.byline;
+        footer-right: root.item.up > 0 ? 40px : 0px;
+        hold-hover: pill.hov;
+        clicked => {
+            root.clicked();
         }
-        if !root.item.has-preview: Icon {
-            width: 28px;
-            height: 28px;
-            d: Icons.image;
-            color: Pal.dim;
+        activate => {
+            root.activate();
+        }
+        hover-changed(on) => {
+            Dc.hover(root.item.id, on);
         }
         // Passt nicht zur Displaygröße
         if !root.item.fits: Rectangle {
-            x: 8px;
-            y: 8px;
+            x: card.img-x + 8px;
+            y: card.img-y + 8px;
             width: 22px;
             height: 22px;
             border-radius: 11px;
@@ -244,65 +234,38 @@ component DcCard inherits Rectangle {
                 color: #1e1f22;
             }
         }
-    }
-    VerticalLayout {
-        x: 14px;
-        y: parent.height - 42px;
-        width: parent.width - 24px;
-        height: 36px;
-        spacing: 0px;
-        Text {
-            text: root.item.title;
-            color: Pal.text;
-            font-size: 13px;
-            font-weight: 500;
-            overflow: elide;
-        }
-        HorizontalLayout {
+        if root.item.up > 0: HorizontalLayout {
+            x: card.width - 52px;
+            y: card.height - 26px;
+            width: 40px;
+            height: 16px;
             spacing: 4px;
-            Text {
-                text: root.item.byline;
-                color: Pal.muted;
-                font-size: 11px;
-                overflow: elide;
-                horizontal-stretch: 1;
-            }
-            if root.item.up > 0: Icon {
+            alignment: end;
+            Icon {
                 y: (parent.height - self.height) / 2;
                 width: 11px;
                 height: 11px;
                 d: Icons.thumb-up;
                 color: root.item.my-vote == 1 ? Pal.accent2 : Pal.muted;
             }
-            if root.item.up > 0: Text {
+            Text {
                 text: root.item.up;
                 color: Pal.muted;
                 font-size: 11px;
+                vertical-alignment: center;
             }
         }
-    }
-    cta := TouchArea {
-        mouse-cursor: pointer;
-        changed has-hover => {
-            Dc.hover(root.item.id, self.has-hover);
-        }
-        clicked => {
-            root.clicked();
-        }
-        double-clicked => {
-            root.activate();
-        }
-    }
-    InstallPill {
-        x: parent.width - self.width - 14px;
-        y: 14px;
-        state: root.item.state;
-        item-id: root.item.id;
-        install => {
-            Dc.download(root.item.id);
-        }
-        remove => {
-            Dc.remove(root.item.id);
+        pill := InstallPill {
+            x: card.img-x + card.img-w - self.width - 7px;
+            y: card.img-y + 7px;
+            state: root.item.state;
+            item-id: root.item.id;
+            install => {
+                Dc.download(root.item.id);
+            }
+            remove => {
+                Dc.remove(root.item.id);
+            }
         }
     }
 }
@@ -403,7 +366,7 @@ component DcFull inherits Rectangle {
             if root.item.has-preview: Image {
                 width: parent.width;
                 height: parent.height;
-                source: Dc.anim-id == root.item.id ? Dc.anim-frame : root.item.preview;
+                source: Vw.hover-shown == "dc:" + root.item.id ? Vw.hover-frame : Dc.anim-id == root.item.id ? Dc.anim-frame : root.item.preview;
                 image-fit: contain;
             }
             if !root.item.has-preview: Icon {
@@ -459,11 +422,12 @@ component DcFull inherits Rectangle {
             }
         }
     }
+    property <bool> hov: fta.has-hover || fpill.hov;
+    changed hov => {
+        Dc.hover(root.item.id, self.hov);
+    }
     fta := TouchArea {
         mouse-cursor: pointer;
-        changed has-hover => {
-            Dc.hover(root.item.id, self.has-hover);
-        }
         clicked => {
             root.clicked();
         }
@@ -471,7 +435,7 @@ component DcFull inherits Rectangle {
             root.activate();
         }
     }
-    InstallPill {
+    fpill := InstallPill {
         x: parent.width - self.width - 12px;
         y: root.img-h + 7px + (44px - self.height) / 2;
         state: root.item.state;
@@ -548,9 +512,10 @@ export component DiscoverPage inherits HorizontalLayout {
     spacing: 12px;
     vertical-stretch: 1;
     // ---- Kategorien und Displaygrößen (wie die Seitenleiste in Wallpaper Engine) ----
-    Rectangle {
-        min-width: 150px;
-        preferred-width: 180px;
+    lpanel := Rectangle {
+        min-width: 140px;
+        preferred-width: Vw.dc-left * 1px;
+        max-width: Vw.dc-left * 1px;
         horizontal-stretch: 0;
         background: Pal.card.with-alpha(Pal.light ? 0.55 : 0.35);
         border-radius: 20px;
@@ -679,6 +644,16 @@ export component DiscoverPage inherits HorizontalLayout {
                     Dc.filter-changed();
                 }
             }
+            }
+        }
+        Splitter {
+            x: parent.width - self.width;
+            height: parent.height;
+            drag(d) => {
+                Vw.dc-left = Math.clamp(lpanel.width / 1px + d / 1px, 140, 360);
+            }
+            done => {
+                Vw.panes-done();
             }
         }
     }
@@ -965,12 +940,12 @@ export component DiscoverPage inherits HorizontalLayout {
                 property <length> min-w: Vw.tile * 1px;
                 property <int> cols: Math.max(1, Math.floor((self.visible-width + gap) / (min-w + gap)));
                 property <length> tw: (self.visible-width - (cols - 1) * gap) / cols;
-                content-height: Math.ceil(Dc.items.length / cols) * (tw + 44px + gap);
+                content-height: Math.ceil(Dc.items.length / cols) * (tw + 46px + gap);
                 for it[i] in Dc.items: DcCard {
                     x: Math.mod(i, sv.cols) * (sv.tw + sv.gap);
-                    y: Math.floor(i / sv.cols) * (sv.tw + 44px + sv.gap);
+                    y: Math.floor(i / sv.cols) * (sv.tw + 46px + sv.gap);
                     width: sv.tw;
-                    height: sv.tw + 44px;
+                    height: sv.tw + 46px;
                     item: it;
                     active: Dc.selected == it.id;
                     clicked => {
@@ -1026,9 +1001,10 @@ export component DiscoverPage inherits HorizontalLayout {
         }
     }
     // ---- Einzelheiten ----
-    Rectangle {
+    if !Vw.right-collapsed: rpanel := Rectangle {
         min-width: 240px;
-        preferred-width: 300px;
+        preferred-width: Vw.dc-right * 1px;
+        max-width: Vw.dc-right * 1px;
         horizontal-stretch: 0;
         background: Pal.card.with-alpha(Pal.light ? 0.55 : 0.35);
         border-radius: 20px;
@@ -1441,6 +1417,17 @@ export component DiscoverPage inherits HorizontalLayout {
                 text: T.tr("dc.pick", T.rev);
                 horizontal-alignment: center;
                 wrap: word-wrap;
+            }
+        }
+        Splitter {
+            x: 0;
+            height: parent.height;
+            sign: -1;
+            drag(d) => {
+                Vw.dc-right = Math.clamp(rpanel.width / 1px + d / 1px, 240, 560);
+            }
+            done => {
+                Vw.panes-done();
             }
         }
     }
