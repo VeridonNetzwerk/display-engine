@@ -599,6 +599,7 @@
   "dc.no_match": "Nenhum tema corresponde à busca.",
   "dc.footer": "Gratuito, do repositório público de temas no GitHub. Os downloads são verificados antes de entrar na biblioteca.",
   "dc.by": "por",
+  "dc.credit": "{orig} · convertido por {by}",
   "dc.not_fitting": "Feito para outro display. Ainda pode ser exibido, mas será adaptado.",
   "dc.made_for": "Feito para",
   "dc.size": "Tamanho",

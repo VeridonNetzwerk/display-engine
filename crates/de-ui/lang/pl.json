@@ -599,6 +599,7 @@
   "dc.no_match": "Żaden motyw nie pasuje do wyszukiwania.",
   "dc.footer": "Darmowe z publicznego repozytorium motywów na GitHub. Pobrania są sprawdzane, zanim trafią do biblioteki.",
   "dc.by": "autorstwa",
+  "dc.credit": "{orig} · przekształcone przez {by}",
   "dc.not_fitting": "Stworzony dla innego wyświetlacza. Można go mimo to pokazać, ale zostanie dostosowany.",
   "dc.made_for": "Dla",
   "dc.size": "Rozmiar",

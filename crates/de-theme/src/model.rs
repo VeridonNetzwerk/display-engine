@@ -187,6 +187,10 @@ pub struct Fx {
     /// Ringe mit geraden statt runden Enden.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub square: bool,
+    /// Sensorwert links mit Leerzeichen auf so viele Zeichen auffüllen (0 = nicht), wie
+    /// turing-smart-screen es tut („ 42%“).
+    #[serde(skip_serializing_if = "is_zero_u32")]
+    pub pad: u32,
     /// Verlauf: Farbe der Fläche unter der Linie (leer: Linienfarbe, durchscheinend).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub fill: String,
@@ -243,6 +247,7 @@ impl Default for Fx {
             segments: 0,
             reverse: false,
             square: false,
+            pad: 0,
             fill: String::new(),
             border: String::new(),
             border_width: 0.0,

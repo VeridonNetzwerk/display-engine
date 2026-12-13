@@ -599,6 +599,7 @@
   "dc.no_match": "Kein Theme passt zur Suche.",
   "dc.footer": "Kostenlos aus dem öffentlichen Theme-Repository auf GitHub. Downloads werden geprüft, bevor sie in die Bibliothek kommen.",
   "dc.by": "von",
+  "dc.credit": "{orig} · umgewandelt von {by}",
   "dc.not_fitting": "Für ein anderes Display gemacht. Es lässt sich trotzdem zeigen, wird dann aber angepasst.",
   "dc.made_for": "Gemacht für",
   "dc.size": "Größe",

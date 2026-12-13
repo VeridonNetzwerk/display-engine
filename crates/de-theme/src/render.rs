@@ -493,7 +493,8 @@ impl Renderer {
                         None => format!("{v:.0}"),
                     }),
                 };
-                self.text_cached(pm, rect, &format!("{prefix}{v}{suffix}"), style);
+                let w = fx.pad.min(32) as usize;
+                self.text_cached(pm, rect, &format!("{prefix}{v:>w$}{suffix}"), style);
             }
             Layer::Clock {
                 rect,

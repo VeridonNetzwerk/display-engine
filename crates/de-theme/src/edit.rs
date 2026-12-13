@@ -943,7 +943,7 @@ pub fn set_field(
         (Layer::Bar { vertical, .. }, "vertical") => *vertical = boolean(value),
         (Layer::Ring { thickness, .. }, "thickness") => *thickness = height_px(value)?.max(0.001),
         (Layer::Ring { start, .. }, "start") => *start = ranged(value, -360.0, 360.0)? as f32,
-        (Layer::Ring { sweep, .. }, "sweep") => *sweep = ranged(value, 1.0, 360.0)? as f32,
+        (Layer::Ring { sweep, .. }, "sweep") => *sweep = ranged(value, -360.0, 360.0)? as f32,
         (Layer::Graph { points, .. }, "points") => {
             *points = ranged(value, 2.0, 3600.0)?.round() as u32
         }

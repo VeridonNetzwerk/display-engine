@@ -599,6 +599,7 @@
   "dc.no_match": "没有主题符合搜索。",
   "dc.footer": "来自 GitHub 上的公共主题仓库，免费使用。下载内容会经过检查后才会进入库。",
   "dc.by": "来自",
+  "dc.credit": "{orig} · 由 {by} 转换",
   "dc.not_fitting": "为其他显示器制作。仍可显示，但会自动适配。",
   "dc.made_for": "适用于",
   "dc.size": "尺寸",

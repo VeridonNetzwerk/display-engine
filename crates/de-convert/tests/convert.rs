@@ -999,6 +999,18 @@ STATS:
         SHOW: True
         X: 200
         Y: 50
+        MIN_SIZE: 6
+    TEMPERATURE:
+      RADIAL:
+        SHOW: True
+        X: 300
+        Y: 200
+        RADIUS: 40
+        WIDTH: 10
+        ANGLE_START: 0
+        ANGLE_END: 270
+        CLOCKWISE: False
+        SHOW_TEXT: True
   DISK:
     USED:
       PERCENT_TEXT:
@@ -1013,27 +1025,44 @@ STATS:
     )
     .unwrap();
     let i = de_convert::import(&d).unwrap();
-    let got: Vec<(String, String)> = i
+    let got: Vec<(String, String, u32)> = i
         .package
         .theme
         .layers
         .iter()
         .filter_map(|l| match &l.layer {
             de_theme::model::Layer::Sensor { sensor, suffix, .. } => {
-                Some((sensor.clone(), suffix.clone()))
+                Some((sensor.clone(), suffix.clone(), l.fx.pad))
             }
             _ => None,
         })
         .collect();
-    // PERCENT_TEXT ist der Prozentwert, TEXT die belegten GB; Einheiten wie in stats.py.
+    // PERCENT_TEXT ist der Prozentwert, TEXT die belegten GB; Einheiten und Auffüllen auf
+    // `min_size` Zeichen wie in stats.py (MIN_SIZE im Theme gilt für Texte).
+    let s = |a: &str, b: &str, n: u32| (a.to_string(), b.to_string(), n);
     assert_eq!(
         got,
         [
-            ("cpu.load".to_string(), "%".to_string()),
-            ("gpu.vram.load".to_string(), "%".to_string()),
-            ("game.fps".to_string(), " FPS".to_string()),
-            ("disk.C.load".to_string(), "%".to_string()),
-            ("disk.C.used".to_string(), " G".to_string()),
+            s("cpu.load", "%", 3),
+            s("gpu.vram.load", "%", 3),
+            s("game.fps", " FPS", 6),
+            s("gpu.temp", "°C", 3),
+            s("disk.C.load", "%", 3),
+            s("disk.C.used", " G", 5),
         ]
     );
+    // Gegen den Uhrzeigersinn: vom Start (0° = 3 Uhr → bei uns 90°) aus rückwärts, 90° weit.
+    let ring = i
+        .package
+        .theme
+        .layers
+        .iter()
+        .find_map(|l| match &l.layer {
+            de_theme::model::Layer::Ring { start, sweep, .. } => {
+                Some((*start, *sweep, l.fx.square))
+            }
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(ring, (90.0, -90.0, true));
 }

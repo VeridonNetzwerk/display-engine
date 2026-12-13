@@ -599,6 +599,7 @@
   "dc.no_match": "Geen thema komt overeen met de zoekopdracht.",
   "dc.footer": "Gratis uit de openbare themarepository op GitHub. Downloads worden gecontroleerd voordat ze in de bibliotheek komen.",
   "dc.by": "door",
+  "dc.credit": "{orig} · omgezet door {by}",
   "dc.not_fitting": "Gemaakt voor een ander display. Het kan nog steeds getoond worden, maar wordt dan aangepast.",
   "dc.made_for": "Gemaakt voor",
   "dc.size": "Grootte",

@@ -302,12 +302,23 @@ impl App {
                 .unwrap_or_default()
                 .into(),
         );
+        // Umgewandelt: Urheber des Originals vorschlagen, aus dem Vorbild in „Entdecken“ oder
+        // aus dem fremden Theme selbst (turing-smart-screen und JSON-Themes nennen ihn).
+        let own_author = theme
+            .as_ref()
+            .filter(|t| t.meta.fork_of.is_none())
+            .map(|t| t.meta.author.trim().to_string())
+            .unwrap_or_default();
         g.set_original_author(
-            parent
-                .filter(|p| !origin.is_empty() && !p.original_author.is_empty())
-                .map(|p| p.original_author)
-                .unwrap_or_default()
-                .into(),
+            if origin.is_empty() {
+                String::new()
+            } else {
+                parent
+                    .map(|p| p.original_author)
+                    .filter(|a| !a.is_empty())
+                    .unwrap_or(own_author)
+            }
+            .into(),
         );
         g.set_terms_open(false);
         match self.thumbs.get(&id) {

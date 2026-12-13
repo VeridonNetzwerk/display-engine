@@ -70,6 +70,25 @@ fn yaml_str(y: &Yaml) -> Option<String> {
 }
 
 /// Farbe: `"r, g, b"`, `"r, g, b, a"`, `[r, g, b]`, `#rrggbb` oder ein Farbname.
+/// Zahlenpaar wie „(5, -3)“, „5, -3“ oder [5, -3].
+fn yaml_pair(y: &Yaml) -> Option<(f32, f32)> {
+    let parts: Vec<f64> = match y {
+        Yaml::String(s) => s
+            .trim()
+            .trim_start_matches('(')
+            .trim_end_matches(')')
+            .split(',')
+            .map(|p| p.trim().parse::<f64>().ok())
+            .collect::<Option<Vec<_>>>()?,
+        Yaml::Array(a) => a.iter().map(yaml_num).collect::<Option<Vec<_>>>()?,
+        _ => return None,
+    };
+    match parts[..] {
+        [a, b] => Some((a as f32, b as f32)),
+        _ => None,
+    }
+}
+
 fn yaml_color(y: &Yaml) -> Option<[u8; 4]> {
     let parts: Vec<f64> = match y {
         Yaml::String(s) => {
@@ -407,7 +426,54 @@ fn static_image(cx: &mut Ctx, key: &str, v: &Yaml) {
 }
 
 /// Textlage aus ANCHOR (`la`, `mm`, `rs`, …): links/mitte/rechts und oben/Mitte/Grundlinie.
-fn anchored(b: &Builder, v: &Yaml, x: f32, y: f32, px: f32) -> (Rect, Align) {
+/// Schriftmaße in Pixeln bei der Em-Größe `px`: Oberlänge, Unterlänge (negativ) und die
+/// Ober- bzw. Unterkante der Zeichen aus `sample` (über/unter der Grundlinie, oben positiv).
+/// Ohne eingepackte Schrift: übliche Werte.
+fn font_metrics(pkg: &Package, font: &str, px: f32, sample: &str) -> (f32, f32, f32, f32) {
+    use ab_glyph::Font;
+    let fallback = (0.93 * px, -0.24 * px, 0.72 * px, 0.0);
+    let Some(f) = pkg
+        .assets
+        .get(font)
+        .and_then(|d| ab_glyph::FontRef::try_from_slice(d).ok())
+    else {
+        return fallback;
+    };
+    let Some(em) = f.units_per_em() else {
+        return fallback;
+    };
+    let k = px / em;
+    let (mut top, mut bottom) = (f32::MIN, f32::MAX);
+    for c in sample.chars().filter(|c| !c.is_whitespace()) {
+        // ab_glyph: bounds.min.y ist die Oberkante, bounds.max.y die Unterkante (Schrifteinheiten, oben positiv)
+        if let Some(o) = f.outline(f.glyph_id(c)) {
+            top = top.max(o.bounds.min.y);
+            bottom = bottom.min(o.bounds.max.y);
+        }
+    }
+    if top == f32::MIN {
+        return fallback;
+    }
+    (
+        f.ascent_unscaled() * k,
+        f.descent_unscaled() * k,
+        top * k,
+        bottom * k,
+    )
+}
+
+/// Lage eines Textes wie bei turing-smart-screen (Pillow-Anker, Vorgabe „lt“: X ist links,
+/// Y die Oberkante der Schrift selbst, nicht der Zeile). `sample`: Zeichen, die dort stehen
+/// können (für die Oberkante der Schrift).
+fn anchored(
+    b: &Builder,
+    v: &Yaml,
+    x: f32,
+    y: f32,
+    px: f32,
+    font: &str,
+    sample: &str,
+) -> (Rect, Align) {
     let anchor = yaml_str(&v["ANCHOR"]).unwrap_or_else(|| "lt".into());
     let mut c = anchor.chars();
     let align = match c.next() {
@@ -415,33 +481,50 @@ fn anchored(b: &Builder, v: &Yaml, x: f32, y: f32, px: f32) -> (Rect, Align) {
         Some('r') => Align::Right,
         _ => Align::Left,
     };
+    let vert = c.next();
     let line = 1.2;
     let h = px * line;
-    let vert = c.next();
     let w = Ctx::num(v, "WIDTH", 0.0) as f32;
-    let hh = Ctx::num(v, "HEIGHT", 0.0) as f32;
-    if w > 0.0 && hh > 0.0 {
-        return (b.rect(x, y, w, hh), align);
-    }
-    // Mit WIDTH (ohne HEIGHT) ist X/Y bei turing-smart-screen die linke obere Ecke eines
-    // Kastens WIDTH × FONT_SIZE; ANCHOR sagt nur, wo der Text darin sitzt.
-    let y = if w > 0.0 {
-        match vert {
-            Some('m') => y + px / 2.0,
-            Some('b') | Some('d') => y + px,
-            _ => y,
+    let mut hh = Ctx::num(v, "HEIGHT", 0.0) as f32;
+    // Mit WIDTH ist X/Y die linke obere Ecke eines Kastens (ohne HEIGHT: FONT_SIZE hoch);
+    // der Anker sagt, wo im Kasten der Text sitzt.
+    let (x, y) = if w > 0.0 {
+        if hh <= 0.0 {
+            hh = px;
         }
+        let ax = match align {
+            Align::Center => x + w / 2.0,
+            Align::Right => x + w,
+            Align::Left => x,
+        };
+        let ay = match vert {
+            Some('m') => y + hh / 2.0,
+            Some('b') | Some('d') => y + hh,
+            _ => y,
+        };
+        (ax, ay)
     } else {
-        y
+        (x, y)
     };
-    let top = match vert {
-        Some('m') => y - h / 2.0,
-        Some('s') => y - px * 0.93,
-        Some('b') | Some('d') => y - h,
-        _ => y,
+    let (asc, desc, ink_top, ink_bottom) = font_metrics(&b.pkg, font, px, sample);
+    // Grundlinie wie bei Pillow
+    let base = match vert {
+        Some('a') => y + asc,
+        Some('m') => y + (asc + desc) / 2.0,
+        Some('s') => y,
+        Some('b') => y + ink_bottom,
+        Some('d') => y + desc,
+        _ => y + ink_top,
     };
+    // Unser Renderer setzt die Grundlinie bei oben + (Höhe + Ober- + Unterlänge) / 2.
+    let top = base - (h + asc + desc) / 2.0;
     if w > 0.0 {
-        return (b.rect(x, top, w, h), align);
+        let left = match align {
+            Align::Center => x - w / 2.0,
+            Align::Right => x - w,
+            Align::Left => x,
+        };
+        return (b.rect(left, top, w, h), align);
     }
     (b.text_rect(x, top, px, align, line), align)
 }
@@ -510,7 +593,7 @@ fn static_text(cx: &mut Ctx, key: &str, v: &Yaml) {
 fn text_with(cx: &mut Ctx, key: &str, v: &Yaml, text: String, mut why: Vec<(String, String)>) {
     let (mut style, px) = text_style(cx, v, &mut why);
     let (x, y) = (Ctx::num(v, "X", 0.0) as f32, Ctx::num(v, "Y", 0.0) as f32);
-    let (rect, align) = anchored(&cx.b, v, x, y, px);
+    let (rect, align) = anchored(&cx.b, v, x, y, px, &style.font, &text);
     style.align = align;
     if text.contains('\n') {
         why.push((
@@ -644,7 +727,7 @@ fn element(cx: &mut Ctx, path: &[String], v: &Yaml) {
             }
             let (mut style, px) = text_style(cx, v, &mut why);
             let (x, y) = (Ctx::num(v, "X", 0.0) as f32, Ctx::num(v, "Y", 0.0) as f32);
-            let (rect, align) = anchored(&cx.b, v, x, y, px);
+            let (rect, align) = anchored(&cx.b, v, x, y, px, &style.font, "0123456789:");
             style.align = align;
             if text_box(cx, v, rect, 10, px, align) {
                 why.push((
@@ -769,23 +852,14 @@ fn sensor_text(
 ) {
     let (mut style, px) = text_style(cx, v, &mut why);
     let (x, y) = (Ctx::num(v, "X", 0.0) as f32, Ctx::num(v, "Y", 0.0) as f32);
-    let (mut rect, mut align) = anchored(&cx.b, v, x, y, px);
-    // turing-smart-screen füllt die Zahl links mit Leerzeichen auf MIN_SIZE Zeichen auf und
-    // hängt die Einheit an. Bei Schrift mit fester Breite heißt das: das Ende des Textes steht
-    // fest. Nachbau: rechtsbündig bis dorthin.
-    if align == Align::Left
-        && let Some(adv) = mono_advance(&cx.b.pkg, &style.font, px)
-    {
-        let (min, unit) = turing_padding(key);
-        let min = Ctx::num(v, "MIN_SIZE", min as f64).max(0.0) as usize;
-        let unit = if show_unit { unit } else { 0 };
-        if min > 0 {
-            let w = (min + unit) as f32 * adv;
-            rect = cx.b.rect(x, rect.y * cx.b.h, w, rect.h * cx.b.h);
-            align = Align::Right;
-        }
-    }
+    let (rect, align) = anchored(&cx.b, v, x, y, px, &style.font, "0123456789%°");
     style.align = align;
+    // turing-smart-screen füllt die Zahl links mit Leerzeichen auf (`min_size`) und hängt
+    // die Einheit an: „ 42%“. Die Ebene macht das genauso.
+    let fx = de_theme::model::Fx {
+        pad: turing_pad(key, s, v),
+        ..Default::default()
+    };
     // Einheit genau wie turing-smart-screen (library/stats.py): direkt an die Zahl gehängt
     // („42%“, „63°C“, „ 2.50 GHz“, „ 8192 M“, „ 326 G“). Mit unserer Schreibweise („42 %“)
     // rückten die Ziffern im rechtsbündigen Feld um ein Zeichen nach links.
@@ -806,14 +880,17 @@ fn sensor_text(
             "text background in estimated size".into(),
         ));
     }
-    cx.b.push(Layer::Sensor {
-        rect,
-        sensor: s.into(),
-        format,
-        prefix: String::new(),
-        suffix,
-        style,
-    });
+    cx.b.push_fx(
+        Layer::Sensor {
+            rect,
+            sensor: s.into(),
+            format,
+            prefix: String::new(),
+            suffix,
+            style,
+        },
+        fx,
+    );
     cx.b.result(key, why);
 }
 
@@ -836,34 +913,25 @@ fn turing_unit(key: &str, sensor: &str) -> Option<(ValueFormat, &'static str)> {
     }
 }
 
-/// Mindestbreite der Zahl und Zeichen der Einheit, wie turing-smart-screen sie ohne
-/// MIN_SIZE im Theme nimmt (aus dessen `library/stats.py`).
-fn turing_padding(key: &str) -> (usize, usize) {
+/// Auf wie viele Zeichen turing-smart-screen die Zahl links mit Leerzeichen auffüllt
+/// (`min_size` in dessen `library/stats.py`); ein MIN_SIZE im Theme gilt nur für Texte.
+fn turing_pad(key: &str, sensor: &str, v: &Yaml) -> u32 {
+    use de_sensors::Unit;
     let k = key.to_ascii_uppercase();
-    let has = |s: &str| k.contains(s);
     if k.starts_with("WEATHER.") {
-        (0, 0)
-    } else if has("PERCENT") {
-        (3, 1)
-    } else if has("TEMPERATURE") {
-        (3, 2)
-    } else if has("FREQUENCY") || has("FPS") {
-        (4, 4)
-    } else if k.starts_with("DISK.") || k.starts_with("MEMORY.") || has("GPU.MEMORY") {
-        (5, 2)
-    } else {
-        (0, 0)
+        return 0;
     }
-}
-
-/// Zeichenbreite in Pixeln, wenn die (eingepackte) Schrift feste Breite hat.
-fn mono_advance(pkg: &de_theme::Package, font: &str, px: f32) -> Option<f32> {
-    use ab_glyph::Font;
-    let f = ab_glyph::FontRef::try_from_slice(pkg.assets.get(font)?).ok()?;
-    let em = f.units_per_em()?;
-    let adv = |c: char| f.h_advance_unscaled(f.glyph_id(c));
-    let (a0, aw, ai) = (adv('0'), adv('W'), adv('i'));
-    (a0 > 0.0 && (a0 - aw).abs() < 1.0 && (a0 - ai).abs() < 1.0).then_some(a0 / em * px)
+    let pad = match de_sensors::unit_of(sensor) {
+        Some(Unit::Percent | Unit::Celsius) => 3,
+        Some(Unit::Mhz | Unit::Fps) => 4,
+        Some(Unit::Bytes) => 5,
+        _ => 0,
+    };
+    if k.ends_with(".TEXT") || k.ends_with("PERCENT_TEXT") {
+        Ctx::num(v, "MIN_SIZE", pad as f64).clamp(0.0, 32.0) as u32
+    } else {
+        pad
+    }
 }
 
 fn radial(cx: &mut Ctx, key: &str, v: &Yaml, s: &str, mut why: Vec<(String, String)>) {
@@ -878,19 +946,24 @@ fn radial(cx: &mut Ctx, key: &str, v: &Yaml, s: &str, mut why: Vec<(String, Stri
         let d = (to - from).rem_euclid(360.0);
         if d == 0.0 { 360.0 } else { d }
     };
+    // Pillow: 0° = 3 Uhr, im Uhrzeigersinn; bei uns 0° = 12 Uhr. Gegen den Uhrzeigersinn
+    // füllt der Ring vom Start aus rückwärts (negativer Umfang).
     let (start, sweep) = if clockwise {
         (a0 + 90.0, span(a0, a1))
     } else {
-        why.push((
-            "füllt im Uhrzeigersinn statt dagegen".into(),
-            "fills clockwise instead of counter-clockwise".into(),
-        ));
-        (a1 + 90.0, span(a1, a0))
+        (a0 + 90.0, -span(a1, a0))
     };
-    if Ctx::num(v, "ANGLE_STEPS", 1.0) > 1.0 && Ctx::num(v, "ANGLE_SEP", 0.0) > 0.0 {
+    let steps = Ctx::num(v, "ANGLE_STEPS", 1.0).max(1.0) as u32;
+    let mut fx = de_theme::model::Fx {
+        // Pillow zeichnet Bögen mit geraden Enden.
+        square: true,
+        ..Default::default()
+    };
+    if steps > 1 && Ctx::num(v, "ANGLE_SEP", 0.0) > 0.0 {
+        fx.segments = steps.min(360);
         why.push((
-            "Stufen als durchgehender Bogen".into(),
-            "steps shown as a solid arc".into(),
+            "Lücken zwischen den Stufen in eigener Breite".into(),
+            "gaps between steps in our own width".into(),
         ));
     }
     if has(v, "BAR_DECORATION") {
@@ -911,32 +984,56 @@ fn radial(cx: &mut Ctx, key: &str, v: &Yaml, s: &str, mut why: Vec<(String, Stri
             radius: 0.0,
         });
     }
-    cx.b.push(Layer::Ring {
-        rect,
-        sensor: s.into(),
-        min,
-        max,
-        color: colors::hex(fg),
-        background: colors::hex(track),
-        thickness: bw / cx.b.h,
-        start: start.rem_euclid(360.0),
-        sweep,
-    });
+    cx.b.push_fx(
+        Layer::Ring {
+            rect,
+            sensor: s.into(),
+            min,
+            max,
+            color: colors::hex(fg),
+            background: colors::hex(track),
+            thickness: bw / cx.b.h,
+            start: start.rem_euclid(360.0),
+            sweep,
+        },
+        fx,
+    );
     if yaml_bool(&v["SHOW_TEXT"]) == Some(true) {
         let mut twhy = Vec::new();
         let (mut style, px) = text_style(cx, v, &mut twhy);
-        style.align = Align::Center;
         let show_unit = yaml_bool(&v["SHOW_UNIT"]).unwrap_or(true);
-        let (format, _) = value_format(s, show_unit);
-        let rect = cx.b.rect(xc - r, yc - px * 0.6, 2.0 * r, px * 1.2);
-        cx.b.push(Layer::Sensor {
-            rect,
-            sensor: s.into(),
-            format,
-            prefix: String::new(),
-            suffix: String::new(),
-            style,
-        });
+        let (format, suffix) = match turing_unit(key, s) {
+            Some((f, u)) if show_unit => (f, u.to_string()),
+            _ => (value_format(s, show_unit).0, String::new()),
+        };
+        // Pillow setzt die Schrift (ihre sichtbaren Kanten) mittig in den Ring, verschoben um
+        // TEXT_OFFSET. Die Zahl ist links mit Leerzeichen auf MIN_SIZE aufgefüllt; bei Schrift
+        // mit fester Breite steht ihr Ende daher fest: rechtsbündig bis dorthin.
+        let (ox, oy) = yaml_pair(&v["TEXT_OFFSET"]).unwrap_or((0.0, 0.0));
+        let (cxp, cyp) = (xc + ox, yc + oy);
+        let (asc, desc, ink_top, ink_bottom) =
+            font_metrics(&cx.b.pkg, &style.font, px, "0123456789%");
+        let h = px * 1.2;
+        let base = cyp + (ink_top + ink_bottom) / 2.0;
+        let top = base - (h + asc + desc) / 2.0;
+        // Pillow zentriert den aufgefüllten Text samt führender Leerzeichen („ 42%“).
+        let pad = turing_pad(key, s, v);
+        style.align = Align::Center;
+        let rect = cx.b.rect(cxp - r, top, 2.0 * r, h);
+        cx.b.push_fx(
+            Layer::Sensor {
+                rect,
+                sensor: s.into(),
+                format,
+                prefix: String::new(),
+                suffix,
+                style,
+            },
+            de_theme::model::Fx {
+                pad,
+                ..Default::default()
+            },
+        );
         why.extend(twhy);
     }
     cx.b.result(key, why);

@@ -599,6 +599,7 @@
   "dc.no_match": "Aramaya uyan tema yok.",
   "dc.footer": "GitHub'daki herkese açık tema deposundan ücretsiz. İndirmeler kütüphaneye eklenmeden önce kontrol edilir.",
   "dc.by": "yapımcı",
+  "dc.credit": "{orig} · dönüştüren: {by}",
   "dc.not_fitting": "Başka bir ekran için yapılmış. Yine de gösterilebilir, ancak uyarlanacak.",
   "dc.made_for": "Şunu için yapılmış",
   "dc.size": "Boyut",

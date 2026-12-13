@@ -599,6 +599,7 @@
   "dc.no_match": "沒有符合搜尋的主題。",
   "dc.footer": "來自 GitHub 公開主題儲存庫，免費使用。下載會經過審核後才進入資料庫。",
   "dc.by": "作者",
+  "dc.credit": "{orig} · 由 {by} 轉換",
   "dc.not_fitting": "為其他顯示器設計。仍可使用，但會自動調整。",
   "dc.made_for": "適用於",
   "dc.size": "大小",

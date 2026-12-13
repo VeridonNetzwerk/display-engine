@@ -837,6 +837,7 @@ impl App {
             id: e.id.clone().into(),
             title: e.title.clone().into(),
             author: e.author.clone().into(),
+            byline: byline(e).into(),
             description: e.description.clone().into(),
             tags: e
                 .tags
@@ -1477,6 +1478,7 @@ impl App {
                         id: s.id.clone().into(),
                         title: s.title.clone().into(),
                         author: s.author.clone().into(),
+                        byline: byline(s).into(),
                         ..Default::default()
                     })
                     .collect();
@@ -1501,6 +1503,18 @@ impl App {
 
 /// Ähnliche Themes: gleiche Antwort auf die erste Frage (z. B. derselbe Anime) zählt am meisten,
 /// dann Kategorie, Farbe, Displaygröße und Autor.
+/// Urheber, wie „Entdecken“ ihn zeigt: Bei umgewandelten Themes steht zuerst, wer das
+/// Original gemacht hat, damit der Credit nicht nur in den Details steht.
+fn byline(e: &Entry) -> String {
+    let orig = e.original_author.trim();
+    if e.ported_from.is_empty() || orig.is_empty() || orig.eq_ignore_ascii_case(e.author.trim()) {
+        return e.author.clone();
+    }
+    t("dc.credit")
+        .replace("{orig}", orig)
+        .replace("{by}", &e.author)
+}
+
 fn similar<'a>(e: &Entry, all: &'a [Entry]) -> Vec<&'a Entry> {
     // Erste Frage jeder Kategorie (z. B. welcher Anime, welcher Film).
     let firsts: Vec<&str> = e
@@ -1673,6 +1687,26 @@ mod tests {
             height: h,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn converted_themes_credit_the_original_author_first() {
+        let mk = |ported: &str, orig: &str| Entry {
+            author: "VeridonNetzwerk".into(),
+            ported_from: ported.into(),
+            original_author: orig.into(),
+            ..Default::default()
+        };
+        assert_eq!(byline(&mk("", "")), "VeridonNetzwerk");
+        assert_eq!(
+            byline(&mk("TURZX (.turtheme)", "veridonnetzwerk")),
+            "VeridonNetzwerk"
+        );
+        let b = byline(&mk("TURZX (.turtheme)", "varaci"));
+        assert!(
+            b.starts_with("varaci") && b.ends_with("VeridonNetzwerk"),
+            "{b}"
+        );
     }
 
     #[test]

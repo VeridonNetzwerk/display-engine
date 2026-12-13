@@ -9,6 +9,9 @@ export struct DcItem {
     id: string,
     title: string,
     author: string,
+    // Angezeigter Urheber: bei umgewandelten Themes zuerst wer das Original gemacht hat
+    // („varaci · umgewandelt von …“), sonst wie `author`.
+    byline: string,
     description: string,
     tags: string,
     // Name der Kategorie (übersetzt)
@@ -258,7 +261,7 @@ component DcCard inherits Rectangle {
         HorizontalLayout {
             spacing: 4px;
             Text {
-                text: root.item.author;
+                text: root.item.byline;
                 color: Pal.muted;
                 font-size: 11px;
                 overflow: elide;
@@ -425,7 +428,7 @@ component DcFull inherits Rectangle {
             }
             Text {
                 horizontal-stretch: 1;
-                text: root.item.author;
+                text: root.item.byline;
                 color: Pal.dim;
                 font-size: 12px;
                 vertical-alignment: center;
@@ -1122,7 +1125,7 @@ export component DiscoverPage inherits HorizontalLayout {
             HorizontalLayout {
                 spacing: 2px;
                 Text {
-                    text: T.tr("dc.by", T.rev) + " " + Dc.current.author;
+                    text: T.tr("dc.by", T.rev) + " " + Dc.current.byline;
                     color: ata.has-hover ? Pal.text : Pal.accent2;
                     font-size: 12px;
                     vertical-alignment: center;
@@ -1374,7 +1377,7 @@ export component DiscoverPage inherits HorizontalLayout {
                         horizontal-stretch: 1;
                     }
                     Text {
-                        text: s.author;
+                        text: s.byline;
                         color: Pal.dim;
                         font-size: 11px;
                         vertical-alignment: center;
