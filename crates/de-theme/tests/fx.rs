@@ -149,6 +149,15 @@ fn animated_theme_redraws_fast() {
 }
 
 #[test]
+fn hidden_animation_does_not_force_fast_redraw() {
+    let mut p = pkg_with_rect();
+    p.theme.layers[0].fx.anim = Anim::ScrollLeft;
+    p.theme.layers[0].fx.hidden = true;
+    let r = Renderer::new(p, true);
+    assert_eq!(r.refresh_ms(), 1000, "versteckte Ebenen kosten nichts");
+}
+
+#[test]
 fn validation_rejects_broken_links_and_duplicate_ids() {
     let mut p = pkg_with_rect();
     assert!(p.validate().is_ok());

@@ -58,7 +58,8 @@ fn main() {
     let start_hidden = args.iter().any(|a| a == "--tray");
     // Auch über die Umgebung, damit ein von de.exe gestartetes Programm USB in Ruhe lässt.
     let usb = !args.iter().any(|a| a == "--virtual-only")
-        && std::env::var_os("DISPLAY_ENGINE_VIRTUAL_ONLY").is_none();
+        && !std::env::var("DISPLAY_ENGINE_VIRTUAL_ONLY")
+            .is_ok_and(|v| !matches!(v.trim(), "" | "0" | "false"));
     let page = args
         .iter()
         .position(|a| a == "--page")

@@ -101,10 +101,11 @@ impl App {
 
     /// Theme ausgewählt: Live-Vorschau starten, wenn sie nicht schon dafür läuft.
     pub(super) fn live_auto(&mut self, id: &str) {
-        let running = self
-            .window
-            .as_ref()
-            .is_some_and(|w| w.global::<Dc>().get_live_id() == id);
+        // Nach einem Fehler (Zustand 3) startet erneutes Auswählen neu, wie der Knopf.
+        let running = self.window.as_ref().is_some_and(|w| {
+            let g = w.global::<Dc>();
+            g.get_live_id() == id && g.get_live_state() != 3
+        });
         if !running && !id.is_empty() {
             self.live_toggle(id.to_string());
         }

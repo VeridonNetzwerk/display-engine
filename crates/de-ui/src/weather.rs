@@ -73,7 +73,14 @@ fn run(mut cfg: Config, rx: Receiver<Config>) {
     let mut located: Option<(Instant, Option<(f64, f64)>)> = None;
     loop {
         let mut changed = false;
-        match rx.recv_timeout(Duration::from_secs(20)) {
+        // Wetter aus: ohne Zeitgrenze auf eine neue Einstellung warten (kein Aufwachen).
+        let next = if cfg.mode == WeatherMode::Off {
+            rx.recv()
+                .map_err(|_| std::sync::mpsc::RecvTimeoutError::Disconnected)
+        } else {
+            rx.recv_timeout(Duration::from_secs(20))
+        };
+        match next {
             Ok(c) => {
                 cfg = c;
                 while let Ok(c) = rx.try_recv() {

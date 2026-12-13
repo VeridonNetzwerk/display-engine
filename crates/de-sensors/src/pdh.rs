@@ -196,7 +196,8 @@ impl Pdh {
             if r != 0 {
                 return Vec::new();
             }
-            buf.set_len(count as usize);
+            // Nie mehr Einträge als Platz da ist (die Liste kann zwischen den Aufrufen wachsen).
+            buf.set_len((count as usize).min(buf.capacity()));
             buf.iter()
                 .filter(|i| i.FmtValue.CStatus == 0)
                 .map(|i| {

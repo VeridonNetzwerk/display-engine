@@ -6,7 +6,7 @@
 
 #[cfg(windows)]
 mod imp {
-    use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HANDLE};
+    use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HANDLE, WAIT_OBJECT_0};
     use windows::Win32::System::Threading::{
         CreateEventW, CreateMutexW, INFINITE, SetEvent, WaitForSingleObject,
     };
@@ -54,8 +54,9 @@ mod imp {
                 .name("instanz".into())
                 .spawn(move || {
                     let h = HANDLE(ev as *mut core::ffi::c_void);
-                    loop {
-                        WaitForSingleObject(h, INFINITE);
+                    // Nur auf ein echtes Signal reagieren; schlägt das Warten fehl, endet der
+                    // Thread, statt in einer Schleife ohne Pause zu kreisen.
+                    while WaitForSingleObject(h, INFINITE) == WAIT_OBJECT_0 {
                         on_show();
                     }
                 })

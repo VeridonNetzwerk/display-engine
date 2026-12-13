@@ -110,13 +110,14 @@ impl Renderer {
         )
     }
 
-    /// Hat das Theme Ebenen mit Animation oder Video?
+    /// Hat das Theme sichtbare Ebenen mit Animation oder Video? Versteckte zählen nicht,
+    /// sonst würde ein ruhiges Theme 30-mal pro Sekunde neu gezeichnet.
     pub fn animated(&self) -> bool {
         self.pkg
             .theme
             .layers
             .iter()
-            .any(|l| l.fx.animated() || matches!(l.layer, Layer::Video { .. }))
+            .any(|l| self.shown(l) && (l.fx.animated() || matches!(l.layer, Layer::Video { .. })))
     }
 
     /// Video-Ebenen: (Ebene, Datei in `assets/`).
@@ -184,6 +185,8 @@ impl Renderer {
         if (s - self.scale).abs() > f32::EPSILON {
             self.scale = s;
             self.video_scaled.clear();
+            // Bilder in der alten Größe braucht es nicht mehr.
+            self.images.clear();
         }
     }
 
@@ -247,7 +250,9 @@ impl Renderer {
         let mut pm = Pixmap::new(cw, ch).expect("Leinwandgröße geprüft");
         pm.fill(color(&self.pkg.theme.canvas.background));
         self.text_boxes.clear();
-        let layers = self.pkg.theme.layers.clone();
+        // Ebenen für die Dauer des Zeichnens herausnehmen statt sie jedes Mal zu kopieren
+        // (beim Zeichnen wird nur über `e` auf sie zugegriffen).
+        let layers = std::mem::take(&mut self.pkg.theme.layers);
         for (i, e) in layers.iter().enumerate() {
             if !self.shown(e) {
                 continue;
@@ -277,6 +282,7 @@ impl Renderer {
                 pm.draw_pixmap(0, 0, tmp.as_ref(), &paint, t, None);
             }
         }
+        self.pkg.theme.layers = layers;
         to_rgba(pm)
     }
 
@@ -693,13 +699,16 @@ impl Renderer {
     /// mit „darüberlegen“ (vormultipliziert) auf die Leinwand gemischt.
     fn text_cached(&mut self, pm: &mut Pixmap, rect: &Rect, text: &str, style: &TextStyle) {
         let layer = self.cur_layer;
-        let key = StampKey {
-            text: text.to_string(),
-            style: style.clone(),
-            rect: rect_bits(*rect),
-            size: (pm.width(), pm.height()),
-        };
-        if self.stamps.get(&layer).is_none_or(|s| s.key != key) {
+        let (rb, size) = (rect_bits(*rect), (pm.width(), pm.height()));
+        let same =
+            |k: &StampKey| k.text == text && k.style == *style && k.rect == rb && k.size == size;
+        if self.stamps.get(&layer).is_none_or(|s| !same(&s.key)) {
+            let key = StampKey {
+                text: text.to_string(),
+                style: style.clone(),
+                rect: rb,
+                size,
+            };
             let Some(mut scratch) = Pixmap::new(pm.width(), pm.height()) else {
                 self.text(pm, rect, text, style);
                 return;

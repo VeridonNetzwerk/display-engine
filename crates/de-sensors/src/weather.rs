@@ -62,10 +62,17 @@ pub fn wanted_within(within: u64) -> bool {
 pub(crate) fn values(out: &mut crate::Readings) {
     mark_wanted();
     if let Some(w) = get() {
-        out.insert("weather.temp".into(), w.temp);
-        out.insert("weather.feels".into(), w.feels);
-        out.insert("weather.humidity".into(), w.humidity);
-        out.insert("weather.wind".into(), w.wind);
+        // Fehlende Angaben (NaN) weglassen, statt „NaN“ anzuzeigen.
+        for (k, v) in [
+            ("weather.temp", w.temp),
+            ("weather.feels", w.feels),
+            ("weather.humidity", w.humidity),
+            ("weather.wind", w.wind),
+        ] {
+            if v.is_finite() {
+                out.insert(k.into(), v);
+            }
+        }
     }
 }
 

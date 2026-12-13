@@ -47,25 +47,21 @@ impl Default for Placement {
 pub fn compose(src: &RgbaImage, framebuffer: Size, visible: Rect, p: &Placement) -> RgbaImage {
     let design = design_size(framebuffer, p.rotation);
     let vis = visible_in_design(visible, framebuffer, p.rotation);
-    if let Some((sx, sy, tx, ty)) = transform(src, design, vis, p)
-        && sx == 1.0
-        && sy == 1.0
-        && tx.fract() == 0.0
-        && ty.fract() == 0.0
-        && is_opaque(src)
-    {
-        return blit(
-            src,
-            design,
-            vis,
-            (tx as i64, ty as i64),
-            framebuffer,
-            p.rotation,
-        );
-    }
+    // Schnelle Wege nur für deckende Bilder; Lage und Deckkraft einmal bestimmen.
     if let Some(t) = transform(src, design, vis, p)
         && is_opaque(src)
     {
+        let (sx, sy, tx, ty) = t;
+        if sx == 1.0 && sy == 1.0 && tx.fract() == 0.0 && ty.fract() == 0.0 {
+            return blit(
+                src,
+                design,
+                vis,
+                (tx as i64, ty as i64),
+                framebuffer,
+                p.rotation,
+            );
+        }
         return scale_blit(src, design, vis, t, framebuffer, p.rotation);
     }
     let canvas = draw_design(src, design, vis, p, true);

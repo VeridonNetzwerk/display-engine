@@ -145,7 +145,8 @@ mod imp {
 
         /// Nächstes Bild oder `None` am Dateiende.
         fn read(&mut self) -> Result<Option<Frame>, MediaError> {
-            loop {
+            // Lücken im Strom liefern Aufrufe ohne Bild; endlos darf das nicht gehen.
+            for _ in 0..10_000 {
                 let mut flags = 0u32;
                 let mut sample: Option<IMFSample> = None;
                 unsafe {
@@ -166,6 +167,7 @@ mod imp {
                     return Err(MediaError::Unreadable("Video: Lesefehler".into()));
                 }
             }
+            Err(MediaError::Unreadable("Video: keine Bilder".into()))
         }
 
         fn convert(&self, s: &IMFSample) -> Result<Frame, MediaError> {
