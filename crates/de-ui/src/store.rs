@@ -415,6 +415,9 @@ mod color_tests {
 
     #[test]
     fn free_colour_names_get_a_colour() {
+        let _g = super::tests::INDEX_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         assert_eq!(guess_color("Grau"), Some(0x8a8f98));
         let dark = guess_color("Dunkelblau").unwrap();
         let light = guess_color("Hellblau").unwrap();
@@ -1018,6 +1021,9 @@ pub fn pct(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// `parse_index` setzt die globale Begriffsliste; Tests, die es aufrufen, nacheinander.
+    pub(super) static INDEX_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     use super::*;
 
     #[test]
@@ -1032,6 +1038,7 @@ mod tests {
 
     #[test]
     fn index_terms_let_any_language_find_and_group_answers() {
+        let _g = INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let json = r#"{"format":1,"themes":[],"terms":[{"id":"darkblue",
             "names":{"de":"Dunkelblau","en":"Dark blue"},"aliases":["navy"]}]}"#;
         parse_index(json.as_bytes()).unwrap();
@@ -1082,6 +1089,7 @@ mod tests {
 
     #[test]
     fn anim_path_must_be_safe_gif() {
+        let _g = INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let idx = |anim: &str| {
             format!(
                 r#"{{"format":1,"themes":[{{"id":"a","file":"themes/a.detheme","sha256":"{}","anim":"{anim}"}}]}}"#,
@@ -1246,6 +1254,7 @@ mod tests {
 
     #[test]
     fn index_rejects_unsafe_entries() {
+        let _g = INDEX_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let sha = "a".repeat(64);
         let json = format!(
             r#"{{"format":1,"themes":[

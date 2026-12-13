@@ -285,13 +285,11 @@ impl App {
         }
     }
 
-    /// Kachelbild-Auftrag: für das gewählte Display gerechnet, sonst das Original.
+    /// Kachelbild-Auftrag: im eigenen Format, mit dem Farbausgleich des gewählten Displays.
     fn thumb_job(&self, i: &de_core::library::Item) -> ThumbJob {
         let view = (|| {
             let key = self.current_key()?;
             Some(View {
-                model: self.current_model()?,
-                placement: self.placement_for(i.id)?,
                 color: Some(self.fix_for(&key)),
             })
         })();

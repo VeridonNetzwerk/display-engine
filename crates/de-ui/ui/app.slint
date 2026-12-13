@@ -222,9 +222,15 @@ component FullTile inherits Rectangle {
     VerticalLayout {
         padding: 7px;
         padding-bottom: 0px;
+        // Bild so breit wie es ist (hohe Themes nicht mit schwarzen Rändern auffüllen).
         Rectangle {
             height: root.img-h;
-            background: Pal.black;
+        Rectangle {
+            property <length> w: root.data.has-thumb ? min(parent.width, root.img-h * root.data.aspect) : parent.width;
+            x: (parent.width - self.w) / 2;
+            width: self.w;
+            height: root.img-h;
+            background: root.data.has-thumb ? transparent : Pal.black;
             border-radius: 14px;
             clip: true;
             if root.data.has-thumb: Image {
@@ -246,6 +252,7 @@ component FullTile inherits Rectangle {
                 width: 28px;
                 height: 28px;
             }
+        }
         }
         HorizontalLayout {
             height: 34px;

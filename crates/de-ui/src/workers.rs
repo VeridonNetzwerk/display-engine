@@ -213,8 +213,6 @@ pub struct ThumbDone {
 /// Für welches Display ein Kachelbild gerechnet wird.
 #[derive(Clone)]
 pub struct View {
-    pub model: Model,
-    pub placement: Placement,
     pub color: Option<de_render::ColorFix>,
 }
 
@@ -256,24 +254,16 @@ pub fn spawn_thumbs(done: impl Fn(ThumbDone) + Send + 'static) -> Sender<ThumbJo
     tx
 }
 
-/// Kachelbild wie am Display: gleicher Weg wie die große Vorschau (Platzierung, Stauchen,
-/// Darstellung, Vordergrund, Farbausgleich), nur kleiner. Dazu die Originalgröße der Quelle.
+/// Kachelbild so, wie das Theme auf einem Display in passender Größe aussähe: im eigenen
+/// Seitenverhältnis, ohne die schwarzen Ränder des gerade gewählten Displays. Spiegeln,
+/// Filter und Farbausgleich des Displays gelten trotzdem. Dazu die Originalgröße der Quelle.
 fn view_thumb(e: &Item, v: &View) -> Result<(RgbaImage, (u32, u32)), LoadError> {
-    let m = &v.model;
-    let size = Layers::new(m.clone(), v.placement, None).content_size();
-    let src = media::load_still(e, size)?;
-    let dims = src.dimensions();
-    let mut placement = v.placement;
-    placement.rotation = de_render::rotation_for(m.framebuffer, Some(dims));
-    let fg = e
-        .foreground
-        .as_ref()
-        .and_then(|p| media::load_image(p).ok());
-    let (look, speed) = de_ui::anim::look_of(e);
-    let frame = Layers::new(m.clone(), placement, fg.as_ref())
-        .with_look(look, speed)
-        .frame(&src);
-    let img = preview_image(m, &frame, placement.rotation, 100, v.color.as_ref());
-    let (tw, th) = media::thumb_size(img.width(), img.height(), 360);
-    Ok((image::imageops::thumbnail(&img, tw, th), dims))
+    let (img, dims) = media::thumbnail(e, 360)?;
+    let (look, _) = de_ui::anim::look_of(e);
+    let mut img = look.source(&img).into_owned();
+    look.filter_in_place(&mut img);
+    if let Some(f) = v.color.filter(|f| !f.is_identity()) {
+        f.apply(&mut img);
+    }
+    Ok((img, dims))
 }
