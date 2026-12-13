@@ -109,7 +109,7 @@ component TagChip inherits Rectangle {
         }
         Rectangle {
             width: 16px;
-            border-radius: 8px;
+            border-radius: 12px;
             background: tra.has-hover ? #ffffff40 : transparent;
             Text {
                 text: "×";
@@ -236,7 +236,7 @@ component TagSearch inherits VerticalLayout {
                 y: (parent.height - self.height) / 2;
                 width: 24px;
                 height: 24px;
-                border-radius: 12px;
+                border-radius: 20px;
                 background: sca.has-hover ? Pal.hover : transparent;
                 Text {
                     text: "×";
@@ -255,7 +255,7 @@ component TagSearch inherits VerticalLayout {
     if root.options.length > 0: Rectangle {
         height: Math.min(root.options.length * 44px, 5.5 * 44px) + 2px;
         background: Pal.input;
-        border-radius: 10px;
+        border-radius: 16px;
         border-width: 1px;
         border-color: Pal.line;
         clip: true;
@@ -316,7 +316,7 @@ export component ShareDialog inherits Rectangle {
         width: min(760px, root.width - 40px);
         height: min(640px, root.height - 40px);
         background: Pal.panel;
-        border-radius: 8px;
+        border-radius: 12px;
         border-width: 1px;
         border-color: Pal.line;
         drop-shadow-blur: 30px;
@@ -392,7 +392,7 @@ export component ShareDialog inherits Rectangle {
                             width: 220px;
                             height: 124px;
                             background: Pal.black;
-                            border-radius: 8px;
+                            border-radius: 12px;
                             clip: true;
                             if Sh.has-preview: Image {
                                 width: parent.width;
@@ -479,7 +479,7 @@ export component ShareDialog inherits Rectangle {
                             alignment: start;
                             Rectangle {
                                 background: Pal.input;
-                                border-radius: 10px;
+                                border-radius: 16px;
                                 width: ct.preferred-width + 36px;
                                 height: 56px;
                                 // Auswählbar, damit man den Code auch markieren kann.
@@ -597,7 +597,7 @@ export component ShareDialog inherits Rectangle {
                         // ---- Fragebogen: freiwillig, macht das Theme in „Entdecken“ auffindbar ----
                         if Sh.questions.length > 0: Rectangle {
                             background: Pal.card2;
-                            border-radius: 10px;
+                            border-radius: 16px;
                             VerticalLayout {
                                 padding: 12px;
                                 spacing: 8px;
@@ -779,7 +779,7 @@ export component ShareDialog inherits Rectangle {
                             Rectangle {
                                 width: 96px;
                                 height: 20px;
-                                border-radius: 10px;
+                                border-radius: 16px;
                                 background: s.status == 1 ? Pal.ok : s.status == 2 ? Pal.bad : Pal.accent;
                                 Text {
                                     text: s.status == 1 ? T.tr("sh.st.ok", T.rev) : s.status == 2 ? T.tr("sh.st.no", T.rev) : T.tr("sh.st.wait", T.rev);

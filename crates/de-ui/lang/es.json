@@ -1115,5 +1115,9 @@
   "sensor.weather.temp": "Clima: temperatura",
   "sensor.weather.feels": "Clima: sensación",
   "sensor.weather.humidity": "Clima: humedad",
-  "sensor.weather.wind": "Clima: viento"
+  "sensor.weather.wind": "Clima: viento",
+  "side.now": "Mostrando ahora",
+  "side.nothing": "Nada en la pantalla todavía",
+  "side.day": "Día",
+  "side.night": "Noche"
 }

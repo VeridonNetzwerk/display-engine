@@ -107,7 +107,7 @@ component GammaRows inherits VerticalLayout {
 component CalibCard inherits Rectangle {
     out property <length> want-height: cl.preferred-height;
     background: Pal.panel;
-    border-radius: 8px;
+    border-radius: 12px;
     border-width: 1px;
     border-color: Pal.line;
     drop-shadow-blur: 30px;
@@ -156,7 +156,7 @@ component CalibCard inherits Rectangle {
         if Cc.calib >= 2: Rectangle {
             height: 120px;
             background: Pal.black;
-            border-radius: 8px;
+            border-radius: 12px;
             clip: true;
             Image {
                 width: parent.width;
@@ -252,7 +252,7 @@ export component ColorDialog inherits Rectangle {
         width: 500px;
         height: lay.preferred-height;
         background: Pal.panel;
-        border-radius: 8px;
+        border-radius: 12px;
         border-width: 1px;
         border-color: Pal.line;
         drop-shadow-blur: 30px;

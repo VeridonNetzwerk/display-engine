@@ -1115,5 +1115,9 @@
   "sensor.weather.temp": "天気: 気温",
   "sensor.weather.feels": "天気: 体感温度",
   "sensor.weather.humidity": "天気: 湿度",
-  "sensor.weather.wind": "天気: 風"
+  "sensor.weather.wind": "天気: 風",
+  "side.now": "表示中",
+  "side.nothing": "まだ表示されていません",
+  "side.day": "昼",
+  "side.night": "夜"
 }

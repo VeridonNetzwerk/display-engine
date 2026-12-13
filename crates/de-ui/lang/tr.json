@@ -1115,5 +1115,9 @@
   "sensor.weather.temp": "Hava Durumu: Sıcaklık",
   "sensor.weather.feels": "Hava Durumu: Hissedilen",
   "sensor.weather.humidity": "Hava Durumu: Nem",
-  "sensor.weather.wind": "Hava Durumu: Rüzgar"
+  "sensor.weather.wind": "Hava Durumu: Rüzgar",
+  "side.now": "Şu an gösteriliyor",
+  "side.nothing": "Ekranda henüz bir şey yok",
+  "side.day": "Gündüz",
+  "side.night": "Gece"
 }

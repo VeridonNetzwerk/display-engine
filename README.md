@@ -4,115 +4,114 @@
 </picture>
 
 <p align="center">
-  <a href="#installieren">Installieren</a> &nbsp;·&nbsp;
-  <a href="#was-es-kann">Was es kann</a> &nbsp;·&nbsp;
-  <a href="#kommandozeile">Kommandozeile</a> &nbsp;·&nbsp;
-  <a href="https://github.com/VeridonNetzwerk/display-engine/issues">Fehler melden</a>
+  Bilder, Videos und Live-Themes mit Sensorwerten für die kleinen USB-Bildschirme im PC.<br>
+  Quelloffen, offline, ohne Telemetrie und ohne Konto.
 </p>
 
 <p align="center">
-  <img alt="Lizenz GPL-3.0-or-later" src="https://img.shields.io/badge/Lizenz-GPL--3.0--or--later-c8a35a?style=flat-square">
+  <a href="LICENSE"><img alt="Lizenz" src="https://img.shields.io/github/license/VeridonNetzwerk/display-engine?style=flat-square&color=c8a35a&label=Lizenz"></a>
+  <a href="https://github.com/VeridonNetzwerk/display-engine/stargazers"><img alt="Sterne" src="https://img.shields.io/github/stars/VeridonNetzwerk/display-engine?style=flat-square&color=121418&label=Sterne"></a>
+  <a href="https://github.com/VeridonNetzwerk/display-engine/issues"><img alt="Offene Issues" src="https://img.shields.io/github/issues/VeridonNetzwerk/display-engine?style=flat-square&color=5d6b78&label=Issues"></a>
+  <a href="https://github.com/VeridonNetzwerk/display-engine/commits/main"><img alt="Letzter Commit" src="https://img.shields.io/github/last-commit/VeridonNetzwerk/display-engine?style=flat-square&color=5d6b78&label=Letzter%20Commit"></a>
   <img alt="Windows" src="https://img.shields.io/badge/System-Windows-121418?style=flat-square">
-  <img alt="Rust und Slint" src="https://img.shields.io/badge/Rust-Slint-5d6b78?style=flat-square">
 </p>
 
-Display Engine bringt Bilder, Videos und Live-Themes mit Sensorwerten auf die kleinen
-USB-Bildschirme im PC: TURZX, Turing Smart Screen, Thermalright und ähnliche. Quelloffen,
-offline, ohne Telemetrie und ohne Konto.
+<p align="center">
+  <a href="#funktionen">Funktionen</a> &nbsp;·&nbsp;
+  <a href="#voraussetzungen">Voraussetzungen</a> &nbsp;·&nbsp;
+  <a href="#schnellstart">Schnellstart</a> &nbsp;·&nbsp;
+  <a href="#selbst-bauen">Selbst bauen</a> &nbsp;·&nbsp;
+  <a href="#fehler-melden">Fehler melden</a> &nbsp;·&nbsp;
+  <a href="#unterstützen">Unterstützen</a>
+</p>
 
 > **Stand:** frühe Entwicklung. Geprüft ist bisher nur der TURZX 9,2″ über USB. Die Treiber
 > für Turing Rev. A–D, WeAct und Thermalright sind geschrieben, aber an keinem echten Gerät
 > getestet. Entwurf: [docs/design](docs/design/2026-11-28-display-engine-design.md).
 
-## Was es kann
+## Funktionen
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/library-night.webp">
+  <img alt="Bibliothek mit Themes, rechts die Vorschau des gewählten Themes" src="docs/assets/screens/library.webp">
+</picture>
+
+**Bibliothek.** Bilder, GIFs, Videos, Diashows, Webseiten, gespiegelte Fenster und Themes
+mit einem Klick aufs Display bringen. Helligkeit, Farbe, Filter und Spiegeln stellst du für
+jeden Eintrag einzeln ein. Zwischen Tag und Nacht wechselst du links unten.
+
+**Themes mit Sensoren.** CPU mit Temperatur und Leistung, Grafikkarte, Arbeitsspeicher,
+Laufwerke, Netzwerk, Spiel-FPS, Wetter, Uhrzeit und mehr, live auf dem Display. Themes können
+auch Ton abspielen.
 
 <table>
 <tr>
 <td width="50%" valign="top">
-
-**Bibliothek**<br>
-Bilder, GIFs, Videos, Diashows, Webseiten, gespiegelte Fenster und Themes per Klick aufs
-Display bringen.
-
+<img alt="Entdecken: öffentliche Theme-Sammlung" src="docs/assets/screens/discover.webp"><br>
+<b>Entdecken.</b> Themes aus einer öffentlichen Sammlung suchen, vorher live mit deinen
+eigenen Werten ansehen und kostenlos laden. Eigene Themes teilst du direkt aus dem Programm,
+auch als Fork eines anderen Themes.
 </td>
 <td width="50%" valign="top">
-
-**Themes mit Sensoren**<br>
-CPU (auch Temperatur und Leistung), Grafikkarte, Arbeitsspeicher, Laufwerke, Netzwerk,
-Spiel-FPS, Wetter, Uhrzeit und mehr, live auf dem Display. Themes können auch Ton abspielen.
-
+<img alt="Theme-Editor mit Ebenen und Eigenschaften" src="docs/assets/screens/editor.webp"><br>
+<b>Theme-Editor.</b> Eigene Themes mit Text, Bildern, Balken, Uhren und Sensorwerten bauen,
+mit Ebenen, Assets und Eigenschaften wie in einem Grafikprogramm.
 </td>
 </tr>
 <tr>
 <td valign="top">
-
-**Theme-Editor**<br>
-Eigene Themes mit Text, Bildern, Balken und Sensorwerten bauen.
-
+<img alt="Konverter für Themes anderer Programme" src="docs/assets/screens/converter.webp"><br>
+<b>Konverter.</b> Themes von TURZX, Turing Smart Screen, libre-panel und Bezel übernehmen.
+Vor dem Speichern siehst du, was übernommen, angenähert oder verloren geht.
 </td>
 <td valign="top">
-
-**Konverter**<br>
-Themes von TURZX, Turing Smart Screen, libre-panel und Bezel übernehmen.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-**Entdecken**<br>
-Themes aus einer öffentlichen Sammlung suchen, ansehen und kostenlos herunterladen. Eigene
-Themes direkt aus dem Programm teilen, auch als Fork eines anderen Themes.
-
-</td>
-<td valign="top">
-
-**Mehrere Displays, Playlists, Profile**<br>
-Jedem Display etwas anderes zeigen, Einträge im Wechsel abspielen, ganze Zusammenstellungen
-speichern.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-**Testassistent**<br>
-Prüft Rand, Farben und Drehung eines Displays. Farben lassen sich nach Auge kalibrieren.
-
-</td>
-<td valign="top">
-
-**Infobereich, Autostart, Kommandozeile**<br>
-Läuft auf Wunsch beim Anmelden unsichtbar im Infobereich. Mit `de` geht alles Wichtige
-auch ohne Fenster.
-
+<img alt="Einstellungen" src="docs/assets/screens/settings.webp"><br>
+<b>Läuft leise mit.</b> Auf Wunsch startet Display Engine beim Anmelden unsichtbar im
+Infobereich. Schließt du das Fenster, gibt es seinen Speicher ganz frei.
 </td>
 </tr>
 </table>
 
-## Installieren
+Außerdem: mehrere Displays mit jeweils eigenem Inhalt, Playlists und Profile, Routinen
+(zum Beispiel ein bestimmtes Theme, solange ein Spiel läuft), ein Testassistent für Rand,
+Farben und Drehung und eine Kommandozeile für alles Wichtige.
 
-1. `DisplayEngine-<Version>-Setup.exe` starten und die Windows-Abfrage bestätigen.
-2. Zielordner wählen und festlegen, ob es eine Desktop-Verknüpfung, einen Eintrag im
+## Voraussetzungen
+
+- **Windows 11, 64 Bit.** Windows 10 sollte funktionieren, ist aber nicht geprüft.
+- **Administratorrechte.** Display Engine startet immer als Administrator, weil Windows
+  CPU-Temperatur und -Leistung nur so herausgibt.
+- **Treiber PawnIO** für die CPU-Werte. Der Installer richtet ihn mit ein (siehe unten).
+- **WebView2** für Webseiten auf dem Display. Unter Windows 11 ist es schon da.
+- **Ein USB-Display**, zum Beispiel TURZX, Turing Smart Screen, WeAct oder Thermalright.
+  Ohne Display kannst du Themes trotzdem bauen und in der Vorschau ansehen.
+
+## Schnellstart
+
+1. Die neueste `DisplayEngine-<Version>-Setup.exe` unter
+   [Releases](https://github.com/VeridonNetzwerk/display-engine/releases) laden.
+2. Starten und die Windows-Abfrage bestätigen. Die Setup-Datei ist nicht signiert; warnt
+   SmartScreen, auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken.
+3. Zielordner wählen und festlegen, ob es eine Desktop-Verknüpfung, einen Eintrag im
    Startmenü und den Autostart geben soll.
-3. „Installieren“ klicken. Danach kann Display Engine gleich starten.
+4. „Installieren“ klicken. Danach startet Display Engine und zeigt dir in einer kurzen Tour
+   das Wichtigste.
+
+<p align="center"><img width="560" alt="Installer" src="docs/assets/screens/setup.webp"></p>
 
 Der Installer richtet auch den Treiber **PawnIO** ein (offizielles, signiertes Setup von
 [pawnio.eu](https://pawnio.eu), GPL-2.0-or-later, Quelltext unter
-[github.com/namazso/PawnIO](https://github.com/namazso/PawnIO)). Windows gibt die
-CPU-Temperatur nur über einen solchen Treiber heraus. Display Engine liest damit nur
-Temperatur und Energiezähler der CPU. Ist PawnIO schon da, bleibt er unverändert. Beim
+[github.com/namazso/PawnIO](https://github.com/namazso/PawnIO)). Display Engine liest damit
+nur Temperatur und Energiezähler der CPU. Ist PawnIO schon da, bleibt er unverändert. Beim
 Deinstallieren bleibt er stehen, weil andere Programme ihn auch nutzen; entfernen lässt er
 sich unter *Einstellungen → Apps*.
 
-Eine neuere Version wird über die alte installiert; die Einstellungen bleiben erhalten.
-Entfernen lässt sich das Programm unter *Einstellungen → Apps* oder mit `uninstall.exe` im
-Programmordner. Dort kannst du wählen, ob auch deine Einstellungen gelöscht werden.
+Eine neuere Version wird über die alte installiert; deine Einstellungen bleiben. Entfernen
+lässt sich das Programm unter *Einstellungen → Apps* oder mit `uninstall.exe` im
+Programmordner. Dort wählst du, ob auch deine Einstellungen gelöscht werden.
 
-Die Setup-Datei ist nicht signiert. Windows SmartScreen kann deshalb beim ersten Start warnen
-(„Weitere Informationen“ → „Trotzdem ausführen“).
-
-## Wo die Daten liegen
+<details>
+<summary><b>Wo die Daten liegen</b></summary>
 
 | Was | Ort |
 |---|---|
@@ -122,8 +121,10 @@ Die Setup-Datei ist nicht signiert. Windows SmartScreen kann deshalb beim ersten
 
 Mit der Umgebungsvariable `DISPLAY_ENGINE_CONFIG_DIR` lässt sich der Einstellungsordner
 verlegen.
+</details>
 
-## Kommandozeile
+<details>
+<summary><b>Kommandozeile</b></summary>
 
 ```
 de devices                 angeschlossene Displays (liest nur)
@@ -138,6 +139,36 @@ de sensors --watch         alle Sensoren live
 ```
 
 `de --help` zeigt alle Befehle.
+</details>
+
+## Selbst bauen
+
+Du brauchst [Rust](https://rustup.rs) (die Version legt `rust-toolchain.toml` fest) und die
+Visual Studio Build Tools mit „Desktopentwicklung mit C++“.
+
+```powershell
+git clone https://github.com/VeridonNetzwerk/display-engine.git
+cd display-engine
+cargo build --release
+```
+
+Danach liegen in `target\release`:
+
+| Datei | Was |
+|---|---|
+| `display-engine.exe` | das Programm mit Fenster |
+| `de.exe` | die Kommandozeile |
+| `display-engine-setup.exe` | ohne eingebettetes Paket: der Deinstaller |
+
+Den fertigen Installer baut `tools\build-installer.ps1`. Er sammelt App, Kommandozeile,
+Lizenz und das offizielle PawnIO-Setup (nur wenn Größe, SHA-256 und Signatur stimmen) und
+legt `dist\DisplayEngine-<Version>-Setup.exe` ab:
+
+```powershell
+.\tools\build-installer.ps1
+```
+
+Die Tests laufen mit `cargo test`.
 
 ## Sicherheit für dein Display
 
@@ -145,16 +176,59 @@ Display Engine sendet nur Befehle, deren Wirkung bekannt ist: Bild, Helligkeit, 
 Firmware- oder Speicherbefehle werden nie gesendet. Geräte, die noch nicht geprüft sind,
 werden erst beschrieben, wenn du zustimmst.
 
-## Hilfe und Fehler melden
+## Fehler melden
 
-Fragen, Fehler und Ideen bitte als Issue auf
-[GitHub](https://github.com/VeridonNetzwerk/display-engine/issues), am besten mit Displaymodell
-und einer kurzen Beschreibung.
+Fehler, Fragen und Ideen bitte als
+[Issue auf GitHub](https://github.com/VeridonNetzwerk/display-engine/issues). Hilfreich sind:
 
-## Lizenz
+- dein Displaymodell
+- die Version von Display Engine (*Einstellungen → Über*)
+- was du getan hast, was passiert ist und was du erwartet hast
+- wenn möglich ein Screenshot
 
-GPL-3.0-or-later. Siehe [LICENSE](LICENSE).
+Problematische Themes auf „Entdecken“ meldest du direkt im Programm über die Fahne neben dem
+Theme.
 
-Mitgeliefert: das Setup des Treibers PawnIO (GPL-2.0-or-later, unverändert) und zwei
-PawnIO-Module (LGPL-2.1, unverändert, siehe `crates/de-sensors/pawnio`). Wetterdaten von
-[Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
+## Unterstützen
+
+Display Engine ist kostenlos und bleibt es. Wenn es dir gefällt und du die Arbeit
+unterstützen willst:
+
+<a href="https://www.paypal.com/donate/?hosted_button_id=972P9WTWE7RBU"><img alt="Mit PayPal spenden" src="https://img.shields.io/badge/Spenden-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white"></a>
+
+Ein Stern auf GitHub und ein geteiltes Theme helfen auch.
+
+## Danksagung
+
+- [PawnIO](https://github.com/namazso/PawnIO) von namazso: Treiber für CPU-Temperatur und
+  -Leistung. Mitgeliefert werden das Setup (GPL-2.0-or-later) und zwei Module (LGPL-2.1),
+  beides unverändert, siehe `crates/de-sensors/pawnio`.
+- [Open-Meteo](https://open-meteo.com/): Wetterdaten (CC BY 4.0)
+- Die Projekte, deren Theme-Formate der Konverter liest:
+  [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python),
+  libre-panel und Bezel
+- Alle, die Themes teilen und Fehler melden
+
+### Gebaut mit
+
+[Rust](https://www.rust-lang.org) ·
+[Slint](https://slint.dev) (Oberfläche) ·
+[windows-rs](https://github.com/microsoft/windows-rs) (Media Foundation, Windows-API) ·
+[webview2-com](https://github.com/wravery/webview2-rs) ·
+[nusb](https://github.com/kevinmehall/nusb) (USB) ·
+[image](https://github.com/image-rs/image) ·
+[tray-icon](https://github.com/tauri-apps/tray-icon) ·
+[rfd](https://github.com/PolyMeilex/rfd) ·
+[ab_glyph](https://github.com/alexheretic/ab-glyph)
+
+## Hinweis zu KI
+
+Große Teile dieses Projekts, also Code, Texte und Grafiken, sind mit Hilfe von KI entstanden
+(Claude von Anthropic; die Übersetzungen mit einem lokalen Modell). Jede Änderung wird
+geprüft und getestet, bevor sie veröffentlicht wird. Fehler können trotzdem drin sein; bitte
+melde sie.
+
+## Lizenz und Copyright
+
+© 2026 VeridonNetzwerk. Display Engine steht unter der [GPL-3.0-or-later](LICENSE). Die
+Themes in der öffentlichen Sammlung haben ihre eigene Lizenz, die bei jedem Theme steht.

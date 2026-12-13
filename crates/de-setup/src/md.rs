@@ -39,7 +39,28 @@ pub fn inline(s: &str) -> String {
         rest = &tail[1..];
     }
     out.push_str(rest);
-    out.replace("**", "").replace("__", "").replace('`', "")
+    out.replace("<br>", " ")
+        .replace("**", "")
+        .replace("__", "")
+        .replace('`', "")
+}
+
+/// Entfernt HTML-Tags und die üblichen Entities aus einer Zeile.
+fn strip_tags(s: &str) -> String {
+    let mut out = String::new();
+    let mut in_tag = false;
+    for c in s.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' if in_tag => in_tag = false,
+            _ if !in_tag => out.push(c),
+            _ => {}
+        }
+    }
+    out.replace("&nbsp;", " ")
+        .replace("&amp;", "&")
+        .trim()
+        .to_string()
 }
 
 /// Zerlegt Markdown in Blöcke.
@@ -56,8 +77,11 @@ pub fn parse(src: &str) -> Vec<Block> {
         }
         para.clear();
     };
+    // Die vorige Zeile war eine Zitatzeile.
+    let mut prev_quote = false;
     for raw in src.lines() {
         let line = raw.trim_end();
+        let was_quote = std::mem::take(&mut prev_quote);
         if line.trim_start().starts_with("```") {
             match code.take() {
                 Some(c) => out.push(block(6, c.trim_end().to_string(), 0)),
@@ -80,7 +104,20 @@ pub fn parse(src: &str) -> Vec<Block> {
             continue;
         }
         if t.starts_with('<') {
-            continue; // HTML
+            // HTML: Tags weg, Text bleibt. Sprunglinks innerhalb der Seite und reine
+            // Bild-/Badge-Zeilen tragen hier nichts bei.
+            let text = strip_tags(t);
+            if text.is_empty() || t.contains("href=\"#") {
+                flush(&mut para, &mut out);
+                in_item = false;
+            } else if t.starts_with("<summary") {
+                flush(&mut para, &mut out);
+                out.push(block(3, inline(&text), 0));
+            } else {
+                flush(&mut para, &mut out);
+                para.push_str(&text);
+            }
+            continue;
         }
         if let Some(h) = t.strip_prefix('#') {
             flush(&mut para, &mut out);
@@ -99,7 +136,15 @@ pub fn parse(src: &str) -> Vec<Block> {
         }
         if let Some(q) = t.strip_prefix('>') {
             flush(&mut para, &mut out);
-            out.push(block(8, inline(q.trim()), 0));
+            // Folgezeilen eines Zitats gehören zum selben Block.
+            match out.last_mut() {
+                Some(last) if last.kind == 8 && was_quote => {
+                    last.text.push(' ');
+                    last.text.push_str(&inline(q.trim()));
+                }
+                _ => out.push(block(8, inline(q.trim()), 0)),
+            }
+            prev_quote = true;
             continue;
         }
         let indent = ((line.len() - t.len()) / 2) as i32;
@@ -188,7 +233,37 @@ Absatz
     #[test]
     fn project_readme_has_content() {
         let b = parse(include_str!("../../../README.md"));
-        assert!(b.iter().any(|x| x.kind == 1));
+        assert!(b.iter().any(|x| x.kind == 2));
         assert!(b.len() > 5);
+        // Text aus HTML-Tabellen bleibt erhalten, Sprunglinks und Tags nicht.
+        assert!(b.iter().any(|x| x.text.starts_with("Entdecken.")));
+        assert!(
+            b.iter()
+                .all(|x| !x.text.contains("<b>") && !x.text.contains("<img"))
+        );
+    }
+
+    #[test]
+    fn html_lines_keep_text_and_drop_tags() {
+        let b = parse(
+            "<p align=\"center\">
+  <a href=\"#a\">Sprung</a> &nbsp;·&nbsp;
+  <img alt=\"x\" src=\"y.png\">
+</p>
+<b>Fett.</b> Rest
+geht weiter
+<details>
+<summary><b>Mehr</b></summary>
+",
+        );
+        let t: Vec<(i32, &str)> = b.iter().map(|x| (x.kind, x.text.as_str())).collect();
+        assert_eq!(t, vec![(4, "Fett. Rest geht weiter"), (3, "Mehr")]);
+    }
+
+    #[test]
+    fn quote_lines_join_and_br_becomes_space() {
+        let b = parse("> eins\n> zwei\n\n> drei\n\nA<br>\nB\n");
+        let t: Vec<(i32, &str)> = b.iter().map(|x| (x.kind, x.text.as_str())).collect();
+        assert_eq!(t, vec![(8, "eins zwei"), (8, "drei"), (4, "A  B")]);
     }
 }

@@ -34,6 +34,14 @@ fn grab(win: &MinimalSoftwareWindow, size: (u32, u32), path: &std::path::Path) {
         .expect("PNG schreiben");
 }
 
+/// Farbübergänge (Tag/Nacht) zu Ende laufen lassen, damit der Schnappschuss nicht
+/// eine Zwischenfarbe zeigt.
+fn settle() {
+    slint::platform::update_timers_and_animations();
+    std::thread::sleep(std::time::Duration::from_millis(450));
+    slint::platform::update_timers_and_animations();
+}
+
 fn strings(v: &[&str]) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(
         v.iter().map(|s| SharedString::from(*s)).collect::<Vec<_>>(),
@@ -598,6 +606,7 @@ fn snapshot_share_dialog() {
     let pal = w.global::<crate::Pal>();
     pal.set_light(true);
     st.set_accent(0);
+    settle();
     st.set_page(0);
     grab(&win, size, &dir.join("settings-general-light.png"));
     w.set_settings_open(false);
@@ -605,6 +614,7 @@ fn snapshot_share_dialog() {
     pal.set_light(false);
     pal.set_accent(slint::Color::from_rgb_u8(0xc8, 0xa3, 0x5a));
     st.set_accent(0);
+    settle();
     w.set_settings_open(true);
     grab(&win, size, &dir.join("settings-general.png"));
     w.set_settings_open(false);
@@ -630,4 +640,130 @@ fn snapshot_share_dialog() {
         hp.set_spot_h(rect.3);
         grab(&win, size, &dir.join(format!("{name}.png")));
     }
+    hp.set_tour_open(false);
+    readme_shots(&w, &win, size, &dir);
+}
+
+/// Bilder für die README mit echten Theme-Vorschauen (eigene Themes, CC BY 4.0) aus
+/// `DE_README_PREVIEWS` (Ordner `previews` des Theme-Repos). Ohne die Variable: nichts.
+fn readme_shots(
+    w: &AppWindow,
+    win: &MinimalSoftwareWindow,
+    size: (u32, u32),
+    dir: &std::path::Path,
+) {
+    let Ok(src) = std::env::var("DE_README_PREVIEWS") else {
+        return;
+    };
+    let src = std::path::PathBuf::from(src);
+    let load = |name: &str| -> Option<(slint::Image, f32)> {
+        let img = image::open(src.join(format!("{name}.png")))
+            .ok()?
+            .to_rgba8();
+        let aspect = img.width() as f32 / img.height().max(1) as f32;
+        let buf = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+            img.as_raw(),
+            img.width(),
+            img.height(),
+        );
+        Some((slint::Image::from_rgba8(buf), aspect))
+    };
+    let names = [
+        ("orbital-array", "Orbital Array"),
+        ("pale-blue-dot", "Pale Blue Dot"),
+        ("lilac-desktop", "Lilac Desktop"),
+        ("aurora-glass", "Aurora Glass"),
+        ("synthwave-stack", "Synthwave Stack"),
+        ("lilac-gauge", "Lilac Gauge"),
+        ("datasheet", "Datasheet"),
+        ("lilac-chart", "Lilac Chart"),
+    ];
+    let mut tiles = Vec::new();
+    let mut items = Vec::new();
+    for (i, (file, title)) in names.iter().enumerate() {
+        let Some((img, aspect)) = load(file) else {
+            continue;
+        };
+        tiles.push(TileData {
+            id: i as i32 + 1,
+            title: (*title).into(),
+            thumb: img.clone(),
+            has_thumb: true,
+            kind: "THEME".into(),
+            fit: 0,
+            on_display: i == 1,
+            fav: i == 0 || i == 3,
+            aspect,
+            ..Default::default()
+        });
+        items.push(DcItem {
+            id: (*file).into(),
+            title: (*title).into(),
+            author: "VeridonNetzwerk".into(),
+            preview: img,
+            has_preview: true,
+            fits: true,
+            aspect,
+            up: 12 - i as i32,
+            downloads: 240 - 20 * i as i32,
+            favs: 30 - 3 * i as i32,
+            screen_short: "9,2 Zoll".into(),
+            ..Default::default()
+        });
+    }
+    if tiles.len() < 2 {
+        return;
+    }
+    let pal = w.global::<crate::Pal>();
+    w.set_settings_open(false);
+    w.set_on_display_title("Pale Blue Dot".into());
+    w.set_displays(ModelRc::new(VecModel::from(vec![crate::DisplayEntry {
+        key: "turzx".into(),
+        label: "TURZX 9,2″".into(),
+        sub: "1920 × 462".into(),
+        state: 0,
+    }])));
+    w.set_display_index(0);
+    w.set_library_count(tiles.len() as i32);
+    w.set_tiles(ModelRc::new(VecModel::from(tiles.clone())));
+    w.set_lib_full_view(false);
+    w.set_tab(0);
+    w.set_selected_id(2);
+    w.set_selected_title("Pale Blue Dot".into());
+    w.set_selected_kind(6);
+    w.set_selected_fit(0);
+    w.set_preview(tiles[1].thumb.clone());
+    w.set_has_preview(true);
+    for (light, name) in [(true, "readme-library"), (false, "readme-library-night")] {
+        pal.set_light(light);
+        settle();
+        grab(win, size, &dir.join(format!("{name}.png")));
+    }
+    pal.set_light(true);
+    settle();
+    let d = w.global::<Dc>();
+    d.set_items(ModelRc::new(VecModel::from(items.clone())));
+    d.set_chips(ModelRc::new(VecModel::from(Vec::<DcCat>::new())));
+    d.set_head_kind(0);
+    d.set_state(2);
+    d.set_full_view(false);
+    d.set_current(items[0].clone());
+    d.set_has_current(true);
+    d.set_selected(items[0].id.clone());
+    d.set_similar(ModelRc::new(VecModel::from(items[1..3].to_vec())));
+    d.set_live_id("".into());
+    w.set_tab(1);
+    settle();
+    grab(win, size, &dir.join("readme-discover.png"));
+    w.set_tab(4);
+    settle();
+    grab(win, size, &dir.join("readme-editor.png"));
+    w.set_tab(2);
+    settle();
+    grab(win, size, &dir.join("readme-converter.png"));
+    w.set_tab(0);
+    w.set_settings_open(true);
+    settle();
+    grab(win, size, &dir.join("readme-settings.png"));
+    w.set_settings_open(false);
 }

@@ -1115,5 +1115,9 @@
   "sensor.weather.temp": "Погода: температура",
   "sensor.weather.feels": "Погода: ощущается как",
   "sensor.weather.humidity": "Погода: влажность",
-  "sensor.weather.wind": "Погода: ветер"
+  "sensor.weather.wind": "Погода: ветер",
+  "side.now": "Сейчас отображается",
+  "side.nothing": "На дисплее пока ничего нет",
+  "side.day": "День",
+  "side.night": "Ночь"
 }

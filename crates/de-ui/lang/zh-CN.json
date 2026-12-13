@@ -1115,5 +1115,9 @@
   "sensor.weather.temp": "天气：温度",
   "sensor.weather.feels": "天气：体感温度",
   "sensor.weather.humidity": "天气：湿度",
-  "sensor.weather.wind": "天气：风速"
+  "sensor.weather.wind": "天气：风速",
+  "side.now": "当前显示",
+  "side.nothing": "显示屏上暂无内容",
+  "side.day": "日间",
+  "side.night": "夜间"
 }

@@ -681,3 +681,78 @@ mod app {
         );
     }
 }
+
+/// Bilder des Installer-Fensters ohne Bildschirm (Software-Renderer), nur zum Prüfen des
+/// Layouts. Führt nichts aus und installiert nichts.
+///
+/// `DE_SNAPSHOT_DIR=… cargo test -p de-setup snapshot -- --ignored` schreibt `setup-*.ppm`.
+#[cfg(all(test, windows))]
+mod snapshot {
+    use super::{SetupWindow, Sp, T, i18n};
+    use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+    use slint::platform::{Platform, WindowAdapter};
+    use slint::{ComponentHandle, Rgb8Pixel};
+    use std::rc::Rc;
+
+    struct Offscreen(Rc<MinimalSoftwareWindow>);
+
+    impl Platform for Offscreen {
+        fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+            Ok(self.0.clone())
+        }
+    }
+
+    fn grab(win: &MinimalSoftwareWindow, size: (u32, u32), path: &std::path::Path) {
+        slint::platform::update_timers_and_animations();
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        slint::platform::update_timers_and_animations();
+        win.request_redraw();
+        let mut buf = vec![Rgb8Pixel::default(); (size.0 * size.1) as usize];
+        win.draw_if_needed(|r| {
+            r.render(&mut buf, size.0 as usize);
+        });
+        let mut out = format!("P6\n{} {}\n255\n", size.0, size.1).into_bytes();
+        out.extend(buf.iter().flat_map(|p| [p.r, p.g, p.b]));
+        std::fs::write(path, out).expect("Bild schreiben");
+    }
+
+    #[test]
+    #[ignore = "schreibt Bilder; nur von Hand"]
+    fn snapshot_setup() {
+        let Ok(dir) = std::env::var("DE_SNAPSHOT_DIR") else {
+            return;
+        };
+        let dir = std::path::PathBuf::from(dir);
+        let size = (800, 560);
+        let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+        slint::platform::set_platform(Box::new(Offscreen(win.clone()))).expect("Plattform");
+        let ui = SetupWindow::new().expect("Fenster");
+        ui.global::<T>().on_tr(|k, _| i18n::tr(&k).into());
+        let blocks: Vec<super::MdBlock> = super::md::parse(super::README)
+            .into_iter()
+            .map(|b| super::MdBlock {
+                kind: b.kind,
+                text: b.text.into(),
+                indent: b.indent,
+            })
+            .collect();
+        ui.set_readme(slint::ModelRc::new(slint::VecModel::from(blocks)));
+        ui.set_dir("C:\\Program Files\\Display Engine".into());
+        win.set_size(slint::PhysicalSize::new(size.0, size.1));
+        ui.show().expect("anzeigen");
+        for dark in [true, false] {
+            ui.global::<Sp>().set_dark(dark);
+            let tag = if dark { "dark" } else { "light" };
+            ui.set_stage(0);
+            grab(&win, size, &dir.join(format!("setup-{tag}.ppm")));
+            ui.set_stage(1);
+            ui.set_progress(0.6);
+            ui.set_status("Dateien kopieren …".into());
+            grab(&win, size, &dir.join(format!("setup-{tag}-run.ppm")));
+            ui.set_stage(0);
+            ui.set_nav(1);
+            grab(&win, size, &dir.join(format!("setup-{tag}-readme.ppm")));
+            ui.set_nav(0);
+        }
+    }
+}

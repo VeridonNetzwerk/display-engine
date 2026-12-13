@@ -1115,5 +1115,9 @@
   "sensor.weather.temp": "Weer: temperatuur",
   "sensor.weather.feels": "Weer: voelt als",
   "sensor.weather.humidity": "Weer: luchtvochtigheid",
-  "sensor.weather.wind": "Weer: wind"
+  "sensor.weather.wind": "Weer: wind",
+  "side.now": "Nu weergegeven",
+  "side.nothing": "Nog niets op het display",
+  "side.day": "Dag",
+  "side.night": "Nacht"
 }

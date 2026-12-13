@@ -1115,5 +1115,9 @@
   "sensor.weather.temp": "날씨: 기온",
   "sensor.weather.feels": "날씨: 체감온도",
   "sensor.weather.humidity": "날씨: 습도",
-  "sensor.weather.wind": "날씨: 바람"
+  "sensor.weather.wind": "날씨: 바람",
+  "side.now": "현재 표시 중",
+  "side.nothing": "디스플레이에 표시된 항목 없음",
+  "side.day": "주간",
+  "side.night": "야간"
 }

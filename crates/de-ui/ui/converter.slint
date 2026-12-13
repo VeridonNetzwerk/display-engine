@@ -65,7 +65,7 @@ component Count inherits Rectangle {
     in property <bool> active;
     callback clicked;
     height: 52px;
-    border-radius: 10px;
+    border-radius: 16px;
     background: active ? tint.with-alpha(0.18) : Pal.card2;
     border-width: 1px;
     border-color: active ? tint : Pal.line;
@@ -96,7 +96,7 @@ component Count inherits Rectangle {
 component EntryRow inherits Rectangle {
     in property <CvEntry> e;
     min-height: 34px;
-    border-radius: 8px;
+    border-radius: 12px;
     background: Pal.card2;
     HorizontalLayout {
         padding: 8px;
@@ -166,7 +166,7 @@ export component ConverterPage inherits Rectangle {
                     }
                 }
                 if Cv.error != "": Rectangle {
-                    border-radius: 10px;
+                    border-radius: 16px;
                     background: Pal.bad.with-alpha(0.12);
                     border-width: 1px;
                     border-color: Pal.bad.with-alpha(0.5);
@@ -190,7 +190,7 @@ export component ConverterPage inherits Rectangle {
                     Rectangle {
                         height: Math.max(160px, Math.min(self.width * Math.max(1, Cv.preview.height) / Math.max(1, Cv.preview.width), 520px));
                         background: #000;
-                        border-radius: 8px;
+                        border-radius: 12px;
                         clip: true;
                         Image {
                             source: Cv.preview;
@@ -228,7 +228,7 @@ export component ConverterPage inherits Rectangle {
                         }
                     }
                     if Cv.video-missing: Rectangle {
-                        border-radius: 8px;
+                        border-radius: 12px;
                         background: Pal.bad.with-alpha(0.10);
                         VerticalLayout {
                             padding: 8px;
@@ -252,7 +252,7 @@ export component ConverterPage inherits Rectangle {
                         }
                     }
                     if Cv.fonts.length > 0: Rectangle {
-                        border-radius: 8px;
+                        border-radius: 12px;
                         background: Cv.fonts-missing ? Pal.warn.with-alpha(0.10) : Pal.text.with-alpha(0.04);
                         VerticalLayout {
                             padding: 8px;
@@ -377,7 +377,7 @@ export component ConverterPage inherits Rectangle {
         VerticalLayout {
             spacing: 10px;
             if !Cv.has-result: Rectangle {
-                border-radius: 8px;
+                border-radius: 12px;
                 background: Pal.card;
                 border-width: 1px;
                 border-color: Pal.line;
@@ -444,7 +444,7 @@ export component ConverterPage inherits Rectangle {
                     alignment: start;
                     for n in Cv.notes: Rectangle {
                         vertical-stretch: 0;
-                        border-radius: 8px;
+                        border-radius: 12px;
                         background: Pal.info.with-alpha(0.10);
                         VerticalLayout {
                             padding: 8px;

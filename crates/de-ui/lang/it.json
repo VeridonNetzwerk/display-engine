@@ -1115,5 +1115,9 @@
   "sensor.weather.temp": "Meteo: temperatura",
   "sensor.weather.feels": "Meteo: percepita",
   "sensor.weather.humidity": "Meteo: umidità",
-  "sensor.weather.wind": "Meteo: vento"
+  "sensor.weather.wind": "Meteo: vento",
+  "side.now": "In esecuzione",
+  "side.nothing": "Ancora niente sul display",
+  "side.day": "Giorno",
+  "side.night": "Notte"
 }

@@ -85,7 +85,7 @@ export component PlaylistSidebar inherits VerticalLayout {
     spacing: 6px;
     for p in Pl.lists: Rectangle {
         height: 32px;
-        border-radius: 8px;
+        border-radius: 12px;
         background: Pl.open-id == p.id ? Pal.accent.with-alpha(0.18) : ta.has-hover ? Pal.card2 : transparent;
         HorizontalLayout {
             padding-left: 10px;
@@ -139,7 +139,7 @@ component EntryRow inherits Rectangle {
     in property <int> index;
     in property <bool> last;
     height: 46px;
-    border-radius: 8px;
+    border-radius: 12px;
     background: e.current ? Pal.accent.with-alpha(0.14) : Pal.card2;
     border-width: e.current ? 1px : 0px;
     border-color: Pal.accent.with-alpha(0.6);
@@ -158,7 +158,7 @@ component EntryRow inherits Rectangle {
         Rectangle {
             width: 64px;
             background: #000;
-            border-radius: 8px;
+            border-radius: 12px;
             clip: true;
             if e.has-thumb: Image {
                 width: parent.width;
@@ -240,7 +240,7 @@ export component PlaylistPanel inherits Rectangle {
         }
     }
     background: Pal.card;
-    border-radius: 8px;
+    border-radius: 12px;
     border-width: 1px;
     border-color: Pal.accent.with-alpha(0.5);
     height: pl.preferred-height;
@@ -347,7 +347,7 @@ component SmallIcon inherits Rectangle {
     callback clicked;
     width: 28px;
     height: 28px;
-    border-radius: 8px;
+    border-radius: 12px;
     background: ta.has-hover ? Pal.hover : transparent;
     Icon {
         d: root.icon;
@@ -450,7 +450,7 @@ export component ProfilesCard inherits VerticalLayout {
         font-size: 11px;
     }
     for p[i] in Pr.list: Rectangle {
-        border-radius: 8px;
+        border-radius: 12px;
         background: Pal.card2;
         height: pr.preferred-height;
         pr := HorizontalLayout {
@@ -597,7 +597,7 @@ export component RoutinesCard inherits VerticalLayout {
         font-size: 11px;
     }
     for r[i] in Ro.list: Rectangle {
-        border-radius: 8px;
+        border-radius: 12px;
         background: Pal.card2;
         border-width: r.active ? 1px : 0px;
         border-color: Pal.accent;
@@ -670,7 +670,7 @@ export component RoutinesCard inherits VerticalLayout {
         font-size: 11px;
     }
     if Ro.profiles.length > 0: Rectangle {
-        border-radius: 8px;
+        border-radius: 12px;
         border-width: 1px;
         border-color: Pal.line;
         height: nf.preferred-height;
@@ -787,7 +787,7 @@ export component RoutinesCard inherits VerticalLayout {
 
 export component AddVirtualCard inherits Rectangle {
     background: Pal.card;
-    border-radius: 8px;
+    border-radius: 12px;
     border-width: 1px;
     border-color: Pal.line;
     height: av.preferred-height;

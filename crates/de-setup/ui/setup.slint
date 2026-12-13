@@ -14,31 +14,34 @@ export global T {
 // Farben wie im SpeedScan-Installer (Theme.cs), hell und dunkel.
 export global Sp {
     in-out property <bool> dark: true;
-    out property <color> window: dark ? #313338 : #ffffff;
-    out property <color> header: dark ? #1e1f22 : #ffffff;
-    out property <color> sidebar: dark ? #2b2d31 : #f2f3f5;
-    out property <color> footer: dark ? #2b2d31 : #f2f3f5;
-    out property <color> border: dark ? #3f4147 : #e3e5e8;
-    out property <color> card: dark ? #2b2d31 : #f7f8f9;
-    out property <color> card-border: dark ? #3a3c42 : #e3e5e8;
-    out property <color> hover: dark ? #3a3c42 : #e8e9ec;
-    out property <color> selected: dark ? #404249 : #dcdee2;
-    out property <color> input: dark ? #1e1f22 : #ebedef;
-    out property <color> input-border: dark ? #1e1f22 : #d4d7dc;
-    out property <color> text: dark ? #dbdee1 : #313338;
-    out property <color> text2: dark ? #b5bac1 : #4e5058;
-    out property <color> muted: dark ? #949ba4 : #6d6f78;
-    out property <color> accent: #5865f2;
-    out property <color> accent-hover: #4752c4;
-    out property <color> link: dark ? #8f98ff : #4752c4;
-    out property <color> danger: #da373c;
-    out property <color> danger-hover: #a12828;
-    out property <color> btn2: dark ? #4e5058 : #e3e5e8;
-    out property <color> btn2-hover: dark ? #6d6f78 : #d4d7dc;
-    out property <color> btn2-text: dark ? #ffffff : #313338;
-    out property <color> track: dark ? #1e1f22 : #e3e5e8;
-    out property <color> overlay: dark ? #111214b0 : #ffffffb0;
-    out property <color> code: dark ? #1e1f22 : #ebedef;
+    out property <color> window: dark ? #1a2136 : #f4f8fa;
+    out property <color> header: dark ? #141a2e : #e6eff1;
+    out property <color> sidebar: dark ? #141a2e : #e6eff1;
+    out property <color> footer: dark ? #141a2e : #e6eff1;
+    out property <color> border: dark ? #ffffff1c : #1214181c;
+    out property <color> card: dark ? #232b44 : #ffffff;
+    out property <color> card-border: dark ? #ffffff12 : #12141810;
+    out property <color> hover: dark ? #ffffff12 : #12141810;
+    out property <color> selected: dark ? #ffffff1f : #1214181c;
+    out property <color> input: dark ? #161c2f : #ffffff;
+    out property <color> input-border: dark ? #ffffff1c : #1214181c;
+    out property <color> text: dark ? #eef3fb : #121418;
+    out property <color> text2: dark ? #d3dae8 : #2d3540;
+    out property <color> muted: dark ? #a7b2c8 : #5d6b78;
+    out property <color> accent: #c8a35a;
+    out property <color> accent-hover: #d4b373;
+    out property <color> link: dark ? #e3c98f : #8a6a2a;
+    out property <color> danger: #c4485e;
+    out property <color> danger-hover: #a83a4e;
+    out property <color> btn2: dark ? #2a3350 : #ffffff;
+    out property <color> btn2-hover: dark ? #323c5c : #f1f5f7;
+    out property <color> btn2-text: dark ? #eef3fb : #121418;
+    out property <color> track: dark ? #161c2f : #dfe7ea;
+    out property <color> overlay: dark ? #0d1120b0 : #f4f8fab0;
+    out property <color> ink: dark ? #eef3fb : #121418;
+    out property <color> ink-hover: dark ? #ffffff : #2a2e36;
+    out property <color> ink-text: dark ? #121418 : #ffffff;
+    out property <color> code: dark ? #161c2f : #eef3f5;
 }
 
 export struct CheckRow {
@@ -179,9 +182,11 @@ component FlatButton inherits Rectangle {
     height: 36px;
     min-width: max(root.min-w, lay.preferred-width);
     horizontal-stretch: 0;
-    border-radius: 6px;
+    border-radius: self.height / 2;
     opacity: !enabled ? 0.45 : ta.pressed ? 0.85 : 1.0;
-    background: kind == 1 ? (ta.has-hover && enabled ? Sp.accent-hover : Sp.accent) : kind == 2 ? (ta.has-hover && enabled ? Sp.danger-hover : Sp.danger) : (ta.has-hover && enabled ? Sp.btn2-hover : Sp.btn2);
+    background: kind == 1 ? (ta.has-hover && enabled ? Sp.ink-hover : Sp.ink) : kind == 2 ? (ta.has-hover && enabled ? Sp.danger-hover : Sp.danger) : (ta.has-hover && enabled ? Sp.btn2-hover : Sp.btn2);
+    border-width: kind == 0 ? 1.5px : 0px;
+    border-color: Sp.border;
     lay := HorizontalLayout {
         padding-left: 18px;
         padding-right: 18px;
@@ -190,11 +195,11 @@ component FlatButton inherits Rectangle {
         if root.glyph != "": Glyph {
             text: root.glyph;
             font-size: 12px;
-            color: root.kind == 0 ? Sp.btn2-text : white;
+            color: root.kind == 0 ? Sp.btn2-text : root.kind == 1 ? Sp.ink-text : white;
         }
         Text {
             text: root.text;
-            color: root.kind == 0 ? Sp.btn2-text : white;
+            color: root.kind == 0 ? Sp.btn2-text : root.kind == 1 ? Sp.ink-text : white;
             font-size: 13px;
             font-weight: 600;
             vertical-alignment: center;
@@ -349,9 +354,9 @@ component ThemeSwitch inherits Rectangle {
     width: 56px;
     height: 28px;
     border-radius: 14px;
-    background: checked ? Sp.accent : Sp.btn2;
+    background: checked ? Sp.ink : Sp.btn2;
     border-width: 1px;
-    border-color: checked || ta.has-hover ? Sp.accent : Sp.border;
+    border-color: checked || ta.has-hover ? Sp.ink : Sp.border;
     Glyph {
         x: parent.width - 9px - self.width;
         text: "\u{E708}";
@@ -364,7 +369,7 @@ component ThemeSwitch inherits Rectangle {
         x: 9px;
         text: "\u{E706}";
         font-size: 11px;
-        color: #ffffffd0;
+        color: #121418b0;
         opacity: root.checked ? 1 : 0;
         animate opacity { duration: 180ms; }
     }
@@ -374,7 +379,7 @@ component ThemeSwitch inherits Rectangle {
         width: 22px;
         height: 22px;
         border-radius: 11px;
-        background: white;
+        background: root.checked ? #121418 : white;
         drop-shadow-blur: 4px;
         drop-shadow-offset-y: 1px;
         drop-shadow-color: #00000040;
@@ -388,7 +393,7 @@ component ThemeSwitch inherits Rectangle {
         Glyph {
             text: "\u{E708}";
             font-size: 11px;
-            color: #5865f2;
+            color: #e3c98f;
             opacity: root.checked ? 1 : 0;
             animate opacity { duration: 180ms; }
         }
@@ -556,14 +561,10 @@ component TitleBar inherits Rectangle {
             y: (parent.height - self.height) / 2;
             width: 34px;
             height: 34px;
-            border-radius: 9px;
-            background: Sp.sidebar;
-            border-width: 1px;
-            border-color: Sp.border;
             Image {
                 source: St.logo;
-                width: 24px;
-                height: 24px;
+                width: 30px;
+                height: 30px;
             }
         }
         VerticalLayout {
