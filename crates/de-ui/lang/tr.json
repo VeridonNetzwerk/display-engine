@@ -1092,6 +1092,7 @@
   "sensor.cpu.temp": "CPU sıcaklığı",
   "sensor.cpu.power": "CPU gücü",
   "sensor.cpu.voltage": "CPU gerilimi",
+  "sensor.cpu.fan.percent": "CPU fan %",
   "sensor.cpu.fan": "CPU fanı",
   "sensor.mem.load": "RAM kullanımı",
   "sensor.mem.used": "RAM kullanılan",

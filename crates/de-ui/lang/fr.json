@@ -1092,6 +1092,7 @@
   "sensor.cpu.temp": "Température CPU",
   "sensor.cpu.power": "Puissance CPU",
   "sensor.cpu.voltage": "Tension CPU",
+  "sensor.cpu.fan.percent": "Ventilateur CPU %",
   "sensor.cpu.fan": "Ventilateur CPU",
   "sensor.mem.load": "Utilisation RAM",
   "sensor.mem.used": "RAM utilisée",

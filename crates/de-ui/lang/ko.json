@@ -1092,6 +1092,7 @@
   "sensor.cpu.temp": "CPU 온도",
   "sensor.cpu.power": "CPU 전력",
   "sensor.cpu.voltage": "CPU 전압",
+  "sensor.cpu.fan.percent": "CPU 팬 %",
   "sensor.cpu.fan": "CPU 팬",
   "sensor.mem.load": "RAM 사용률",
   "sensor.mem.used": "RAM 사용량",
