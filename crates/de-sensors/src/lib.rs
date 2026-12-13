@@ -89,6 +89,12 @@ const FIXED: &[(&str, Unit, &str, &str)] = &[
     ("cpu.power", Unit::Watt, "CPU-Leistung", "CPU power"),
     ("cpu.voltage", Unit::Volt, "CPU-Spannung", "CPU voltage"),
     ("cpu.fan", Unit::Rpm, "CPU-Lüfter", "CPU fan"),
+    (
+        "cpu.fan.percent",
+        Unit::Percent,
+        "CPU-Lüfter %",
+        "CPU fan %",
+    ),
     ("mem.load", Unit::Percent, "RAM-Auslastung", "RAM usage"),
     ("mem.used", Unit::Bytes, "RAM belegt", "RAM used"),
     ("mem.total", Unit::Bytes, "RAM gesamt", "RAM total"),
@@ -156,6 +162,7 @@ const ON_DEMAND: &[&str] = &[
     "cpu.power",
     "cpu.voltage",
     "cpu.fan",
+    "cpu.fan.percent",
     "gpu.voltage",
     "game.fps",
     "input.apm",
@@ -508,7 +515,7 @@ impl Hub {
                 }
             }
         }
-        if has("cpu.fan") || want("board.fan.") {
+        if want("cpu.fan") || want("board.fan.") {
             let retry = self
                 .board_tried
                 .is_none_or(|t| t.elapsed() > std::time::Duration::from_secs(60));
@@ -525,6 +532,11 @@ impl Hub {
                     if i == CPU_FAN_INDEX {
                         out.insert("cpu.fan".into(), rpm);
                     }
+                }
+                if has("cpu.fan.percent")
+                    && let Some(Some(p)) = b.controls().get(CPU_FAN_INDEX)
+                {
+                    out.insert("cpu.fan.percent".into(), *p);
                 }
             }
         }

@@ -11,6 +11,8 @@
 //!   Basis+6.
 //! - Hersteller-Kennung aus 0x804F/0x004F muss 0x5CA3 (Nuvoton) sein, sonst wird nichts gelesen.
 //! - Lüfterzähler (13 Bit) an 0x4B0, 0x4B2 … 0x4BA, 0x4CC: `Drehzahl = 1 350 000 / Zähler`.
+//! - Ansteuerung der Lüfter (PWM-Ausgang, 0–255) an 0x001, 0x003, 0x011, 0x013, 0x015, 0xA09,
+//!   0xB09: `Prozent = Wert / 2,55` (in LibreHardwareMonitor „Control“).
 //!
 //! Geschrieben werden nur die Auswahl- und Adressbytes dieser Abfolge, nie Einstellungen des
 //! Chips (kein Lüftersteuern, kein Aufheben der Sperre).
@@ -23,6 +25,7 @@ const PORTS: [u64; 2] = [0x2E, 0x4E];
 const NCT6798D: (u64, u64) = (0xD4, 0x2B);
 const HWM_LDN: u64 = 0x0B;
 const FAN_COUNT_REGS: [u16; 7] = [0x4B0, 0x4B2, 0x4B4, 0x4B6, 0x4B8, 0x4BA, 0x4CC];
+const PWM_OUT_REGS: [u16; 7] = [0x001, 0x003, 0x011, 0x013, 0x015, 0xA09, 0xB09];
 const MAX_FAN_COUNT: u32 = 0x1FFF;
 const MIN_FAN_COUNT: u32 = 0x15;
 const NUVOTON_VENDOR_ID: u16 = 0x5CA3;
@@ -92,6 +95,17 @@ impl Board {
                 let low = self.read(r + 1)?;
                 fan_rpm(high, low)
             })
+            .collect()
+    }
+
+    /// Ansteuerung aller Lüfteranschlüsse in Prozent (Index 0 = „Fan #1“), nur gelesen.
+    pub fn controls(&self) -> Vec<Option<f64>> {
+        let Some(_lock) = PciLock::isa() else {
+            return vec![None; PWM_OUT_REGS.len()];
+        };
+        PWM_OUT_REGS
+            .iter()
+            .map(|r| self.read(*r).map(|v| v as f64 / 2.55))
             .collect()
     }
 }

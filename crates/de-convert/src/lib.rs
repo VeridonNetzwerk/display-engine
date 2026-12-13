@@ -362,6 +362,7 @@ pub fn sample_values() -> de_sensors::Readings {
         ("net.down", 2_400_000.0),
         ("uptime", 18_000.0),
         ("cpu.fan", 1200.0),
+        ("cpu.fan.percent", 45.0),
         ("cpu.voltage", 1.25),
         ("gpu.voltage", 0.95),
         ("gpu.vram.load", 50.0),

@@ -127,6 +127,7 @@ zu ändern. Die Werte speichert die Bibliothek je Eintrag; das Theme bleibt unve
 | `cpu.load`, `cpu.core.<n>.load` | % | Leistungsindikatoren (wie Task-Manager) |
 | `cpu.clock` | MHz | Leistungsindikatoren |
 | `cpu.temp`, `cpu.power` | °C, W | Treiber PawnIO (muss installiert sein, Adminrechte), siehe unten |
+| `cpu.fan`, `cpu.fan.percent`, `board.fan.<n>` | U/min, % | Mainboard-Chip Nuvoton NCT6798D über PawnIO; CPU-Lüfter = Anschluss 2 (ASUS), % = Ansteuerung |
 | `game.fps` | Bilder/s | Programm im Vordergrund, Windows-Ereignisse (ETW), Adminrechte |
 | `input.apm` | pro Minute | gedrückte Tasten und Maustasten der letzten 60 s; gezählt wird nur die Anzahl |
 | `weather.temp`, `weather.feels`, `weather.humidity`, `weather.wind` | °C, °C, %, km/h | Open-Meteo, siehe unten |

@@ -57,10 +57,9 @@ kann man dann für jede Schrift eine Datei wählen, wie beim Hintergrundvideo.
 | Zeiger mit Bild (`Clock`) | Bild mit `rotate_from` | Bild um den Drehpunkt `centerX/centerY` in eine durchsichtige Fläche gesetzt (Drehpunkt = Mitte); `angle` = Winkel beim kleinsten Wert (0 = oben), `endAngle` = Umfang. Abgelesen an zwei Beispielen, nicht dokumentiert. Uhrzeiger (`TIME`) noch nicht |
 | Farben | `#RRGGBBAA` | ARGB, benannte .NET-Farben (Tabelle der 140 Webfarben), Systemfarben → Grau |
 | Pfadanimationen, `DataQueue`, `themePic` | – | verloren, mit Hinweis |
-| CPU-Temperatur, -Leistung | `cpu.temp`, `cpu.power` | angenähert: braucht den Treiber PawnIO |
-| Spiel-FPS (`FPS`) | `game.fps` | angenähert: Programm im Vordergrund, Adminrechte |
+| Spiel-FPS (`FPS`) | `game.fps` | angenähert: Programm im Vordergrund |
 | Wetter (`Weather`) | Text `{weather.text}` | angenähert: Open-Meteo, eigene Wortwahl |
-| Gehäuselüfter, Pumpe (`CASEFAN1–3`, `WATERPUMP`) | `board.fan.1/3/4/6` | angenähert: Anschluss angenommen (ASUS, NCT6798D), PawnIO |
+| Gehäuselüfter, Pumpe (`CASEFAN1–3`, `WATERPUMP`) | `board.fan.1/3/4/6` | angenähert: Anschluss angenommen (ASUS, NCT6798D) |
 | `APM` | `input.apm` | angenähert: als Tasten und Mausklicks pro Minute gedeutet |
 
 **Text:** Die Hersteller-App zeichnet Text mit GDI+ `DrawString` an `(posX, posY)`. Der
@@ -133,13 +132,13 @@ Ordner.
 
   | libre-panel | Display Engine |
   |---|---|
-  | `cpu.load`, `cpu.core.N.load`, `gpu.load`, `gpu.temp`, `gpu.power`, `mem.load`, `mem.used`, `mem.total`, `net.up`, `net.down` | gleich |
+  | `cpu.load`, `cpu.core.N.load`, `cpu.temp`, `gpu.load`, `gpu.temp`, `gpu.power`, `mem.load`, `mem.used`, `mem.total`, `net.up`, `net.down` | gleich |
   | `cpu.freq`, `gpu.freq` | `cpu.clock`, `gpu.clock` |
   | `gpu.fan` (U/min), `gpu.fan.percent` | `gpu.fan.rpm`, `gpu.fan` |
   | `gpu.mem.used`, `gpu.mem.total` | `gpu.vram.used`, `gpu.vram.total` |
   | `sys.uptime` | `uptime` |
   | `disk.load`/`used`/`total` | `disk.C.…` (**angenähert**: Laufwerk C:) |
-  | `cpu.temp`, Medien, Namen, Lüfter, Spiele-Berichte u. a. | verloren |
+  | Medien, Namen, Lüfter, Spiele-Berichte u. a. | verloren |
 
 - Schalter (`switches`) gelten mit ihrem Startwert: Was nur bei ausgeschaltetem Schalter sichtbar
   wäre, fehlt. Bedingungen auf Messwerte (`needs`) entfallen, das Element ist immer sichtbar

@@ -272,8 +272,8 @@ fn lp_sensor(key: &str) -> Result<(String, bool), (String, String)> {
     let exact = |s: &str| Ok((s.to_string(), true));
     let near = |s: &str| Ok((s.to_string(), false));
     match key {
-        "cpu.load" | "gpu.load" | "gpu.temp" | "gpu.power" | "mem.load" | "mem.used"
-        | "mem.total" | "net.down" | "net.up" => exact(key),
+        "cpu.load" | "cpu.temp" | "gpu.load" | "gpu.temp" | "gpu.power" | "mem.load"
+        | "mem.used" | "mem.total" | "net.down" | "net.up" => exact(key),
         "cpu.freq" => exact("cpu.clock"),
         "gpu.freq" => exact("gpu.clock"),
         "gpu.fan" => exact("gpu.fan.rpm"),
@@ -282,8 +282,6 @@ fn lp_sensor(key: &str) -> Result<(String, bool), (String, String)> {
         "gpu.mem.total" => exact("gpu.vram.total"),
         "sys.uptime" => exact("uptime"),
         "disk.load" | "disk.used" | "disk.total" => near(&format!("disk.C.{}", &key[5..])),
-        // Braucht den PawnIO-Treiber; als angenähert gemeldet, damit der Hinweis sichtbar ist.
-        "cpu.temp" => near("cpu.temp"),
         k => {
             let p: Vec<&str> = k.split('.').collect();
             match p.as_slice() {

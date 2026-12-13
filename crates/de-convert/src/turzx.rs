@@ -95,11 +95,6 @@ enum Bind {
     Lost(&'static str, &'static str),
 }
 
-/// CPU-Temperatur und -Leistung gibt es nur mit dem PawnIO-Treiber.
-const NEEDS_PAWNIO: (&str, &str) = (
-    "braucht den Treiber PawnIO (pawnio.eu) und Adminrechte",
-    "needs the PawnIO driver (pawnio.eu) and admin rights",
-);
 const NO_SENSOR: (&str, &str) = (
     "diesen Messwert gibt es in Display Engine nicht",
     "Display Engine has no such sensor",
@@ -134,8 +129,8 @@ fn system_text_token(name: &str) -> Option<(&'static str, bool)> {
 }
 
 const BOARD_FAN_GUESS: (&str, &str) = (
-    "Anschluss am Mainboard angenommen (im Editor änderbar); braucht PawnIO, nur Nuvoton NCT6798D",
-    "board header assumed (changeable in the editor); needs PawnIO, Nuvoton NCT6798D only",
+    "Anschluss am Mainboard angenommen (im Editor änderbar); nur Nuvoton NCT6798D",
+    "board header assumed (changeable in the editor); Nuvoton NCT6798D only",
 );
 
 /// `.turtheme`: DataName (+ SubName) laut TURZX-Datenliste.
@@ -157,8 +152,8 @@ fn bind_turtheme(name: &str, sub: &str) -> Bind {
         "CPUFAN" => Sensor(
             "cpu.fan",
             Some((
-                "Mainboard-Lüfter 2 (bei ASUS der CPU-Anschluss); braucht PawnIO, nur Nuvoton NCT6798D",
-                "board fan 2 (the CPU header on ASUS); needs PawnIO, Nuvoton NCT6798D only",
+                "Mainboard-Lüfter 2 (bei ASUS der CPU-Anschluss); nur Nuvoton NCT6798D",
+                "board fan 2 (the CPU header on ASUS); Nuvoton NCT6798D only",
             )),
         ),
         // Welcher Anschluss am Mainboard das ist, steht nicht in der Datei: angenommen wie
@@ -177,10 +172,7 @@ fn bind_turtheme(name: &str, sub: &str) -> Bind {
         ),
         "CPUVOLTAGE" => Sensor(
             "cpu.voltage",
-            Some((
-                "braucht PawnIO; nur AMD Ryzen bis Zen 3",
-                "needs PawnIO; AMD Ryzen up to Zen 3 only",
-            )),
+            Some(("nur AMD Ryzen bis Zen 3", "AMD Ryzen up to Zen 3 only")),
         ),
         "GPUVOLTAGE" => Sensor(
             "gpu.voltage",
@@ -277,13 +269,13 @@ fn bind_turtheme(name: &str, sub: &str) -> Bind {
                 Some(("Wochentag ausgeschrieben", "weekday spelled out")),
             ),
         },
-        "CPUTEMP" => Sensor("cpu.temp", Some(NEEDS_PAWNIO)),
-        "CPUPWR" => Sensor("cpu.power", Some(NEEDS_PAWNIO)),
+        "CPUTEMP" => Sensor("cpu.temp", None),
+        "CPUPWR" => Sensor("cpu.power", None),
         "FPS" => Sensor(
             "game.fps",
             Some((
-                "Bilder/s des Programms im Vordergrund; braucht Adminrechte",
-                "frames/s of the foreground program; needs admin rights",
+                "Bilder/s des Programms im Vordergrund",
+                "frames/s of the foreground program",
             )),
         ),
         _ => Lost(NO_SENSOR.0, NO_SENSOR.1),
@@ -379,9 +371,9 @@ fn bind_data(name: &str) -> Bind {
                 "date in the language's format",
             )),
         ),
-        "CpuTemp" => Sensor("cpu.temp", Some(NEEDS_PAWNIO)),
+        "CpuTemp" => Sensor("cpu.temp", None),
         "CpuFan" => bind_turtheme("CPUFAN", ""),
-        "CpuPower" => Sensor("cpu.power", Some(NEEDS_PAWNIO)),
+        "CpuPower" => Sensor("cpu.power", None),
         "HDDTemp" => Sensor(
             "drive.0.temp",
             Some((

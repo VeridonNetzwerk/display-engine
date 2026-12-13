@@ -193,14 +193,6 @@ enum Stat {
     Lost(&'static str, &'static str),
 }
 
-/// CPU-Temperatur gibt es nur mit dem PawnIO-Treiber.
-const NO_CPU_TEMP: Stat = Stat::Sensor(
-    "cpu.temp",
-    Some((
-        "braucht den Treiber PawnIO (pawnio.eu) und Adminrechte",
-        "needs the PawnIO driver (pawnio.eu) and admin rights",
-    )),
-);
 const NO_SENSOR: Stat = Stat::Lost(
     "diesen Messwert gibt es in Display Engine nicht",
     "Display Engine has no such sensor",
@@ -217,13 +209,14 @@ fn stat_of(path: &[&str], kind: &str) -> Stat {
     match path {
         ["CPU", "PERCENTAGE", ..] => Sensor("cpu.load", None),
         ["CPU", "FREQUENCY", ..] => Sensor("cpu.clock", UNIT),
-        ["CPU", "TEMPERATURE", ..] => NO_CPU_TEMP,
-        // Original in Prozent; wir messen U/min (über PawnIO, wie die CPU-Temperatur).
+        ["CPU", "TEMPERATURE", ..] => Sensor("cpu.temp", None),
+        // Wie im Original die Ansteuerung von Mainboard-Lüfter 2 in Prozent
+        // (LibreHardwareMonitor „Control #2“).
         ["CPU", "FAN_SPEED", ..] => Sensor(
-            "cpu.fan",
+            "cpu.fan.percent",
             Some((
-                "U/min statt Prozent; braucht den Treiber PawnIO (pawnio.eu) und Adminrechte",
-                "rpm instead of percent; needs the PawnIO driver (pawnio.eu) and admin rights",
+                "nur Mainboards mit Nuvoton NCT6798D",
+                "boards with Nuvoton NCT6798D only",
             )),
         ),
         ["GPU", "PERCENTAGE", ..] => Sensor("gpu.load", None),
@@ -235,8 +228,8 @@ fn stat_of(path: &[&str], kind: &str) -> Stat {
         ["GPU", "FPS", ..] => Sensor(
             "game.fps",
             Some((
-                "FPS des Spiels im Vordergrund; braucht Adminrechte",
-                "FPS of the game in the foreground; needs admin rights",
+                "FPS des Spiels im Vordergrund",
+                "FPS of the game in the foreground",
             )),
         ),
         ["GPU", "MEMORY_TOTAL", ..] => Sensor("gpu.vram.total", UNIT),
@@ -826,10 +819,6 @@ fn has(v: &Yaml, k: &str) -> bool {
 
 fn minmax(v: &Yaml, s: &str) -> (f64, f64) {
     let (d0, d1) = range_of(s);
-    // Das Original zählt in Prozent, wir in U/min: dessen Grenzen passen nicht.
-    if s == "cpu.fan" {
-        return (d0, d1);
-    }
     let min = Ctx::num(v, "MIN_VALUE", if has(v, "MAX_VALUE") { 0.0 } else { d0 });
     let mut max = Ctx::num(
         v,
@@ -1073,6 +1062,7 @@ fn turing_path(sensor: &str, text: bool) -> Option<&'static str> {
         ("gpu.load", _) => "GPU.PERCENTAGE",
         ("gpu.temp", _) => "GPU.TEMPERATURE",
         ("gpu.clock", _) => "GPU.FREQUENCY",
+        ("cpu.fan.percent", _) => "CPU.FAN_SPEED",
         ("gpu.fan", _) => "GPU.FAN_SPEED",
         ("gpu.vram.used", true) => "GPU.MEMORY_USED",
         ("gpu.vram.total", true) => "GPU.MEMORY_TOTAL",
