@@ -1119,5 +1119,8 @@
   "side.now": "Läuft gerade",
   "side.nothing": "Noch nichts auf dem Display",
   "side.day": "Tag",
-  "side.night": "Nacht"
+  "side.night": "Nacht",
+  "lib.add": "Hinzufügen",
+  "lib.view": "Ansicht",
+  "lib.new_theme": "Neues Theme im Editor"
 }

@@ -1119,5 +1119,8 @@
   "side.now": "Affichage en cours",
   "side.nothing": "Rien sur l'écran pour l'instant",
   "side.day": "Jour",
-  "side.night": "Nuit"
+  "side.night": "Nuit",
+  "lib.add": "Ajouter",
+  "lib.view": "Affichage",
+  "lib.new_theme": "Nouveau thème dans l'éditeur"
 }

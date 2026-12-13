@@ -1119,5 +1119,8 @@
   "side.now": "表示中",
   "side.nothing": "まだ表示されていません",
   "side.day": "昼",
-  "side.night": "夜"
+  "side.night": "夜",
+  "lib.add": "追加",
+  "lib.view": "表示",
+  "lib.new_theme": "エディタで新しいテーマを作成"
 }

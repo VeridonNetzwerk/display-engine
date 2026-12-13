@@ -1119,5 +1119,8 @@
   "side.now": "Nu weergegeven",
   "side.nothing": "Nog niets op het display",
   "side.day": "Dag",
-  "side.night": "Nacht"
+  "side.night": "Nacht",
+  "lib.add": "Toevoegen",
+  "lib.view": "Weergave",
+  "lib.new_theme": "Nieuw thema in de editor"
 }

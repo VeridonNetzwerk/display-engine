@@ -1119,5 +1119,8 @@
   "side.now": "目前顯示",
   "side.nothing": "顯示器上尚未有任何內容",
   "side.day": "日間",
-  "side.night": "夜間"
+  "side.night": "夜間",
+  "lib.add": "新增",
+  "lib.view": "檢視",
+  "lib.new_theme": "在編輯器中新增主題"
 }

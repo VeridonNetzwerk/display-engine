@@ -1119,5 +1119,8 @@
   "side.now": "Şu an gösteriliyor",
   "side.nothing": "Ekranda henüz bir şey yok",
   "side.day": "Gündüz",
-  "side.night": "Gece"
+  "side.night": "Gece",
+  "lib.add": "Ekle",
+  "lib.view": "Görüntüle",
+  "lib.new_theme": "Editörde yeni tema"
 }

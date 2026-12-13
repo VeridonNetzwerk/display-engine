@@ -1119,5 +1119,8 @@
   "side.now": "Now showing",
   "side.nothing": "Nothing on the display yet",
   "side.day": "Day",
-  "side.night": "Night"
+  "side.night": "Night",
+  "lib.add": "Add",
+  "lib.view": "View",
+  "lib.new_theme": "New theme in the editor"
 }

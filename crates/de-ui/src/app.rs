@@ -2273,6 +2273,66 @@ fn wire(w: &AppWindow) {
     w.window().on_close_requested(|| {
         with_app(|a| a.close_window()).unwrap_or(slint::CloseRequestResponse::HideWindow)
     });
+    wire_title_bar(w);
+}
+
+/// Eigene Titelleiste: Verschieben und Größe ändern übernimmt Windows (über winit), wie bei
+/// einem normalen Fensterrahmen, also auch Andocken an Bildschirmränder.
+fn wire_title_bar(w: &AppWindow) {
+    use slint::winit_030::{WinitWindowAccessor, winit::window::ResizeDirection};
+    let weak = w.as_weak();
+    w.on_win_drag(move || {
+        if let Some(w) = weak.upgrade() {
+            w.window().with_winit_window(|ww| {
+                let _ = ww.drag_window();
+            });
+        }
+    });
+    let weak = w.as_weak();
+    w.on_win_minimize(move || {
+        if let Some(w) = weak.upgrade() {
+            w.window().set_minimized(true);
+        }
+    });
+    let weak = w.as_weak();
+    w.on_win_maximize(move || {
+        if let Some(w) = weak.upgrade() {
+            let m = !w.window().is_maximized();
+            w.window().set_maximized(m);
+            w.set_win_maximized(m);
+        }
+    });
+    let weak = w.as_weak();
+    w.on_win_resize(move |edge| {
+        let dir = match edge {
+            0 => ResizeDirection::East,
+            1 => ResizeDirection::North,
+            2 => ResizeDirection::NorthEast,
+            3 => ResizeDirection::NorthWest,
+            4 => ResizeDirection::South,
+            5 => ResizeDirection::SouthEast,
+            6 => ResizeDirection::SouthWest,
+            _ => ResizeDirection::West,
+        };
+        if let Some(w) = weak.upgrade() {
+            w.window().with_winit_window(|ww| {
+                let _ = ww.drag_resize_window(dir);
+            });
+        }
+    });
+    // Maximiert über Windows (Win+Pfeil, Andocken oben): Knopfsymbol nachziehen.
+    let weak = w.as_weak();
+    w.window().on_winit_window_event(move |win, ev| {
+        if matches!(ev, slint::winit_030::winit::event::WindowEvent::Resized(_))
+            && let Some(w) = weak.upgrade()
+        {
+            let m = win.is_maximized();
+            if w.get_win_maximized() != m {
+                w.set_win_maximized(m);
+            }
+        }
+        slint::winit_030::EventResult::Propagate
+    });
 }
 
 /// Eigene Eigenschaften eines Themes (leer, wenn es sich nicht laden lässt).

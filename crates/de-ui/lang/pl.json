@@ -1119,5 +1119,8 @@
   "side.now": "Teraz wyświetlane",
   "side.nothing": "Jeszcze nic na wyświetlaczu",
   "side.day": "Dzień",
-  "side.night": "Noc"
+  "side.night": "Noc",
+  "lib.add": "Dodaj",
+  "lib.view": "Widok",
+  "lib.new_theme": "Nowy motyw w edytorze"
 }

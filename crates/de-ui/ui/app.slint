@@ -88,6 +88,30 @@ component StateDot inherits Rectangle {
 }
 
 // Eintrag in einem Aufklappmenü.
+// Knopf der eigenen Titelleiste (Minimieren, Maximieren, Schließen)
+component WinButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> danger: false;
+    callback clicked;
+    width: 46px;
+    height: 36px;
+    background: wta.has-hover ? (root.danger ? #e81123 : Pal.hover) : transparent;
+    animate background { duration: 100ms; }
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 14px;
+        height: 14px;
+        d: root.icon;
+        color: wta.has-hover && root.danger ? #ffffff : Pal.text;
+    }
+    wta := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
 component MenuItem inherits Rectangle {
     in property <string> text;
     in property <string> icon;
@@ -443,7 +467,7 @@ component Tile inherits Rectangle {
             overflow: elide;
             horizontal-stretch: 1;
         }
-        if root.data.kind != "": Rectangle {
+        if root.data.kind != "" && ta.has-hover: Rectangle {
             y: (parent.height - self.height) / 2;
             height: 20px;
             width: kt.preferred-width + 14px;
@@ -462,7 +486,8 @@ component Tile inherits Rectangle {
         // Favorit: Herz; sichtbar, wenn Favorit oder beim Überfahren
         Rectangle {
             width: 24px;
-            opacity: root.data.fav || ta.has-hover || hta.has-hover ? 1 : 0.35;
+            opacity: root.data.fav || ta.has-hover || hta.has-hover ? 1 : 0;
+            animate opacity { duration: 120ms; }
             Icon {
                 width: 16px;
                 height: 16px;
@@ -610,6 +635,8 @@ component PropRow inherits HorizontalLayout {
 export component AppWindow inherits Window {
     title: "Display Engine";
     icon: @image-url("icon.png");
+    // Eigene Titelleiste (siehe unten); Windows-Rahmen aus.
+    no-frame: true;
     preferred-width: 1320px;
     preferred-height: 820px;
     min-width: 1040px;
@@ -727,6 +754,12 @@ export component AppWindow inherits Window {
     callback share-selected();
     callback fork-selected();
     callback close-clicked();
+    // Fenster: verschieben, Größe ändern (Kante: 0 O, 1 N, 2 NO, 3 NW, 4 S, 5 SO, 6 SW, 7 W)
+    callback win-drag();
+    callback win-minimize();
+    callback win-maximize();
+    callback win-resize(int);
+    in-out property <bool> win-maximized: false;
 
     property <DisplayEntry> current: root.displays[root.display-index];
     property <[string]> filter-names: [T.tr("filter.none", T.rev), T.tr("filter.gray", T.rev), T.tr("filter.sepia", T.rev), T.tr("filter.invert", T.rev), T.tr("filter.warm", T.rev), T.tr("filter.cool", T.rev), T.tr("filter.vivid", T.rev), T.tr("filter.faded", T.rev)];
@@ -738,31 +771,25 @@ export component AppWindow inherits Window {
         source: Pal.light ? Scene.day : Scene.night;
         image-fit: cover;
     }
+    // Schleier über der Landschaft, damit sie nicht mit dem Inhalt konkurriert
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Pal.light ? #dcebecb8 : #141a2ec0;
+    }
 
     HorizontalLayout {
         padding: 14px;
+        padding-top: 44px;
         padding-left: 22px;
         spacing: 16px;
         // ================= Seitenleiste (Stil „Brise“) =================
         side := VerticalLayout {
             width: 236px;
-            padding-top: 8px;
+            padding-top: 0px;
             padding-bottom: 4px;
             spacing: 14px;
-            HorizontalLayout {
-                height: 30px;
-                spacing: 10px;
-                Mark {
-                    y: (parent.height - self.height) / 2;
-                    width: 26px;
-                    height: 26px;
-                    stroke: 2.4px;
-                }
-                Wordmark {
-                    vertical-alignment: center;
-                }
-            }
-            // Läuft gerade: groß und dünn, wie ein Titel
+            // Läuft gerade: ruhig, nicht als zweiter großer Titel
             VerticalLayout {
                 spacing: 2px;
                 Text {
@@ -771,14 +798,14 @@ export component AppWindow inherits Window {
                     font-size: 12px;
                 }
                 Text {
-                    height: 92px;
+                    height: 44px;
                     text: root.on-display-title != "" ? root.on-display-title : T.tr("side.nothing", T.rev);
                     color: Pal.text;
-                    font-size: 34px;
-                    font-weight: 300;
+                    font-size: 17px;
+                    font-weight: 500;
                     wrap: word-wrap;
                     overflow: elide;
-                    vertical-alignment: bottom;
+                    vertical-alignment: top;
                 }
             }
             pick := Rectangle {
@@ -1057,15 +1084,15 @@ export component AppWindow inherits Window {
                             Hp.spot-w = tilearea.width;
                             Hp.spot-h = tilearea.height;
                         } else if Hp.tour-key == "add" {
-                            Hp.spot-x = openbtn.absolute-position.x;
-                            Hp.spot-y = openbtn.absolute-position.y;
-                            Hp.spot-w = more.absolute-position.x + more.width - openbtn.absolute-position.x;
-                            Hp.spot-h = openbtn.height;
+                            Hp.spot-x = addbtn.absolute-position.x;
+                            Hp.spot-y = addbtn.absolute-position.y;
+                            Hp.spot-w = addbtn.width;
+                            Hp.spot-h = addbtn.height;
                         } else if Hp.tour-key == "editor" {
-                            Hp.spot-x = edbtn.absolute-position.x;
-                            Hp.spot-y = edbtn.absolute-position.y;
-                            Hp.spot-w = edbtn.width;
-                            Hp.spot-h = edbtn.height;
+                            Hp.spot-x = ted.absolute-position.x;
+                            Hp.spot-y = ted.absolute-position.y;
+                            Hp.spot-w = ted.width;
+                            Hp.spot-h = ted.height;
                         } else if Hp.tour-key == "discover" {
                             Hp.spot-x = tdc.absolute-position.x;
                             Hp.spot-y = tdc.absolute-position.y;
@@ -1089,223 +1116,275 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
-                // Suche und Sortierung, darunter Filter und Ansicht
-                searchrow := VerticalLayout {
-                    spacing: 10px;
-                    HorizontalLayout {
-                        height: 40px;
-                        spacing: 8px;
-                        Rectangle {
-                            horizontal-stretch: 1;
-                            border-radius: 20px;
-                            background: Pal.card;
-                            drop-shadow-blur: 10px;
-                            drop-shadow-offset-y: 2px;
-                            drop-shadow-color: Pal.light ? #12141812 : #00000030;
-                            if root.search == "": Text {
-                                x: 18px;
-                                height: parent.height;
-                                text: T.tr("lib.search", T.rev);
-                                color: Pal.dim;
-                                font-size: 14px;
-                                vertical-alignment: center;
+                // Eine Reihe: Suche, Sortierung, Filter, Favoriten, Ansicht, Hinzufügen
+                searchrow := HorizontalLayout {
+                    height: 40px;
+                    spacing: 6px;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: 20px;
+                        background: Pal.card;
+                        drop-shadow-blur: 10px;
+                        drop-shadow-offset-y: 2px;
+                        drop-shadow-color: Pal.light ? #12141812 : #00000030;
+                        if root.search == "": Text {
+                            x: 18px;
+                            height: parent.height;
+                            text: T.tr("lib.search", T.rev);
+                            color: Pal.dim;
+                            font-size: 14px;
+                            vertical-alignment: center;
+                        }
+                        TextInput {
+                            x: 18px;
+                            width: parent.width - 62px - cnt.width;
+                            height: parent.height;
+                            text <=> root.search;
+                            color: Pal.text;
+                            font-size: 14px;
+                            vertical-alignment: center;
+                            selection-background-color: Pal.accent.with-alpha(0.4);
+                            edited => {
+                                root.filter-changed();
                             }
-                            TextInput {
-                                x: 18px;
-                                width: parent.width - 62px;
-                                height: parent.height;
-                                text <=> root.search;
+                        }
+                        // Anzahl leise im Suchfeld
+                        cnt := Text {
+                            x: parent.width - 44px - self.width;
+                            height: parent.height;
+                            text: root.tiles.length == root.library-count ? "" : root.tiles.length + " / " + root.library-count;
+                            color: Pal.dim;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                        Rectangle {
+                            x: parent.width - 36px;
+                            y: 4px;
+                            width: 32px;
+                            height: 32px;
+                            border-radius: 16px;
+                            background: Pal.ink;
+                            Icon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                width: 16px;
+                                height: 16px;
+                                d: Icons.search;
+                                color: Pal.ink-text;
+                            }
+                        }
+                    }
+                    sortbox := Rectangle {
+                        width: 128px;
+                        border-radius: 20px;
+                        background: sta.has-hover ? Pal.btn-hover : Pal.card;
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 4px;
+                            Text {
+                                text: root.sort == 0 ? T.tr("sort.name", T.rev) : T.tr("sort.added", T.rev);
                                 color: Pal.text;
-                                font-size: 14px;
+                                font-size: 13px;
                                 vertical-alignment: center;
-                                selection-background-color: Pal.accent.with-alpha(0.4);
-                                edited => {
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            IconButton {
+                                y: (parent.height - self.height) / 2;
+                                icon: root.sort-desc ? Icons.arrow-down : Icons.arrow-up;
+                                clicked => {
+                                    root.sort-desc = !root.sort-desc;
                                     root.filter-changed();
                                 }
                             }
-                            Rectangle {
-                                x: parent.width - 36px;
-                                y: 4px;
-                                width: 32px;
-                                height: 32px;
-                                border-radius: 16px;
-                                background: Pal.ink;
-                                Icon {
-                                    x: (parent.width - self.width) / 2;
-                                    y: (parent.height - self.height) / 2;
-                                    width: 16px;
-                                    height: 16px;
-                                    d: Icons.search;
-                                    color: Pal.ink-text;
-                                }
+                        }
+                        sta := TouchArea {
+                            width: parent.width - 36px;
+                            x: 0;
+                            mouse-cursor: pointer;
+                            clicked => {
+                                sort-menu.show();
                             }
                         }
-                        sortbox := Rectangle {
-                            width: 150px;
-                            border-radius: 20px;
-                            background: sta.has-hover ? Pal.btn-hover : Pal.card;
-                            HorizontalLayout {
-                                padding-left: 16px;
-                                padding-right: 12px;
-                                Text {
-                                    text: root.sort == 0 ? T.tr("sort.name", T.rev) : T.tr("sort.added", T.rev);
-                                    color: Pal.text;
-                                    font-size: 13px;
-                                    vertical-alignment: center;
-                                    overflow: elide;
-                                    horizontal-stretch: 1;
-                                }
-                                Icon {
-                                    y: (parent.height - 16px) / 2;
-                                    width: 16px;
-                                    height: 16px;
-                                    d: Icons.chevron;
-                                    color: Pal.text;
-                                }
-                            }
-                            sta := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    sort-menu.show();
-                                }
-                            }
-                            sort-menu := PopupWindow {
-                                x: 0;
-                                y: parent.height + 6px;
-                                width: parent.width;
-                                Rectangle {
-                                    background: Pal.popup;
-                                    border-radius: 16px;
-                                    border-width: 1px;
-                                    border-color: Pal.line;
-                                    drop-shadow-blur: 24px;
-                                    drop-shadow-offset-y: 8px;
-                                    drop-shadow-color: Pal.light ? #12141830 : #00000080;
-                                    VerticalLayout {
-                                        padding: 4px;
-                                        MenuItem {
-                                            text: T.tr("sort.name", T.rev);
-                                            clicked => {
-                                                root.sort = 0;
-                                                root.filter-changed();
-                                            }
+                        sort-menu := PopupWindow {
+                            x: 0;
+                            y: parent.height + 6px;
+                            width: 170px;
+                            Rectangle {
+                                background: Pal.popup;
+                                border-radius: 16px;
+                                border-width: 1px;
+                                border-color: Pal.line;
+                                drop-shadow-blur: 24px;
+                                drop-shadow-offset-y: 8px;
+                                drop-shadow-color: Pal.light ? #12141830 : #00000080;
+                                VerticalLayout {
+                                    padding: 4px;
+                                    MenuItem {
+                                        text: T.tr("sort.name", T.rev);
+                                        clicked => {
+                                            root.sort = 0;
+                                            root.filter-changed();
                                         }
-                                        MenuItem {
-                                            text: T.tr("sort.added", T.rev);
-                                            clicked => {
-                                                root.sort = 1;
-                                                root.filter-changed();
-                                            }
+                                    }
+                                    MenuItem {
+                                        text: T.tr("sort.added", T.rev);
+                                        clicked => {
+                                            root.sort = 1;
+                                            root.filter-changed();
                                         }
                                     }
                                 }
                             }
                         }
-                        IconButton {
-                            y: (parent.height - self.height) / 2;
-                            icon: root.sort-desc ? Icons.arrow-down : Icons.arrow-up;
-                            clicked => {
-                                root.sort-desc = !root.sort-desc;
-                                root.filter-changed();
+                    }
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        width: 38px;
+                        height: 38px;
+                        icon: Icons.filter;
+                        tooltip: T.tr("lib.filter_results", T.rev);
+                        active: root.filters-open;
+                        clicked => {
+                            root.filters-open = !root.filters-open;
+                        }
+                    }
+                    IconButton {
+                        y: (parent.height - self.height) / 2;
+                        width: 38px;
+                        height: 38px;
+                        icon: Icons.heart;
+                        tooltip: T.tr("lib.fav_only", T.rev);
+                        active: root.fav-only;
+                        clicked => {
+                            root.fav-only = !root.fav-only;
+                            root.filter-changed();
+                        }
+                    }
+                    viewbtn := IconButton {
+                        y: (parent.height - self.height) / 2;
+                        width: 38px;
+                        height: 38px;
+                        icon: root.lib-full-view ? Icons.rows : Icons.grid;
+                        tooltip: T.tr("lib.view", T.rev);
+                        clicked => {
+                            view-menu.show();
+                        }
+                        view-menu := PopupWindow {
+                            x: parent.width - self.width;
+                            y: parent.height + 6px;
+                            width: 220px;
+                            close-policy: close-on-click-outside;
+                            Rectangle {
+                                background: Pal.popup;
+                                border-radius: 16px;
+                                border-width: 1px;
+                                border-color: Pal.line;
+                                drop-shadow-blur: 24px;
+                                drop-shadow-offset-y: 8px;
+                                drop-shadow-color: Pal.light ? #12141830 : #00000080;
+                                VerticalLayout {
+                                    padding: 4px;
+                                    spacing: 2px;
+                                    MenuItem {
+                                        text: (root.lib-full-view ? "   " : "✓ ") + T.tr("dc.view.tiles", T.rev);
+                                        icon: Icons.grid;
+                                        clicked => {
+                                            root.lib-full-view = false;
+                                            root.view-changed();
+                                        }
+                                    }
+                                    MenuItem {
+                                        text: (root.lib-full-view ? "✓ " : "   ") + T.tr("dc.view.full", T.rev);
+                                        icon: Icons.rows;
+                                        clicked => {
+                                            root.lib-full-view = true;
+                                            root.view-changed();
+                                        }
+                                    }
+                                    if !root.lib-full-view: HorizontalLayout {
+                                        height: 36px;
+                                        padding-left: 12px;
+                                        padding-right: 12px;
+                                        TileSizeSlider {
+                                            width: 188px;
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                    HorizontalLayout {
-                        height: 32px;
-                        spacing: 8px;
-                        Rectangle {
-                            width: fb.preferred-width + 28px;
-                            border-radius: 16px;
-                            background: root.filters-open ? Pal.ink : fta.has-hover ? Pal.card : transparent;
-                            border-width: 1.5px;
-                            border-color: root.filters-open ? Pal.ink : Pal.line;
-                            animate background { duration: 140ms; }
-                            fb := HorizontalLayout {
-                                x: 14px;
-                                spacing: 7px;
-                                Icon {
-                                    y: (parent.height - 15px) / 2;
-                                    width: 15px;
-                                    height: 15px;
-                                    d: Icons.filter;
-                                    color: root.filters-open ? Pal.ink-text : Pal.text;
-                                }
-                                Text {
-                                    text: T.tr("lib.filter_results", T.rev);
-                                    color: root.filters-open ? Pal.ink-text : Pal.text;
-                                    font-size: 13px;
-                                    vertical-alignment: center;
-                                }
-                            }
-                            fta := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    root.filters-open = !root.filters-open;
-                                }
-                            }
+                    addbtn := PrimaryButton {
+                        height: 40px;
+                        horizontal-stretch: 0;
+                        text: T.tr("lib.add", T.rev);
+                        icon: Icons.plus;
+                        clicked => {
+                            add-menu.show();
                         }
-                        Rectangle {
-                            width: fvt.preferred-width + 44px;
-                            border-radius: 16px;
-                            background: root.fav-only ? Pal.ink : fva.has-hover ? Pal.card : transparent;
-                            border-width: 1.5px;
-                            border-color: root.fav-only ? Pal.ink : Pal.line;
-                            animate background { duration: 140ms; }
-                            HorizontalLayout {
-                                x: 14px;
-                                spacing: 7px;
-                                Icon {
-                                    y: (parent.height - 15px) / 2;
-                                    width: 15px;
-                                    height: 15px;
-                                    d: Icons.heart;
-                                    color: root.fav-only ? Pal.ink-text : Pal.text;
+                        add-menu := PopupWindow {
+                            x: parent.width - self.width;
+                            y: parent.height + 6px;
+                            width: 250px;
+                            Rectangle {
+                                background: Pal.popup;
+                                border-radius: 16px;
+                                border-width: 1px;
+                                border-color: Pal.line;
+                                drop-shadow-blur: 24px;
+                                drop-shadow-offset-y: 8px;
+                                drop-shadow-color: Pal.light ? #12141830 : #00000080;
+                                VerticalLayout {
+                                    padding: 4px;
+                                    spacing: 2px;
+                                    MenuItem {
+                                        text: T.tr("lib.open_file", T.rev);
+                                        icon: Icons.upload;
+                                        clicked => {
+                                            root.add-files();
+                                        }
+                                    }
+                                    MenuItem {
+                                        text: T.tr("lib.add_folder", T.rev);
+                                        icon: Icons.folder;
+                                        clicked => {
+                                            root.add-folder();
+                                        }
+                                    }
+                                    MenuItem {
+                                        text: T.tr("lib.add_web", T.rev);
+                                        icon: Icons.globe;
+                                        clicked => {
+                                            root.dialog = 1;
+                                        }
+                                    }
+                                    MenuItem {
+                                        text: T.tr("lib.add_slideshow", T.rev);
+                                        icon: Icons.image;
+                                        clicked => {
+                                            root.add-slideshow();
+                                        }
+                                    }
+                                    MenuItem {
+                                        text: T.tr("lib.add_window", T.rev);
+                                        icon: Icons.monitor;
+                                        clicked => {
+                                            root.refresh-windows();
+                                            root.dialog = 2;
+                                        }
+                                    }
+                                    Rectangle {
+                                        height: 1px;
+                                        background: Pal.line;
+                                    }
+                                    MenuItem {
+                                        text: T.tr("lib.new_theme", T.rev);
+                                        icon: Icons.edit;
+                                        clicked => {
+                                            root.tab = 4;
+                                        }
+                                    }
                                 }
-                                fvt := Text {
-                                    text: T.tr("lib.fav_only", T.rev);
-                                    color: root.fav-only ? Pal.ink-text : Pal.text;
-                                    font-size: 13px;
-                                    vertical-alignment: center;
-                                }
-                            }
-                            fva := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    root.fav-only = !root.fav-only;
-                                    root.filter-changed();
-                                }
-                            }
-                        }
-                        Rectangle {
-                            horizontal-stretch: 1;
-                        }
-                        Text {
-                            text: root.tiles.length == root.library-count ? root.library-count + " " + T.tr("lib.entries", T.rev) : root.tiles.length + " / " + root.library-count + " " + T.tr("lib.entries", T.rev);
-                            color: Pal.muted;
-                            font-size: 12px;
-                            vertical-alignment: center;
-                        }
-                        if !root.lib-full-view: TileSizeSlider {
-                            height: 32px;
-                        }
-                        IconButton {
-                            y: (parent.height - self.height) / 2;
-                            icon: Icons.grid;
-                            tooltip: T.tr("dc.view.tiles", T.rev);
-                            active: !root.lib-full-view;
-                            clicked => {
-                                root.lib-full-view = false;
-                                root.view-changed();
-                            }
-                        }
-                        IconButton {
-                            y: (parent.height - self.height) / 2;
-                            icon: Icons.rows;
-                            tooltip: T.tr("dc.view.full", T.rev);
-                            active: root.lib-full-view;
-                            clicked => {
-                                root.lib-full-view = true;
-                                root.view-changed();
                             }
                         }
                     }
@@ -1502,89 +1581,6 @@ export component AppWindow inherits Window {
                                 root.toggle-fav(t.id);
                             }
                         }
-                    }
-                }
-                // Dock: neues Theme und Öffnen
-                HorizontalLayout {
-                    height: 40px;
-                    spacing: 8px;
-                    edbtn := PrimaryButton {
-                        height: 38px;
-                        text: T.tr("lib.theme_editor", T.rev);
-                        icon: Icons.edit;
-                        clicked => {
-                            root.tab = 4;
-                        }
-                    }
-                    openbtn := Button2 {
-                        height: 38px;
-                        text: T.tr("lib.open_file", T.rev);
-                        icon: Icons.upload;
-                        clicked => {
-                            root.add-files();
-                        }
-                    }
-                    Button2 {
-                        height: 38px;
-                        text: T.tr("lib.add_web", T.rev);
-                        icon: Icons.globe;
-                        clicked => {
-                            root.dialog = 1;
-                        }
-                    }
-                    more := Rectangle {
-                        width: mb.min-width;
-                        horizontal-stretch: 0;
-                        mb := Button2 {
-                            width: parent.width;
-                            height: 38px;
-                            text: T.tr("lib.more", T.rev);
-                            icon: Icons.more;
-                            clicked => {
-                                more-menu.show();
-                            }
-                        }
-                        more-menu := PopupWindow {
-                            x: 0;
-                            y: -self.height - 4px;
-                            width: 240px;
-                            height: 3 * 36px + 10px;
-                            Rectangle {
-                                background: Pal.popup;
-                                border-radius: 16px;
-                                border-width: 1px;
-                                border-color: Pal.line;
-                                VerticalLayout {
-                                    padding: 4px;
-                                    spacing: 2px;
-                                    MenuItem {
-                                        text: T.tr("lib.add_folder", T.rev);
-                                        icon: Icons.folder;
-                                        clicked => {
-                                            root.add-folder();
-                                        }
-                                    }
-                                    MenuItem {
-                                        text: T.tr("lib.add_slideshow", T.rev);
-                                        icon: Icons.image;
-                                        clicked => {
-                                            root.add-slideshow();
-                                        }
-                                    }
-                                    MenuItem {
-                                        text: T.tr("lib.add_window", T.rev);
-                                        icon: Icons.monitor;
-                                        clicked => {
-                                            root.refresh-windows();
-                                            root.dialog = 2;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Rectangle {
-                        horizontal-stretch: 1;
                     }
                 }
             }
@@ -1854,62 +1850,83 @@ export component AppWindow inherits Window {
                         tint: Pal.ok;
                     }
                 }
-                if root.selected-id >= 0 && root.selected-kind == 6: PrimaryButton {
-                    height: 36px;
-                    horizontal-stretch: 1;
-                    text: T.tr("props.edit_theme", T.rev);
-                    icon: Icons.edit;
-                    clicked => {
-                        root.edit-selected();
-                    }
-                }
-                if root.selected-id >= 0 && root.selected-kind == 6: Button2 {
-                    compact: true;
-                    horizontal-stretch: 1;
-                    text: T.tr("props.fork_theme", T.rev);
-                    icon: Icons.copy;
-                    clicked => {
-                        root.fork-selected();
-                    }
-                }
-                if root.selected-id >= 0 && root.selected-kind == 6: Button2 {
-                    compact: true;
-                    horizontal-stretch: 1;
-                    text: T.tr("props.share_theme", T.rev);
-                    icon: Icons.upload;
-                    clicked => {
-                        root.share-selected();
-                    }
-                }
-                if root.selected-id >= 0: Rectangle {
-                    height: 34px;
-                    border-radius: 17px;
-                    border-width: 1.5px;
-                    border-color: Pal.bad;
-                    background: rta.has-hover ? Pal.bad.with-alpha(0.12) : transparent;
-                    animate background { duration: 120ms; }
-                    HorizontalLayout {
-                        alignment: center;
-                        spacing: 7px;
-                        Icon {
-                            y: (parent.height - 15px) / 2;
-                            width: 15px;
-                            height: 15px;
-                            d: Icons.trash;
-                            color: Pal.bad;
-                        }
-                        Text {
-                            text: T.tr("props.remove", T.rev);
-                            color: Pal.bad;
-                            font-size: 13px;
-                            font-weight: 500;
-                            vertical-alignment: center;
-                        }
-                    }
-                    rta := TouchArea {
-                        mouse-cursor: pointer;
+                // Ein Hauptknopf, der Rest im Menü „…“
+                if root.selected-id >= 0: HorizontalLayout {
+                    height: 38px;
+                    spacing: 8px;
+                    if root.selected-kind == 6: PrimaryButton {
+                        height: 38px;
+                        horizontal-stretch: 1;
+                        text: T.tr("props.edit_theme", T.rev);
+                        icon: Icons.edit;
                         clicked => {
-                            root.remove-selected();
+                            root.edit-selected();
+                        }
+                    }
+                    if root.selected-kind != 6: Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    Rectangle {
+                        width: 38px;
+                        height: 38px;
+                        border-radius: 19px;
+                        background: mta2.has-hover ? Pal.btn-hover : Pal.card;
+                        border-width: 1px;
+                        border-color: Pal.line;
+                        Icon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            d: Icons.more;
+                            color: Pal.text;
+                        }
+                        mta2 := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                act-menu.show();
+                            }
+                        }
+                        act-menu := PopupWindow {
+                            x: parent.width - self.width;
+                            y: parent.height + 6px;
+                            width: 240px;
+                            Rectangle {
+                                background: Pal.popup;
+                                border-radius: 16px;
+                                border-width: 1px;
+                                border-color: Pal.line;
+                                drop-shadow-blur: 24px;
+                                drop-shadow-offset-y: 8px;
+                                drop-shadow-color: Pal.light ? #12141830 : #00000080;
+                                VerticalLayout {
+                                    padding: 4px;
+                                    spacing: 2px;
+                                    if root.selected-kind == 6: MenuItem {
+                                        text: T.tr("props.fork_theme", T.rev);
+                                        icon: Icons.copy;
+                                        clicked => {
+                                            root.fork-selected();
+                                        }
+                                    }
+                                    if root.selected-kind == 6: MenuItem {
+                                        text: T.tr("props.share_theme", T.rev);
+                                        icon: Icons.upload;
+                                        clicked => {
+                                            root.share-selected();
+                                        }
+                                    }
+                                    if root.selected-kind == 6: Rectangle {
+                                        height: 1px;
+                                        background: Pal.line;
+                                    }
+                                    MenuItem {
+                                        text: T.tr("props.remove", T.rev);
+                                        icon: Icons.trash;
+                                        clicked => {
+                                            root.remove-selected();
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -2306,27 +2323,6 @@ export component AppWindow inherits Window {
                             root.show-now();
                         }
                     }
-                    // Fenster schließen (läuft im Infobereich weiter)
-                    Rectangle {
-                        width: 46px;
-                        height: 46px;
-                        border-radius: 23px;
-                        background: cta.has-hover ? Pal.card : Pal.glass;
-                        border-width: 1.5px;
-                        border-color: Pal.line;
-                        Icon {
-                            x: (parent.width - self.width) / 2;
-                            y: (parent.height - self.height) / 2;
-                            d: Icons.close;
-                            color: Pal.text;
-                        }
-                        cta := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
-                                root.close-clicked();
-                            }
-                        }
-                    }
                 }
             }
         }
@@ -2641,4 +2637,84 @@ export component AppWindow inherits Window {
             if Dc.report-open: ReportDialog { }
             if Hp.tour-open: TourCard { }
 
+
+    // ================= Eigene Titelleiste =================
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: 40px;
+        // Ziehen verschiebt das Fenster, Doppelklick maximiert
+        TouchArea {
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                    root.win-drag();
+                }
+            }
+            double-clicked => {
+                root.win-maximize();
+            }
+        }
+        HorizontalLayout {
+            x: 22px;
+            y: 8px;
+            height: 26px;
+            spacing: 10px;
+            Mark {
+                width: 26px;
+                height: 26px;
+                stroke: 2.4px;
+            }
+            Wordmark {
+                vertical-alignment: center;
+            }
+        }
+        HorizontalLayout {
+            x: parent.width - 138px;
+            y: 0;
+            width: 138px;
+            height: 36px;
+            WinButton {
+                icon: "M6 12 L18 12";
+                clicked => {
+                    root.win-minimize();
+                }
+            }
+            WinButton {
+                icon: root.win-maximized ? "M8 9 L16 9 L16 17 L8 17 Z M10 9 L10 7 L18 7 L18 15 L16 15" : "M7 7 L17 7 L17 17 L7 17 Z";
+                clicked => {
+                    root.win-maximize();
+                }
+            }
+            WinButton {
+                icon: Icons.close;
+                danger: true;
+                clicked => {
+                    root.close-clicked();
+                }
+            }
+        }
+    }
+    // Ränder zum Größe ändern (nicht im maximierten Fenster)
+    if !root.win-maximized: Rectangle {
+        width: root.width;
+        height: root.height;
+        property <length> e: 5px;
+        TouchArea { x: 0; y: e; width: e; height: parent.height - 2 * e; mouse-cursor: ew-resize;
+            pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(7); } } }
+        TouchArea { x: parent.width - e; y: e; width: e; height: parent.height - 2 * e; mouse-cursor: ew-resize;
+            pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(0); } } }
+        TouchArea { x: e; y: 0; width: parent.width - 2 * e; height: e; mouse-cursor: ns-resize;
+            pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(1); } } }
+        TouchArea { x: e; y: parent.height - e; width: parent.width - 2 * e; height: e; mouse-cursor: ns-resize;
+            pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(4); } } }
+        TouchArea { x: 0; y: 0; width: 2 * e; height: 2 * e; mouse-cursor: nwse-resize;
+            pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(3); } } }
+        TouchArea { x: parent.width - 2 * e; y: 0; width: 2 * e; height: 2 * e; mouse-cursor: nesw-resize;
+            pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(2); } } }
+        TouchArea { x: 0; y: parent.height - 2 * e; width: 2 * e; height: 2 * e; mouse-cursor: nesw-resize;
+            pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(6); } } }
+        TouchArea { x: parent.width - 2 * e; y: parent.height - 2 * e; width: 2 * e; height: 2 * e; mouse-cursor: nwse-resize;
+            pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(5); } } }
+    }
 }

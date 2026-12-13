@@ -1119,5 +1119,8 @@
   "side.now": "현재 표시 중",
   "side.nothing": "디스플레이에 표시된 항목 없음",
   "side.day": "주간",
-  "side.night": "야간"
+  "side.night": "야간",
+  "lib.add": "추가",
+  "lib.view": "보기",
+  "lib.new_theme": "편집기에서 새 테마"
 }
