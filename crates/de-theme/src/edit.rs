@@ -55,7 +55,7 @@ pub const LAYER_KINDS: [&str; 9] = [
 ];
 
 const ALIGNS: [&str; 3] = ["left", "center", "right"];
-const VALUE_FORMATS: [&str; 8] = [
+const VALUE_FORMATS: [&str; 9] = [
     "value_unit",
     "value",
     "mb",
@@ -64,6 +64,7 @@ const VALUE_FORMATS: [&str; 8] = [
     "kb_s",
     "mb_s",
     "value_2",
+    "gb0",
 ];
 const CLOCK_FORMATS: [&str; 15] = [
     "time",

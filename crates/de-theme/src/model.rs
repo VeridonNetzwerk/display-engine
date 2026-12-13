@@ -435,10 +435,12 @@ pub enum ValueFormat {
     MbS,
     /// Zahl mit zwei Nachkommastellen (z. B. Spannung in Volt).
     Value2,
+    /// Bytes als ganze Gigabyte, ohne Einheit.
+    Gb0,
 }
 
 impl ValueFormat {
-    pub const ALL: [ValueFormat; 8] = [
+    pub const ALL: [ValueFormat; 9] = [
         ValueFormat::ValueUnit,
         ValueFormat::Value,
         ValueFormat::Mb,
@@ -447,6 +449,7 @@ impl ValueFormat {
         ValueFormat::KbS,
         ValueFormat::MbS,
         ValueFormat::Value2,
+        ValueFormat::Gb0,
     ];
 
     /// Name wie in `theme.json`.
@@ -460,6 +463,7 @@ impl ValueFormat {
             ValueFormat::KbS => "kb_s",
             ValueFormat::MbS => "mb_s",
             ValueFormat::Value2 => "value_2",
+            ValueFormat::Gb0 => "gb0",
         }
     }
 
@@ -483,6 +487,7 @@ impl ValueFormat {
             ValueFormat::KbS => num(v / 1024.0, 0),
             ValueFormat::MbS => num(v / MB, 1),
             ValueFormat::Value2 => num(v, 2),
+            ValueFormat::Gb0 => num(v / (MB * 1024.0), 0),
         }
     }
 }

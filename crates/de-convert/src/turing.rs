@@ -233,8 +233,9 @@ fn stat_of(path: &[&str], kind: &str) -> Stat {
             )),
         ),
         ["GPU", "MEMORY_TOTAL", ..] => Sensor("gpu.vram.total", UNIT),
-        // Alte Schreibweise: Text = belegter Speicher, Balken/Ring = Prozent (gibt es nicht).
+        // Alte Schreibweise: Text = belegter Speicher, Balken/Ring = Prozent.
         ["GPU", "MEMORY", ..] if kind == "TEXT" => Sensor("gpu.vram.used", UNIT),
+        ["GPU", "MEMORY", ..] => Sensor("gpu.vram.load", None),
         ["MEMORY", "VIRTUAL", "USED", ..] => Sensor("mem.used", UNIT),
         ["MEMORY", "VIRTUAL", "TOTAL", ..] => Sensor("mem.total", UNIT),
         ["MEMORY", "VIRTUAL", "FREE", ..] => NO_SENSOR,
@@ -828,6 +829,10 @@ fn minmax(v: &Yaml, s: &str) -> (f64, f64) {
     if max <= min {
         max = min + 1.0;
     }
+    // Das Original misst den Takt in GHz (MAX_VALUE: 5.3), wir in MHz.
+    if s.ends_with(".clock") && has(v, "MAX_VALUE") {
+        return (min * 1000.0, max * 1000.0);
+    }
     (min, max)
 }
 
@@ -896,7 +901,9 @@ fn turing_unit(key: &str, sensor: &str) -> Option<(ValueFormat, &'static str)> {
         Unit::Mhz => Some((ValueFormat::Ghz, " GHz")),
         Unit::Fps => Some((ValueFormat::Value, " FPS")),
         // Laufwerke in G (Gigabyte), Arbeits- und Grafikspeicher in M (Megabyte)
-        Unit::Bytes if sensor.starts_with("disk.") => Some((ValueFormat::Gb, " G")),
+        // Ganze Gigabyte wie im Original („ 684 G“); mit Nachkommastelle liefen die Werte
+        // in engen Zeilen ineinander.
+        Unit::Bytes if sensor.starts_with("disk.") => Some((ValueFormat::Gb0, " G")),
         Unit::Bytes => Some((ValueFormat::Mb, " M")),
         _ => None,
     }

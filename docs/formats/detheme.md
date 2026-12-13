@@ -35,7 +35,7 @@ ihn einmal mit den echten Werten des PCs.
 | `image` | Bild aus `assets/` | `src`, `cover` (füllen statt ganz zeigen) |
 | `video` | Video aus `assets/` (MP4, M4V, MOV, WMV, AVI, MKV), läuft in Schleife | `src`, `cover`, `poster` (Standbild aus `assets/`, solange das Video nicht läuft), `crop` (Ausschnitt des Videos als Anteile `x`, `y`, `w`, `h`; gilt nicht für `poster`), `rotate` (0, 90, 180 oder 270: Videobild nach `crop` im Uhrzeigersinn drehen, z. B. für hochkant gespeicherte Videos) |
 | `text` | fester Text; `{cpu.name}`, `{gpu.name}`, `{mem.name}` werden durch Namen dieses PCs ersetzt (z. B. „Ryzen 7 5700X3D“, „RTX 3080 Ti“, „32G“), `{weather.text}` („Teilweise bewölkt 20° Nordostwind“), `{weather.condition}` und `{weather.place}` durch das aktuelle Wetter | `text`, `style` |
-| `sensor` | Sensorwert als Text | `sensor`, `format` (`value_unit`, `value` oder eine Zahl ohne Einheit: `mb`, `gb`, `ghz`, `kb_s`, `mb_s`), `prefix`, `suffix`, `style` |
+| `sensor` | Sensorwert als Text | `sensor`, `format` (`value_unit`, `value` oder eine Zahl ohne Einheit: `mb`, `gb`, `ghz`, `kb_s`, `mb_s`, `gb0` = ganze GB), `prefix`, `suffix`, `style` |
 | `bar` | Balken | `sensor`, `min`, `max`, `color`, `background`, `radius`, `vertical` |
 | `ring` | Kreisbogen | `sensor`, `min`, `max`, `color`, `background`, `thickness`, `start`, `sweep` |
 | `graph` | Verlauf | `sensor`, `min`, `max`, `color`, `points` |

@@ -734,6 +734,7 @@
   "ta.tone.vivid": "鮮やか",
   "color.warmth": "色温度",
   "color.red_hue": "赤の色相",
+  "ed.opt.gb0": "GB単位の整数値",
   "ed.opt.value_2": "小数点以下2桁の数値",
   "dc.categories": "カテゴリ",
   "dc.category": "カテゴリ",
