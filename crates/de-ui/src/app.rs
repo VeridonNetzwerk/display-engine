@@ -378,6 +378,7 @@ impl App {
         self.maybe_start_tour();
         if let Some(w) = &self.window {
             let _ = w.show();
+            round_corners(w);
         }
     }
 
@@ -2276,6 +2277,21 @@ fn wire(w: &AppWindow) {
     wire_title_bar(w);
 }
 
+/// Abgerundete Fensterecken wie bei normalen Windows-11-Fenstern. Ohne Windows-Rahmen rundet
+/// Windows sie nicht von selbst; unter Windows 10 bleibt es eckig.
+fn round_corners(w: &AppWindow) {
+    #[cfg(windows)]
+    {
+        use slint::winit_030::WinitWindowAccessor;
+        use slint::winit_030::winit::platform::windows::{CornerPreference, WindowExtWindows};
+        w.window().with_winit_window(|ww| {
+            ww.set_corner_preference(CornerPreference::Round);
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = w;
+}
+
 /// Eigene Titelleiste: Verschieben und Größe ändern übernimmt Windows (über winit), wie bei
 /// einem normalen Fensterrahmen, also auch Andocken an Bildschirmränder.
 fn wire_title_bar(w: &AppWindow) {
@@ -2321,8 +2337,17 @@ fn wire_title_bar(w: &AppWindow) {
         }
     });
     // Maximiert über Windows (Win+Pfeil, Andocken oben): Knopfsymbol nachziehen.
+    // Falls das Windows-Fenster beim Zeigen noch nicht bestand: Ecken beim ersten Ereignis runden.
+    #[cfg(windows)]
+    let rounded = std::cell::Cell::new(false);
     let weak = w.as_weak();
     w.window().on_winit_window_event(move |win, ev| {
+        #[cfg(windows)]
+        if !rounded.replace(true) {
+            use slint::winit_030::WinitWindowAccessor;
+            use slint::winit_030::winit::platform::windows::{CornerPreference, WindowExtWindows};
+            win.with_winit_window(|ww| ww.set_corner_preference(CornerPreference::Round));
+        }
         if matches!(ev, slint::winit_030::winit::event::WindowEvent::Resized(_))
             && let Some(w) = weak.upgrade()
         {
