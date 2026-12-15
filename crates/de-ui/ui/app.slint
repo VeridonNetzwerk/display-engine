@@ -1477,7 +1477,7 @@ export component AppWindow inherits Window {
                         Button2 {
                             y: (parent.height - self.height) / 2;
                             compact: true;
-                            text: T.tr("lib.sel.remove", T.rev);
+                            text: T.tr("lib.sel.delete", T.rev);
                             icon: Icons.trash;
                             clicked => {
                                 root.remove-checked();
@@ -2008,7 +2008,7 @@ export component AppWindow inherits Window {
                                         background: Pal.line;
                                     }
                                     MenuItem {
-                                        text: T.tr("props.remove", T.rev);
+                                        text: T.tr("props.delete", T.rev);
                                         icon: Icons.trash;
                                         clicked => {
                                             root.remove-selected();

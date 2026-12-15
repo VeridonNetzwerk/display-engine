@@ -39,6 +39,7 @@ mod routines;
 mod sensors;
 mod share;
 mod stats;
+mod trash;
 mod update;
 mod vote;
 pub use multi::wire as wire_multi;
@@ -874,26 +875,68 @@ impl App {
         self.push_checked();
     }
 
-    /// Alle abgehakten Einträge aus der Bibliothek nehmen (Dateien bleiben liegen).
-    pub fn remove_checked(&mut self) {
-        let ids: Vec<u64> = std::mem::take(&mut self.checked).into_iter().collect();
+    /// Der ausgewählte Eintrag (Menü der rechten Spalte).
+    pub fn delete_targets(&self) -> Vec<u64> {
+        self.selected.into_iter().collect()
+    }
+
+    /// Titel eines Eintrags (für die Rückfrage).
+    pub fn item_title(&self, id: u64) -> String {
+        self.library.get(id).map(|i| i.title()).unwrap_or_default()
+    }
+
+    /// Dateien, die mit diesen Einträgen gelöscht werden: Bilder, GIFs, Videos und Themes,
+    /// nicht Diashow-Ordner (könnten ganze Bilderordner sein), Webseiten und Fenster. Dateien,
+    /// die ein anderer Eintrag noch benutzt, bleiben.
+    fn files_of(&self, ids: &[u64]) -> Vec<PathBuf> {
+        let mut out: Vec<PathBuf> = Vec::new();
+        for item in self.library.items.iter().filter(|i| ids.contains(&i.id)) {
+            if !matches!(
+                item.kind,
+                Kind::Image | Kind::Gif | Kind::Video | Kind::Theme
+            ) {
+                continue;
+            }
+            let shared = self
+                .library
+                .items
+                .iter()
+                .any(|o| !ids.contains(&o.id) && o.path == item.path);
+            if !shared && item.path.is_file() && !out.contains(&item.path) {
+                out.push(item.path.clone());
+            }
+        }
+        out
+    }
+
+    /// Einträge löschen: aus der Bibliothek nehmen und ihre Dateien in den Papierkorb legen.
+    pub fn delete_items(&mut self, ids: Vec<u64>) {
         if ids.is_empty() {
             return;
         }
+        let files = self.files_of(&ids);
         for &id in &ids {
             self.library.remove(id);
             self.share_forget(id);
             self.forget_item_in_playlists(id);
             self.thumbs.remove(&id);
+            self.checked.remove(&id);
             if self.selected == Some(id) {
                 self.selected = None;
                 self.preview = None;
             }
         }
+        self.discover.in_library.retain(|_, lib| !ids.contains(lib));
         self.save_now();
         self.rebuild_tiles();
         self.push_selection();
-        self.show_toast(tf("lib.sel.removed", &[("0", &ids.len().to_string())]));
+        self.push_discover();
+        let failed = files.iter().filter(|p| !trash::to_recycle_bin(p)).count();
+        self.show_toast(if failed > 0 {
+            tf("lib.del.failed", &[("0", &failed.to_string())])
+        } else {
+            tf("lib.del.done", &[("0", &ids.len().to_string())])
+        });
     }
 
     fn update_tile(&mut self, id: u64) {
@@ -1098,11 +1141,6 @@ impl App {
             item.interval = v;
         }
         self.schedule_save();
-    }
-
-    pub fn remove_selected(&mut self) {
-        let Some(id) = self.selected else { return };
-        self.remove_item(id);
     }
 
     /// Eintrag aus der Bibliothek nehmen (Datei bleibt liegen).
@@ -2175,6 +2213,33 @@ fn pairs(v: &[(String, String)]) -> Vec<(&str, &str)> {
     v.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect()
 }
 
+/// „Wirklich löschen?“ Die Dateien kommen in den Papierkorb.
+fn confirm_delete(ids: &[u64]) -> bool {
+    let title = match ids {
+        [] => return false,
+        [one] => {
+            let name = with_app(|a| a.item_title(*one)).unwrap_or_default();
+            tf("lib.del.one", &[("0", &name)])
+        }
+        _ => tf("lib.del.many", &[("0", &ids.len().to_string())]),
+    };
+    let yes = t("lib.del.yes");
+    let r = rfd::MessageDialog::new()
+        .set_title(title)
+        .set_description(t("lib.del.text"))
+        .set_level(rfd::MessageLevel::Warning)
+        .set_buttons(rfd::MessageButtons::OkCancelCustom(
+            yes.clone(),
+            t("lib.del.no"),
+        ))
+        .show();
+    match r {
+        rfd::MessageDialogResult::Ok | rfd::MessageDialogResult::Yes => true,
+        rfd::MessageDialogResult::Custom(s) => s == yes,
+        _ => false,
+    }
+}
+
 /// Verbindet die Rückrufe des Fensters mit dem Zustand.
 fn wire(w: &AppWindow) {
     w.on_select_display(|i| {
@@ -2260,7 +2325,13 @@ fn wire(w: &AppWindow) {
         with_app(|a| a.interval_changed());
     });
     w.on_remove_selected(|| {
-        with_app(|a| a.remove_selected());
+        let Some(ids) = with_app(|a| a.delete_targets()) else {
+            return;
+        };
+        // Rückfrage ohne gehaltenen Zustand (der Dialog hat eine eigene Nachrichtenschleife).
+        if confirm_delete(&ids) {
+            with_app(|a| a.delete_items(ids));
+        }
     });
     w.on_toggle_check(|id| {
         with_app(|a| a.toggle_check(id));
@@ -2272,7 +2343,12 @@ fn wire(w: &AppWindow) {
         with_app(|a| a.clear_checks());
     });
     w.on_remove_checked(|| {
-        with_app(|a| a.remove_checked());
+        let Some(ids) = with_app(|a| a.checked.iter().copied().collect::<Vec<u64>>()) else {
+            return;
+        };
+        if confirm_delete(&ids) {
+            with_app(|a| a.delete_items(ids));
+        }
     });
     w.on_toggle_fav(|id| {
         with_app(|a| a.toggle_fav(id));

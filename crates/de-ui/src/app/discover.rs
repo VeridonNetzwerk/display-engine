@@ -52,7 +52,7 @@ pub struct State {
     fork_after: Option<String>,
     failed: HashSet<String>,
     /// Heruntergeladene Themes: Kennung → Bibliothekseintrag
-    in_library: HashMap<String, u64>,
+    pub(super) in_library: HashMap<String, u64>,
     /// Anonyme Zahlen vom Server: Kennung → (Downloads, Favoriten)
     pub(super) stats: HashMap<String, (u32, u32)>,
     /// Bewertungen vom Server: Kennung → (Likes, Dislikes)
