@@ -229,6 +229,15 @@ fn main() {
         imp.package
             .save(&dir.join("theme.detheme"))
             .expect("Theme speichern");
+        // Fertig zum Teilen: mit Standbild und Animation wie aus der App.
+        match de_ui::share_pack::package_with_preview(
+            &dir.join("theme.detheme"),
+            "CC-BY-4.0",
+            false,
+        ) {
+            Ok(b) => std::fs::write(dir.join("upload.detheme"), b).expect("Paket speichern"),
+            Err(e) => println!("{n:03} FEHLER Paket: {e}"),
+        }
         let entries: Vec<_> = imp
             .report
             .entries

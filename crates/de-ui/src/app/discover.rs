@@ -1671,7 +1671,7 @@ mod tests {
             theme,
             assets: Default::default(),
         };
-        let gif = super::super::share::preview_gif(&pkg).expect("Ring bewegt sich");
+        let gif = de_ui::share_pack::preview_gif(&pkg, true).expect("Ring bewegt sich");
         let frames = decode_gif(&gif).expect("lesbar");
         assert_eq!(frames.len(), 36);
         assert!(

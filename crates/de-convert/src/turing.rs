@@ -950,9 +950,12 @@ fn radial(cx: &mut Ctx, key: &str, v: &Yaml, s: &str, mut why: Vec<(String, Stri
         (a0 + 90.0, -span(a1, a0))
     };
     let steps = Ctx::num(v, "ANGLE_STEPS", 1.0).max(1.0) as u32;
+    let round = v["BAR_DECORATION"]
+        .as_str()
+        .is_some_and(|d| d.trim().eq_ignore_ascii_case("ellipse"));
     let mut fx = de_theme::model::Fx {
-        // Pillow zeichnet Bögen mit geraden Enden.
-        square: true,
+        // Pillow zeichnet Bögen mit geraden Enden; „Ellipse“ setzt runde darauf.
+        square: !round,
         ..Default::default()
     };
     if steps > 1 && Ctx::num(v, "ANGLE_SEP", 0.0) > 0.0 {
@@ -962,7 +965,7 @@ fn radial(cx: &mut Ctx, key: &str, v: &Yaml, s: &str, mut why: Vec<(String, Stri
             "gaps between steps in our own width".into(),
         ));
     }
-    if has(v, "BAR_DECORATION") {
+    if has(v, "BAR_DECORATION") && !round {
         why.push(("ohne Verzierung".into(), "without decoration".into()));
     }
     let fg = yaml_color(&v["BAR_COLOR"]).unwrap_or([0, 0, 0, 255]);

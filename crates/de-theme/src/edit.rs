@@ -321,6 +321,38 @@ pub fn add_image_layer(pkg: &mut Package, src: &str) -> Result<usize, String> {
     Ok(pkg.theme.layers.len() - 1)
 }
 
+/// Bilder heißen nach ihrem Inhalt: Fremde Themes speichern z. B. ein PNG unter „bild.jpg“, das
+/// lehnt der Freigabe-Server ab. `None`: kein Bild oder die Endung stimmt schon.
+fn image_ext(bytes: &[u8], ext: &str) -> Option<String> {
+    let now = ext.trim_start_matches('.').to_ascii_lowercase();
+    let is = match bytes {
+        [0x89, b'P', b'N', b'G', ..] => "png",
+        [0xff, 0xd8, 0xff, ..] => "jpg",
+        [b'G', b'I', b'F', b'8', ..] => "gif",
+        [b'B', b'M', ..] if matches!(now.as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp") => {
+            "bmp"
+        }
+        [
+            b'R',
+            b'I',
+            b'F',
+            b'F',
+            _,
+            _,
+            _,
+            _,
+            b'W',
+            b'E',
+            b'B',
+            b'P',
+            ..,
+        ] => "webp",
+        _ => return None,
+    };
+    let same = now == is || (is == "jpg" && now == "jpeg");
+    (!same).then(|| format!(".{is}"))
+}
+
 /// Legt eine Datei unter einem sicheren, freien Namen in `assets/` ab.
 /// Gleiche Datei unter gleichem Namen wird nicht doppelt abgelegt.
 pub fn import_asset(pkg: &mut Package, file_name: &str, bytes: Vec<u8>) -> Result<String, String> {
@@ -351,6 +383,7 @@ pub fn import_asset(pkg: &mut Package, file_name: &str, bytes: Vec<u8>) -> Resul
         Some((s, e)) if !s.is_empty() => (s.to_string(), format!(".{e}")),
         _ => (clean.clone(), String::new()),
     };
+    let ext = image_ext(&bytes, &ext).unwrap_or(ext);
     for n in 1..1000 {
         let name = if n == 1 {
             format!("assets/{stem}{ext}")
