@@ -54,6 +54,8 @@ fn main() {
     ) else {
         return;
     };
+    // Nach einem Absturz noch angedockte Fenster zurücklegen.
+    de_media::dock::restore_all();
     let args: Vec<String> = std::env::args().collect();
     let start_hidden = args.iter().any(|a| a == "--tray");
     // Auch über die Umgebung, damit ein von de.exe gestartetes Programm USB in Ruhe lässt.
@@ -172,4 +174,5 @@ fn main() {
         a.window = None;
         a.tray = None;
     }
+    de_media::dock::shutdown();
 }

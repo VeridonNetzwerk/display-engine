@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub mod audio;
+pub mod cursor;
+pub mod dock;
 pub mod gif;
 pub mod slideshow;
 pub mod video;

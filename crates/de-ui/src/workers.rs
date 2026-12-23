@@ -118,7 +118,11 @@ fn render_one(cache: &mut Cache, job: RenderJob, done: &impl Fn(RenderDone)) {
         e.kind,
         e.path.clone(),
         e.address.clone(),
-        if e.kind == Kind::Web { size } else { (0, 0) },
+        if e.kind == Kind::Web || e.is_docked() {
+            size
+        } else {
+            (0, 0)
+        },
     );
     let src = match &cache.src {
         // Fenster und Themes ändern sich laufend und werden jedes Mal neu geholt.
@@ -167,7 +171,10 @@ fn render_one(cache: &mut Cache, job: RenderJob, done: &impl Fn(RenderDone)) {
     // Der Inhalt bestimmt die Ausrichtung: Ein quer angelegtes Theme oder Video läuft quer,
     // ein hochkantes hochkant. Webseiten werden in der Größe des Displays (quer) gezeichnet.
     let mut placement = job.placement;
-    if e.kind != Kind::Web {
+    if e.is_docked() {
+        // Das Fenster hat die Größe des Displays; andere Größen (Mindestgröße) ganz zeigen.
+        placement.fit = de_render::Fit::Contain;
+    } else if e.kind != Kind::Web {
         placement.rotation = de_render::rotation_for(m.framebuffer, Some(src.dimensions()));
     }
     let (look, speed) = de_ui::anim::look_of(e);

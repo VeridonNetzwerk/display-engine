@@ -2,6 +2,8 @@
 //! Entwicklerwerkzeug: alle fremden Themes unter einem Ordner umwandeln und zum Prüfen ablegen.
 //! `cargo run --release -p de-ui --example prepare_themes -- <quelle> <ziel>`
 //!
+//! `prepare_themes -- --repack <ordner>…` packt geänderte Themes neu.
+//!
 //! Je Theme entsteht `<ziel>/<nr>/` mit `theme.detheme`, `ours.png` (Werte wie im Vorschaubild
 //! der Hersteller-App), `ref.png` (Vorschaubild des Originals, falls vorhanden), `side.png`
 //! (links unseres, rechts das Original) und `info.json`. Schriften aus dem ganzen
@@ -125,8 +127,49 @@ fn find_missing(
     out
 }
 
+/// Bild mit den Werten der Vorschaubilder.
+fn draw(pkg: &de_theme::Package) -> (image::RgbaImage, de_theme::Renderer) {
+    let mut r = de_theme::Renderer::new(pkg.clone(), false);
+    let mut videos = de_ui::theme_video::VideoLayers::open(&r);
+    videos.update(&mut r, Duration::from_millis(500));
+    let t = de_theme::clock::LocalTime {
+        year: 2022,
+        month: 12,
+        day: 31,
+        weekday: 6,
+        hour: 12,
+        minute: 0,
+        second: 0,
+    };
+    let mut v = preview_values();
+    for k in 0..60 {
+        // Verläufe brauchen etwas Vergangenheit.
+        for id in ["cpu.load", "gpu.load", "net.down", "net.up"] {
+            let x = 45.0 + 30.0 * ((k as f64) * 0.45).sin();
+            let x = if id.starts_with("net") { x * 1.2e4 } else { x };
+            v.insert(id.into(), x);
+        }
+        r.render(&v, &t);
+    }
+    let img = r.render(&v, &t);
+    (img, r)
+}
+
+/// Von Hand geänderte `theme.detheme` neu zeichnen und packen.
+fn repack(dir: &Path) {
+    let file = dir.join("theme.detheme");
+    let pkg = de_theme::Package::load(&file).expect("Theme lesen");
+    draw(&pkg).0.save(dir.join("ours.png")).expect("speichern");
+    let b = de_ui::share_pack::package_with_preview(&file, "CC-BY-4.0", false).expect("Paket");
+    std::fs::write(dir.join("upload.detheme"), b).expect("Paket speichern");
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
+    if a[1] == "--repack" {
+        a[2..].iter().for_each(|d| repack(Path::new(d)));
+        return;
+    }
     let (root, out) = (Path::new(&a[1]), Path::new(&a[2]));
     let mut files = Vec::new();
     walk(root, &mut files);
@@ -184,29 +227,7 @@ fn main() {
             }
         }
         let bytes = std::fs::read(f).unwrap_or_default();
-        let mut r = de_theme::Renderer::new(imp.package.clone(), false);
-        let mut videos = de_ui::theme_video::VideoLayers::open(&r);
-        videos.update(&mut r, Duration::from_millis(500));
-        let t = de_theme::clock::LocalTime {
-            year: 2022,
-            month: 12,
-            day: 31,
-            weekday: 6,
-            hour: 12,
-            minute: 0,
-            second: 0,
-        };
-        let mut v = preview_values();
-        for k in 0..60 {
-            // Verläufe brauchen etwas Vergangenheit.
-            for id in ["cpu.load", "gpu.load", "net.down", "net.up"] {
-                let x = 45.0 + 30.0 * ((k as f64) * 0.45).sin();
-                let x = if id.starts_with("net") { x * 1.2e4 } else { x };
-                v.insert(id.into(), x);
-            }
-            r.render(&v, &t);
-        }
-        let ours = r.render(&v, &t);
+        let (ours, r) = draw(&imp.package);
         ours.save(dir.join("ours.png")).expect("speichern");
         let refer = reference(f, &bytes);
         let (w, h) = ours.dimensions();

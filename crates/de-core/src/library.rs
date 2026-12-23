@@ -52,6 +52,18 @@ pub enum Filter {
     Faded,
 }
 
+/// Bildschirmkante, über die die Maus auf ein fest gelegtes Fenster geht.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CursorEdge {
+    #[default]
+    Bottom,
+    Top,
+    Left,
+    Right,
+    Off,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Item {
     pub id: u64,
@@ -98,6 +110,25 @@ pub struct Item {
     /// anderem Seitenverhältnis als das Display würde mit „Füllen“ abgeschnitten.
     #[serde(default, skip_serializing_if = "is_false")]
     pub fit_chosen: bool,
+    /// Fenster: liegt fest auf dem Display, in dessen Größe und mit der Maus bedienbar.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub pinned: bool,
+    /// Festes Fenster: Programm, das gestartet wird, wenn es nicht offen ist.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launch: Option<String>,
+    #[serde(default, skip_serializing_if = "is_default_edge")]
+    pub edge: CursorEdge,
+}
+
+impl Item {
+    /// Fest aufs Display gelegtes Programmfenster?
+    pub fn is_docked(&self) -> bool {
+        self.kind == Kind::Window && self.pinned
+    }
+}
+
+fn is_default_edge(e: &CursorEdge) -> bool {
+    *e == CursorEdge::Bottom
 }
 
 fn is_false(b: &bool) -> bool {
@@ -303,6 +334,9 @@ impl Library {
             props: Default::default(),
             favorite: false,
             fit_chosen: false,
+            pinned: false,
+            launch: None,
+            edge: CursorEdge::Bottom,
         });
         id
     }

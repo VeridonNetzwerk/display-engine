@@ -202,6 +202,10 @@ fn snapshot_share_dialog() {
     // Theme gewählt: Bearbeiten, Forken, Teilen.
     w.set_selected_kind(6);
     grab(&win, size, &dir.join("library-theme.png"));
+    w.set_selected_kind(5);
+    w.set_pinned(true);
+    settle();
+    grab(&win, size, &dir.join("library-pinned.png"));
     w.set_selected_kind(0);
     w.set_has_preview(false);
     w.set_selected_id(-1);

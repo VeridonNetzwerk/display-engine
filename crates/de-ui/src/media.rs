@@ -60,7 +60,16 @@ pub fn load_first(item: &Item, size: (u32, u32)) -> Result<RgbaImage, LoadError>
                 WindowMatch::parse(address(item)?),
                 Duration::from_secs(1),
             );
-            Ok(s.next_frame()?.image)
+            match s.next_frame() {
+                Ok(f) => Ok(f.image),
+                // Ein festes Programm startet erst beim Anzeigen: bis dahin dunkel.
+                Err(_) if item.pinned => Ok(RgbaImage::from_pixel(
+                    size.0.max(1),
+                    size.1.max(1),
+                    image::Rgba([0, 0, 0, 255]),
+                )),
+                Err(e) => Err(e.into()),
+            }
         }
     }
 }

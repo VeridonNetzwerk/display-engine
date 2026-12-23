@@ -613,7 +613,7 @@ impl App {
             return (-1, None);
         };
         // Webseiten werden in der Größe des Displays gezeichnet.
-        if item.kind == Kind::Web {
+        if item.kind == Kind::Web || item.is_docked() {
             return (0, Some(target));
         }
         // Themes, die ausdrücklich für dieses Display gemacht sind, passen.
@@ -1122,6 +1122,49 @@ impl App {
         self.schedule_save();
     }
 
+    /// Festes Programmfenster: Schalter oder Kante für die Maus geändert.
+    pub fn pin_changed(&mut self) {
+        let (Some(id), Some(w)) = (self.selected, &self.window) else {
+            return;
+        };
+        use de_core::library::CursorEdge as E;
+        let pinned = w.get_pinned();
+        let edge = [E::Bottom, E::Top, E::Left, E::Right, E::Off]
+            [w.get_cursor_edge().clamp(0, 4) as usize];
+        let Some(item) = self.library.get_mut(id) else {
+            return;
+        };
+        if pinned && !item.pinned {
+            // Merken, womit sich das Programm später von selbst starten lässt.
+            let list = de_media::window::list_windows();
+            let m = de_media::window::WindowMatch::parse(item.address.as_deref().unwrap_or(""));
+            if let Some(cmd) = m
+                .find(&list)
+                .filter(|x| x.exe.eq_ignore_ascii_case(&m.exe))
+                .and_then(|x| de_media::dock::launch_target(x.handle))
+            {
+                item.launch = Some(cmd);
+            }
+            // Flüssig genug zum Bedienen.
+            item.rate = item.rate.max(15);
+        }
+        item.pinned = pinned;
+        item.edge = edge;
+        self.schedule_save();
+        self.push_selection();
+        self.request_preview(None);
+        // Läuft es gerade, gleich neu anzeigen.
+        let keys: Vec<String> = self
+            .on_display
+            .iter()
+            .filter(|(_, i)| **i == id)
+            .map(|(k, _)| k.clone())
+            .collect();
+        for k in keys {
+            self.render_to(&k, id);
+        }
+    }
+
     pub fn set_foreground(&mut self, path: Option<PathBuf>) {
         let Some(item) = self.selected.and_then(|id| self.library.get_mut(id)) else {
             return;
@@ -1221,6 +1264,8 @@ impl App {
                 );
                 w.set_interval(item.interval as f32);
                 w.set_rate(item.rate as f32);
+                w.set_pinned(item.pinned);
+                w.set_cursor_edge(item.edge as i32);
                 w.set_mirror_h(item.mirror_h);
                 w.set_mirror_v(item.mirror_v);
                 w.set_filter_index(item.filter as i32);
@@ -2320,6 +2365,9 @@ fn wire(w: &AppWindow) {
     });
     w.on_rate_changed(|| {
         with_app(|a| a.rate_changed());
+    });
+    w.on_pin_changed(|| {
+        with_app(|a| a.pin_changed());
     });
     w.on_interval_changed(|| {
         with_app(|a| a.interval_changed());

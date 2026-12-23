@@ -1,0 +1,6 @@
+<!doctype html><meta charset=utf-8><title>start</title><body style="margin:0;background:#246;color:#fff;font:20px sans-serif">
+<button id=b style="position:absolute;left:100px;top:60px;width:200px;height:60px">Klick</button>
+<input id=i style="position:absolute;left:100px;top:160px;width:300px;height:40px">
+<div id=s style="position:absolute;left:500px;top:40px;width:300px;height:300px;overflow:auto;background:#357"><div style="height:3000px">scroll</div></div>
+<script>let c=0,f=0,m=0;b.onclick=()=>c++;onmousemove=()=>m++;(function r(){f++;requestAnimationFrame(r)})();
+setInterval(()=>document.title=`SPIKE klick=${c} move=${m} text=${i.value} scroll=${s.scrollTop} frames=${f} hover=${b.matches(':hover')} vis=${document.visibilityState}`,100)</script>

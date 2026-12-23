@@ -2,7 +2,7 @@
 // Hauptfenster von Display Engine.
 
 import { ScrollView, LineEdit, Palette } from "std-widgets.slint";
-import { Pal, Scene, Mark, Wordmark, Glass, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, DSlider, Card, Badge, Label, SectionTitle, Vw, TileSizeSlider, CardShell, CardPill, Splitter, CheckDot } from "theme.slint";
+import { Dropdown, Pal, Scene, Mark, Wordmark, Glass, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, DSlider, Card, Badge, Label, SectionTitle, Vw, TileSizeSlider, CardShell, CardPill, Splitter, CheckDot } from "theme.slint";
 import { EditorPage, Ed, EdLayer, EdField, EdProp, EdAsset, EdInfo, PickItem } from "editor.slint";
 import { ConverterPage, Cv, CvEntry } from "converter.slint";
 import { Pl, PlItem, PlEntry, Pr, PrItem, Ro, RoItem, Vd, AddVirtualCard } from "multi.slint";
@@ -681,6 +681,9 @@ export component AppWindow inherits Window {
     in property <string> fg-name;
     in-out property <float> interval: 10;
     in-out property <float> rate: 5;
+    // Programmfenster fest auf dem Display; Kante für die Maus: unten, oben, links, rechts, aus
+    in-out property <bool> pinned;
+    in-out property <int> cursor-edge;
     in-out property <bool> mirror-h;
     in-out property <bool> mirror-v;
     // 0 kein, 1 Schwarzweiß, 2 Sepia, 3 Umkehren, 4 Warm, 5 Kalt, 6 Kräftig, 7 Blass
@@ -727,6 +730,7 @@ export component AppWindow inherits Window {
     callback refresh-windows();
     callback add-window(int);
     callback rate-changed();
+    callback pin-changed();
     callback pick-foreground();
     callback clear-foreground();
     callback interval-changed();
@@ -2167,6 +2171,38 @@ export component AppWindow inherits Window {
                                 text: T.tr("props.color_button", T.rev);
                                 clicked => {
                                     Cc.open = true;
+                                }
+                            }
+                        }
+                        if root.selected-id >= 0 && root.selected-kind == 5: PropRow {
+                            icon: Icons.monitor;
+                            label: T.tr("props.pinned", T.rev);
+                            HorizontalLayout {
+                                horizontal-stretch: 1;
+                                alignment: start;
+                                Toggle {
+                                    y: (parent.height - self.height) / 2;
+                                    checked <=> root.pinned;
+                                    toggled => {
+                                        root.pin-changed();
+                                    }
+                                }
+                            }
+                        }
+                        if root.selected-id >= 0 && root.selected-kind == 5 && root.pinned: Label {
+                            text: T.tr("props.pinned_hint", T.rev);
+                            color: Pal.text2;
+                            wrap: word-wrap;
+                        }
+                        if root.selected-id >= 0 && root.selected-kind == 5 && root.pinned: PropRow {
+                            icon: Icons.layers;
+                            label: T.tr("props.edge", T.rev);
+                            Dropdown {
+                                horizontal-stretch: 1;
+                                options: [T.tr("edge.bottom", T.rev), T.tr("edge.top", T.rev), T.tr("edge.left", T.rev), T.tr("edge.right", T.rev), T.tr("edge.off", T.rev)];
+                                index <=> root.cursor-edge;
+                                changed => {
+                                    root.pin-changed();
                                 }
                             }
                         }

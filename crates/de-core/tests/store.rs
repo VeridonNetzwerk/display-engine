@@ -208,3 +208,18 @@ fn themes_are_shown_whole_unless_chosen_otherwise() {
     assert_eq!(back.get(b).unwrap().fit, Fit::Fill);
     assert_eq!(back.get(img).unwrap().fit, Fit::Fill);
 }
+
+#[test]
+fn pinned_window_survives_saving() {
+    use de_core::library::{CursorEdge, Item, Library};
+    let mut l = Library::default();
+    let id = l.add_window("claude.exe|Claude").unwrap();
+    let old = serde_json::to_string(l.get(id).unwrap()).unwrap();
+    assert!(!old.contains("pinned") && !old.contains("edge"), "{old}");
+    let i = l.get_mut(id).unwrap();
+    (i.pinned, i.edge) = (true, CursorEdge::Left);
+    i.launch = Some("shell:AppsFolder\\X!Y".into());
+    let back: Item = serde_json::from_str(&serde_json::to_string(i).unwrap()).unwrap();
+    assert_eq!(&back, i);
+    assert!(back.is_docked());
+}

@@ -2,9 +2,10 @@
 //! Ebenen (Inhalt + Vordergrund) und Animationen aus GIF, Video und Diashow.
 
 use crate::engine::Animation;
-use de_core::library::{Item, Kind};
+use de_core::library::{CursorEdge, Item, Kind};
 use de_devices::catalog::Model;
 use de_media::FrameSource;
+use de_media::cursor::Edge;
 use de_render::{
     ImageFilter, Look, Placement, blend_over, compose, compose_layer, visible_in_design,
 };
@@ -124,6 +125,14 @@ pub enum Source {
         spec: String,
         interval: Duration,
     },
+    /// Fest aufs Display gelegtes Fenster in dessen Größe, mit der Maus bedienbar.
+    Dock {
+        spec: String,
+        size: (u32, u32),
+        interval: Duration,
+        launch: Option<String>,
+        edge: Option<Edge>,
+    },
     /// `.detheme` mit Live-Werten und Werten eigener Eigenschaften.
     Theme(PathBuf, std::collections::BTreeMap<String, String>),
 }
@@ -144,6 +153,19 @@ impl Source {
                 url: item.address.clone()?,
                 size,
                 interval: per_frame,
+            },
+            Kind::Window if item.pinned => Source::Dock {
+                spec: item.address.clone()?,
+                size,
+                interval: per_frame,
+                launch: item.launch.clone(),
+                edge: match item.edge {
+                    CursorEdge::Bottom => Some(Edge::Bottom),
+                    CursorEdge::Top => Some(Edge::Top),
+                    CursorEdge::Left => Some(Edge::Left),
+                    CursorEdge::Right => Some(Edge::Right),
+                    CursorEdge::Off => None,
+                },
             },
             Kind::Window => Source::Window {
                 spec: item.address.clone()?,
@@ -200,6 +222,19 @@ impl MediaAnimation {
                             *interval,
                         )) as Box<dyn FrameSource>)
                     }
+                    Source::Dock {
+                        spec,
+                        size,
+                        interval,
+                        launch,
+                        edge,
+                    } => Ok(Box::new(de_media::dock::DockSource::new(
+                        de_media::window::WindowMatch::parse(spec),
+                        *size,
+                        *interval,
+                        launch.clone(),
+                        *edge,
+                    )) as Box<dyn FrameSource>),
                     Source::Theme(p, props) => crate::theme_src::ThemeSource::open(p, props)
                         .map(|s| Box::new(s.with_audio()) as Box<dyn FrameSource>)
                         .map_err(|e| e.to_string()),
