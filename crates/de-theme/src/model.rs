@@ -471,6 +471,21 @@ impl ValueFormat {
         Self::ALL.into_iter().find(|f| f.key() == k)
     }
 
+    /// Datenrate mit angehängtem „KB/s“: ab 1 MB/s ganze MB/s, wie es die TURZX-App schreibt
+    /// („888KB/s“, „1MB/s“). `None`: gilt für diese Ausgabe nicht.
+    pub fn rate(self, v: f64, suffix: &str) -> Option<(String, String)> {
+        const MB: f64 = 1024.0 * 1024.0;
+        let rest = suffix.trim_start().strip_prefix("KB/s")?;
+        if self != ValueFormat::KbS || !v.is_finite() || v < MB {
+            return None;
+        }
+        let gap = &suffix[..suffix.len() - suffix.trim_start().len()];
+        Some((
+            format!("{}", (v / MB).round() as i64),
+            format!("{gap}MB/s{rest}"),
+        ))
+    }
+
     /// Wert als Text. `unit_text` formatiert mit Einheit (nur für `ValueUnit`).
     pub fn apply(self, v: f64, de: bool, unit_text: impl FnOnce() -> String) -> String {
         let num = |v: f64, digits: usize| {
@@ -682,4 +697,27 @@ pub fn parse_color(s: &str) -> Option<[u8; 4]> {
 
 fn is_zero_u16(v: &u16) -> bool {
     *v == 0
+}
+
+/// Uhrzeiger: Pseudo-Sensoren für `Fx::rotate_from`, die aus der Uhrzeit kommen. Stunde 0–12,
+/// Minute und Sekunde 0–60; Stunde und Minute laufen stufenlos mit.
+pub const CLOCK_NEEDLES: [&str; 4] = [
+    "clock.hour12",
+    "clock.hour24",
+    "clock.minute",
+    "clock.second",
+];
+
+/// Wert eines Uhrzeigers, `None` bei anderen Kennungen.
+pub fn clock_needle(id: &str, t: &crate::clock::LocalTime) -> Option<f64> {
+    let s = t.second as f64;
+    let m = t.minute as f64 + s / 60.0;
+    let h = t.hour as f64 + m / 60.0;
+    match id {
+        "clock.hour12" => Some(h % 12.0),
+        "clock.hour24" => Some(h),
+        "clock.minute" => Some(m),
+        "clock.second" => Some(s),
+        _ => None,
+    }
 }

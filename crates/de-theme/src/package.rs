@@ -540,7 +540,9 @@ fn check_fx(l: &crate::model::LayerEntry, t: &crate::model::Theme) -> Result<(),
         return Err("Dauer oder Drehung außerhalb des Bereichs".into());
     }
     if !fx.rotate_from.is_empty() {
-        if de_sensors::unit_of(&fx.rotate_from).is_none() {
+        if de_sensors::unit_of(&fx.rotate_from).is_none()
+            && !crate::model::CLOCK_NEEDLES.contains(&fx.rotate_from.as_str())
+        {
             return Err(format!(
                 "unbekannter Sensor „{}“ für den Zeiger",
                 fx.rotate_from

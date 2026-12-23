@@ -1183,7 +1183,10 @@ fn set_fx(
         "opacity_from" => fx.opacity_from = link("slider")?,
         "rotate_from" => {
             let v = value.trim();
-            if !v.is_empty() && de_sensors::unit_of(v).is_none() {
+            if !v.is_empty()
+                && de_sensors::unit_of(v).is_none()
+                && !crate::model::CLOCK_NEEDLES.contains(&v)
+            {
                 return Err(FieldError::Choice);
             }
             fx.rotate_from = v.to_string();

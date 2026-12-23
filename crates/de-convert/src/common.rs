@@ -319,6 +319,8 @@ pub fn value_format(sensor: &str, show_unit: bool) -> (ValueFormat, bool) {
     use de_sensors::Unit;
     match de_sensors::unit_of(sensor) {
         _ if show_unit => (ValueFormat::ValueUnit, true),
+        // Laufwerke immer in ganzen Gigabyte („109“), sonst sprengt die Zahl das Feld.
+        Some(Unit::Bytes) if sensor.starts_with("disk.") => (ValueFormat::Gb0, true),
         Some(Unit::Bytes) => (ValueFormat::Mb, false),
         Some(Unit::BytesPerSec) => (ValueFormat::KbS, false),
         Some(Unit::Seconds) => (ValueFormat::ValueUnit, false),

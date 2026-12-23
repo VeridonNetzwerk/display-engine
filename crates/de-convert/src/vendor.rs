@@ -27,6 +27,11 @@ pub struct FontFile {
     pub path: PathBuf,
     names: Vec<String>,
     bold: bool,
+    /// Familienname wie ihn Windows führt („Kumbh Sans Black“ statt „Kumbh Sans“)
+    family: String,
+    weight: u16,
+    /// kursiv oder schmal/breit
+    special: bool,
 }
 
 /// Liest die Namen aller Schriften (TTF, OTF, TTC) in `dirs` (Ordner oder Dateien). Kaputte
@@ -61,7 +66,22 @@ pub fn scan_fonts(dirs: &[PathBuf]) -> Vec<FontFile> {
                 continue;
             };
             if let Some((names, bold)) = font_names(&bytes) {
-                out.push(FontFile { path, names, bold });
+                let face = ttf_parser::Face::parse(&bytes, 0).ok();
+                let family = face.as_ref().and_then(|f| {
+                    f.names()
+                        .into_iter()
+                        .filter(|n| n.name_id == ttf_parser::name_id::FAMILY)
+                        .find_map(|n| n.to_string())
+                });
+                out.push(FontFile {
+                    path,
+                    names,
+                    bold,
+                    family: family.unwrap_or_default().trim().to_lowercase(),
+                    weight: face.as_ref().map_or(400, |f| f.weight().to_number()),
+                    special: face
+                        .is_some_and(|f| f.is_italic() || f.width() != ttf_parser::Width::Normal),
+                });
             }
         }
     }
@@ -88,7 +108,8 @@ pub fn font_names(bytes: &[u8]) -> Option<(Vec<String>, bool)> {
 }
 
 /// Passende Schrift für `family`: zuerst ein Name, der genau passt (bei gleichem Schnitt),
-/// dann ein Name, der mit der Familie beginnt (z. B. „GeForce Bold“ für „GeForce“).
+/// dann ein Name, der mit der Familie beginnt (z. B. „GeForce Bold“ für „GeForce“). Unter
+/// mehreren gewinnt der Schnitt, der am nächsten an normal (400) bzw. fett (700) liegt.
 pub fn find_font<'a>(fonts: &'a [FontFile], family: &str, bold: bool) -> Option<&'a FontFile> {
     let want = family.trim().to_lowercase();
     if want.is_empty() {
@@ -101,13 +122,20 @@ pub fn find_font<'a>(fonts: &'a [FontFile], family: &str, bold: bool) -> Option<
                 .is_some_and(|rest| rest.starts_with([' ', '-']))
         })
     };
+    let target = if bold { 700u16 } else { 400 };
+    let rank = |f: &&FontFile| {
+        (
+            f.bold != bold,
+            f.special,
+            f.family != want,
+            f.weight.abs_diff(target),
+        )
+    };
     fonts
         .iter()
         .filter(exact)
-        .find(|f| f.bold == bold)
-        .or_else(|| fonts.iter().find(exact))
-        .or_else(|| fonts.iter().filter(prefix).find(|f| f.bold == bold))
-        .or_else(|| fonts.iter().find(prefix))
+        .min_by_key(rank)
+        .or_else(|| fonts.iter().filter(prefix).min_by_key(rank))
 }
 
 /// Bildgröße der ersten Videospur einer MP4/MOV-Datei (Breite, Höhe), so wie der Decoder
@@ -243,6 +271,15 @@ mod tests {
             path: PathBuf::from(p),
             names: n.iter().map(|s| s.to_string()).collect(),
             bold,
+            family: n[0].to_lowercase(),
+            weight: if n.iter().any(|x| x.contains("black")) {
+                900
+            } else if bold {
+                700
+            } else {
+                400
+            },
+            special: false,
         };
         let fonts = vec![
             f("GeForce-Bold.ttf", &["geforce", "geforce bold"], true),

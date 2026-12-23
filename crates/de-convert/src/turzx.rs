@@ -297,7 +297,7 @@ fn turtheme_format(name: &str, sensor: &str) -> (ValueFormat, &'static str, bool
         "GPUFAN" | "CPUFAN" => (ValueFormat::Value, "R", true),
         "CPUVOLTAGE" | "GPUVOLTAGE" => (ValueFormat::Value2, "V", false),
         "GPUPWR" | "CPUPWR" => (ValueFormat::Value, "W", true),
-        "FPS" => (ValueFormat::Value, "", true),
+        "FPS" => (ValueFormat::Value, "FPS", true),
         "GPUTEMP" => (ValueFormat::Value, "°", true),
         _ => match de_sensors::unit_of(sensor) {
             Some(de_sensors::Unit::Percent) => (ValueFormat::Value, "%", true),
@@ -445,6 +445,12 @@ pub fn find_video(names: &[&str], theme_file: &std::path::Path) -> Option<std::p
         {
             add(app.join("video").join(size), &mut dirs);
         }
+        // Geteilte Ordner: Paket\theme\x.turtheme neben Paket\video\x.mp4
+        for base in [Some(d), d.parent()].into_iter().flatten() {
+            for sub in ["video", "videos"] {
+                add(base.join(sub), &mut dirs);
+            }
+        }
     }
     for n in names {
         if let Some(d) = local_dir(n) {
@@ -458,6 +464,34 @@ pub fn find_video(names: &[&str], theme_file: &std::path::Path) -> Option<std::p
             if ok(&p) {
                 return Some(p);
             }
+        }
+    }
+    // Umbenannt: liegt neben dem Theme genau ein Video, ist es das gesuchte
+    // (`_180` ist die um 180° gedrehte Fassung der Hersteller-App).
+    let near = theme_file.parent()?;
+    let mut near_dirs = vec![near.to_path_buf(), near.join("video")];
+    if near
+        .file_name()
+        .is_some_and(|n| n.eq_ignore_ascii_case("theme"))
+        && let Some(pack) = near.parent()
+    {
+        near_dirs.push(pack.join("video"));
+    }
+    for d in near_dirs {
+        let mut found: Vec<PathBuf> = std::fs::read_dir(&d)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                let n = p.file_name().map(|n| n.to_string_lossy().to_string());
+                n.is_some_and(|n| {
+                    de_theme::package::is_video_name(&n) && !n.to_lowercase().contains("_180.")
+                }) && ok(p)
+            })
+            .collect();
+        if found.len() == 1 {
+            return found.pop();
         }
     }
     None
@@ -835,7 +869,9 @@ fn turtheme_item(
                     if !exact {
                         reason(Some(UNIT_DIFF), &mut why);
                     }
-                    let suffix = if show_unit {
+                    // Datenraten zeigt die TURZX-App immer mit Einheit, auch bei `ShowUnit` = nein
+                    // (gespeicherte Texte „0KB/s“ in mehreren Themes).
+                    let suffix = if show_unit || format == ValueFormat::KbS {
                         unit.to_string()
                     } else {
                         String::new()
@@ -1084,16 +1120,31 @@ fn needle(
     element: &str,
 ) {
     let mut why: Vec<(String, String)> = Vec::new();
-    if matches!(bind_turtheme(data_name, sub), Bind::Clock(..)) {
-        b.report.lost(
-            element,
-            "Uhrzeiger (Zeiger nach der Uhrzeit) gibt es in Display Engine noch nicht",
-            "clock hands (needles driven by the time) are not supported yet",
-        );
-        return;
-    }
-    let Some(sensor) = bar_sensor(g, b, data_name, sub, element, &mut why) else {
-        return;
+    // Uhrzeiger: `TIME` mit `h_12`/`h_24`/`h`, `m` oder `s`.
+    let hand = if matches!(bind_turtheme(data_name, sub), Bind::Clock(..)) {
+        match sub {
+            "h_12" | "h" => Some(("clock.hour12", 12.0)),
+            "h_24" => Some(("clock.hour24", 24.0)),
+            "m" => Some(("clock.minute", 60.0)),
+            "s" => Some(("clock.second", 60.0)),
+            _ => {
+                b.report.lost(
+                    element,
+                    "Zeiger nach diesem Uhrwert gibt es in Display Engine nicht",
+                    "needles driven by this time value are not supported",
+                );
+                return;
+            }
+        }
+    } else {
+        None
+    };
+    let sensor = match hand {
+        Some((id, _)) => id,
+        None => match bar_sensor(g, b, data_name, sub, element, &mut why) {
+            Some(s) => s,
+            None => return,
+        },
     };
     let Some(bytes) = g
         .bitmap(item, "O_bitmap")
@@ -1178,7 +1229,7 @@ fn needle(
         start -= 360.0;
     }
     let sweep = (g.int(item, "endAngle").unwrap_or(360) as f32).clamp(-720.0, 720.0);
-    let (min, max) = range_of(sensor);
+    let (min, max) = hand.map_or_else(|| range_of(sensor), |(_, max)| (0.0, max));
     let fx = de_theme::model::Fx {
         rotate: start,
         rotate_from: sensor.into(),

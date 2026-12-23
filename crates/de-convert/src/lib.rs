@@ -258,6 +258,22 @@ fn font_sources(path: &Path, extras: &Extras) -> Vec<std::path::PathBuf> {
                 v.push(d);
             }
         }
+        // Geteilte Ordner: Paket/theme/x.turtheme neben Paket/fonts/, auch mit Unterordnern.
+        for base in [Some(dir), dir.parent()].into_iter().flatten() {
+            for sub in ["font", "fonts"] {
+                let d = base.join(sub);
+                if !d.is_dir() {
+                    continue;
+                }
+                let inner = std::fs::read_dir(&d).into_iter().flatten().flatten();
+                let inner = inner.map(|e| e.path()).filter(|p| p.is_dir()).take(64);
+                for d in std::iter::once(d.clone()).chain(inner) {
+                    if !v.contains(&d) {
+                        v.push(d);
+                    }
+                }
+            }
+        }
     }
     v.extend(extras.fonts.iter().cloned());
     v

@@ -221,7 +221,9 @@ impl Renderer {
             .flat_map(|l| {
                 [
                     l.sensor().map(str::to_string),
-                    Some(l.fx.rotate_from.clone()).filter(|s| !s.is_empty()),
+                    Some(l.fx.rotate_from.clone()).filter(|s| {
+                        !s.is_empty() && !crate::model::CLOCK_NEEDLES.contains(&s.as_str())
+                    }),
                 ]
             })
             .flatten()
@@ -258,7 +260,7 @@ impl Renderer {
                 continue;
             }
             let layer = self.bound_layer(e);
-            let (alpha, tfs) = self.motion(e, values);
+            let (alpha, tfs) = self.motion(e, values, time);
             if alpha <= 0.002 {
                 continue;
             }
@@ -325,7 +327,7 @@ impl Renderer {
     }
 
     /// Deckkraft und Lage (eine oder zwei Kopien bei Laufschrift) zum aktuellen Zeitpunkt.
-    fn motion(&self, e: &LayerEntry, values: &Readings) -> (f32, Vec<Transform>) {
+    fn motion(&self, e: &LayerEntry, values: &Readings, t: &LocalTime) -> (f32, Vec<Transform>) {
         let fx = &e.fx;
         let (cw, ch) = self.px_size();
         let (cw, ch) = (cw as f32, ch as f32);
@@ -349,7 +351,7 @@ impl Renderer {
         let ph = (self.anim_t / period).fract() as f32;
         let tau = std::f32::consts::TAU;
         let amt = fx.amount.clamp(0.0, 1.0);
-        let mut angle = fx.rotate + needle_angle(fx, values);
+        let mut angle = fx.rotate + needle_angle(fx, values, t);
         let mut scale = 1.0f32;
         let (mut dx, mut dy) = (0.0f32, 0.0f32);
         let mut copies: Vec<(f32, f32)> = vec![(0.0, 0.0)];
@@ -493,6 +495,8 @@ impl Renderer {
                         None => format!("{v:.0}"),
                     }),
                 };
+                let rate = values.get(sensor).and_then(|v| format.rate(*v, suffix));
+                let (v, suffix) = rate.unwrap_or_else(|| (v, suffix.clone()));
                 let w = fx.pad.min(32) as usize;
                 self.text_cached(pm, rect, &format!("{prefix}{v:>w$}{suffix}"), style);
             }
@@ -1388,13 +1392,12 @@ fn to_rgba(pm: Pixmap) -> RgbaImage {
 }
 
 /// Zeiger: Drehung aus dem Sensorwert (`Fx::rotate_from`), 0 ohne Sensor oder Wert.
-fn needle_angle(fx: &Fx, values: &Readings) -> f32 {
+fn needle_angle(fx: &Fx, values: &Readings, t: &LocalTime) -> f32 {
     if fx.rotate_from.is_empty() || fx.rotate_max <= fx.rotate_min {
         return 0.0;
     }
-    let Some(v) = values
-        .get(&fx.rotate_from)
-        .copied()
+    let Some(v) = crate::model::clock_needle(&fx.rotate_from, t)
+        .or_else(|| values.get(&fx.rotate_from).copied())
         .filter(|v| v.is_finite())
     else {
         return 0.0;
@@ -1482,16 +1485,40 @@ mod tests {
             rotate_sweep: 250.0,
             ..Default::default()
         };
+        let noon = LocalTime {
+            year: 2026,
+            month: 12,
+            day: 23,
+            weekday: 3,
+            hour: 15,
+            minute: 30,
+            second: 0,
+        };
+        let hand = |id: &str, max: f64| Fx {
+            rotate_from: id.into(),
+            rotate_max: max,
+            rotate_sweep: 360.0,
+            ..Default::default()
+        };
+        let none = Readings::new();
+        assert_eq!(
+            needle_angle(&hand("clock.hour12", 12.0), &none, &noon),
+            105.0
+        );
+        assert_eq!(
+            needle_angle(&hand("clock.minute", 60.0), &none, &noon),
+            180.0
+        );
         let mut v = Readings::new();
-        assert_eq!(needle_angle(&fx, &v), 0.0);
+        assert_eq!(needle_angle(&fx, &v, &noon), 0.0);
         v.insert("cpu.load".into(), 40.0);
-        assert_eq!(needle_angle(&fx, &v), 100.0);
+        assert_eq!(needle_angle(&fx, &v, &noon), 100.0);
         // außerhalb des Bereichs: am Anschlag
         v.insert("cpu.load".into(), 150.0);
-        assert_eq!(needle_angle(&fx, &v), 250.0);
+        assert_eq!(needle_angle(&fx, &v, &noon), 250.0);
         v.insert("cpu.load".into(), f64::NAN);
-        assert_eq!(needle_angle(&fx, &v), 0.0);
-        assert_eq!(needle_angle(&Fx::default(), &v), 0.0);
+        assert_eq!(needle_angle(&fx, &v, &noon), 0.0);
+        assert_eq!(needle_angle(&Fx::default(), &v, &noon), 0.0);
     }
 
     #[test]
