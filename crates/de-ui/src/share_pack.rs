@@ -10,8 +10,7 @@ pub fn package_with_preview(
     let mut pkg = de_theme::Package::load(path).map_err(|e| e.to_string())?;
     // Auf „Entdecken“ steht jedes Theme unter derselben Lizenz; die Datei sagt es auch.
     pkg.theme.meta.license = license.to_string();
-    let img = de_theme::Renderer::new(pkg.clone(), german)
-        .render(&Default::default(), &de_theme::clock::now());
+    let img = still(&pkg, german);
     // Volle Größe: „Entdecken“ zeigt das Bild auch groß (Vollansicht).
     let png = de_theme::preview_png(&img);
     // Kurze Animation für „Entdecken“ (nur wenn sich etwas bewegt).
@@ -25,6 +24,25 @@ pub fn package_with_preview(
     let data = std::fs::read(&tmp).map_err(|e| e.to_string());
     let _ = std::fs::remove_file(&tmp);
     data
+}
+
+/// Standbild mit Beispielwerten (sonst stünde überall nur „–“); Verläufe haben schon Vergangenheit.
+fn still(pkg: &de_theme::Package, german: bool) -> image::RgbaImage {
+    let mut r = de_theme::Renderer::new(pkg.clone(), german);
+    let mut videos = crate::theme_video::VideoLayers::open(&r);
+    let sensors = r.sensors();
+    let now = de_theme::clock::now();
+    videos.update(&mut r, std::time::Duration::from_millis(500));
+    for k in 0..60 {
+        r.render(&demo_values(&sensors, k as f64 / 10.0), &now);
+    }
+    r.render(&demo_values(&sensors, 6.0), &now)
+}
+
+fn demo_values<'a>(ids: impl IntoIterator<Item = &'a String>, t: f64) -> de_sensors::Readings {
+    ids.into_iter()
+        .map(|id| (id.clone(), demo_value(id, t)))
+        .collect()
 }
 
 /// Bilder pro Sekunde und Länge der Vorschau-Animation.
@@ -92,10 +110,7 @@ pub fn preview_gif(pkg: &de_theme::Package, german: bool) -> Option<Vec<u8>> {
     let mut frames = Vec::with_capacity(ANIM_FRAMES as usize);
     for k in 0..ANIM_FRAMES {
         let t = k as f64 / ANIM_FPS as f64;
-        let values: de_sensors::Readings = sensors
-            .iter()
-            .map(|id| (id.clone(), demo_value(id, t)))
-            .collect();
+        let values = demo_values(&sensors, t);
         r.set_anim_time(t);
         videos.update(&mut r, std::time::Duration::from_secs_f64(t));
         let img = r.redraw(&values, &time_after(&base, k / ANIM_FPS));
@@ -120,4 +135,24 @@ pub fn preview_gif(pkg: &de_theme::Package, german: bool) -> Option<Vec<u8>> {
         }
     }
     (out.len() <= ANIM_MAX_BYTES).then_some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn still_shows_sample_values() {
+        let mut theme = de_theme::edit::blank(800, 200, "Test");
+        theme.layers.push(
+            de_theme::edit::new_layer("sensor", &theme.canvas)
+                .unwrap()
+                .into(),
+        );
+        let pkg = de_theme::Package {
+            theme,
+            assets: Default::default(),
+        };
+        let empty = de_theme::Renderer::new(pkg.clone(), false)
+            .render(&Default::default(), &de_theme::clock::now());
+        assert_ne!(super::still(&pkg, false), empty);
+    }
 }
