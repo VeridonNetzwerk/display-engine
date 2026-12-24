@@ -958,7 +958,7 @@ export component AppWindow inherits Window {
                 }
                 tcv := TabBox {
                     text: T.tr("tab.converter", T.rev);
-                    icon: Icons.refresh;
+                    icon: Icons.convert;
                     active: root.tab == 2;
                     clicked => {
                         root.tab = 2;
@@ -2144,7 +2144,7 @@ export component AppWindow inherits Window {
                         }
                         }
                         PropRow {
-                            icon: Icons.sun;
+                            icon: Icons.brightness;
                             label: T.tr("props.brightness", T.rev);
                             DSlider {
                                 horizontal-stretch: 1;
@@ -2164,7 +2164,7 @@ export component AppWindow inherits Window {
                             }
                         }
                         PropRow {
-                            icon: Icons.filter;
+                            icon: Icons.palette;
                             label: T.tr("props.color", T.rev);
                             Button2 {
                                 horizontal-stretch: 1;
@@ -2175,7 +2175,7 @@ export component AppWindow inherits Window {
                             }
                         }
                         if root.selected-id >= 0 && root.selected-kind == 5: PropRow {
-                            icon: Icons.monitor;
+                            icon: Icons.pin;
                             label: T.tr("props.pinned", T.rev);
                             HorizontalLayout {
                                 horizontal-stretch: 1;
@@ -2195,7 +2195,7 @@ export component AppWindow inherits Window {
                             wrap: word-wrap;
                         }
                         if root.selected-id >= 0 && root.selected-kind == 5 && root.pinned: PropRow {
-                            icon: Icons.layers;
+                            icon: Icons.edge;
                             label: T.tr("props.edge", T.rev);
                             Dropdown {
                                 horizontal-stretch: 1;
@@ -2207,7 +2207,7 @@ export component AppWindow inherits Window {
                             }
                         }
                         if root.selected-id >= 0 && (root.selected-kind == 4 || root.selected-kind == 5): PropRow {
-                            icon: Icons.play;
+                            icon: Icons.k-sensor;
                             label: T.tr("props.rate", T.rev);
                             DSlider {
                                 horizontal-stretch: 1;
@@ -2227,7 +2227,7 @@ export component AppWindow inherits Window {
                             }
                         }
                         if root.selected-id >= 0 && (root.selected-kind == 1 || root.selected-kind == 2): PropRow {
-                            icon: Icons.play;
+                            icon: Icons.k-sensor;
                             label: T.tr("props.speed", T.rev);
                             DSlider {
                                 horizontal-stretch: 1;
@@ -2305,7 +2305,7 @@ export component AppWindow inherits Window {
                             }
                         }
                         if root.selected-id >= 0: PropRow {
-                            icon: Icons.sun;
+                            icon: Icons.wand;
                             label: T.tr("props.filter", T.rev);
                             fbox := Rectangle {
                                 horizontal-stretch: 1;
@@ -2381,7 +2381,7 @@ export component AppWindow inherits Window {
                             }
                         }
                         if root.selected-id >= 0 && root.selected-kind == 3: PropRow {
-                            icon: Icons.play;
+                            icon: Icons.k-clock;
                             label: T.tr("props.interval", T.rev);
                             DSlider {
                                 horizontal-stretch: 1;
