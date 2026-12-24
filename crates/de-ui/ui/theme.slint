@@ -2,7 +2,8 @@
 // Farben, Übersetzung und kleine Bedienelemente (eigene Gestaltung).
 
 export global Pal {
-    // Zwei Farben aus dem Logo: Nachtblau #141a2e und Weiß #eef3fb. Nachts Weiß auf Blau,
+    // Zwei Farben aus dem Logo: Nachtblau #141a2e und Weiß #eef3fb. Nachts Weiß auf sehr
+    // dunklem Blau (Flächen höchstens so hell wie das Logo),
     // tags umgekehrt. Flächen sind Abstufungen dazwischen, getrennt durch sichtbare Linien.
     // `light` schaltet zwischen Tag und Nacht; den Akzent wählt man in den Einstellungen.
     in-out property <bool> light: false;
@@ -11,22 +12,22 @@ export global Pal {
     out property <color> accent: Pal.accent-pick.alpha == 0 ? Pal.ink : Pal.accent-pick;
     out property <color> accent-text: Pal.accent-pick.alpha == 0 ? Pal.ink-text : #ffffff;
     out property <color> header: Pal.bg;
-    out property <color> bg: Pal.light ? #eef3fb : #141a2e;
+    out property <color> bg: Pal.light ? #eef3fb : #090c17;
     out property <color> glass: Pal.bg;
-    out property <color> glass-line: Pal.light ? #141a2e33 : #eef3fb38;
+    out property <color> glass-line: Pal.light ? #141a2e33 : #eef3fb26;
     out property <color> panel: Pal.bg;
-    out property <color> card: Pal.light ? #dfe5f1 : #252b41;
-    out property <color> card2: Pal.light ? #d3dae9 : #30364c;
+    out property <color> card: Pal.light ? #dfe5f1 : #12172a;
+    out property <color> card2: Pal.light ? #d3dae9 : #1a2036;
     out property <color> input: Pal.card;
-    out property <color> hover: Pal.light ? #141a2e14 : #eef3fb1a;
-    out property <color> selected: Pal.light ? #141a2e24 : #eef3fb2b;
-    out property <color> line: Pal.light ? #141a2e33 : #eef3fb38;
-    out property <color> card-line: Pal.light ? #141a2e1f : #eef3fb1f;
+    out property <color> hover: Pal.light ? #141a2e14 : #eef3fb14;
+    out property <color> selected: Pal.light ? #141a2e24 : #eef3fb24;
+    out property <color> line: Pal.light ? #141a2e33 : #eef3fb26;
+    out property <color> card-line: Pal.light ? #141a2e1f : #eef3fb17;
     out property <color> btn: Pal.card;
-    out property <color> btn-hover: Pal.light ? #d3dae9 : #30364c;
-    out property <color> btn-pressed: Pal.light ? #c6cee0 : #3b4157;
+    out property <color> btn-hover: Pal.light ? #d3dae9 : #1c2339;
+    out property <color> btn-pressed: Pal.light ? #c6cee0 : #252d45;
     out property <color> btn-text: Pal.text;
-    out property <color> popup: Pal.light ? #eef3fb : #1d2338;
+    out property <color> popup: Pal.light ? #eef3fb : #10152a;
     out property <color> text: Pal.light ? #141a2e : #eef3fb;
     out property <color> text2: Pal.text;
     out property <color> muted: Pal.light ? #384059 : #cdd5e6;
@@ -48,7 +49,7 @@ export global Pal {
     out property <color> warn: Pal.light ? #8a5200 : #f5c56b;
     out property <color> bad: Pal.light ? #b02e46 : #f07a8c;
     // Hintergrund von Vorschauen: in beiden Schemata dunkel, wie ein Display.
-    out property <color> black: #0b0f1c;
+    out property <color> black: #04060c;
 }
 
 // Gemalte Landschaft hinter dem Fenster (lädt Rust zur Laufzeit).
