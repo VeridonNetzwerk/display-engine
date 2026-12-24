@@ -2,37 +2,39 @@
 // Farben, Übersetzung und kleine Bedienelemente (eigene Gestaltung).
 
 export global Pal {
-    // Stil „Brise“: helle Glasflächen über einer gemalten Landschaft (Tag) bzw. tiefes
-    // Nachtblau (Nacht). Schwarze Pillen für Hauptaktionen, Akzent (Standard Gold) für Auswahl.
+    // Zwei Farben aus dem Logo: Nachtblau #141a2e und Weiß #eef3fb. Nachts Weiß auf Blau,
+    // tags umgekehrt. Flächen sind Abstufungen dazwischen, getrennt durch sichtbare Linien.
     // `light` schaltet zwischen Tag und Nacht; den Akzent wählt man in den Einstellungen.
     in-out property <bool> light: false;
-    in-out property <color> accent: #c8a35a;
-    out property <color> header: Pal.light ? #e6eff1 : #141a2e;
-    out property <color> bg: Pal.light ? #dcebec : #141a2e;
-    // Glas über der Landschaft (Hauptflächen)
-    out property <color> glass: Pal.light ? #f4f8facc : #1a2136e8;
-    out property <color> glass-line: Pal.light ? #ffffffb0 : #ffffff14;
-    out property <color> panel: Pal.light ? #f7fafb : #1b2236;
-    out property <color> card: Pal.light ? #ffffff : #232b44;
-    out property <color> card2: Pal.light ? #eef3f5 : #2a3350;
-    out property <color> input: Pal.light ? #ffffff : #161c2f;
-    out property <color> hover: Pal.light ? #12141810 : #ffffff12;
-    out property <color> selected: Pal.light ? #1214181c : #ffffff1f;
-    out property <color> line: Pal.light ? #1214181c : #ffffff1c;
-    out property <color> card-line: Pal.light ? #12141810 : #ffffff12;
-    out property <color> btn: Pal.light ? #ffffff : #2a3350;
-    out property <color> btn-hover: Pal.light ? #f1f5f7 : #323c5c;
-    out property <color> btn-pressed: Pal.light ? #e2e9ed : #3b4669;
-    out property <color> btn-text: Pal.light ? #121418 : #eef3fb;
-    out property <color> popup: Pal.light ? #ffffff : #232b44;
-    out property <color> text: Pal.light ? #121418 : #eef3fb;
-    out property <color> text2: Pal.light ? #2d3540 : #d3dae8;
-    out property <color> muted: Pal.light ? #5d6b78 : #a7b2c8;
-    out property <color> dim: Pal.light ? #75818d : #8792aa;
-    // Tinte: Hauptknöpfe, gewählte Segmente, Schalter (tags schwarz, nachts hell)
-    out property <color> ink: Pal.light ? #121418 : #eef3fb;
-    out property <color> ink-hover: Pal.light ? #2a2e36 : #ffffff;
-    out property <color> ink-text: Pal.light ? #ffffff : #121418;
+    // Gewählter Akzent; durchsichtig heißt „Logo“ (dann gilt die Tinte)
+    in-out property <color> accent-pick: transparent;
+    out property <color> accent: Pal.accent-pick.alpha == 0 ? Pal.ink : Pal.accent-pick;
+    out property <color> accent-text: Pal.accent-pick.alpha == 0 ? Pal.ink-text : #ffffff;
+    out property <color> header: Pal.bg;
+    out property <color> bg: Pal.light ? #eef3fb : #141a2e;
+    out property <color> glass: Pal.bg;
+    out property <color> glass-line: Pal.light ? #141a2e33 : #eef3fb38;
+    out property <color> panel: Pal.bg;
+    out property <color> card: Pal.light ? #dfe5f1 : #252b41;
+    out property <color> card2: Pal.light ? #d3dae9 : #30364c;
+    out property <color> input: Pal.card;
+    out property <color> hover: Pal.light ? #141a2e14 : #eef3fb1a;
+    out property <color> selected: Pal.light ? #141a2e24 : #eef3fb2b;
+    out property <color> line: Pal.light ? #141a2e33 : #eef3fb38;
+    out property <color> card-line: Pal.light ? #141a2e1f : #eef3fb1f;
+    out property <color> btn: Pal.card;
+    out property <color> btn-hover: Pal.light ? #d3dae9 : #30364c;
+    out property <color> btn-pressed: Pal.light ? #c6cee0 : #3b4157;
+    out property <color> btn-text: Pal.text;
+    out property <color> popup: Pal.light ? #eef3fb : #1d2338;
+    out property <color> text: Pal.light ? #141a2e : #eef3fb;
+    out property <color> text2: Pal.text;
+    out property <color> muted: Pal.light ? #384059 : #cdd5e6;
+    out property <color> dim: Pal.light ? #4f5872 : #aab3c9;
+    // Tinte: Hauptknöpfe, gewählte Segmente, Schalter
+    out property <color> ink: Pal.text;
+    out property <color> ink-hover: Pal.light ? #2a3252 : #ffffff;
+    out property <color> ink-text: Pal.light ? #eef3fb : #141a2e;
     out property <color> gold: #c8a35a;
     out property <color> accent-hover: Pal.accent.brighter(0.12);
     out property <color> accent-pressed: Pal.accent.darker(0.18);
@@ -40,13 +42,13 @@ export global Pal {
     // zarte Fläche in der Akzentfarbe (aktiver Reiter, Auswahl)
     out property <color> accent-soft: Pal.accent.with-alpha(Pal.light ? 0.16 : 0.22);
     // Akzent als Schrift auf dem Hintergrund (gut lesbar in beiden Schemata)
-    out property <color> accent2: Pal.light ? Pal.accent.darker(0.35) : Pal.accent.mix(#ffffff, 0.6);
+    out property <color> accent2: Pal.accent-pick.alpha == 0 ? Pal.text : Pal.light ? Pal.accent.darker(0.35) : Pal.accent.mix(#ffffff, 0.6);
     out property <color> ok: Pal.light ? #15803d : #4ade80;
     out property <color> info: Pal.light ? #0369a1 : #7dd3fc;
-    out property <color> warn: Pal.light ? #a16207 : #f5c56b;
-    out property <color> bad: Pal.light ? #c4485e : #f07a8c;
+    out property <color> warn: Pal.light ? #8a5200 : #f5c56b;
+    out property <color> bad: Pal.light ? #b02e46 : #f07a8c;
     // Hintergrund von Vorschauen: in beiden Schemata dunkel, wie ein Display.
-    out property <color> black: #0d0e11;
+    out property <color> black: #0b0f1c;
 }
 
 // Gemalte Landschaft hinter dem Fenster (lädt Rust zur Laufzeit).
@@ -463,7 +465,8 @@ export component DSlider inherits Rectangle {
     in property <float> maximum: 100;
     callback changed(float);
     callback released(float);
-    height: 22px;
+    min-height: 22px;
+    preferred-height: 22px;
     min-width: 60px;
     function set-from(px: length) {
         root.value = Math.max(root.minimum, Math.min(root.maximum, Math.round(px / root.width * (root.maximum - root.minimum) + root.minimum)));

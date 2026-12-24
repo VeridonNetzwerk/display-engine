@@ -291,12 +291,12 @@ component RibbonButton inherits Rectangle {
                 width: 20px;
                 height: 20px;
                 d: root.icon;
-                color: root.primary ? white : (root.active || ta.has-hover ? Pal.text : Pal.text2);
+                color: root.primary ? Pal.accent-text : (root.active || ta.has-hover ? Pal.text : Pal.text2);
             }
         }
         rbt := Text {
             text: root.text;
-            color: root.primary ? white : Pal.text2;
+            color: root.primary ? Pal.accent-text : Pal.text2;
             font-size: 11px;
             horizontal-alignment: center;
         }
@@ -524,7 +524,7 @@ component CheckCell inherits Rectangle {
         height: 12px;
         stroke-width: 2.4px;
         d: Icons.check;
-        color: white;
+        color: Pal.accent-text;
     }
     cta := TouchArea {
         mouse-cursor: pointer;

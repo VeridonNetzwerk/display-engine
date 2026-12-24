@@ -653,7 +653,7 @@ fn snapshot_share_dialog() {
     w.set_settings_open(false);
     grab(&win, size, &dir.join("library-light.png"));
     pal.set_light(false);
-    pal.set_accent(slint::Color::from_rgb_u8(0xc8, 0xa3, 0x5a));
+    pal.set_accent_pick(slint::Color::default());
     st.set_accent(0);
     settle();
     w.set_settings_open(true);

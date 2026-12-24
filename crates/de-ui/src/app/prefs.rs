@@ -54,7 +54,7 @@ pub fn set_priority(_high: bool) {}
 /// Wählbare Akzentfarben für Auswahl und Hervorhebung. Hauptknöpfe sind immer schwarz
 /// (tags) bzw. hell (nachts); der Akzent färbt Auswahlrahmen, Reiter und Markierungen.
 pub(super) const ACCENTS: [u32; 8] = [
-    0xc8a35a, // Gold (Standard, Stil „Brise“)
+    0,        // Logo (Standard): Weiß bei Nacht, Nachtblau bei Tag
     0x7c3aed, // Violett
     0x2563eb, // Blau
     0x0e8a9a, // Petrol
@@ -66,7 +66,8 @@ pub(super) const ACCENTS: [u32; 8] = [
 
 fn accent_color(i: u8) -> slint::Color {
     let c = ACCENTS[(i as usize).min(ACCENTS.len() - 1)];
-    slint::Color::from_rgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8)
+    let alpha = if c == 0 { 0 } else { 255 };
+    slint::Color::from_argb_u8(alpha, (c >> 16) as u8, (c >> 8) as u8, c as u8)
 }
 
 fn appearance_index(a: Appearance) -> i32 {
@@ -104,7 +105,7 @@ impl App {
             Appearance::System => windows_light(),
         };
         w.global::<Pal>().set_light(light);
-        w.global::<Pal>().set_accent(accent_color(s.accent));
+        w.global::<Pal>().set_accent_pick(accent_color(s.accent));
         let g = w.global::<St>();
         g.set_appearance(appearance_index(s.appearance));
         let accents: Vec<slint::Color> = (0..ACCENTS.len() as u8).map(accent_color).collect();

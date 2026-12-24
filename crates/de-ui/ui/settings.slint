@@ -177,7 +177,7 @@ component WeatherMap inherits Rectangle {
         border-radius: 16px;
         background: Pal.accent;
         border-width: 3px;
-        border-color: white;
+        border-color: Pal.accent-text;
         drop-shadow-blur: 6px;
         drop-shadow-color: #00000080;
     }
@@ -422,7 +422,7 @@ export component SettingsDialog inherits Rectangle {
                                                 width: i == St.accent ? 18px : (sw.has-hover ? 24px : 22px);
                                                 height: self.width;
                                                 border-radius: self.width / 2;
-                                                background: c;
+                                                background: c.alpha == 0 ? Pal.ink : c;
                                                 animate width { duration: 100ms; }
                                             }
                                             sw := TouchArea {

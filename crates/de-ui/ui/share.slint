@@ -103,17 +103,17 @@ component TagChip inherits Rectangle {
         spacing: 5px;
         Text {
             text: root.text;
-            color: white;
+            color: Pal.accent-text;
             font-size: 12px;
             vertical-alignment: center;
         }
         Rectangle {
             width: 16px;
             border-radius: 12px;
-            background: tra.has-hover ? #ffffff40 : transparent;
+            background: tra.has-hover ? Pal.accent-text.with-alpha(0.25) : transparent;
             Text {
                 text: "×";
-                color: white;
+                color: Pal.accent-text;
                 font-size: 14px;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -794,7 +794,7 @@ export component ShareDialog inherits Rectangle {
                                 background: s.status == 1 ? Pal.ok : s.status == 2 ? Pal.bad : Pal.accent;
                                 Text {
                                     text: s.status == 1 ? T.tr("sh.st.ok", T.rev) : s.status == 2 ? T.tr("sh.st.no", T.rev) : T.tr("sh.st.wait", T.rev);
-                                    color: white;
+                                    color: s.status == 0 || s.status > 2 ? Pal.accent-text : white;
                                     font-size: 11px;
                                 }
                             }
