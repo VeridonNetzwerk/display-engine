@@ -734,6 +734,20 @@ fn clock_name(f: ClockFormat) -> &'static str {
     }
 }
 
+/// Stichwörter aus einer Eingabe („anime, neon“): höchstens 12, je 30 Zeichen, ohne doppelte.
+pub fn parse_tags(input: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for t in input.split([',', ';']) {
+        let t: String = t.trim().chars().take(30).collect();
+        let t = t.trim().to_string();
+        if !t.is_empty() && !out.iter().any(|o| o.to_lowercase() == t.to_lowercase()) {
+            out.push(t);
+        }
+    }
+    out.truncate(12);
+    out
+}
+
 /// Felder für die Leinwand (keine Ebene gewählt).
 pub fn canvas_fields(theme: &Theme) -> Vec<Field> {
     let c = &theme.canvas;
@@ -741,6 +755,7 @@ pub fn canvas_fields(theme: &Theme) -> Vec<Field> {
         field("name", FieldKind::Text, theme.meta.name.clone()),
         field("author", FieldKind::Text, theme.meta.author.clone()),
         field("license", FieldKind::Text, theme.meta.license.clone()),
+        field("tags", FieldKind::Text, theme.meta.tags.join(", ")),
         field("width", FieldKind::Number, c.width.to_string()),
         field("height", FieldKind::Number, c.height.to_string()),
         field("canvas_bg", FieldKind::Color, c.background.clone()),
@@ -939,6 +954,7 @@ pub fn set_field(
             "name" => theme.meta.name = value.into(),
             "author" => theme.meta.author = value.into(),
             "license" => theme.meta.license = value.trim().into(),
+            "tags" => theme.meta.tags = parse_tags(value),
             "display" => {
                 let v = value.trim();
                 if v.is_empty() || v == NO_LINK {

@@ -908,6 +908,7 @@ impl App {
             up: votes.0 as i32,
             down: votes.1 as i32,
             my_vote: self.discover.my_votes.get(&e.id).copied().unwrap_or(0),
+            album: Default::default(),
             downloads: stats.0 as i32,
             favs: stats.1 as i32,
         }
@@ -1441,6 +1442,27 @@ impl App {
             v.sort_by_key(|e| std::cmp::Reverse(scores.get(e.id.as_str()).copied().unwrap_or(0)));
         }
 
+        // Ein Album (dasselbe Theme in mehreren Größen) ist eine Kachel. Gezeigt wird die
+        // gewählte Größe, sonst die passende, sonst die erste in der Sortierung.
+        let selected = g.get_selected().to_string();
+        let mut albums: Vec<(String, &Entry)> = Vec::new();
+        for e in v {
+            let key = store::album_key(e);
+            match albums.iter_mut().find(|a| a.0 == key) {
+                Some(a) => {
+                    if e.id == selected || (a.1.id != selected && !fits(a.1) && fits(e)) {
+                        a.1 = e;
+                    }
+                }
+                None => albums.push((key, e)),
+            }
+        }
+        let v: Vec<&Entry> = albums.iter().map(|a| a.1).collect();
+        let mut sizes_of: HashMap<String, i32> = HashMap::new();
+        for e in &self.discover.entries {
+            *sizes_of.entry(store::album_key(e)).or_default() += 1;
+        }
+
         // Seiten
         let per = if g.get_full_view() {
             PAGE_FULL
@@ -1453,10 +1475,19 @@ impl App {
         g.set_pages(pages as i32);
         let shown: Vec<&Entry> = v.iter().skip(page * per).take(per).copied().collect();
         self.discover.page_ids = shown.iter().map(|e| e.id.clone()).collect();
-        let items: Vec<DcItem> = shown.iter().map(|e| self.dc_item(e, fits(e))).collect();
+        let items: Vec<DcItem> = shown
+            .iter()
+            .map(|e| {
+                let mut item = self.dc_item(e, fits(e));
+                let n = sizes_of[&store::album_key(e)];
+                if n > 1 {
+                    item.album = tf("dc.album.badge", &[("0", &n.to_string())]).into();
+                }
+                item
+            })
+            .collect();
 
         // Rechte Spalte: gewähltes Theme (auch außerhalb der Seite) und ähnliche.
-        let selected = g.get_selected().to_string();
         let current_lists: Vec<DcCat> = self
             .settings
             .collections
@@ -1473,6 +1504,31 @@ impl App {
             Some(e) => {
                 g.set_current(self.dc_item(e, fits(e)));
                 g.set_has_current(true);
+                let key = store::album_key(e);
+                let mut all: Vec<&Entry> = self
+                    .discover
+                    .entries
+                    .iter()
+                    .filter(|x| store::album_key(x) == key)
+                    .collect();
+                all.sort_by_key(|x| std::cmp::Reverse((x.width * x.height, x.width)));
+                let variants: Vec<DcCat> = if all.len() < 2 {
+                    Vec::new()
+                } else {
+                    all.iter()
+                        .map(|x| {
+                            let res = class_of(x).map_or_else(|| t("dc.size.any"), res_text);
+                            DcCat {
+                                key: x.id.clone().into(),
+                                label: res.into(),
+                                sub: x.title.clone().into(),
+                                mine: x.id == e.id,
+                                ..Default::default()
+                            }
+                        })
+                        .collect()
+                };
+                g.set_variants(ModelRc::new(VecModel::from(variants)));
                 let sim: Vec<DcItem> = similar(e, &self.discover.entries)
                     .into_iter()
                     .map(|s| DcItem {
@@ -1487,6 +1543,7 @@ impl App {
             }
             None => {
                 g.set_has_current(false);
+                g.set_variants(ModelRc::new(VecModel::from(Vec::<DcCat>::new())));
                 g.set_similar(ModelRc::new(VecModel::from(Vec::<DcItem>::new())));
             }
         }

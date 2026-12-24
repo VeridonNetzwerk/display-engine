@@ -67,6 +67,8 @@ pub struct Draft {
     pub color: String,
     pub answers: BTreeMap<String, String>,
     pub original_author: String,
+    /// Stichwörter, falls im Dialog geändert.
+    pub tags: Option<String>,
 }
 
 /// Entwürfe, Schlüssel ist die Nummer des Bibliothekseintrags.
@@ -278,7 +280,7 @@ impl App {
         self.share.cats = vec![store::category_of("", &tags, &name)];
         g.set_cat_max(store::MAX_CATEGORIES as i32);
         self.share.answers.clear();
-        // Stichwörter aus dem Editor gehen unverändert mit.
+        // Stichwörter aus dem Editor sind vorausgefüllt und hier änderbar.
         g.set_tags(tags.join(", ").into());
         let origin = theme
             .as_ref()
@@ -335,6 +337,9 @@ impl App {
         if let Some(d) = draft {
             g.set_title(d.title.into());
             g.set_description(d.description.into());
+            if let Some(tags) = d.tags {
+                g.set_tags(tags.into());
+            }
             let cats: Vec<&'static str> = d
                 .categories
                 .iter()
@@ -416,6 +421,7 @@ impl App {
                 .map(|(k, v)| (k.clone(), v.clone()))
                 .collect(),
             original_author: g.get_original_author().to_string(),
+            tags: Some(g.get_tags().to_string()),
         };
         if self.drafts().get(&id) != Some(&draft) {
             self.drafts().insert(id, draft);
@@ -1004,7 +1010,8 @@ impl App {
             g.set_message_error(true);
             return;
         }
-        let tags = g.get_tags().trim().to_string();
+        let tag_list = de_theme::edit::parse_tags(&g.get_tags());
+        let tags = tag_list.join(", ");
         // Erste Kategorie auch einzeln, für ältere Server.
         let category = self.share.cats.first().copied().unwrap_or("");
         let categories = self.share.cats.join(",");
@@ -1016,7 +1023,7 @@ impl App {
         g.set_stage(UPLOADING);
         std::thread::spawn(move || {
             let r = (|| -> Result<(), String> {
-                let data = package_with_preview(&path, LICENSE, german())?;
+                let data = package_with_preview(&path, LICENSE, Some(&tag_list), german())?;
                 if data.len() > max {
                     return Err(tf("sh.err.size", &[("0", &(max >> 20).to_string())]));
                 }

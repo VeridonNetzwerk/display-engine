@@ -43,6 +43,8 @@ export struct DcItem {
     favs: int,
     // Seitenverhältnis des Vorschaubilds (Breite / Höhe)
     aspect: float,
+    // „3 Größen“, wenn die Kachel für ein Album steht (sonst leer)
+    album: string,
 }
 
 // Eintrag der Seitenleiste: Kategorie oder Displaygröße mit Anzahl (Kennung leer = alle).
@@ -105,6 +107,8 @@ export global Dc {
     in property <DcItem> current;
     in property <bool> has-current;
     in property <[DcItem]> similar;
+    // Andere Größen des gewählten Themes (Album); `mine` = gerade gewählt
+    in property <[DcCat]> variants;
     callback pick(string);
     callback opened();
     callback refresh();
@@ -252,6 +256,21 @@ component DcCard inherits Rectangle {
                 text: root.item.up;
                 color: Pal.muted;
                 font-size: 11px;
+                vertical-alignment: center;
+            }
+        }
+        if root.item.album != "": Rectangle {
+            x: card.img-x + 8px;
+            y: card.img-y + card.img-h - self.height - 8px;
+            width: at.preferred-width + 16px;
+            height: 22px;
+            border-radius: 11px;
+            background: #000000b3;
+            at := Text {
+                text: root.item.album;
+                color: white;
+                font-size: 11px;
+                horizontal-alignment: center;
                 vertical-alignment: center;
             }
         }
@@ -407,6 +426,12 @@ component DcFull inherits Rectangle {
             if root.item.up > 0: Text {
                 text: root.item.up;
                 color: Pal.dim;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+            if root.item.album != "": Text {
+                text: root.item.album;
+                color: Pal.accent2;
                 font-size: 12px;
                 vertical-alignment: center;
             }
@@ -1312,6 +1337,46 @@ export component DiscoverPage inherits HorizontalLayout {
                     font-size: 12px;
                     wrap: word-wrap;
                     horizontal-stretch: 1;
+                }
+            }
+            if Dc.variants.length > 0: Text {
+                text: T.tr("dc.album.title", T.rev);
+                color: Pal.dim;
+                font-size: 11px;
+                font-weight: 600;
+            }
+            for v in Dc.variants: Rectangle {
+                height: 30px;
+                border-radius: 12px;
+                border-width: v.mine ? 1px : 0px;
+                border-color: Pal.accent2;
+                background: vta.has-hover ? Pal.hover : transparent;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 8px;
+                    Text {
+                        text: v.label;
+                        color: v.mine ? Pal.text : Pal.text2;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: v.sub;
+                        color: Pal.dim;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                        horizontal-alignment: right;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                }
+                vta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Dc.selected = v.key;
+                        Dc.pick(v.key);
+                    }
                 }
             }
             Label {

@@ -160,7 +160,8 @@ fn repack(dir: &Path) {
     let file = dir.join("theme.detheme");
     let pkg = de_theme::Package::load(&file).expect("Theme lesen");
     draw(&pkg).0.save(dir.join("ours.png")).expect("speichern");
-    let b = de_ui::share_pack::package_with_preview(&file, "CC-BY-4.0", false).expect("Paket");
+    let b =
+        de_ui::share_pack::package_with_preview(&file, "CC-BY-4.0", None, false).expect("Paket");
     std::fs::write(dir.join("upload.detheme"), b).expect("Paket speichern");
 }
 
@@ -254,6 +255,7 @@ fn main() {
         match de_ui::share_pack::package_with_preview(
             &dir.join("theme.detheme"),
             "CC-BY-4.0",
+            None,
             false,
         ) {
             Ok(b) => std::fs::write(dir.join("upload.detheme"), b).expect("Paket speichern"),

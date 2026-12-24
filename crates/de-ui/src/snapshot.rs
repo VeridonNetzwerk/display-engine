@@ -231,8 +231,24 @@ fn snapshot_share_dialog() {
         })
         .collect();
     let d = w.global::<Dc>();
+    let mut items = items;
+    if let Some(first) = items.first_mut() {
+        first.album = "3 Größen".into();
+    }
     d.set_items(ModelRc::new(VecModel::from(items.clone())));
     d.set_state(2);
+    let variant = |label: &str, sub: &str, mine: bool| DcCat {
+        key: label.into(),
+        label: label.into(),
+        sub: sub.into(),
+        mine,
+        ..Default::default()
+    };
+    d.set_variants(ModelRc::new(VecModel::from(vec![
+        variant("1920 × 480", "Slate Hardware", true),
+        variant("800 × 1280", "Slate Hardware Large", false),
+        variant("480 × 800", "Slate Hardware", false),
+    ])));
     let chip = |k: &str, l: &str| DcCat {
         key: k.into(),
         label: l.into(),

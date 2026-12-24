@@ -533,6 +533,42 @@ pub fn questions(category: &str) -> &'static [&'static str] {
 /// Höchstens so viele Antworten (Tags) je Frage.
 pub const MAX_VALUES: usize = 6;
 
+/// Kennzeichen eines Albums: derselbe Name vom selben Urheber, egal für welche Größe.
+/// Größenwörter am Ende zählen nicht („Slate Hardware“ = „Slate Hardware Large“).
+pub fn album_key(e: &Entry) -> String {
+    const SIZE_WORDS: [&str; 10] = [
+        "vertical",
+        "horizontal",
+        "portrait",
+        "landscape",
+        "large",
+        "small",
+        "compact",
+        "wide",
+        "hochkant",
+        "quer",
+    ];
+    let title = e.title.to_lowercase();
+    let mut words: Vec<&str> = title
+        .split(|c: char| c.is_whitespace() || "()[]_-–·".contains(c))
+        .filter(|w| !w.is_empty())
+        .collect();
+    let is_size = |w: &str| {
+        SIZE_WORDS.contains(&w)
+            || w.split_once(['x', '×'])
+                .is_some_and(|(a, b)| a.parse::<u32>().is_ok() && b.parse::<u32>().is_ok())
+    };
+    while words.len() > 1 && words.last().is_some_and(|w| is_size(w)) {
+        words.pop();
+    }
+    format!(
+        "{}\n{}\n{}",
+        words.join(" "),
+        e.author.trim().to_lowercase(),
+        e.original_author.trim().to_lowercase()
+    )
+}
+
 /// Mehrere Antworten auf eine Frage stehen kommagetrennt in einem Text („Naruto, One Piece“);
 /// so zeigen auch ältere Versionen sie als eine Zeile an.
 pub fn detail_values(v: &str) -> Vec<String> {
@@ -1187,6 +1223,25 @@ mod tests {
             ..Default::default()
         };
         assert!(e.in_category("music") && e.in_category("anime") && !e.in_category("film"));
+    }
+
+    #[test]
+    fn album_groups_sizes_but_not_authors() {
+        let e = |title: &str, author: &str| Entry {
+            title: title.into(),
+            author: author.into(),
+            ..Default::default()
+        };
+        let a = album_key(&e("Slate Hardware", "x"));
+        assert_eq!(a, album_key(&e("Slate Hardware Large", "X")));
+        assert_eq!(a, album_key(&e("slate hardware (1920x462)", "x")));
+        assert_ne!(a, album_key(&e("Slate Hardware", "y")));
+        assert_ne!(
+            album_key(&e("Landscape Technology", "x")),
+            album_key(&e("Technology", "x"))
+        );
+        // Ein Größenwort allein bleibt der Name.
+        assert!(album_key(&e("Large", "x")).starts_with("large\n"));
     }
 
     #[test]

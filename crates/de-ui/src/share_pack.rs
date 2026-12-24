@@ -5,11 +5,16 @@
 pub fn package_with_preview(
     path: &std::path::Path,
     license: &str,
+    tags: Option<&[String]>,
     german: bool,
 ) -> Result<Vec<u8>, String> {
     let mut pkg = de_theme::Package::load(path).map_err(|e| e.to_string())?;
     // Auf „Entdecken“ steht jedes Theme unter derselben Lizenz; die Datei sagt es auch.
     pkg.theme.meta.license = license.to_string();
+    // Beim Teilen gewählte Stichwörter stehen auch in der Datei.
+    if let Some(tags) = tags {
+        pkg.theme.meta.tags = tags.to_vec();
+    }
     let img = still(&pkg, german);
     // Volle Größe: „Entdecken“ zeigt das Bild auch groß (Vollansicht).
     let png = de_theme::preview_png(&img);

@@ -545,6 +545,17 @@ export component ShareDialog inherits Rectangle {
                                 }
                             }
                         }
+                        Field {
+                            label: T.tr("sh.f.tags", T.rev);
+                            LineEdit {
+                                text <=> Sh.tags;
+                                placeholder-text: T.tr("sh.f.tags_hint", T.rev);
+                                enabled: Sh.stage == 3;
+                                edited => {
+                                    Sh.changed();
+                                }
+                            }
+                        }
                         // Kategorien wie die Fragen: Chips, „+ Hinzufügen“, Suchliste. Mehrere möglich.
                         VerticalLayout {
                             property <bool> open;
