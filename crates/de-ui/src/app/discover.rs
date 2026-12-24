@@ -1458,9 +1458,12 @@ impl App {
             }
         }
         let v: Vec<&Entry> = albums.iter().map(|a| a.1).collect();
-        let mut sizes_of: HashMap<String, i32> = HashMap::new();
+        // Je Album: (Themes, verschiedene Größen).
+        let mut sizes_of: HashMap<String, (usize, HashSet<(u32, u32)>)> = HashMap::new();
         for e in &self.discover.entries {
-            *sizes_of.entry(store::album_key(e)).or_default() += 1;
+            let a = sizes_of.entry(store::album_key(e)).or_default();
+            a.0 += 1;
+            a.1.insert((e.width, e.height));
         }
 
         // Seiten
@@ -1479,9 +1482,11 @@ impl App {
             .iter()
             .map(|e| {
                 let mut item = self.dc_item(e, fits(e));
-                let n = sizes_of[&store::album_key(e)];
-                if n > 1 {
-                    item.album = tf("dc.album.badge", &[("0", &n.to_string())]).into();
+                let (n, sizes) = &sizes_of[&store::album_key(e)];
+                if sizes.len() > 1 {
+                    item.album = tf("dc.album.badge", &[("0", &sizes.len().to_string())]).into();
+                } else if *n > 1 {
+                    item.album = tf("dc.album.versions", &[("0", &n.to_string())]).into();
                 }
                 item
             })
