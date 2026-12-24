@@ -1344,6 +1344,33 @@ export component EditorPage inherits Rectangle {
                         }
                     }
                     RibbonGroup {
+                        title: T.tr("ed.grp.blocks", T.rev);
+                        RibbonButton {
+                            icon: Icons.k-clock;
+                            text: T.tr("ed.kind.split_clock", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.add("split_clock");
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.rows;
+                            text: T.tr("ed.kind.stacked_clock", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.add("stacked_clock");
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.k-text;
+                            text: T.tr("ed.kind.date_block", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.add("date_block");
+                            }
+                        }
+                    }
+                    RibbonGroup {
                         title: T.tr("ed.grp.live", T.rev);
                         RibbonButton {
                             icon: Icons.k-sensor;

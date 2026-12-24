@@ -1199,5 +1199,9 @@
   "ed.cmd.hide": "표시/숨기기",
   "ed.cmd.fill": "화면 채우기",
   "ed.cmd.select_all": "모두 선택",
-  "ed.cmd.rename": "이름 바꾸기"
+  "ed.cmd.rename": "이름 바꾸기",
+  "ed.grp.blocks": "블록",
+  "ed.kind.split_clock": "분리 시계",
+  "ed.kind.stacked_clock": "세로 시계",
+  "ed.kind.date_block": "날짜"
 }

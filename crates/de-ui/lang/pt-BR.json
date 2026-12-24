@@ -1199,5 +1199,9 @@
   "ed.cmd.hide": "Mostrar / ocultar",
   "ed.cmd.fill": "Preencher a tela",
   "ed.cmd.select_all": "Selecionar tudo",
-  "ed.cmd.rename": "Renomear"
+  "ed.cmd.rename": "Renomear",
+  "ed.grp.blocks": "Blocos",
+  "ed.kind.split_clock": "Relógio dividido",
+  "ed.kind.stacked_clock": "Relógio empilhado",
+  "ed.kind.date_block": "Data"
 }

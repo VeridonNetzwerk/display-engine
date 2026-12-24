@@ -1199,5 +1199,9 @@
   "ed.cmd.hide": "Pokaż / ukryj",
   "ed.cmd.fill": "Wypełnij obszar",
   "ed.cmd.select_all": "Zaznacz wszystko",
-  "ed.cmd.rename": "Zmień nazwę"
+  "ed.cmd.rename": "Zmień nazwę",
+  "ed.grp.blocks": "Bloki",
+  "ed.kind.split_clock": "Zegar dzielony",
+  "ed.kind.stacked_clock": "Zegar piętrowy",
+  "ed.kind.date_block": "Data"
 }

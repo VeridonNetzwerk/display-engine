@@ -1017,6 +1017,20 @@ fn editor_input() {
     down(p.0, p.1, Btn::Right);
     up(p.0, p.1, Btn::Right);
     canvas("input-menu.png");
+    key(Key::Escape.into(), false);
+
+    // Bausteine auf breiter und hoher Leinwand (zum Ansehen)
+    for (name, size_) in [("wide", (1920, 480)), ("tall", (480, 1920))] {
+        for kind in ["split_clock", "stacked_clock", "date_block", "music"] {
+            probe::with(|e, w| {
+                e.new_blank(size_.0, size_.1, "", Some(w));
+                e.add(kind, w);
+                e.push_all(w);
+            });
+            settle();
+            grab(&win, size, &dir.join(format!("preset-{name}-{kind}.png")));
+        }
+    }
 
     probe::stop();
 }

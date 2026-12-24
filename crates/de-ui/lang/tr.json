@@ -1199,5 +1199,9 @@
   "ed.cmd.hide": "Göster / gizle",
   "ed.cmd.fill": "Tuvali doldur",
   "ed.cmd.select_all": "Tümünü seç",
-  "ed.cmd.rename": "Yeniden adlandır"
+  "ed.cmd.rename": "Yeniden adlandır",
+  "ed.grp.blocks": "Bloklar",
+  "ed.kind.split_clock": "Bölünmüş saat",
+  "ed.kind.stacked_clock": "Üst üste saat",
+  "ed.kind.date_block": "Tarih"
 }

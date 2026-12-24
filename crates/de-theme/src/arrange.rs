@@ -194,19 +194,16 @@ pub fn paste(
     offset_px: f32,
 ) -> Vec<usize> {
     let (cw, ch) = (theme.canvas.width as f32, theme.canvas.height as f32);
-    let mut at = above.map_or(theme.layers.len(), |i| (i + 1).min(theme.layers.len()));
+    let start = above.map_or(theme.layers.len(), |i| (i + 1).min(theme.layers.len()));
+    let room = MAX_LAYERS.saturating_sub(theme.layers.len());
     let mut out = Vec::new();
-    for l in layers {
-        if theme.layers.len() >= MAX_LAYERS {
-            break;
-        }
+    for (at, l) in (start..).zip(layers.iter().take(room)) {
         let mut l = l.clone();
         let r = rect_mut(&mut l);
         r.x += offset_px / cw;
         r.y += offset_px / ch;
         theme.layers.insert(at, l);
         out.push(at);
-        at += 1;
     }
     out
 }

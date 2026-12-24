@@ -1199,5 +1199,9 @@
   "ed.cmd.hide": "显示 / 隐藏",
   "ed.cmd.fill": "铺满画布",
   "ed.cmd.select_all": "全选",
-  "ed.cmd.rename": "重命名"
+  "ed.cmd.rename": "重命名",
+  "ed.grp.blocks": "组件",
+  "ed.kind.split_clock": "分体时钟",
+  "ed.kind.stacked_clock": "堆叠时钟",
+  "ed.kind.date_block": "日期"
 }

@@ -1199,5 +1199,9 @@
   "ed.cmd.hide": "Zeigen / verstecken",
   "ed.cmd.fill": "Ganze Fläche füllen",
   "ed.cmd.select_all": "Alles auswählen",
-  "ed.cmd.rename": "Umbenennen"
+  "ed.cmd.rename": "Umbenennen",
+  "ed.grp.blocks": "Bausteine",
+  "ed.kind.split_clock": "Uhr geteilt",
+  "ed.kind.stacked_clock": "Uhr gestapelt",
+  "ed.kind.date_block": "Datum"
 }

@@ -1199,5 +1199,9 @@
   "ed.cmd.hide": "Tonen / verbergen",
   "ed.cmd.fill": "Canvas vullen",
   "ed.cmd.select_all": "Alles selecteren",
-  "ed.cmd.rename": "Naam wijzigen"
+  "ed.cmd.rename": "Naam wijzigen",
+  "ed.grp.blocks": "Blokken",
+  "ed.kind.split_clock": "Gesplitste klok",
+  "ed.kind.stacked_clock": "Gestapelde klok",
+  "ed.kind.date_block": "Datum"
 }

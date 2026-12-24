@@ -328,6 +328,114 @@ pub fn mic_indicator(canvas: &Canvas) -> Vec<LayerEntry> {
     .collect()
 }
 
+/// Ein Uhr-Teil als eigene Ebene.
+fn clock_part(rect: Rect, format: ClockFormat, mut s: TextStyle, bold: bool) -> Layer {
+    s.bold = bold;
+    Layer::Clock {
+        rect,
+        format,
+        style: s,
+    }
+}
+
+/// Getrennte Uhr: Stunde, blinkender Doppelpunkt und Minute als einzelne Ebenen, die man
+/// frei verschieben und färben kann. `stacked`: Stunde über Minute statt nebeneinander.
+pub fn split_clock(canvas: &Canvas, stacked: bool) -> Vec<LayerEntry> {
+    let (cw, ch) = (canvas.width as f32, canvas.height.max(1) as f32);
+    // Breite zweier fetter Ziffern je Schriftgröße
+    const PAIR: f32 = 1.3;
+    if stacked {
+        let size = 0.42_f32.min(0.8 * cw / (PAIR * ch));
+        let (w, h) = (PAIR * size * ch / cw, size * 1.1);
+        let at = |y: f32| Rect {
+            x: (1.0 - w) / 2.0,
+            y,
+            w,
+            h,
+        };
+        let mut minute = style(size, Align::Center);
+        minute.color = "#22d3ee".into();
+        return vec![
+            clock_part(
+                at(0.5 - h),
+                ClockFormat::Hour,
+                style(size, Align::Center),
+                true,
+            )
+            .into(),
+            clock_part(at(0.5), ClockFormat::Minute, minute, true).into(),
+        ];
+    }
+    let size = 0.6_f32.min(0.9 * cw / (PAIR * 2.3 * ch));
+    let (w, h) = (PAIR * size * ch / cw, size * 1.2);
+    let gap = w * 0.3;
+    let y = (1.0 - h) / 2.0;
+    let at = |x: f32, w: f32| Rect { x, y, w, h };
+    let left = 0.5 - gap / 2.0 - w;
+    let mut colon: LayerEntry = Layer::Text {
+        rect: at(0.5 - gap / 2.0, gap),
+        text: ":".into(),
+        style: style(size, Align::Center),
+    }
+    .into();
+    colon.fx.anim = Anim::Blink;
+    colon.fx.period = 2.0;
+    vec![
+        clock_part(
+            at(left, w),
+            ClockFormat::Hour,
+            style(size, Align::Right),
+            true,
+        )
+        .into(),
+        colon,
+        clock_part(
+            at(0.5 + gap / 2.0, w),
+            ClockFormat::Minute,
+            style(size, Align::Left),
+            true,
+        )
+        .into(),
+    ]
+}
+
+/// Datumsblock: großer Tag, daneben Wochentag und Datum als eigene Ebenen.
+pub fn date_block(canvas: &Canvas) -> Vec<LayerEntry> {
+    let (cw, ch) = (canvas.width as f32, canvas.height.max(1) as f32);
+    let size = 0.4_f32.min(0.9 * cw / (5.5 * ch));
+    let day_w = 1.3 * size * ch / cw;
+    let side_w = 4.0 * size * ch / cw;
+    let x = 0.5 - (day_w + side_w) / 2.0;
+    let y = 0.5 - size * 0.6;
+    let at = |x: f32, y: f32, w: f32, h: f32| Rect { x, y, w, h };
+    let tx = x + day_w + side_w * 0.04;
+    let mut small = style(size * 0.4, Align::Left);
+    small.color = "#ffffffb0".into();
+    vec![
+        clock_part(
+            at(x, y, day_w, size * 1.2),
+            ClockFormat::Day,
+            style(size, Align::Right),
+            true,
+        )
+        .into(),
+        clock_part(
+            at(tx, y + size * 0.14, side_w, size * 0.52),
+            ClockFormat::Weekday,
+            style(size * 0.4, Align::Left),
+            true,
+        )
+        .into(),
+        clock_part(
+            at(tx, y + size * 0.62, side_w, size * 0.52),
+            ClockFormat::DateShort,
+            small,
+            false,
+        )
+        .into(),
+    ]
+}
+
 /// Fertiger Musik-Player aus Cover, Titel, Künstler, Zeit und Fortschrittsbalken.
 pub fn music_player(canvas: &Canvas) -> Vec<LayerEntry> {
     let (cw, ch) = (canvas.width as f32, canvas.height.max(1) as f32);
@@ -1649,6 +1757,26 @@ pub fn add_video(
 #[cfg(test)]
 mod detail_tests {
     use super::*;
+
+    #[test]
+    fn presets_stay_on_wide_and_tall_canvases() {
+        for (w, h) in [(1920, 480), (462, 1920), (480, 480), (800, 480)] {
+            let c = blank(w, h, "t").canvas;
+            for layers in [
+                split_clock(&c, false),
+                split_clock(&c, true),
+                date_block(&c),
+            ] {
+                for l in &layers {
+                    let r = rect_of(l);
+                    assert!(
+                        r.x >= 0.0 && r.y >= 0.0 && r.x + r.w <= 1.001 && r.y + r.h <= 1.001,
+                        "{w}×{h}: {r:?}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn gradient_can_be_set_and_removed() {

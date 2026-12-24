@@ -1199,5 +1199,9 @@
   "ed.cmd.hide": "Mostra / nascondi",
   "ed.cmd.fill": "Riempi la tela",
   "ed.cmd.select_all": "Seleziona tutto",
-  "ed.cmd.rename": "Rinomina"
+  "ed.cmd.rename": "Rinomina",
+  "ed.grp.blocks": "Blocchi",
+  "ed.kind.split_clock": "Orologio diviso",
+  "ed.kind.stacked_clock": "Orologio impilato",
+  "ed.kind.date_block": "Data"
 }

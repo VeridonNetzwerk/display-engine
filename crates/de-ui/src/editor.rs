@@ -1036,6 +1036,8 @@ impl Editor {
 
     fn push_sel(&self, w: &AppWindow) {
         let ed = w.global::<Ed>();
+        // Der Rahmen unter der Maus gilt nur bis zur nächsten Änderung.
+        ed.set_hover_on(false);
         let rect = self.sel.and_then(|i| self.shown_rect(i));
         match rect {
             Some(r) => {
@@ -1483,6 +1485,9 @@ impl Editor {
         let layers = match kind {
             "music" => edit::music_player(&p.theme.canvas),
             "mic" => edit::mic_indicator(&p.theme.canvas),
+            "split_clock" => edit::split_clock(&p.theme.canvas, false),
+            "stacked_clock" => edit::split_clock(&p.theme.canvas, true),
+            "date_block" => edit::date_block(&p.theme.canvas),
             _ => edit::new_layer(kind, &p.theme.canvas)
                 .into_iter()
                 .map(Into::into)
@@ -1493,12 +1498,15 @@ impl Editor {
             return;
         }
         self.record();
+        let count = layers.len();
         let Some(p) = self.pkg_mut() else { return };
         p.theme.layers.extend(layers);
-        let i = p.theme.layers.len() - 1;
+        let n = p.theme.layers.len();
         self.read_sensors();
+        // Alle Teile eines Bausteins bleiben gewählt, so lässt er sich gleich verschieben.
+        self.set_selection((n - count..n).collect());
         self.changed(w);
-        self.select(i as i32, w);
+        self.reselected(w);
     }
 
     pub fn add_image(&mut self, name: &str, bytes: Vec<u8>, w: &AppWindow) {

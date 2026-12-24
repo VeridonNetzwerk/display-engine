@@ -1199,5 +1199,9 @@
   "ed.cmd.hide": "Показать / скрыть",
   "ed.cmd.fill": "Растянуть на весь холст",
   "ed.cmd.select_all": "Выделить всё",
-  "ed.cmd.rename": "Переименовать"
+  "ed.cmd.rename": "Переименовать",
+  "ed.grp.blocks": "Блоки",
+  "ed.kind.split_clock": "Раздельные часы",
+  "ed.kind.stacked_clock": "Часы столбиком",
+  "ed.kind.date_block": "Дата"
 }

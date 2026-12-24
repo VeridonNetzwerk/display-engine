@@ -1199,5 +1199,9 @@
   "ed.cmd.hide": "Afficher / masquer",
   "ed.cmd.fill": "Remplir la zone",
   "ed.cmd.select_all": "Tout sélectionner",
-  "ed.cmd.rename": "Renommer"
+  "ed.cmd.rename": "Renommer",
+  "ed.grp.blocks": "Blocs",
+  "ed.kind.split_clock": "Horloge séparée",
+  "ed.kind.stacked_clock": "Horloge empilée",
+  "ed.kind.date_block": "Date"
 }
