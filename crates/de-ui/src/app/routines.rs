@@ -50,6 +50,7 @@ fn when_text(r: &Routine) -> String {
             format!("{} · {range}", days_text(*days))
         }
         Trigger::Program { exe } => tf("rt.while_running", &[("exe", &normalize_exe(exe))]),
+        Trigger::Music => t("rt.while_music"),
     }
 }
 
@@ -63,6 +64,17 @@ fn running_programs() -> Vec<String> {
     v.sort();
     v.dedup();
     v
+}
+
+/// Läuft Musik? Kurze Pausen zwischen zwei Stücken zählen noch dazu.
+fn music_playing() -> bool {
+    use std::sync::Mutex;
+    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if de_sensors::media::current().playing {
+        *last = Some(Instant::now());
+    }
+    last.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(20))
 }
 
 /// Läuft auf dem Display noch, was die Routine gesetzt hat?
@@ -159,7 +171,8 @@ impl App {
     fn routine_eval(&mut self, running: Vec<String>) {
         let c = de_theme::clock::now();
         let w = When::from_sunday_first(c.hour as u32 * 60 + c.minute as u32, c.weekday);
-        let want = routines::active(&self.profiles.routines, &self.profiles, w, &running)
+        let music = routines::needs_music(&self.profiles.routines) && music_playing();
+        let want = routines::active(&self.profiles.routines, &self.profiles, w, &running, music)
             .map(|i| self.profiles.routines[i].name.clone());
         let have = self.settings.routine_state.as_ref().map(|s| s.name.clone());
         if want == have {
@@ -311,7 +324,9 @@ impl App {
         if self.profiles.find(&profile).is_none() {
             return err("rt.err.profile");
         }
-        let trigger = if g.get_new_kind() == 1 {
+        let trigger = if g.get_new_kind() == 2 {
+            Trigger::Music
+        } else if g.get_new_kind() == 1 {
             let exe = normalize_exe(&g.get_new_exe());
             if exe.is_empty() {
                 return err("rt.err.exe");

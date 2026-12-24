@@ -686,7 +686,7 @@ export component RoutinesCard inherits VerticalLayout {
                 }
                 ComboBox {
                     width: 230px;
-                    model: [T.tr("rt.kind_time", T.rev), T.tr("rt.kind_program", T.rev)];
+                    model: [T.tr("rt.kind_time", T.rev), T.tr("rt.kind_program", T.rev), T.tr("rt.kind_music", T.rev)];
                     current-index: Ro.new-kind;
                     selected => {
                         Ro.new-kind = self.current-index;

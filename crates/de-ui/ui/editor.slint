@@ -1051,6 +1051,24 @@ export component EditorPage inherits Rectangle {
                                 }
                             }
                         }
+                        RibbonStack {
+                            RibbonSmall {
+                                icon: Icons.k-graph;
+                                text: T.tr("ed.kind.visualizer", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("visualizer");
+                                }
+                            }
+                            RibbonSmall {
+                                icon: Icons.k-text;
+                                text: T.tr("ed.kind.mic", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("mic");
+                                }
+                            }
+                        }
                     }
                     RibbonGroup {
                         title: T.tr("ed.tab.arrange", T.rev);
@@ -1189,6 +1207,22 @@ export component EditorPage inherits Rectangle {
                             enabled: Ed.has-theme;
                             clicked => {
                                 Ed.add("cover");
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.k-graph;
+                            text: T.tr("ed.kind.visualizer", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.add("visualizer");
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.k-text;
+                            text: T.tr("ed.kind.mic", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.add("mic");
                             }
                         }
                     }

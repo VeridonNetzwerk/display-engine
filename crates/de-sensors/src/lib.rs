@@ -35,6 +35,7 @@ mod nvml;
 mod pawnio;
 #[cfg(windows)]
 mod pdh;
+pub mod spectrum;
 #[cfg(windows)]
 mod superio;
 #[cfg(windows)]
@@ -270,6 +271,25 @@ pub fn format(value: f64, unit: Unit, de: bool) -> String {
 
 /// Physische Laufwerke, deren Temperatur gesucht wird (`drive.0.temp` …).
 const MAX_DRIVES: u32 = 8;
+
+/// Ist das Mikrofon stumm? Höchstens alle 300 ms neu gefragt.
+pub fn mic_muted() -> Option<bool> {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    static LAST: Mutex<Option<(Instant, Option<bool>)>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((at, v)) = *last
+        && at.elapsed() < Duration::from_millis(300)
+    {
+        return v;
+    }
+    #[cfg(windows)]
+    let v = extra::mic_muted();
+    #[cfg(not(windows))]
+    let v = None;
+    *last = Some((Instant::now(), v));
+    v
+}
 
 /// Texte über diesen PC für Themes: `cpu.name`, `gpu.name`, `mem.name`. Kurz geschrieben wie
 /// auf solchen Displays üblich („Ryzen 7 5700X3D“, „RTX 3080 Ti“, „32G“). Einmal gelesen.

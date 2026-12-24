@@ -305,6 +305,12 @@ fn check_layer(l: &Layer, assets: &BTreeMap<String, Vec<u8>>) -> Result<(), Stri
     match l {
         Layer::Rect { color: c, .. } => color(c),
         Layer::Cover { .. } => Ok(()),
+        Layer::Visualizer { color: c, bars, .. } => {
+            if !(1..=64).contains(bars) {
+                return Err("Visualizer: 1 bis 64 Balken".into());
+            }
+            color(c)
+        }
         Layer::Image { src, .. } => {
             if assets.contains_key(src) {
                 Ok(())
@@ -562,7 +568,10 @@ fn check_fx(l: &crate::model::LayerEntry, t: &crate::model::Theme) -> Result<(),
         (&fx.text_from, "text"),
         (&fx.opacity_from, "slider"),
     ] {
-        if id.is_empty() {
+        if id.is_empty()
+            || kind == "color" && *id == crate::model::COVER_COLOR
+            || kind == "toggle" && crate::model::SHOW_IF_BUILTIN.contains(&id.as_str())
+        {
             continue;
         }
         let ok = t

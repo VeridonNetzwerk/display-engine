@@ -5,7 +5,9 @@
 
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
-use windows::Win32::Media::Audio::{IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eRender};
+use windows::Win32::Media::Audio::{
+    IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eConsole, eRender,
+};
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
 };
@@ -33,6 +35,18 @@ pub fn volume() -> Option<f64> {
             return Some(0.0);
         }
         Some((vol.GetMasterVolumeLevelScalar().ok()? as f64 * 100.0).round())
+    }
+}
+
+/// Ist das Standard-Mikrofon stumm? `None` ohne Mikrofon. Liest nur den Schalter, keinen Ton.
+pub fn mic_muted() -> Option<bool> {
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let en: IMMDeviceEnumerator =
+            CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+        let dev = en.GetDefaultAudioEndpoint(eCapture, eConsole).ok()?;
+        let vol: IAudioEndpointVolume = dev.Activate(CLSCTX_ALL, None).ok()?;
+        Some(vol.GetMute().ok()?.as_bool())
     }
 }
 

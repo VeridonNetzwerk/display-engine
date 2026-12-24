@@ -52,6 +52,10 @@ pub struct Renderer {
     media: Option<NowPlaying>,
     /// Zuletzt zugeschnittenes Cover je Ebene.
     covers: HashMap<usize, (CoverKey, Option<Pixmap>)>,
+    /// Auch Ebenen zeigen, deren feste Bedingung gerade nicht gilt (Editor).
+    show_all: bool,
+    /// Hauptfarbe des Covers: (Bild, Farbe).
+    accent: (usize, Option<[u8; 3]>),
 }
 
 /// (Bild, Breite, Höhe, Radius)
@@ -97,12 +101,49 @@ impl Renderer {
             stamps: HashMap::new(),
             media: None,
             covers: HashMap::new(),
+            show_all: false,
+            accent: (0, None),
         }
     }
 
     /// Feste Musik-Angaben verwenden; `None`: was wirklich läuft.
     pub fn set_media(&mut self, media: Option<NowPlaying>) {
         self.media = media;
+    }
+
+    /// Für den Editor: Ebenen mit „nur wenn Musik läuft“ usw. immer zeigen.
+    pub fn set_show_all(&mut self, on: bool) {
+        self.show_all = on;
+    }
+
+    /// Feste Bedingung für `show_if`; bei Beispielwerten und im Editor immer erfüllt.
+    fn condition(&self, id: &str) -> bool {
+        if self.show_all || self.media.is_some() {
+            return true;
+        }
+        match id {
+            "mic.muted" => de_sensors::mic_muted() == Some(true),
+            _ => self.now_playing().playing,
+        }
+    }
+
+    fn cover_accent(&mut self) {
+        let wanted = self
+            .pkg
+            .theme
+            .layers
+            .iter()
+            .any(|l| l.fx.color_from == crate::model::COVER_COLOR);
+        if !wanted {
+            return;
+        }
+        let cover = self.now_playing().cover;
+        let key = cover
+            .as_ref()
+            .map_or(0, |d| std::sync::Arc::as_ptr(d) as usize);
+        if key != self.accent.0 {
+            self.accent = (key, cover.and_then(|d| accent(&d)));
+        }
     }
 
     fn now_playing(&self) -> NowPlaying {
@@ -135,11 +176,11 @@ impl Renderer {
     /// Hat das Theme sichtbare Ebenen mit Animation oder Video? Versteckte zählen nicht,
     /// sonst würde ein ruhiges Theme 30-mal pro Sekunde neu gezeichnet.
     pub fn animated(&self) -> bool {
-        self.pkg
-            .theme
-            .layers
-            .iter()
-            .any(|l| self.shown(l) && (l.fx.animated() || matches!(l.layer, Layer::Video { .. })))
+        self.pkg.theme.layers.iter().any(|l| {
+            self.shown(l)
+                && (l.fx.animated()
+                    || matches!(l.layer, Layer::Video { .. } | Layer::Visualizer { .. }))
+        })
     }
 
     /// Video-Ebenen: (Ebene, Datei in `assets/`).
@@ -274,6 +315,7 @@ impl Renderer {
         let mut pm = Pixmap::new(cw, ch).expect("Leinwandgröße geprüft");
         pm.fill(color(&self.pkg.theme.canvas.background));
         self.text_boxes.clear();
+        self.cover_accent();
         // Ebenen für die Dauer des Zeichnens herausnehmen statt sie jedes Mal zu kopieren
         // (beim Zeichnen wird nur über `e` auf sie zugegriffen).
         let layers = std::mem::take(&mut self.pkg.theme.layers);
@@ -315,6 +357,9 @@ impl Renderer {
         if e.fx.hidden {
             return false;
         }
+        if crate::model::SHOW_IF_BUILTIN.contains(&e.fx.show_if.as_str()) {
+            return self.condition(&e.fx.show_if);
+        }
         if !e.fx.show_if.is_empty() {
             return self.prop_value(&e.fx.show_if).as_deref() == Some("true");
         }
@@ -322,10 +367,37 @@ impl Renderer {
     }
 
     /// Ebene mit Farbe und Text aus eigenen Eigenschaften.
+    /// Farbe aus der verknüpften Eigenschaft oder vom Cover (Deckkraft bleibt; Flächen werden
+    /// abgedunkelt, damit Text darauf lesbar ist).
+    fn bound_color(&self, e: &LayerEntry) -> Option<String> {
+        if e.fx.color_from != crate::model::COVER_COLOR {
+            return self.prop_value(&e.fx.color_from);
+        }
+        let mut rgb = self.accent.1?;
+        let own = match &e.layer {
+            Layer::Rect { color, .. }
+            | Layer::Bar { color, .. }
+            | Layer::Ring { color, .. }
+            | Layer::Graph { color, .. }
+            | Layer::Visualizer { color, .. } => color,
+            Layer::Text { style, .. }
+            | Layer::Sensor { style, .. }
+            | Layer::Clock { style, .. } => &style.color,
+            _ => return None,
+        };
+        if matches!(e.layer, Layer::Rect { .. }) {
+            rgb = rgb.map(|v| (v as f32 * 0.3) as u8);
+        }
+        let alpha = parse_color(own).map_or(255, |c| c[3]);
+        Some(format!(
+            "#{:02x}{:02x}{:02x}{alpha:02x}",
+            rgb[0], rgb[1], rgb[2]
+        ))
+    }
+
     fn bound_layer(&self, e: &LayerEntry) -> Layer {
         let mut l = e.layer.clone();
-        if !e.fx.color_from.is_empty()
-            && let Some(c) = self.prop_value(&e.fx.color_from)
+        if let Some(c) = self.bound_color(e)
             && parse_color(&c).is_some()
         {
             match &mut l {
@@ -336,6 +408,7 @@ impl Renderer {
                 Layer::Text { style, .. }
                 | Layer::Sensor { style, .. }
                 | Layer::Clock { style, .. } => style.color = c,
+                Layer::Visualizer { color, .. } => *color = c,
                 Layer::Image { .. } | Layer::Video { .. } | Layer::Cover { .. } => {}
             }
         }
@@ -499,9 +572,26 @@ impl Renderer {
                 }
             }
             Layer::Cover { rect, radius } => self.cover(pm, i, rect, *radius),
+            Layer::Visualizer {
+                rect,
+                color: c,
+                bars,
+            } => self.visualizer(pm, rect, color(c), (*bars).clamp(1, 64) as usize),
             Layer::Text { rect, text, style } => {
                 let text = system_texts(text, self.de);
-                let text = self.media_texts(text);
+                let mut text = self.media_texts(text);
+                if text.contains("{mic.state}") {
+                    let muted = self.media.is_some()
+                        || self.show_all
+                        || de_sensors::mic_muted() == Some(true);
+                    let word = match (muted, self.de) {
+                        (true, true) => "Mikro stumm",
+                        (true, false) => "Mic muted",
+                        (false, true) => "Mikro an",
+                        (false, false) => "Mic on",
+                    };
+                    text = text.replace("{mic.state}", word).into();
+                }
                 self.text_cached(pm, rect, &text, style)
             }
             Layer::Sensor {
@@ -726,6 +816,36 @@ impl Renderer {
     /// Wie [`Self::text`], aber mit fertig gerastertem Text aus dem Zwischenspeicher, solange
     /// sich Text, Stil, Lage und Größe nicht ändern. Gleiches Ergebnis: Schrift wird ohnehin
     /// mit „darüberlegen“ (vormultipliziert) auf die Leinwand gemischt.
+    fn visualizer(&mut self, pm: &mut Pixmap, rect: &Rect, c: Color, bars: usize) {
+        let (x, y, w, h) = self.px(rect);
+        let all: [f32; de_sensors::spectrum::BANDS] = if self.media.is_some() || self.show_all {
+            // Beispiel für Vorschaubild und Editor.
+            std::array::from_fn(|i| {
+                let t = i as f64 * 0.35 + self.anim_t * 4.0;
+                (0.45 + 0.35 * t.sin() * (t * 0.37).cos()) as f32
+            })
+        } else {
+            de_sensors::spectrum::levels()
+        };
+        let slot = w / bars as f32;
+        for i in 0..bars {
+            let a = i * all.len() / bars;
+            let z = ((i + 1) * all.len() / bars).max(a + 1).min(all.len());
+            let v = all[a..z].iter().fold(0.0f32, |m, v| m.max(*v));
+            let bw = slot * 0.7;
+            let bh = (v * h).max(bw.min(h * 0.04));
+            fill_round(
+                pm,
+                x + i as f32 * slot + slot * 0.15,
+                y + h - bh,
+                bw,
+                bh,
+                bw * 0.3,
+                c,
+            );
+        }
+    }
+
     fn media_texts<'a>(&self, text: Cow<'a, str>) -> Cow<'a, str> {
         if !text.contains("{media.") {
             return text;
@@ -1090,6 +1210,34 @@ fn rotated_pixmap(f: &image::RgbaImage, rotate: u16) -> Option<Pixmap> {
 }
 
 /// Setzt `{cpu.name}`, `{gpu.name}` und `{mem.name}` (Namen dieses PCs) in einen Text ein.
+/// Auffälligste Farbe eines Covers, hell genug für dunklen Grund.
+fn accent(data: &[u8]) -> Option<[u8; 3]> {
+    let img = image::load_from_memory(data)
+        .ok()?
+        .thumbnail(32, 32)
+        .to_rgb8();
+    let mut sum = [0.0f32; 3];
+    let mut total = 0.0;
+    for p in img.pixels() {
+        let (max, min) = (
+            *p.0.iter().max().unwrap_or(&0) as f32,
+            *p.0.iter().min().unwrap_or(&0) as f32,
+        );
+        // Kräftige, nicht zu dunkle Farben zählen viel, Grau und Schwarz kaum.
+        let weight = ((max - min) / 255.0).powi(2) * (max / 255.0) + 0.001;
+        for (s, v) in sum.iter_mut().zip(p.0) {
+            *s += v as f32 * weight;
+        }
+        total += weight;
+    }
+    let mut rgb = sum.map(|s| s / total);
+    let max = rgb.iter().fold(1.0f32, |a, b| a.max(*b));
+    if max < 200.0 {
+        rgb = rgb.map(|v| v * 200.0 / max);
+    }
+    Some(rgb.map(|v| v.round() as u8))
+}
+
 /// Ecken eines vormultiplizierten Bilds rund schneiden (geglättet).
 fn round_corners(img: &mut Pixmap, r: f32) {
     if r <= 0.0 {

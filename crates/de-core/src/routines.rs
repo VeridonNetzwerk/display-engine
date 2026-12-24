@@ -20,6 +20,8 @@ pub enum Trigger {
     Time { from: String, to: String, days: u8 },
     /// Solange ein Fenster dieses Programms offen ist (Dateiname, z. B. `game.exe`).
     Program { exe: String },
+    /// Solange Musik (oder ein Video) läuft.
+    Music,
 }
 
 impl Default for Trigger {
@@ -112,10 +114,11 @@ impl Routine {
                 parse_time(from).is_some() && parse_time(to).is_some() && days & EVERY_DAY != 0
             }
             Trigger::Program { exe } => !normalize_exe(exe).is_empty(),
+            Trigger::Music => true,
         }
     }
 
-    fn matches(&self, w: When, running: &[String]) -> bool {
+    fn matches(&self, w: When, running: &[String], music: bool) -> bool {
         match &self.trigger {
             Trigger::Time { from, to, days } => match (parse_time(from), parse_time(to)) {
                 (Some(f), Some(t)) => in_window(f, t, *days, w),
@@ -125,25 +128,41 @@ impl Routine {
                 let e = normalize_exe(exe);
                 running.iter().any(|r| normalize_exe(r) == e)
             }
+            Trigger::Music => music,
         }
     }
 }
 
 /// Welche Routine gilt gerade? Programm-Routinen gehen vor Zeit-Routinen (ein Spiel ist
-/// wichtiger als „abends“); sonst entscheidet die Reihenfolge der Liste.
+/// wichtiger als „abends“), dann Musik, dann Zeiten; sonst entscheidet die Reihenfolge der Liste.
+/// `music`: läuft gerade Musik?
 /// `running`: Dateinamen der Programme mit offenem Fenster.
 pub fn active(
     routines: &[Routine],
     profiles: &Profiles,
     w: When,
     running: &[String],
+    music: bool,
 ) -> Option<usize> {
-    let ok = |r: &Routine| r.enabled && r.valid(profiles) && r.matches(w, running);
-    let program = |r: &Routine| matches!(r.trigger, Trigger::Program { .. });
+    let ok = |r: &Routine| r.enabled && r.valid(profiles) && r.matches(w, running, music);
+    let rank = |r: &Routine| match r.trigger {
+        Trigger::Program { .. } => 0,
+        Trigger::Music => 1,
+        Trigger::Time { .. } => 2,
+    };
     routines
         .iter()
-        .position(|r| program(r) && ok(r))
-        .or_else(|| routines.iter().position(|r| !program(r) && ok(r)))
+        .enumerate()
+        .filter(|(_, r)| ok(r))
+        .min_by_key(|(i, r)| (rank(r), *i))
+        .map(|(i, _)| i)
+}
+
+/// Fragt irgendeine eingeschaltete Routine nach Musik?
+pub fn needs_music(routines: &[Routine]) -> bool {
+    routines
+        .iter()
+        .any(|r| r.enabled && r.trigger == Trigger::Music)
 }
 
 /// Braucht irgendeine eingeschaltete Routine die Liste der laufenden Programme?
@@ -257,12 +276,21 @@ mod tests {
             prog("Zocken", "Spiel", "game"),
         ];
         let game = vec!["explorer.exe".to_string(), "Game.exe".to_string()];
-        assert_eq!(active(&r, &p, at(19, 0, MO), &[]), Some(0));
+        assert_eq!(active(&r, &p, at(19, 0, MO), &[], false), Some(0));
         // beide Zeitfenster: das obere gewinnt
-        assert_eq!(active(&r, &p, at(22, 30, MO), &[]), Some(0));
-        assert_eq!(active(&r, &p, at(23, 30, MO), &[]), Some(1));
-        assert_eq!(active(&r, &p, at(22, 30, MO), &game), Some(2));
-        assert_eq!(active(&r, &p, at(12, 0, MO), &[]), None);
+        assert_eq!(active(&r, &p, at(22, 30, MO), &[], false), Some(0));
+        assert_eq!(active(&r, &p, at(23, 30, MO), &[], false), Some(1));
+        assert_eq!(active(&r, &p, at(22, 30, MO), &game, false), Some(2));
+        // Musik: vor Zeiten, aber hinter Programmen
+        let mut m = r.clone();
+        m.push(Routine {
+            trigger: Trigger::Music,
+            ..time("Musik", "Abend", "00:00", "00:00", EVERY_DAY)
+        });
+        assert_eq!(active(&m, &p, at(19, 0, MO), &[], true), Some(3));
+        assert_eq!(active(&m, &p, at(19, 0, MO), &game, true), Some(2));
+        assert_eq!(active(&m, &p, at(12, 0, MO), &[], false), None);
+        assert_eq!(active(&r, &p, at(12, 0, MO), &[], false), None);
     }
 
     #[test]
@@ -277,7 +305,7 @@ mod tests {
             time("Keine Tage", "Nacht", "00:00", "00:00", 0),
             prog("Leer", "Nacht", " "),
         ];
-        assert_eq!(active(&r, &p, at(12, 0, MO), &[" ".into()]), None);
+        assert_eq!(active(&r, &p, at(12, 0, MO), &[" ".into()], false), None);
         assert!(!needs_programs(&r[..4]));
         assert!(needs_programs(&r));
     }

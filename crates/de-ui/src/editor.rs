@@ -270,6 +270,7 @@ impl Editor {
     fn load(&mut self, pkg: Package, path: Option<PathBuf>, w: Option<&AppWindow>) {
         self.reopen = None;
         let mut r = Renderer::new(pkg, german());
+        r.set_show_all(true);
         r.clear_history();
         self.renderer = Some(r);
         self.path = path;
@@ -760,6 +761,10 @@ impl Editor {
                 } else if f.key.ends_with("_from") || f.key == "fx_show_if" {
                     if o == edit::NO_LINK {
                         t("ed.link.none")
+                    } else if o == de_theme::model::COVER_COLOR
+                        || de_theme::model::SHOW_IF_BUILTIN.contains(&o.as_str())
+                    {
+                        t(&format!("ed.link.{}", o.replace('.', "_")))
                     } else {
                         props
                             .iter()
@@ -1152,7 +1157,11 @@ impl Editor {
         }
         let layers = match kind {
             "music" => edit::music_player(&p.theme.canvas),
-            _ => edit::new_layer(kind, &p.theme.canvas).into_iter().collect(),
+            "mic" => edit::mic_indicator(&p.theme.canvas),
+            _ => edit::new_layer(kind, &p.theme.canvas)
+                .into_iter()
+                .map(Into::into)
+                .collect(),
         };
         if layers.is_empty() || p.theme.layers.len() + layers.len() > de_theme::package::MAX_LAYERS
         {
@@ -1160,7 +1169,7 @@ impl Editor {
         }
         self.record();
         let Some(p) = self.pkg_mut() else { return };
-        p.theme.layers.extend(layers.into_iter().map(Into::into));
+        p.theme.layers.extend(layers);
         let i = p.theme.layers.len() - 1;
         self.read_sensors();
         self.changed(w);

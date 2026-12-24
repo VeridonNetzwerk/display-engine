@@ -246,7 +246,7 @@ pub fn export_libre_panel(pkg: &Package, dir: &Path) -> Result<Report, ConvertEr
             continue;
         }
         let kind = match &e.layer {
-            Layer::Cover { .. } => unreachable!("oben ausgeschlossen"),
+            Layer::Cover { .. } | Layer::Visualizer { .. } => unreachable!("oben ausgeschlossen"),
             Layer::Rect {
                 rect,
                 color: c,
@@ -628,7 +628,7 @@ pub fn export_bezel(pkg: &Package, out_path: &Path) -> Result<Report, ConvertErr
             continue;
         }
         let kind = match &e.layer {
-            Layer::Cover { .. } => unreachable!("oben ausgeschlossen"),
+            Layer::Cover { .. } | Layer::Visualizer { .. } => unreachable!("oben ausgeschlossen"),
             Layer::Rect {
                 color: c, radius, ..
             } => json!({

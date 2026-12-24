@@ -63,7 +63,11 @@ fn fx_fields_set_and_roundtrip() {
         .collect();
     assert!(keys.contains(&"fx_period") && keys.contains(&"fx_amount"));
     assert!(
-        !keys.contains(&"fx_show_if"),
+        keys.contains(&"fx_show_if"),
+        "Musik und Mikrofon stehen immer zur Wahl"
+    );
+    assert!(
+        !keys.contains(&"fx_text_from"),
         "ohne Eigenschaften keine Verknüpfung"
     );
     let json = serde_json::to_string(&p.theme).unwrap();

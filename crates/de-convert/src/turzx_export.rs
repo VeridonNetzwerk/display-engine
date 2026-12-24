@@ -597,6 +597,7 @@ fn element_name(i: usize, l: &Layer) -> String {
         Layer::Graph { sensor, .. } => return format!("#{} Verlauf {sensor}", i + 1),
         Layer::Clock { .. } => "Uhr",
         Layer::Cover { .. } => "Cover",
+        Layer::Visualizer { .. } => "Visualizer",
     };
     format!("#{} {kind}", i + 1)
 }

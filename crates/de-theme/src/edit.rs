@@ -99,6 +99,7 @@ pub fn kind_of(l: &Layer) -> &'static str {
         Layer::Graph { .. } => "graph",
         Layer::Clock { .. } => "clock",
         Layer::Cover { .. } => "cover",
+        Layer::Visualizer { .. } => "visualizer",
     }
 }
 
@@ -113,7 +114,8 @@ pub fn rect_of(l: &Layer) -> Rect {
         | Layer::Ring { rect, .. }
         | Layer::Graph { rect, .. }
         | Layer::Clock { rect, .. }
-        | Layer::Cover { rect, .. } => *rect,
+        | Layer::Cover { rect, .. }
+        | Layer::Visualizer { rect, .. } => *rect,
     }
 }
 
@@ -128,7 +130,8 @@ pub fn rect_mut(l: &mut Layer) -> &mut Rect {
         | Layer::Ring { rect, .. }
         | Layer::Graph { rect, .. }
         | Layer::Clock { rect, .. }
-        | Layer::Cover { rect, .. } => rect,
+        | Layer::Cover { rect, .. }
+        | Layer::Visualizer { rect, .. } => rect,
     }
 }
 
@@ -164,6 +167,7 @@ pub fn layer_detail(l: &Layer) -> String {
         | Layer::Graph { sensor, .. } => sensor.clone(),
         Layer::Clock { format, .. } => clock_name(*format).to_string(),
         Layer::Cover { .. } => String::new(),
+        Layer::Visualizer { color, .. } => color.clone(),
     }
 }
 
@@ -279,12 +283,53 @@ pub fn new_layer(kind: &str, canvas: &Canvas) -> Option<Layer> {
                 radius: 0.04,
             }
         }
+        "visualizer" => Layer::Visualizer {
+            rect: centered(0.6, 0.25_f32.min(h)),
+            color: "#22d3ee".into(),
+            bars: 24,
+        },
         _ => return None,
     })
 }
 
+/// Anzeige, die nur bei stummem Mikrofon erscheint: rote Fläche mit Text.
+pub fn mic_indicator(canvas: &Canvas) -> Vec<LayerEntry> {
+    let h = 0.14;
+    let w = (h * canvas.height as f32 / canvas.width.max(1) as f32 * 4.0).min(0.9);
+    let rect = Rect {
+        x: 0.98 - w,
+        y: 0.04,
+        w,
+        h,
+    };
+    let text = Rect {
+        y: rect.y + h * 0.15,
+        h: h * 0.7,
+        ..rect
+    };
+    [
+        Layer::Rect {
+            rect,
+            color: "#dc2626".into(),
+            radius: h / 2.0,
+        },
+        Layer::Text {
+            rect: text,
+            text: "{mic.state}".into(),
+            style: style(h * 0.5, Align::Center),
+        },
+    ]
+    .into_iter()
+    .map(|l| {
+        let mut e: LayerEntry = l.into();
+        e.fx.show_if = "mic.muted".into();
+        e
+    })
+    .collect()
+}
+
 /// Fertiger Musik-Player aus Cover, Titel, Künstler, Zeit und Fortschrittsbalken.
-pub fn music_player(canvas: &Canvas) -> Vec<Layer> {
+pub fn music_player(canvas: &Canvas) -> Vec<LayerEntry> {
     let (cw, ch) = (canvas.width as f32, canvas.height.max(1) as f32);
     let at = |x: f32, y: f32, w: f32, h: f32| Rect { x, y, w, h };
     // Breit: Cover links, Texte daneben. Hoch: Cover oben, Texte darunter.
@@ -323,7 +368,7 @@ pub fn music_player(canvas: &Canvas) -> Vec<Layer> {
             style: s,
         }
     };
-    vec![
+    let mut out: Vec<LayerEntry> = [
         Layer::Cover {
             rect: cover,
             radius: 0.04,
@@ -348,6 +393,13 @@ pub fn music_player(canvas: &Canvas) -> Vec<Layer> {
             vertical: false,
         },
     ]
+    .into_iter()
+    .map(Into::into)
+    .collect();
+    if let Some(bar) = out.last_mut() {
+        bar.fx.color_from = crate::model::COVER_COLOR.into();
+    }
+    out
 }
 
 /// Bild als Ebene hinzufügen. Die Datei kommt ins Theme (`assets/…`).
@@ -742,6 +794,10 @@ pub fn layer_fields(l: &Layer, canvas: &Canvas, sensors: &[String]) -> Vec<Field
             f.push(field("color", FieldKind::Color, color.clone()));
             f.push(field("radius", FieldKind::Number, px(*radius, ch)));
         }
+        Layer::Visualizer { color, bars, .. } => {
+            f.push(field("color", FieldKind::Color, color.clone()));
+            f.push(field("bars", FieldKind::Number, bars.to_string()));
+        }
         Layer::Cover { radius, .. } => {
             f.push(field("radius", FieldKind::Number, px(*radius, ch)));
         }
@@ -1003,7 +1059,16 @@ pub fn set_field(
         (Layer::Rect { color, .. }, "color")
         | (Layer::Bar { color, .. }, "color")
         | (Layer::Ring { color, .. }, "color")
-        | (Layer::Graph { color, .. }, "color") => *color = col(value)?,
+        | (Layer::Graph { color, .. }, "color")
+        | (Layer::Visualizer { color, .. }, "color") => *color = col(value)?,
+        (Layer::Visualizer { bars, .. }, "bars") => {
+            *bars = value
+                .trim()
+                .parse::<u32>()
+                .ok()
+                .filter(|n| (1..=64).contains(n))
+                .ok_or(FieldError::Choice)?
+        }
         (Layer::Bar { background, .. }, "background")
         | (Layer::Ring { background, .. }, "background") => *background = col(value)?,
         (Layer::Rect { radius, .. }, "radius")
@@ -1210,6 +1275,11 @@ pub fn fx_fields(e: &LayerEntry, props: &[UserProp]) -> Vec<Field> {
                 .filter(|p| prop_kind_key(&p.kind) == kind)
                 .map(|p| p.id.clone()),
         );
+        match kind {
+            "toggle" => opts.extend(crate::model::SHOW_IF_BUILTIN.map(String::from)),
+            "color" => opts.push(crate::model::COVER_COLOR.into()),
+            _ => {}
+        }
         if opts.len() == 1 {
             return None;
         }
@@ -1277,7 +1347,10 @@ fn set_fx(
         if v.is_empty() || v == NO_LINK {
             return Ok(String::new());
         }
-        if props.iter().any(|(id, k)| id == v && *k == kind) {
+        if props.iter().any(|(id, k)| id == v && *k == kind)
+            || kind == "color" && v == crate::model::COVER_COLOR
+            || kind == "toggle" && crate::model::SHOW_IF_BUILTIN.contains(&v)
+        {
             Ok(v.to_string())
         } else {
             Err(FieldError::Choice)

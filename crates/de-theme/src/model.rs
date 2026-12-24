@@ -72,7 +72,8 @@ impl LayerEntry {
             | Layer::Ring { rect, .. }
             | Layer::Graph { rect, .. }
             | Layer::Clock { rect, .. }
-            | Layer::Cover { rect, .. } => *rect,
+            | Layer::Cover { rect, .. }
+            | Layer::Visualizer { rect, .. } => *rect,
         }
     }
 }
@@ -658,6 +659,13 @@ pub enum Layer {
         #[serde(default)]
         radius: f32,
     },
+    /// Balken, die zu dem ausschlagen, was gerade zu hören ist.
+    Visualizer {
+        rect: Rect,
+        color: String,
+        #[serde(default = "bars")]
+        bars: u32,
+    },
 }
 
 fn hundred() -> f64 {
@@ -672,6 +680,15 @@ fn start() -> f32 {
 fn sweep() -> f32 {
     270.0
 }
+fn bars() -> u32 {
+    24
+}
+
+/// Farbe aus dem Coverbild des laufenden Stücks (Wert für `Fx::color_from`).
+pub const COVER_COLOR: &str = "media.cover";
+/// Feste Bedingungen für `Fx::show_if` neben den eigenen Ja/Nein-Eigenschaften.
+pub const SHOW_IF_BUILTIN: [&str; 2] = ["media.playing", "mic.muted"];
+
 fn sixty() -> u32 {
     60
 }
@@ -680,7 +697,7 @@ impl Layer {
     /// Zeigt etwas vom laufenden Stück (Cover oder `{media.…}`).
     pub fn is_media(&self) -> bool {
         match self {
-            Layer::Cover { .. } => true,
+            Layer::Cover { .. } | Layer::Visualizer { .. } => true,
             Layer::Text { text, .. } => text.contains("{media."),
             _ => false,
         }
