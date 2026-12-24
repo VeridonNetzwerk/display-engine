@@ -3,7 +3,8 @@
 //! überträgt Ebenen und Felder ins Fenster. Die eigentliche Bearbeitung steckt in
 //! `de_theme::edit` (getestet ohne Oberfläche).
 
-use crate::{AppWindow, Ed, EdAsset, EdField, EdInfo, EdLayer, EdProp, PickItem};
+use crate::{AppWindow, Ed, EdAsset, EdBox, EdField, EdInfo, EdLayer, EdProp, PickItem};
+use de_theme::arrange;
 use de_theme::edit::{self, Field, FieldError, FieldKind, History};
 use de_theme::model::{Layer, PropKind, Rect, parse_color};
 use de_theme::{Package, Renderer};
@@ -22,8 +23,25 @@ const TEMPLATE: &str = include_str!("../../../themes/systemmonitor/theme.json");
 enum Drag {
     None,
     Move,
-    Resize,
+    /// Griff an einer Ecke oder Kante: -1 links/oben, 0 keine, 1 rechts/unten.
+    Resize(i32, i32),
+    /// Winkel des Mauszeigers beim Anfassen des Drehgriffs (Grad).
+    Rotate(f32),
+    /// Auswahlrahmen aufziehen, ab diesem Punkt (Leinwandanteile).
+    Band(f32, f32),
 }
+
+/// Stand einer gezogenen Ebene beim Anfassen.
+#[derive(Clone, Copy)]
+struct Base {
+    index: usize,
+    rect: Rect,
+    font: Option<f32>,
+    rotate: f32,
+}
+
+/// Fangweite beim Einrasten in Bildschirm-Pixeln der Leinwand.
+const SNAP_TOLERANCE: f32 = 8.0;
 
 #[derive(Default, PartialEq, Eq)]
 enum Picker {
@@ -42,11 +60,15 @@ pub struct Editor {
     reopen: Option<PathBuf>,
     dirty: bool,
     sel: Option<usize>,
+    /// Weitere gewählte Ebenen (Mehrfachauswahl) neben `sel`.
+    more: Vec<usize>,
+    /// Zwischenablage für Ebenen.
+    clip: Vec<de_theme::model::LayerEntry>,
     /// Gewählte Datei im Ordner „Assets“ (statt einer Ebene)
     asset_sel: Option<String>,
     hist: History,
     drag: Drag,
-    drag_base: Option<Rect>,
+    drag_base: Vec<Base>,
     drag_recorded: bool,
     hub: Option<de_sensors::Hub>,
     values: de_sensors::Readings,
@@ -75,10 +97,12 @@ impl Default for Editor {
             reopen: None,
             dirty: false,
             sel: None,
+            more: Vec::new(),
+            clip: Vec::new(),
             asset_sel: None,
             hist: History::default(),
             drag: Drag::None,
-            drag_base: None,
+            drag_base: Vec::new(),
             drag_recorded: false,
             hub: None,
             values: Default::default(),
@@ -497,6 +521,7 @@ impl Editor {
         self.hist.clear();
         self.dirty = false;
         self.sel = None;
+        self.more.clear();
     }
 
     pub fn push_all(&mut self, w: &AppWindow) {
@@ -659,6 +684,8 @@ impl Editor {
         let Some(p) = self.pkg() else { return };
         let c = &p.theme.canvas;
         ed.set_aspect(c.width as f32 / c.height.max(1) as f32);
+        ed.set_width_px(c.width as i32);
+        ed.set_height_px(c.height as i32);
         ed.set_size_text(format!("{} × {}", c.width, c.height).into());
         ed.set_name(p.theme.meta.name.clone().into());
         ed.set_file(
@@ -717,6 +744,8 @@ impl Editor {
                     .into(),
                     kind: kind_label(edit::kind_of(l)).into(),
                     key: edit::kind_of(l).into(),
+                    selected: self.sel == Some(i) || self.more.contains(&i),
+                    hidden: l.fx.hidden,
                 }
             })
             .collect();
@@ -879,6 +908,12 @@ impl Editor {
             }
         };
         let rows: Vec<EdField> = fields.into_iter().map(|f| self.ui_field(f)).collect();
+        let count = self.selection().len();
+        let title = if count > 1 {
+            tf("ed.multi", &[("n", &count.to_string())])
+        } else {
+            title
+        };
         ed.set_fields_title(title.into());
         ed.set_fields(ModelRc::new(VecModel::from(rows)));
         let fx: Vec<EdField> = match self.sel.and_then(|i| theme.layers.get(i)) {
@@ -974,6 +1009,31 @@ impl Editor {
         })
     }
 
+    /// Alle gewählten Ebenen in Zeichenreihenfolge.
+    fn selection(&self) -> Vec<usize> {
+        let n = self.pkg().map_or(0, |p| p.theme.layers.len());
+        let mut v: Vec<usize> = self.sel.iter().chain(&self.more).copied().collect();
+        v.retain(|&i| i < n);
+        v.sort_unstable();
+        v.dedup();
+        v
+    }
+
+    fn set_selection(&mut self, all: Vec<usize>) {
+        self.sel = all.last().copied();
+        self.more = all;
+        self.more.pop();
+    }
+
+    fn boxed(r: Rect) -> EdBox {
+        EdBox {
+            x: r.x,
+            y: r.y,
+            w: r.w,
+            h: r.h,
+        }
+    }
+
     fn push_sel(&self, w: &AppWindow) {
         let ed = w.global::<Ed>();
         let rect = self.sel.and_then(|i| self.shown_rect(i));
@@ -987,6 +1047,15 @@ impl Editor {
             }
             None => ed.set_sel(-1),
         }
+        let others: Vec<EdBox> = self
+            .selection()
+            .into_iter()
+            .filter(|&i| Some(i) != self.sel)
+            .filter_map(|i| self.shown_rect(i).map(Self::boxed))
+            .collect();
+        ed.set_sel_count(self.selection().len() as i32);
+        ed.set_extra(ModelRc::new(VecModel::from(others)));
+        ed.set_can_paste(!self.clip.is_empty());
     }
 
     fn changed(&mut self, w: &AppWindow) {
@@ -998,110 +1067,353 @@ impl Editor {
         self.push_header(w);
     }
 
-    // ------------------------------------------------------------ Bearbeiten
-
-    pub fn select(&mut self, idx: i32, w: &AppWindow) {
-        let n = self.pkg().map_or(0, |p| p.theme.layers.len());
-        self.sel = (idx >= 0 && (idx as usize) < n).then_some(idx as usize);
+    /// Nur die Auswahl neu übertragen (ohne Änderung am Theme).
+    fn reselected(&mut self, w: &AppWindow) {
         self.asset_sel = None;
         w.global::<Ed>().set_asset_sel("".into());
         self.hist.seal();
         self.error.clear();
+        self.push_layers(w);
         self.push_fields(w);
         self.push_sel(w);
         self.push_header(w);
     }
 
-    pub fn press(&mut self, fx: f32, fy: f32, w: &AppWindow) {
+    // ------------------------------------------------------------ Bearbeiten
+
+    pub fn select(&mut self, idx: i32, w: &AppWindow) {
+        let n = self.pkg().map_or(0, |p| p.theme.layers.len());
+        self.sel = (idx >= 0 && (idx as usize) < n).then_some(idx as usize);
+        self.more.clear();
+        self.reselected(w);
+    }
+
+    /// Strg/Umschalt + Klick: Ebene zur Auswahl dazunehmen oder wieder herausnehmen.
+    pub fn toggle(&mut self, idx: i32, w: &AppWindow) {
+        let Ok(i) = usize::try_from(idx) else { return };
+        let mut all = self.selection();
+        match all.iter().position(|&x| x == i) {
+            Some(at) => {
+                all.remove(at);
+                self.set_selection(all);
+            }
+            None => {
+                all.retain(|&x| x != i);
+                all.push(i);
+                self.set_selection(all);
+            }
+        }
+        self.reselected(w);
+    }
+
+    fn bases(&self) -> Vec<Base> {
+        let Some(p) = self.pkg() else {
+            return Vec::new();
+        };
+        self.selection()
+            .into_iter()
+            .filter_map(|i| {
+                p.theme.layers.get(i).map(|l| Base {
+                    index: i,
+                    rect: edit::rect_of(l),
+                    font: edit::font_size(l),
+                    rotate: l.fx.rotate,
+                })
+            })
+            .collect()
+    }
+
+    pub fn press(&mut self, fx: f32, fy: f32, add: bool, w: &AppWindow) {
         if self.pkg().is_none() {
             return;
         }
         let hit = self.layer_at(fx, fy);
-        // Die gewählte Ebene bleibt gegriffen, wenn der Punkt in ihr liegt (auch wenn eine
-        // andere darüber liegt). So lassen sich verdeckte Ebenen verschieben.
-        let keep = self.sel.filter(|&i| {
+        self.drag_recorded = false;
+        if add {
+            match hit {
+                Some(i) => {
+                    self.toggle(i as i32, w);
+                    self.drag = Drag::None;
+                }
+                None => self.drag = Drag::Band(fx, fy),
+            }
+            return;
+        }
+        // Die Auswahl bleibt gegriffen, wenn der Punkt in ihr liegt (auch wenn eine andere
+        // Ebene darüber liegt). So lassen sich verdeckte und mehrere Ebenen verschieben.
+        let inside = self.selection().into_iter().any(|i| {
             self.shown_rect(i)
                 .is_some_and(|r| fx >= r.x && fx <= r.x + r.w && fy >= r.y && fy <= r.y + r.h)
         });
-        let target = keep.or(hit);
-        if target != self.sel {
-            self.select(target.map_or(-1, |i| i as i32), w);
-        }
-        self.drag = if target.is_some() {
-            Drag::Move
-        } else {
-            Drag::None
-        };
-        self.drag_base = target.and_then(|i| self.pkg().map(|p| edit::rect_of(&p.theme.layers[i])));
-        self.drag_recorded = false;
-    }
-
-    pub fn resize_start(&mut self) {
-        self.drag = Drag::Resize;
-        self.drag_base = self.sel.and_then(|i| {
-            self.pkg()
-                .and_then(|p| p.theme.layers.get(i))
-                .map(|l| edit::rect_of(l))
-        });
-        self.drag_recorded = false;
-    }
-
-    pub fn drag_to(&mut self, dx: f32, dy: f32, snap: bool, w: &AppWindow) {
-        let (Some(base), Some(i)) = (self.drag_base, self.sel) else {
-            return;
-        };
-        if self.drag == Drag::None {
-            return;
-        }
-        if !self.drag_recorded {
-            if dx.abs() < 1e-4 && dy.abs() < 1e-4 {
+        if !inside {
+            self.select(hit.map_or(-1, |i| i as i32), w);
+            // Auf dem Hintergrundbild zieht man einen Auswahlrahmen auf, statt es zu verschieben.
+            let background = hit.is_none_or(|i| {
+                self.pkg().is_some_and(|p| {
+                    let r = edit::rect_of(&p.theme.layers[i]);
+                    r.w >= 0.99 && r.h >= 0.99
+                })
+            });
+            if background {
+                self.drag = Drag::Band(fx, fy);
                 return;
             }
-            if let Some(p) = self.pkg() {
-                let before = p.theme.clone();
-                self.hist.record(&before, self.sel, None);
-            }
+        }
+        self.drag = Drag::Move;
+        self.drag_base = self.bases();
+    }
+
+    pub fn resize_start(&mut self, hx: i32, hy: i32) {
+        self.drag = Drag::Resize(hx, hy);
+        self.drag_base = self.bases();
+        self.drag_recorded = false;
+    }
+
+    /// Winkel des Punkts um die Mitte der gewählten Ebene: 0 oben, im Uhrzeigersinn.
+    fn angle_at(&self, fx: f32, fy: f32) -> Option<f32> {
+        let p = self.pkg()?;
+        let r = edit::rect_of(p.theme.layers.get(self.sel?)?);
+        let (cw, ch) = (p.theme.canvas.width as f32, p.theme.canvas.height as f32);
+        let dx = (fx - r.x - r.w / 2.0) * cw;
+        let dy = (fy - r.y - r.h / 2.0) * ch;
+        Some(dx.atan2(-dy).to_degrees())
+    }
+
+    pub fn rotate_start(&mut self, fx: f32, fy: f32) {
+        if let Some(a) = self.angle_at(fx, fy) {
+            self.drag = Drag::Rotate(a);
+            self.drag_base = self.bases();
+            self.drag_recorded = false;
+        }
+    }
+
+    /// Vor der ersten Änderung eines Zugs den Stand für „Rückgängig“ festhalten.
+    fn record_drag(&mut self) {
+        if !self.drag_recorded {
+            self.record();
             self.drag_recorded = true;
         }
-        let mode = self.drag;
-        let Some(p) = self.pkg_mut() else { return };
-        let canvas = p.theme.canvas.clone();
-        let Some(l) = p.theme.layers.get_mut(i) else {
+    }
+
+    pub fn rotate_to(&mut self, fx: f32, fy: f32, free: bool, w: &AppWindow) {
+        let Drag::Rotate(start) = self.drag else {
             return;
         };
-        *edit::rect_mut(l) = match mode {
-            Drag::Move => edit::moved(base, dx, dy, &canvas, snap),
-            _ => edit::resized(base, dx, dy, &canvas, snap),
+        let (Some(now), Some(i)) = (self.angle_at(fx, fy), self.sel) else {
+            return;
         };
+        let Some(base) = self.drag_base.iter().find(|b| b.index == i).copied() else {
+            return;
+        };
+        let mut deg = base.rotate + now - start;
+        if !free {
+            deg = (deg / 15.0).round() * 15.0;
+        }
+        deg = (deg + 180.0).rem_euclid(360.0) - 180.0;
+        self.record_drag();
+        let Some(p) = self.pkg_mut() else { return };
+        if let Some(l) = p.theme.layers.get_mut(i) {
+            l.fx.rotate = deg.round();
+        }
         self.dirty = true;
+        self.redraw(w);
+    }
+
+    pub fn drag_to(
+        &mut self,
+        dx: f32,
+        dy: f32,
+        snap: bool,
+        shift: bool,
+        view_scale: f32,
+        w: &AppWindow,
+    ) {
+        if let Drag::Band(x0, y0) = self.drag {
+            let band = Rect {
+                x: x0.min(x0 + dx),
+                y: y0.min(y0 + dy),
+                w: dx.abs(),
+                h: dy.abs(),
+            };
+            let ed = w.global::<Ed>();
+            ed.set_band(Self::boxed(band));
+            ed.set_band_on(true);
+            return;
+        }
+        if matches!(self.drag, Drag::None | Drag::Rotate(_)) || self.drag_base.is_empty() {
+            return;
+        }
+        if !self.drag_recorded && dx.abs() < 1e-4 && dy.abs() < 1e-4 {
+            return;
+        }
+        self.record_drag();
+        let bases = self.drag_base.clone();
+        let mode = self.drag;
+        let Some(p) = self.pkg() else { return };
+        let canvas = p.theme.canvas.clone();
+        let (cw, ch) = (canvas.width as f32, canvas.height as f32);
+        let others: Vec<Rect> = p
+            .theme
+            .layers
+            .iter()
+            .enumerate()
+            .filter(|(i, l)| !l.fx.hidden && !bases.iter().any(|b| b.index == *i))
+            .map(|(_, l)| edit::rect_of(l))
+            .collect();
+        // Fangweite in Leinwand-Pixeln, unabhängig vom Zoom gleich weit auf dem Bildschirm.
+        let tolerance = SNAP_TOLERANCE / view_scale.max(0.05);
+        let px = |v: f32, extent: f32| (v * extent).round() / extent;
+        let mut guides = arrange::Snap::default();
+        let new: Vec<(Base, Rect)> = match mode {
+            Drag::Move => {
+                let (mut dx, mut dy) = (dx, dy);
+                // Umschalt: nur waagerecht oder senkrecht.
+                if shift {
+                    if (dx * cw).abs() >= (dy * ch).abs() {
+                        dy = 0.0;
+                    } else {
+                        dx = 0.0;
+                    }
+                }
+                let rects: Vec<Rect> = bases.iter().map(|b| b.rect).collect();
+                if snap && let Some(b) = arrange::bounds(&rects) {
+                    let (x, y) = (b.x + dx, b.y + dy);
+                    guides = arrange::snap_lines(
+                        &[x, x + b.w / 2.0, x + b.w],
+                        &[y, y + b.h / 2.0, y + b.h],
+                        &others,
+                        &canvas,
+                        tolerance,
+                    );
+                    dx += guides.dx;
+                    dy += guides.dy;
+                }
+                bases
+                    .iter()
+                    .map(|b| {
+                        let mut r = edit::moved(b.rect, dx, dy, &canvas, false);
+                        r.x = px(r.x, cw);
+                        r.y = px(r.y, ch);
+                        (*b, r)
+                    })
+                    .collect()
+            }
+            Drag::Resize(hx, hy) => {
+                let i = self.sel.unwrap_or_default();
+                let Some(b) = bases.iter().find(|b| b.index == i).copied() else {
+                    return;
+                };
+                let (mut dx, mut dy) = (dx, dy);
+                if snap && !shift {
+                    let r = arrange::resize_handle(b.rect, (hx, hy), dx, dy, &canvas, false);
+                    let ex: &[f32] = match hx {
+                        -1 => &[r.x],
+                        1 => &[r.x + r.w],
+                        _ => &[],
+                    };
+                    let ey: &[f32] = match hy {
+                        -1 => &[r.y],
+                        1 => &[r.y + r.h],
+                        _ => &[],
+                    };
+                    guides = arrange::snap_lines(ex, ey, &others, &canvas, tolerance);
+                    dx += guides.dx;
+                    dy += guides.dy;
+                }
+                let mut r = arrange::resize_handle(b.rect, (hx, hy), dx, dy, &canvas, shift);
+                (r.x, r.y) = (px(r.x, cw), px(r.y, ch));
+                (r.w, r.h) = (px(r.w, cw), px(r.h, ch));
+                vec![(b, r)]
+            }
+            _ => return,
+        };
+        let scale_font = matches!(mode, Drag::Resize(hx, hy) if hx != 0 && hy != 0);
+        let Some(p) = self.pkg_mut() else { return };
+        for (b, r) in new {
+            let Some(l) = p.theme.layers.get_mut(b.index) else {
+                continue;
+            };
+            *edit::rect_mut(l) = r;
+            // Eckgriff: die Schrift wächst mit, wie man es vom Skalieren erwartet.
+            if scale_font && let Some(size) = b.font {
+                edit::set_font_size(l, (size * r.h / b.rect.h.max(1e-4)).clamp(0.005, 1.0));
+            }
+        }
+        self.dirty = true;
+        let ed = w.global::<Ed>();
+        ed.set_guide_x(guides.guide_x.unwrap_or(-1.0));
+        ed.set_guide_y(guides.guide_y.unwrap_or(-1.0));
         self.redraw(w);
         self.push_sel(w);
     }
 
     pub fn release(&mut self, w: &AppWindow) {
+        let ed = w.global::<Ed>();
+        if let Drag::Band(..) = self.drag
+            && ed.get_band_on()
+        {
+            let b = ed.get_band();
+            let n = self.pkg().map_or(0, |p| p.theme.layers.len());
+            // Alles, was ganz im Rahmen liegt.
+            let inside: Vec<usize> = (0..n)
+                .filter(|&i| {
+                    self.shown_rect(i).is_some_and(|r| {
+                        r.x >= b.x && r.y >= b.y && r.x + r.w <= b.x + b.w && r.y + r.h <= b.y + b.h
+                    })
+                })
+                .collect();
+            let mut all = self.selection();
+            all.retain(|i| !inside.contains(i) && self.sel != Some(*i));
+            all.extend(inside);
+            self.set_selection(all);
+            self.reselected(w);
+        }
+        ed.set_band_on(false);
+        ed.set_guide_x(-1.0);
+        ed.set_guide_y(-1.0);
         let moved = self.drag_recorded;
         self.drag = Drag::None;
-        self.drag_base = None;
+        self.drag_base.clear();
         self.drag_recorded = false;
         self.hist.seal();
         if moved {
             self.push_fields(w);
             self.push_layers(w);
+            self.push_sel(w);
             self.push_header(w);
         }
     }
 
+    /// Rahmen um die Ebene unter dem Mauszeiger.
+    pub fn hover(&mut self, fx: f32, fy: f32, w: &AppWindow) {
+        let ed = w.global::<Ed>();
+        let hit = self
+            .layer_at(fx, fy)
+            .filter(|i| !self.selection().contains(i))
+            .and_then(|i| self.shown_rect(i))
+            .filter(|r| r.w < 0.99 || r.h < 0.99);
+        ed.set_hover_on(hit.is_some());
+        if let Some(r) = hit {
+            ed.set_hover(Self::boxed(r));
+        }
+    }
+
     pub fn nudge(&mut self, dx: i32, dy: i32, w: &AppWindow) {
-        let Some(i) = self.sel else { return };
+        let all = self.selection();
+        if all.is_empty() {
+            return;
+        }
         let Some(p) = self.pkg() else { return };
         let before = p.theme.clone();
         self.hist.record(&before, self.sel, Some("nudge"));
         let Some(p) = self.pkg_mut() else { return };
         let (cw, ch) = (p.theme.canvas.width as f32, p.theme.canvas.height as f32);
-        if let Some(l) = p.theme.layers.get_mut(i) {
-            let r = edit::rect_mut(l);
-            r.x = ((r.x * cw).round() + dx as f32) / cw;
-            r.y = ((r.y * ch).round() + dy as f32) / ch;
+        for i in all {
+            if let Some(l) = p.theme.layers.get_mut(i) {
+                let r = edit::rect_mut(l);
+                r.x = ((r.x * cw).round() + dx as f32) / cw;
+                r.y = ((r.y * ch).round() + dy as f32) / ch;
+            }
         }
         self.changed(w);
         self.push_fields(w);
@@ -1113,10 +1425,17 @@ impl Editor {
             return;
         }
         let sel = self.sel;
+        let all = self.selection();
         let Some(p) = self.pkg_mut() else { return };
         let mut theme = p.theme.clone();
         match edit::set_field(&mut theme, sel, key, value) {
             Ok(()) => {
+                // Mehrfachauswahl: dieselbe Einstellung bei allen, die sie kennen.
+                if key != "fx_name" {
+                    for i in all.into_iter().filter(|&i| Some(i) != sel) {
+                        let _ = edit::set_field(&mut theme, Some(i), key, value);
+                    }
+                }
                 let before = std::mem::replace(&mut p.theme, theme);
                 self.hist.record(&before, sel, Some(key));
                 self.error.clear();
@@ -1271,39 +1590,167 @@ impl Editor {
         }
     }
 
-    pub fn reorder(&mut self, up: bool, w: &AppWindow) {
-        let Some(i) = self.sel else { return };
+    /// Befehl aus Menüband, Kontextmenü oder Tastatur.
+    pub fn command(&mut self, cmd: &str, w: &AppWindow) {
+        if self.pkg().is_none() {
+            return;
+        }
+        let all = self.selection();
+        let n = self.pkg().map_or(0, |p| p.theme.layers.len());
+        match cmd {
+            "select-all" => {
+                self.set_selection((0..n).collect());
+                return self.reselected(w);
+            }
+            "deselect" => return self.select(-1, w),
+            "copy" | "cut" => {
+                if all.is_empty() {
+                    return;
+                }
+                let clip = self.pkg().map(|p| arrange::copy(&p.theme, &all));
+                self.clip = clip.unwrap_or_default();
+                if cmd == "copy" {
+                    return self.push_sel(w);
+                }
+            }
+            "paste" => {
+                if self.clip.is_empty() {
+                    return;
+                }
+            }
+            _ => {
+                if all.is_empty() {
+                    return;
+                }
+            }
+        }
         self.record();
+        let clip = self.clip.clone();
+        let top = all.last().copied();
         let Some(p) = self.pkg_mut() else { return };
-        let j = edit::reorder(&mut p.theme, i, up);
-        self.sel = Some(j);
+        let theme = &mut p.theme;
+        let picked = match cmd {
+            "cut" | "delete" => {
+                arrange::remove(theme, &all);
+                Vec::new()
+            }
+            "paste" => arrange::paste(theme, &clip, top, 16.0),
+            "duplicate" => {
+                let copies = arrange::copy(theme, &all);
+                arrange::paste(theme, &copies, top, 16.0)
+            }
+            "up" | "down" => {
+                let up = cmd == "up";
+                // Von der Kante her, sonst tauschen gewählte Nachbarn die Plätze.
+                let mut order = all.clone();
+                if up {
+                    order.reverse();
+                }
+                let mut out: Vec<usize> = Vec::new();
+                for i in order {
+                    let blocked = if up { i + 1 } else { i.wrapping_sub(1) };
+                    let j = if out.contains(&blocked) {
+                        i
+                    } else {
+                        edit::reorder(theme, i, up)
+                    };
+                    out.push(j);
+                }
+                out
+            }
+            "front" | "back" => {
+                let layers = arrange::copy(theme, &all);
+                arrange::remove(theme, &all);
+                let at = if cmd == "front" {
+                    theme.layers.len()
+                } else {
+                    0
+                };
+                let count = layers.len();
+                for (k, l) in layers.into_iter().enumerate() {
+                    theme.layers.insert(at + k, l);
+                }
+                (at..at + count).collect()
+            }
+            "hide" => {
+                let hide = all.iter().any(|&i| !theme.layers[i].fx.hidden);
+                for &i in &all {
+                    theme.layers[i].fx.hidden = hide;
+                }
+                all.clone()
+            }
+            "dist-h" | "dist-v" => {
+                arrange::distribute(theme, &all, cmd == "dist-h");
+                all.clone()
+            }
+            "fill" => {
+                for &i in &all {
+                    *edit::rect_mut(&mut theme.layers[i]) = Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        w: 1.0,
+                        h: 1.0,
+                    };
+                }
+                all.clone()
+            }
+            _ => {
+                let Some(mode) = cmd.strip_prefix("align-") else {
+                    return;
+                };
+                arrange::align(theme, &all, mode);
+                all.clone()
+            }
+        };
+        let full = matches!(cmd, "paste" | "duplicate") && picked.is_empty();
+        let mut picked = picked;
+        picked.sort_unstable();
+        self.set_selection(picked);
+        self.error.clear();
+        if full {
+            self.error = t("ed.err.full");
+        }
         self.changed(w);
+        self.push_fields(w);
     }
 
-    pub fn duplicate(&mut self, w: &AppWindow) {
-        let Some(i) = self.sel else { return };
+    /// Ebene im Explorer an eine andere Stelle ziehen.
+    pub fn move_layer(&mut self, from: i32, to: i32, w: &AppWindow) {
+        let n = self.pkg().map_or(0, |p| p.theme.layers.len()) as i32;
+        let to = to.clamp(0, (n - 1).max(0));
+        if from < 0 || from >= n || from == to {
+            return;
+        }
         self.record();
         let Some(p) = self.pkg_mut() else { return };
-        match edit::duplicate(&mut p.theme, i) {
-            Some(j) => {
-                self.changed(w);
-                self.select(j as i32, w);
-            }
-            None => {
-                self.error = t("ed.err.full");
-                self.push_header(w);
-            }
-        }
+        let at = arrange::move_to(&mut p.theme, from as usize, to as usize);
+        self.sel = at;
+        self.more.clear();
+        self.changed(w);
+        self.push_fields(w);
     }
 
-    pub fn delete(&mut self, w: &AppWindow) {
-        let Some(i) = self.sel else { return };
+    /// Augen-Knopf im Explorer.
+    pub fn toggle_hidden(&mut self, idx: i32, w: &AppWindow) {
+        let Ok(i) = usize::try_from(idx) else { return };
         self.record();
         let Some(p) = self.pkg_mut() else { return };
-        if i < p.theme.layers.len() {
-            p.theme.layers.remove(i);
-        }
-        self.sel = None;
+        let Some(l) = p.theme.layers.get_mut(i) else {
+            return;
+        };
+        l.fx.hidden = !l.fx.hidden;
+        self.changed(w);
+        self.push_fields(w);
+    }
+
+    pub fn rename(&mut self, idx: i32, name: &str, w: &AppWindow) {
+        let Ok(i) = usize::try_from(idx) else { return };
+        self.record();
+        let Some(p) = self.pkg_mut() else { return };
+        let Some(l) = p.theme.layers.get_mut(i) else {
+            return;
+        };
+        l.fx.name = name.trim().chars().take(64).collect();
         self.changed(w);
         self.push_fields(w);
     }
@@ -1323,6 +1770,7 @@ impl Editor {
         }
         let n = theme.layers.len();
         self.sel = self.sel.filter(|&i| i < n);
+        self.more.retain(|&i| i < n);
         self.error.clear();
         self.changed(w);
         self.push_fields(w);
@@ -1582,12 +2030,48 @@ impl Editor {
 
 // ------------------------------------------------------------------ Dialoge & Rückrufe
 
+#[cfg(test)]
+pub(crate) mod probe {
+    use super::Editor;
+    use crate::AppWindow;
+    use std::cell::RefCell;
+
+    thread_local! {
+        static ED: RefCell<Option<(Editor, AppWindow)>> = const { RefCell::new(None) };
+    }
+
+    pub fn start(e: Editor, w: AppWindow) {
+        ED.with(|c| *c.borrow_mut() = Some((e, w)));
+    }
+
+    pub fn stop() {
+        ED.with(|c| c.borrow_mut().take());
+    }
+
+    pub fn active() -> bool {
+        ED.with(|c| c.try_borrow().map_or(true, |b| b.is_some()))
+    }
+
+    pub fn with<R>(f: impl FnOnce(&mut Editor, &AppWindow) -> R) -> Option<R> {
+        ED.with(|c| {
+            let mut b = c.try_borrow_mut().ok()?;
+            let (e, w) = b.as_mut()?;
+            Some(f(e, w))
+        })
+    }
+}
+
 /// Name eines Uhrzeigers („clock.minute“ → „Uhr: Minute“).
 fn needle_label(id: &str) -> String {
     t(&format!("ed.needle.{}", id.trim_start_matches("clock.")))
 }
 
 fn with_ed<R>(f: impl FnOnce(&mut Editor, &AppWindow) -> R) -> Option<R> {
+    // Bedienproben laufen ohne die ganze App: dort steht der Editor hier.
+    #[cfg(test)]
+    if probe::active() {
+        return probe::with(f);
+    }
     crate::app::with_app(|a| {
         let w = a.window.as_ref()?.clone_strong();
         Some(f(&mut a.editor, &w))
@@ -1788,41 +2272,47 @@ pub fn wire(w: &AppWindow) {
     ed.on_select(|i| {
         with_ed(|e, w| e.select(i, w));
     });
-    ed.on_press(|x, y| {
-        with_ed(|e, w| e.press(x, y, w));
+    ed.on_select_more(|i| {
+        with_ed(|e, w| e.toggle(i, w));
     });
-    ed.on_drag(|dx, dy| {
+    ed.on_press(|x, y, add| {
+        with_ed(|e, w| e.press(x, y, add, w));
+    });
+    ed.on_drag(|dx, dy, free, shift, view| {
         with_ed(|e, w| {
-            let snap = w.global::<Ed>().get_snap();
-            e.drag_to(dx, dy, snap, w)
+            let snap = w.global::<Ed>().get_snap() && !free;
+            e.drag_to(dx, dy, snap, shift, view, w)
         });
     });
-    ed.on_resize_start(|| {
-        with_ed(|e, _| e.resize_start());
+    ed.on_resize_start(|hx, hy| {
+        with_ed(|e, _| e.resize_start(hx, hy));
     });
-    ed.on_resize(|dx, dy| {
-        with_ed(|e, w| {
-            let snap = w.global::<Ed>().get_snap();
-            e.drag_to(dx, dy, snap, w)
-        });
+    ed.on_rotate_start(|x, y| {
+        with_ed(|e, _| e.rotate_start(x, y));
+    });
+    ed.on_rotate(|x, y, free| {
+        with_ed(|e, w| e.rotate_to(x, y, free, w));
     });
     ed.on_release(|| {
         with_ed(|e, w| e.release(w));
     });
+    ed.on_hover_at(|x, y| {
+        with_ed(|e, w| e.hover(x, y, w));
+    });
     ed.on_nudge(|dx, dy| {
         with_ed(|e, w| e.nudge(dx, dy, w));
     });
-    ed.on_up(|| {
-        with_ed(|e, w| e.reorder(true, w));
+    ed.on_command(|cmd| {
+        with_ed(|e, w| e.command(&cmd, w));
     });
-    ed.on_down(|| {
-        with_ed(|e, w| e.reorder(false, w));
+    ed.on_move_layer(|from, to| {
+        with_ed(|e, w| e.move_layer(from, to, w));
     });
-    ed.on_duplicate(|| {
-        with_ed(|e, w| e.duplicate(w));
+    ed.on_toggle_hidden(|i| {
+        with_ed(|e, w| e.toggle_hidden(i, w));
     });
-    ed.on_delete(|| {
-        with_ed(|e, w| e.delete(w));
+    ed.on_rename(|i, name| {
+        with_ed(|e, w| e.rename(i, &name, w));
     });
     ed.on_field(|key, value, refresh| {
         with_ed(|e, w| e.field(&key, &value, refresh, w));

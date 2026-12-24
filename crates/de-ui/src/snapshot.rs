@@ -517,6 +517,7 @@ fn snapshot_share_dialog() {
     e.set_picker_current("s:cpu.load".into());
     e.set_asset_sel("".into());
     e.set_sel(3);
+    e.set_sel_count(1);
     e.set_picker_open(true);
     grab(&win, size, &dir.join("editor-picker.png"));
     e.set_picker_open(false);
@@ -808,4 +809,214 @@ fn readme_shots(
     settle();
     grab(win, size, &dir.join("readme-settings.png"));
     w.set_settings_open(false);
+}
+
+/// Spielt den Editor mit Maus und Tastatur durch (ohne Bildschirm) und prüft, was am Theme
+/// ankommt. `DE_SNAPSHOT_DIR=… cargo test -p de-ui --bin display-engine editor_input -- --ignored`
+#[test]
+#[ignore = "braucht DE_SNAPSHOT_DIR; nur von Hand"]
+fn editor_input() {
+    use crate::editor::probe;
+    use slint::platform::{Key, PointerEventButton as Btn, WindowEvent as Ev};
+    let Ok(dir) = std::env::var("DE_SNAPSHOT_DIR") else {
+        return;
+    };
+    let dir = std::path::PathBuf::from(dir);
+    let size = (1320, 820);
+    let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Offscreen(win.clone()))).expect("Plattform");
+    win.set_size(slint::PhysicalSize::new(size.0, size.1));
+    i18n::set(i18n::Lang::De);
+    let w = AppWindow::new().expect("Fenster");
+    crate::scene::apply(&w);
+    w.global::<T>()
+        .on_tr(|key, _| SharedString::from(i18n::t(key.as_str())));
+    crate::editor::wire(&w);
+    w.show().expect("zeigen");
+    w.set_tab(4);
+    let mut ed = crate::editor::Editor::default();
+    ed.new_blank(1920, 480, "", Some(&w));
+    probe::start(ed, w.clone_strong());
+    probe::with(|e, w| {
+        e.field("canvas_bg", "#ff00ff", true, w);
+        e.add("rect", w);
+        e.field("x", "300", true, w);
+        e.field("y", "120", true, w);
+        e.field("w", "300", true, w);
+        e.field("h", "200", true, w);
+        e.field("color", "#00ff00", true, w);
+        e.push_all(w);
+    });
+
+    // Lage der Leinwand im Fenster: an der Hintergrundfarbe erkennen.
+    let canvas = |name: &str| -> (f32, f32, f32, f32) {
+        settle();
+        grab(&win, size, &dir.join(name));
+        let img = image::open(dir.join(name)).expect("Bild").to_rgb8();
+        let (mut x0, mut y0, mut x1, mut y1) = (size.0, size.1, 0, 0);
+        for (x, y, p) in img.enumerate_pixels() {
+            // nur die Arbeitsfläche: rechts daneben gibt es Farbfelder derselben Farbe
+            if x < 1030 && p.0[0] > 245 && p.0[1] < 10 && p.0[2] > 245 {
+                (x0, y0) = (x0.min(x), y0.min(y));
+                (x1, y1) = (x1.max(x + 1), y1.max(y + 1));
+            }
+        }
+        (x0 as f32, y0 as f32, (x1 - x0) as f32, (y1 - y0) as f32)
+    };
+    let pos = |x: f32, y: f32| slint::LogicalPosition::new(x, y);
+    let send = |e: Ev| {
+        win.window().dispatch_event(e);
+        slint::platform::update_timers_and_animations();
+    };
+    let down = |x: f32, y: f32, button: Btn| {
+        send(Ev::PointerMoved {
+            position: pos(x, y),
+        });
+        send(Ev::PointerPressed {
+            position: pos(x, y),
+            button,
+        });
+    };
+    let up = |x: f32, y: f32, button: Btn| {
+        send(Ev::PointerReleased {
+            position: pos(x, y),
+            button,
+        });
+    };
+    let drag = |from: (f32, f32), to: (f32, f32), button: Btn| {
+        down(from.0, from.1, button);
+        for k in 1..=4 {
+            let t = k as f32 / 4.0;
+            send(Ev::PointerMoved {
+                position: pos(from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t),
+            });
+        }
+        up(to.0, to.1, button);
+    };
+    let key = |k: slint::SharedString, ctrl: bool| {
+        let c: slint::SharedString = Key::Control.into();
+        if ctrl {
+            send(Ev::KeyPressed { text: c.clone() });
+        }
+        send(Ev::KeyPressed { text: k.clone() });
+        send(Ev::KeyReleased { text: k });
+        if ctrl {
+            send(Ev::KeyReleased { text: c });
+        }
+    };
+    let layers = || {
+        probe::with(|e, _| {
+            let t = &e.package().expect("Theme").theme;
+            t.layers
+                .iter()
+                .map(|l| {
+                    let r = de_theme::edit::rect_of(l);
+                    (
+                        (r.x * 1920.0).round() as i32,
+                        (r.y * 480.0).round() as i32,
+                        (r.w * 1920.0).round() as i32,
+                        (r.h * 480.0).round() as i32,
+                        l.fx.rotate.round() as i32,
+                        l.fx.name.clone(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        })
+        .expect("Editor")
+    };
+
+    let (ox, oy, dw, _) = canvas("input-1.png");
+    assert!(dw > 500.0, "Leinwand nicht gefunden");
+    let k = dw / 1920.0;
+    let at = |x: f32, y: f32| (ox + x * k, oy + y * k);
+
+    // Anklicken wählt, Ziehen verschiebt.
+    drag(at(450.0, 220.0), at(550.0, 260.0), Btn::Left);
+    let l = layers();
+    assert!(
+        (l[0].0 - 400).abs() <= 3 && (l[0].1 - 160).abs() <= 3,
+        "{l:?}"
+    );
+    // Rechte Kante ziehen
+    drag(at(700.0, 260.0), at(800.0, 300.0), Btn::Left);
+    let l = layers();
+    assert!((l[0].2 - 400).abs() <= 6 && l[0].3 == 200, "{l:?}");
+    // Linke obere Ecke: die rechte untere bleibt stehen
+    let before = (l[0].0 + l[0].2, l[0].1 + l[0].3);
+    drag(
+        at(l[0].0 as f32, l[0].1 as f32),
+        at(l[0].0 as f32 - 60.0, l[0].1 as f32 - 40.0),
+        Btn::Left,
+    );
+    let l = layers();
+    assert!(
+        (l[0].0 + l[0].2 - before.0).abs() <= 2 && (l[0].1 + l[0].3 - before.1).abs() <= 2,
+        "{l:?}"
+    );
+    assert!(l[0].2 > 440 && l[0].3 > 230, "{l:?}");
+    canvas("input-2.png");
+    // Drehgriff: nach rechts ziehen = 90°
+    let c = at((l[0].0 + l[0].2 / 2) as f32, (l[0].1 + l[0].3 / 2) as f32);
+    let top = at((l[0].0 + l[0].2 / 2) as f32, l[0].1 as f32);
+    drag((top.0, top.1 - 20.0), (c.0 + 150.0, c.1), Btn::Left);
+    assert_eq!(layers()[0].4, 90, "{:?}", layers());
+    key("z".into(), true);
+    assert_eq!(layers()[0].4, 0, "Rückgängig nach dem Drehen");
+
+    // Zwischenablage, alles wählen, löschen, zurück
+    key("c".into(), true);
+    key("v".into(), true);
+    assert_eq!(layers().len(), 2);
+    key("a".into(), true);
+    assert_eq!(w.global::<Ed>().get_sel_count(), 2);
+    canvas("input-3.png");
+    key(Key::Delete.into(), false);
+    assert_eq!(layers().len(), 0);
+    key("z".into(), true);
+    assert_eq!(layers().len(), 2);
+    // Pfeiltasten
+    key("a".into(), true);
+    let was = layers();
+    key(Key::RightArrow.into(), false);
+    assert_eq!(layers()[0].0, was[0].0 + 1);
+    // Auswahlrahmen über alles
+    key(Key::Escape.into(), false);
+    assert_eq!(w.global::<Ed>().get_sel_count(), 0);
+    drag(at(20.0, 5.0), at(1900.0, 475.0), Btn::Left);
+    assert_eq!(w.global::<Ed>().get_sel_count(), 2, "Auswahlrahmen");
+
+    // Mausrad zoomt, mittlere Taste verschiebt, F passt wieder ein
+    key(Key::Escape.into(), false);
+    let m = at(960.0, 240.0);
+    send(Ev::PointerMoved {
+        position: pos(m.0, m.1),
+    });
+    send(Ev::PointerScrolled {
+        position: pos(m.0, m.1),
+        delta_x: 0.0,
+        delta_y: 60.0,
+    });
+    let zoomed = canvas("input-4.png");
+    assert!(zoomed.2 > dw, "Zoom: {zoomed:?}");
+    drag(m, (m.0, m.1 + 80.0), Btn::Middle);
+    let panned = canvas("input-5.png");
+    assert!(
+        (panned.1 - zoomed.1 - 80.0).abs() < 3.0,
+        "Verschieben: {zoomed:?} {panned:?}"
+    );
+    key("f".into(), false);
+    let fit = canvas("input-6.png");
+    assert!(
+        (fit.2 - dw).abs() < 2.0 && (fit.1 - oy).abs() < 2.0,
+        "Einpassen: {fit:?}"
+    );
+
+    // Rechtsklick: Menü
+    let r = layers()[1].clone();
+    let p = at((r.0 + r.2 - 20) as f32, (r.1 + r.3 - 20) as f32);
+    down(p.0, p.1, Btn::Right);
+    up(p.0, p.1, Btn::Right);
+    canvas("input-menu.png");
+
+    probe::stop();
 }

@@ -11,6 +11,16 @@ export struct EdLayer {
     // Art (übersetzt) und Schlüssel (text, sensor, clock, …) für das Symbol
     kind: string,
     key: string,
+    selected: bool,
+    hidden: bool,
+}
+
+// Rahmen auf der Leinwand (Anteile)
+export struct EdBox {
+    x: float,
+    y: float,
+    w: float,
+    h: float,
 }
 
 export struct EdField {
@@ -97,6 +107,18 @@ export global Ed {
     in property <bool> can-redo;
     in-out property <bool> snap: true;
     in property <string> size-text;
+    // Mehrfachauswahl, Auswahlrahmen, Maus darüber, Hilfslinien (-1: keine)
+    in property <int> sel-count;
+    in property <[EdBox]> extra;
+    in-out property <EdBox> band;
+    in-out property <bool> band-on;
+    in property <EdBox> hover;
+    in property <bool> hover-on;
+    in-out property <float> guide-x: -1;
+    in-out property <float> guide-y: -1;
+    in property <bool> can-paste;
+    in property <int> width-px: 1920;
+    in property <int> height-px: 480;
     // Auswahlliste (Schrift, Sensor)
     in-out property <bool> picker-open;
     in property <string> picker-title;
@@ -117,16 +139,20 @@ export global Ed {
     callback redo();
     callback add(string);
     callback select(int);
-    callback press(float, float);
-    callback drag(float, float);
-    callback resize-start();
-    callback resize(float, float);
+    callback select-more(int);
+    callback press(float, float, bool);
+    // dx, dy, frei (Alt), Umschalt, Zoom
+    callback drag(float, float, bool, bool, float);
+    callback resize-start(int, int);
+    callback rotate-start(float, float);
+    callback rotate(float, float, bool);
+    callback hover-at(float, float);
+    callback command(string);
+    callback move-layer(int, int);
+    callback toggle-hidden(int);
+    callback rename(int, string);
     callback release();
     callback nudge(int, int);
-    callback up();
-    callback down();
-    callback duplicate();
-    callback delete();
     callback field(string, string, bool);
     callback add-prop(string);
     callback remove-prop(int);
@@ -173,7 +199,8 @@ global AssetIcons {
     }
 }
 
-// Zeile im Explorer (Baum): Einrückung, Symbol, Name, Art.
+// Zeile im Explorer (Baum): Einrückung, Symbol, Name, Art. Ebenenzeilen haben ein Auge,
+// lassen sich mit Doppelklick umbenennen und zum Umsortieren ziehen.
 component ExplorerRow inherits Rectangle {
     in property <string> icon;
     in property <string> title;
@@ -184,11 +211,22 @@ component ExplorerRow inherits Rectangle {
     // Ordnerzeile: Pfeil zeigt auf/zu
     in property <bool> folder;
     in property <bool> open: true;
-    // Blass (z. B. unbenutzte Datei)
+    // Blass (z. B. unbenutzte Datei oder versteckte Ebene)
     in property <bool> faded;
+    // Nur Ebenen
+    in property <bool> layer;
+    in property <bool> hidden;
+    in property <bool> renaming;
     callback clicked;
+    callback clicked-more;
+    callback rename-requested;
+    callback renamed(string);
+    callback toggle-eye;
+    callback dragged(int);
+    callback context(length, length);
+    property <int> drop: ta.dragging ? Math.round((ta.mouse-y - ta.pressed-y) / self.height) : 0;
     height: 22px;
-    background: selected ? Pal.accent.with-alpha(0.32) : (ta.has-hover ? Pal.hover : transparent);
+    background: selected ? Pal.accent.with-alpha(0.32) : (ta.has-hover || eye.has-hover ? Pal.hover : transparent);
     // Führungslinien zu den übergeordneten Ordnern
     for d in root.depth: Rectangle {
         x: 8px + d * 14px;
@@ -217,28 +255,161 @@ component ExplorerRow inherits Rectangle {
             color: root.selected ? Pal.text : root.folder ? #e8b75a : Pal.accent2;
             opacity: root.faded ? 0.5 : 1.0;
         }
-        Text {
+        if !root.renaming: Text {
             text: root.title;
             color: root.selected ? Pal.text : root.faded ? Pal.dim : Pal.text2;
             font-size: 12px;
-            font-weight: root.root-row || root.folder ? 600 : 400;
             vertical-alignment: center;
             overflow: elide;
             horizontal-stretch: 1;
         }
-        if root.sub != "": Text {
+        if root.renaming: Rectangle {
+            horizontal-stretch: 1;
+            background: Pal.input;
+            border-width: 1px;
+            border-color: Pal.accent;
+            border-radius: 4px;
+            clip: true;
+            TextInput {
+                x: 4px;
+                width: parent.width - 8px;
+                height: parent.height;
+                text: root.title;
+                color: Pal.text;
+                font-size: 12px;
+                vertical-alignment: center;
+                single-line: true;
+                init => {
+                    self.focus();
+                    self.select-all();
+                }
+                accepted => {
+                    root.renamed(self.text);
+                }
+            }
+        }
+        if !root.renaming: Text {
             text: root.sub;
             color: Pal.dim;
-            font-size: 10px;
+            font-size: 11px;
             vertical-alignment: center;
+            horizontal-alignment: right;
+        }
+        if root.layer: Rectangle {
+            width: 18px;
         }
     }
     ta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            root.clicked();
+        property <bool> dragging;
+        width: root.layer ? parent.width - 24px : parent.width;
+        x: 0;
+        mouse-cursor: self.dragging ? MouseCursor.move : MouseCursor.pointer;
+        enabled: !root.renaming;
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.move) {
+                if (root.layer && self.pressed && Math.abs(self.mouse-y - self.pressed-y) > 6px) {
+                    self.dragging = true;
+                }
+                return;
+            }
+            if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.up) {
+                if (self.dragging) {
+                    self.dragging = false;
+                    if (Math.round((self.mouse-y - self.pressed-y) / root.height) != 0) {
+                        root.dragged(Math.round((self.mouse-y - self.pressed-y) / root.height));
+                    }
+                } else if (self.has-hover) {
+                    if (ev.modifiers.control || ev.modifiers.shift) {
+                        root.clicked-more();
+                    } else {
+                        root.clicked();
+                    }
+                }
+            }
+            if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up && root.layer) {
+                root.context(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+        double-clicked => {
+            if (root.layer) {
+                root.rename-requested();
+            }
         }
     }
+    Rectangle {
+        visible: root.layer;
+        x: parent.width - 24px;
+        width: 22px;
+        Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 13px;
+            height: 13px;
+            d: root.hidden ? Icons.close : Icons.eye;
+            color: eye.has-hover ? Pal.text : Pal.dim;
+            opacity: root.hidden || eye.has-hover || ta.has-hover || root.selected ? 1.0 : 0.35;
+        }
+        eye := TouchArea {
+            enabled: root.layer;
+            mouse-cursor: pointer;
+            clicked => {
+                root.toggle-eye();
+            }
+        }
+    }
+    // Wohin die gezogene Zeile fällt
+    if root.drop != 0: Rectangle {
+        y: root.drop * root.height + (root.drop > 0 ? root.height - 2px : 0px);
+        x: 30px;
+        width: parent.width - 36px;
+        height: 2px;
+        background: Pal.accent2;
+    }
+}
+
+// Zeile im Rechtsklick-Menü.
+component MenuRow inherits Rectangle {
+    in property <string> text;
+    in property <string> keys;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 26px;
+    border-radius: 5px;
+    background: ma.has-hover && root.enabled ? Pal.hover : transparent;
+    opacity: root.enabled ? 1.0 : 0.4;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 16px;
+        Text {
+            text: root.text;
+            color: Pal.text;
+            font-size: 12px;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: root.keys;
+            color: Pal.dim;
+            font-size: 11px;
+            vertical-alignment: center;
+        }
+    }
+    ma := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+// Rahmen auf der Leinwand (hinter den Griffen).
+component Outline inherits Rectangle {
+    in property <color> line;
+    border-width: 1px;
+    border-color: line;
 }
 
 // Kleiner Symbolknopf für Fensterleisten.
@@ -629,7 +800,7 @@ component FieldRow inherits VerticalLayout {
         HorizontalLayout {
             horizontal-stretch: 1;
             padding-left: 2px;
-            padding-right: 3px;
+            padding-right: 12px;
             padding-top: 1px;
             padding-bottom: 1px;
             spacing: 3px;
@@ -863,6 +1034,26 @@ export component EditorPage inherits Rectangle {
     property <bool> open-props: true;
     property <bool> open-assets: true;
     property <bool> open-layers: true;
+    // Ansicht: Zoom (1 = eingepasst) und Verschiebung
+    property <float> zoom: 1.0;
+    property <length> pan-x;
+    property <length> pan-y;
+    // Rechtsklick-Menü
+    property <bool> menu-open;
+    property <length> menu-x;
+    property <length> menu-y;
+    // Ebene, die gerade umbenannt wird (-1: keine)
+    property <int> renaming: -1;
+    property <string> zoom-request;
+    function open-menu(ax: length, ay: length) {
+        root.menu-x = ax - root.absolute-position.x;
+        root.menu-y = ay - root.absolute-position.y;
+        root.menu-open = true;
+    }
+    function run(cmd: string) {
+        root.menu-open = false;
+        Ed.command(cmd);
+    }
     VerticalLayout {
         // ---------- Menüband (wie in Roblox Studio: Reiter, darunter Gruppen) ----------
         Rectangle {
@@ -983,7 +1174,7 @@ export component EditorPage inherits Rectangle {
                                 text: T.tr("ed.duplicate", T.rev);
                                 enabled: Ed.sel >= 0;
                                 clicked => {
-                                    Ed.duplicate();
+                                    Ed.command("duplicate");
                                 }
                             }
                             RibbonSmall {
@@ -991,7 +1182,7 @@ export component EditorPage inherits Rectangle {
                                 text: T.tr("ed.delete", T.rev);
                                 enabled: Ed.sel >= 0;
                                 clicked => {
-                                    Ed.delete();
+                                    Ed.command("delete");
                                 }
                             }
                         }
@@ -1079,7 +1270,7 @@ export component EditorPage inherits Rectangle {
                                 text: T.tr("ed.forward", T.rev);
                                 enabled: Ed.sel >= 0;
                                 clicked => {
-                                    Ed.up();
+                                    Ed.command("up");
                                 }
                             }
                             RibbonSmall {
@@ -1087,7 +1278,7 @@ export component EditorPage inherits Rectangle {
                                 text: T.tr("ed.backward", T.rev);
                                 enabled: Ed.sel >= 0;
                                 clicked => {
-                                    Ed.down();
+                                    Ed.command("down");
                                 }
                             }
                         }
@@ -1237,7 +1428,7 @@ export component EditorPage inherits Rectangle {
                             text: T.tr("ed.forward", T.rev);
                             enabled: Ed.sel >= 0;
                             clicked => {
-                                Ed.up();
+                                Ed.command("up");
                             }
                         }
                         RibbonButton {
@@ -1245,7 +1436,82 @@ export component EditorPage inherits Rectangle {
                             text: T.tr("ed.backward", T.rev);
                             enabled: Ed.sel >= 0;
                             clicked => {
-                                Ed.down();
+                                Ed.command("down");
+                            }
+                        }
+                    }
+                    RibbonGroup {
+                        title: T.tr("ed.grp.align", T.rev);
+                        RibbonStack {
+                            RibbonSmall {
+                                icon: Icons.arrow-left;
+                                text: T.tr("ed.align.left", T.rev);
+                                enabled: Ed.sel >= 0;
+                                clicked => {
+                                    Ed.command("align-left");
+                                }
+                            }
+                            RibbonSmall {
+                                icon: Icons.arrow-up;
+                                text: T.tr("ed.align.top", T.rev);
+                                enabled: Ed.sel >= 0;
+                                clicked => {
+                                    Ed.command("align-top");
+                                }
+                            }
+                        }
+                        RibbonStack {
+                            RibbonSmall {
+                                icon: Icons.grid;
+                                text: T.tr("ed.align.center", T.rev);
+                                enabled: Ed.sel >= 0;
+                                clicked => {
+                                    Ed.command("align-center");
+                                }
+                            }
+                            RibbonSmall {
+                                icon: Icons.grid;
+                                text: T.tr("ed.align.middle", T.rev);
+                                enabled: Ed.sel >= 0;
+                                clicked => {
+                                    Ed.command("align-middle");
+                                }
+                            }
+                        }
+                        RibbonStack {
+                            RibbonSmall {
+                                icon: Icons.arrow-right;
+                                text: T.tr("ed.align.right", T.rev);
+                                enabled: Ed.sel >= 0;
+                                clicked => {
+                                    Ed.command("align-right");
+                                }
+                            }
+                            RibbonSmall {
+                                icon: Icons.arrow-down;
+                                text: T.tr("ed.align.bottom", T.rev);
+                                enabled: Ed.sel >= 0;
+                                clicked => {
+                                    Ed.command("align-bottom");
+                                }
+                            }
+                        }
+                        RibbonStack {
+                            RibbonSmall {
+                                icon: Icons.columns;
+                                text: T.tr("ed.dist.h", T.rev);
+                                enabled: Ed.sel-count > 2;
+                                clicked => {
+                                    Ed.command("dist-h");
+                                }
+                            }
+                            RibbonSmall {
+                                icon: Icons.rows;
+                                text: T.tr("ed.dist.v", T.rev);
+                                enabled: Ed.sel-count > 2;
+                                clicked => {
+                                    Ed.command("dist-v");
+                                }
                             }
                         }
                     }
@@ -1320,24 +1586,79 @@ export component EditorPage inherits Rectangle {
                         Ed.nudge(0, e.modifiers.shift ? 10 : 1);
                         return accept;
                     }
-                    if (e.text == Key.Delete) {
-                        Ed.delete();
+                    if (e.text == Key.Delete || e.text == Key.Backspace) {
+                        root.run("delete");
                         return accept;
                     }
-                    if (e.modifiers.control && (e.text == "z" || e.text == "Z")) {
-                        Ed.undo();
+                    if (e.text == Key.Escape) {
+                        root.run("deselect");
                         return accept;
                     }
-                    if (e.modifiers.control && (e.text == "y" || e.text == "Y")) {
-                        Ed.redo();
+                    if (e.text == Key.F2) {
+                        root.renaming = Ed.sel;
                         return accept;
                     }
-                    if (e.modifiers.control && (e.text == "s" || e.text == "S")) {
-                        Ed.save();
+                    if (e.text == Key.PageUp) {
+                        root.run(e.modifiers.control ? "front" : "up");
                         return accept;
                     }
-                    if (e.modifiers.control && (e.text == "d" || e.text == "D")) {
-                        Ed.duplicate();
+                    if (e.text == Key.PageDown) {
+                        root.run(e.modifiers.control ? "back" : "down");
+                        return accept;
+                    }
+                    if (e.modifiers.control) {
+                        if (e.text == "z" || e.text == "Z") {
+                            if (e.modifiers.shift) {
+                                Ed.redo();
+                            } else {
+                                Ed.undo();
+                            }
+                            return accept;
+                        }
+                        if (e.text == "y" || e.text == "Y") {
+                            Ed.redo();
+                            return accept;
+                        }
+                        if (e.text == "s" || e.text == "S") {
+                            Ed.save();
+                            return accept;
+                        }
+                        if (e.text == "d" || e.text == "D") {
+                            root.run("duplicate");
+                            return accept;
+                        }
+                        if (e.text == "c" || e.text == "C") {
+                            root.run("copy");
+                            return accept;
+                        }
+                        if (e.text == "x" || e.text == "X") {
+                            root.run("cut");
+                            return accept;
+                        }
+                        if (e.text == "v" || e.text == "V") {
+                            root.run("paste");
+                            return accept;
+                        }
+                        if (e.text == "a" || e.text == "A") {
+                            root.run("select-all");
+                            return accept;
+                        }
+                        if (e.text == "h" || e.text == "H") {
+                            root.run("hide");
+                            return accept;
+                        }
+                        if (e.text == "0") {
+                            root.zoom-request = "fit";
+                            return accept;
+                        }
+                        if (e.text == "1") {
+                            root.zoom-request = "full";
+                            return accept;
+                        }
+                        return reject;
+                    }
+                    if (e.text == "f" || e.text == "F") {
+                        root.zoom-request = "fit";
                         return accept;
                     }
                     return reject;
@@ -1441,19 +1762,33 @@ export component EditorPage inherits Rectangle {
                     if Ed.has-theme: area := Rectangle {
                         vertical-stretch: 1;
                         background: Pal.black;
-                        property <length> pad: 14px;
-                        property <length> aw: self.width - 2 * pad;
-                        property <length> ah: self.height - 2 * pad;
-                        property <length> dw: Math.min(aw, ah * Ed.aspect);
+                        clip: true;
+                        property <length> pad: 24px;
+                        property <length> fit: Math.max(8px, Math.min(self.width - 2 * pad, (self.height - 2 * pad) * Ed.aspect));
+                        property <length> dw: fit * root.zoom;
                         property <length> dh: dw / Ed.aspect;
-                        property <length> ox: (self.width - dw) / 2;
-                        property <length> oy: (self.height - dh) / 2;
-                        // Leeren Bereich anklicken: Auswahl aufheben (Leinwand-Einstellungen)
-                        TouchArea {
-                            clicked => {
-                                keys.focus();
-                                Ed.select(-1);
+                        property <length> ox: (self.width - dw) / 2 + root.pan-x;
+                        property <length> oy: (self.height - dh) / 2 + root.pan-y;
+                        // Bildschirm-Pixel je Leinwand-Pixel
+                        property <float> view: (dw / 1px) / Math.max(1, Ed.width-px);
+                        // Auswahl in Bildschirm-Koordinaten
+                        property <length> sx: ox + Ed.sel-x * dw;
+                        property <length> sy: oy + Ed.sel-y * dh;
+                        property <length> sw: Ed.sel-w * dw;
+                        property <length> sh: Ed.sel-h * dh;
+                        property <bool> handles: Ed.sel >= 0 && Ed.sel-count == 1;
+                        property <string> request: root.zoom-request;
+                        changed request => {
+                            if (self.request == "fit") {
+                                root.zoom = 1;
+                                root.pan-x = 0px;
+                                root.pan-y = 0px;
+                            } else if (self.request == "full") {
+                                root.zoom = Math.clamp(Ed.width-px * 1px / self.fit, 0.1, 16);
+                                root.pan-x = 0px;
+                                root.pan-y = 0px;
                             }
+                            root.zoom-request = "";
                         }
                         Rectangle {
                             x: area.ox - 1px;
@@ -1470,66 +1805,200 @@ export component EditorPage inherits Rectangle {
                             height: area.dh;
                             source: Ed.canvas;
                             image-fit: fill;
+                            image-rendering: root.zoom > 2 ? ImageRendering.pixelated : ImageRendering.smooth;
                         }
-                        // Auswahl
-                        if Ed.sel >= 0: Rectangle {
-                            x: area.ox + Ed.sel-x * area.dw;
-                            y: area.oy + Ed.sel-y * area.dh;
-                            width: Ed.sel-w * area.dw;
-                            height: Ed.sel-h * area.dh;
-                            border-width: 1.5px;
+                        // Maus darüber
+                        if Ed.hover-on && !cta.pressed: Outline {
+                            x: area.ox + Ed.hover.x * area.dw;
+                            y: area.oy + Ed.hover.y * area.dh;
+                            width: Ed.hover.w * area.dw;
+                            height: Ed.hover.h * area.dh;
+                            line: Pal.accent2.with-alpha(0.55);
+                        }
+                        // weitere gewählte Ebenen
+                        for b in Ed.extra: Outline {
+                            x: area.ox + b.x * area.dw;
+                            y: area.oy + b.y * area.dh;
+                            width: b.w * area.dw;
+                            height: b.h * area.dh;
+                            line: Pal.accent2;
+                        }
+                        // Hilfslinien beim Einrasten
+                        if Ed.guide-x >= 0: Rectangle {
+                            x: area.ox + Ed.guide-x * area.dw;
+                            y: area.oy;
+                            width: 1px;
+                            height: area.dh;
+                            background: #ff4fd8;
+                        }
+                        if Ed.guide-y >= 0: Rectangle {
+                            x: area.ox;
+                            y: area.oy + Ed.guide-y * area.dh;
+                            width: area.dw;
+                            height: 1px;
+                            background: #ff4fd8;
+                        }
+                        // Auswahlrahmen
+                        if Ed.band-on: Rectangle {
+                            x: area.ox + Ed.band.x * area.dw;
+                            y: area.oy + Ed.band.y * area.dh;
+                            width: Ed.band.w * area.dw;
+                            height: Ed.band.h * area.dh;
+                            background: Pal.accent2.with-alpha(0.12);
+                            border-width: 1px;
                             border-color: Pal.accent2;
-                            Rectangle {
-                                x: parent.width - 6px;
-                                y: parent.height - 6px;
-                                width: 12px;
-                                height: 12px;
-                                border-radius: 3px;
-                                background: Pal.accent2;
-                                border-width: 2px;
-                                border-color: Pal.black;
-                            }
+                        }
+                        // Gewählte Ebene mit Griffen
+                        if Ed.sel >= 0: Outline {
+                            x: area.sx;
+                            y: area.sy;
+                            width: area.sw;
+                            height: area.sh;
+                            line: Pal.accent2;
+                            border-width: 1.5px;
+                        }
+                        if area.handles: Rectangle {
+                            x: area.sx + area.sw / 2 - 0.5px;
+                            y: area.sy - 20px;
+                            width: 1px;
+                            height: 20px;
+                            background: Pal.accent2;
+                        }
+                        if area.handles: Rectangle {
+                            x: area.sx + area.sw / 2 - 5px;
+                            y: area.sy - 25px;
+                            width: 10px;
+                            height: 10px;
+                            border-radius: 5px;
+                            background: Pal.accent2;
+                            border-width: 2px;
+                            border-color: Pal.black;
+                        }
+                        for p in [{ fx: 0.0, fy: 0.0 }, { fx: 0.5, fy: 0.0 }, { fx: 1.0, fy: 0.0 }, { fx: 0.0, fy: 0.5 }, { fx: 1.0, fy: 0.5 }, { fx: 0.0, fy: 1.0 }, { fx: 0.5, fy: 1.0 }, { fx: 1.0, fy: 1.0 }]: Rectangle {
+                            visible: area.handles;
+                            x: area.sx + p.fx * area.sw - 4.5px;
+                            y: area.sy + p.fy * area.sh - 4.5px;
+                            width: 9px;
+                            height: 9px;
+                            border-radius: 2px;
+                            background: Pal.text;
+                            border-width: 1.5px;
+                            border-color: Pal.black;
                         }
                         cta := TouchArea {
-                            x: area.ox;
-                            y: area.oy;
-                            width: area.dw;
-                            height: area.dh;
-                            property <bool> resizing;
-                            property <bool> on-handle: Ed.sel >= 0 && Math.abs(self.mouse-x - (Ed.sel-x + Ed.sel-w) * self.width) < 10px && Math.abs(self.mouse-y - (Ed.sel-y + Ed.sel-h) * self.height) < 10px;
-                            mouse-cursor: self.on-handle || self.resizing ? MouseCursor.nwse-resize : (Ed.sel >= 0 && self.pressed ? MouseCursor.move : MouseCursor.default);
+                            // 0 nichts, 1 Ebene, 2 Größe, 3 Drehen, 4 Ansicht verschieben
+                            property <int> mode;
+                            property <int> hx;
+                            property <int> hy;
+                            property <bool> over-rotate;
+                            property <length> start-pan-x;
+                            property <length> start-pan-y;
+                            // „pressed-x“ gilt nur für die linke Taste
+                            property <length> grab-x;
+                            property <length> grab-y;
+                            function probe() {
+                                self.hx = 0;
+                                self.hy = 0;
+                                self.over-rotate = false;
+                                if (!area.handles) {
+                                    return;
+                                }
+                                if (Math.abs(self.mouse-x - area.sx - area.sw / 2) < 9px && Math.abs(self.mouse-y - area.sy + 20px) < 9px) {
+                                    self.over-rotate = true;
+                                    return;
+                                }
+                                if (self.mouse-x < area.sx - 7px || self.mouse-x > area.sx + area.sw + 7px || self.mouse-y < area.sy - 7px || self.mouse-y > area.sy + area.sh + 7px) {
+                                    return;
+                                }
+                                // Bei kleinen Ebenen bleibt innen Platz zum Verschieben.
+                                if (self.mouse-x < area.sx + Math.min(7px, area.sw / 4)) {
+                                    self.hx = -1;
+                                } else if (self.mouse-x > area.sx + area.sw - Math.min(7px, area.sw / 4)) {
+                                    self.hx = 1;
+                                }
+                                if (self.mouse-y < area.sy + Math.min(7px, area.sh / 4)) {
+                                    self.hy = -1;
+                                } else if (self.mouse-y > area.sy + area.sh - Math.min(7px, area.sh / 4)) {
+                                    self.hy = 1;
+                                }
+                            }
+                            mouse-cursor: self.mode == 4 ? MouseCursor.grabbing : self.mode == 3 || self.over-rotate ? MouseCursor.crosshair : self.hx != 0 && self.hy != 0 ? (self.hx == self.hy ? MouseCursor.nwse-resize : MouseCursor.nesw-resize) : self.hx != 0 ? MouseCursor.ew-resize : self.hy != 0 ? MouseCursor.ns-resize : self.mode == 1 && self.pressed ? MouseCursor.move : MouseCursor.default;
                             pointer-event(ev) => {
-                                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                                if (ev.kind == PointerEventKind.down) {
                                     keys.focus();
-                                    self.resizing = self.on-handle;
-                                    if (self.resizing) {
-                                        Ed.resize-start();
+                                    root.menu-open = false;
+                                    root.renaming = -1;
+                                    if (ev.button == PointerEventButton.middle) {
+                                        self.mode = 4;
+                                        self.start-pan-x = root.pan-x;
+                                        self.start-pan-y = root.pan-y;
+                                        self.grab-x = self.mouse-x;
+                                        self.grab-y = self.mouse-y;
+                                    } else if (ev.button == PointerEventButton.left) {
+                                        self.probe();
+                                        if (self.over-rotate) {
+                                            self.mode = 3;
+                                            Ed.rotate-start((self.mouse-x - area.ox) / area.dw, (self.mouse-y - area.oy) / area.dh);
+                                        } else if (self.hx != 0 || self.hy != 0) {
+                                            self.mode = 2;
+                                            Ed.resize-start(self.hx, self.hy);
+                                        } else {
+                                            self.mode = 1;
+                                            Ed.press((self.mouse-x - area.ox) / area.dw, (self.mouse-y - area.oy) / area.dh, ev.modifiers.control || ev.modifiers.shift);
+                                        }
+                                    }
+                                } else if (ev.kind == PointerEventKind.move) {
+                                    if (self.mode == 4) {
+                                        root.pan-x = self.start-pan-x + self.mouse-x - self.grab-x;
+                                        root.pan-y = self.start-pan-y + self.mouse-y - self.grab-y;
+                                    } else if (self.mode == 3) {
+                                        Ed.rotate((self.mouse-x - area.ox) / area.dw, (self.mouse-y - area.oy) / area.dh, ev.modifiers.alt);
+                                    } else if (self.mode != 0) {
+                                        Ed.drag((self.mouse-x - self.pressed-x) / area.dw, (self.mouse-y - self.pressed-y) / area.dh, ev.modifiers.alt, ev.modifiers.shift, area.view);
                                     } else {
-                                        Ed.press(self.mouse-x / self.width, self.mouse-y / self.height);
+                                        self.probe();
+                                        Ed.hover-at((self.mouse-x - area.ox) / area.dw, (self.mouse-y - area.oy) / area.dh);
+                                    }
+                                } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                                    if (ev.button == PointerEventButton.right) {
+                                        keys.focus();
+                                        // Rechtsklick auf eine Ebene wählt sie zuerst (außer in der Auswahl).
+                                        Ed.press((self.mouse-x - area.ox) / area.dw, (self.mouse-y - area.oy) / area.dh, false);
+                                        Ed.release();
+                                        root.open-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                                    } else {
+                                        self.mode = 0;
+                                        Ed.release();
                                     }
                                 }
-                                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.up) {
-                                    self.resizing = false;
-                                    Ed.release();
-                                }
                             }
-                            moved => {
-                                if (self.pressed) {
-                                    if (self.resizing) {
-                                        Ed.resize((self.mouse-x - self.pressed-x) / self.width, (self.mouse-y - self.pressed-y) / self.height);
-                                    } else {
-                                        Ed.drag((self.mouse-x - self.pressed-x) / self.width, (self.mouse-y - self.pressed-y) / self.height);
-                                    }
+                            scroll-event(ev) => {
+                                if (ev.modifiers.shift) {
+                                    root.pan-x += ev.delta-x != 0px ? ev.delta-x : ev.delta-y;
+                                    return accept;
                                 }
+                                if (ev.delta-y == 0px) {
+                                    root.pan-x += ev.delta-x;
+                                    return accept;
+                                }
+                                // Zum Mauszeiger hin zoomen
+                                area.zoom-to(Math.clamp(root.zoom * (ev.delta-y > 0px ? 1.15 : 1 / 1.15), 0.1, 16), self.mouse-x, self.mouse-y);
+                                return accept;
                             }
+                        }
+                        function zoom-to(z: float, mx: length, my: length) {
+                            root.pan-x = mx - (mx - self.ox) * (z / root.zoom) - (self.width - self.fit * z) / 2;
+                            root.pan-y = my - (my - self.oy) * (z / root.zoom) - (self.height - self.fit * z / Ed.aspect) / 2;
+                            root.zoom = z;
                         }
                     }
                     // Statusleiste
                     if Ed.has-theme: Rectangle {
-                        height: 20px;
+                        height: 26px;
                         background: Pal.bg;
                         HorizontalLayout {
-                            padding-left: 8px;
+                            // Abstand zur runden Ecke der Fläche
+                            padding-left: 18px;
                             padding-right: 8px;
                             spacing: 12px;
                             Text {
@@ -1546,11 +2015,31 @@ export component EditorPage inherits Rectangle {
                                 font-size: 11px;
                                 vertical-alignment: center;
                             }
-                            Text {
-                                text: T.tr("ed.snap", T.rev) + ": " + (Ed.snap ? T.tr("ed.on", T.rev) : T.tr("ed.off", T.rev));
-                                color: Pal.muted;
-                                font-size: 11px;
-                                vertical-alignment: center;
+                            RibbonSmall {
+                                y: 2px;
+                                icon: Icons.grid;
+                                text: T.tr("ed.snap", T.rev);
+                                active: Ed.snap;
+                                clicked => {
+                                    Ed.snap = !Ed.snap;
+                                }
+                            }
+                            RibbonSmall {
+                                y: 2px;
+                                icon: Icons.monitor;
+                                text: T.tr("ed.zoom.fit", T.rev);
+                                active: root.zoom == 1;
+                                clicked => {
+                                    root.zoom-request = "fit";
+                                }
+                            }
+                            RibbonSmall {
+                                y: 2px;
+                                icon: Icons.search;
+                                text: "100 %";
+                                clicked => {
+                                    root.zoom-request = "full";
+                                }
                             }
                         }
                     }
@@ -1568,6 +2057,8 @@ export component EditorPage inherits Rectangle {
                 }
                 VerticalLayout {
                     padding-left: 1px;
+                    // Abstand zur runden Ecke der Fläche
+                    padding-bottom: 14px;
                     // Explorer
                     PanelHeader {
                         text: T.tr("ed.explorer", T.rev);
@@ -1576,7 +2067,7 @@ export component EditorPage inherits Rectangle {
                             icon: Icons.arrow-up;
                             enabled: Ed.sel >= 0;
                             clicked => {
-                                Ed.up();
+                                Ed.command("up");
                             }
                         }
                         MiniButton {
@@ -1584,7 +2075,7 @@ export component EditorPage inherits Rectangle {
                             icon: Icons.arrow-down;
                             enabled: Ed.sel >= 0;
                             clicked => {
-                                Ed.down();
+                                Ed.command("down");
                             }
                         }
                         MiniButton {
@@ -1592,13 +2083,14 @@ export component EditorPage inherits Rectangle {
                             icon: Icons.trash;
                             enabled: Ed.sel >= 0;
                             clicked => {
-                                Ed.delete();
+                                Ed.command("delete");
                             }
                         }
                     }
                     Rectangle {
                         height: 36%;
                         lsv := ScrollView {
+                            mouse-drag-pan-enabled: false;
                             VerticalLayout {
                                 width: lsv.visible-width;
                                 padding-top: 2px;
@@ -1631,9 +2123,43 @@ export component EditorPage inherits Rectangle {
                                         title: l.title;
                                         sub: l.kind;
                                         depth: 2;
-                                        selected: l.index == Ed.sel;
+                                        layer: true;
+                                        selected: l.selected;
+                                        hidden: l.hidden;
+                                        faded: l.hidden;
+                                        renaming: root.renaming == l.index;
                                         clicked => {
+                                            keys.focus();
+                                            root.renaming = -1;
                                             Ed.select(l.index);
+                                        }
+                                        clicked-more => {
+                                            keys.focus();
+                                            Ed.select-more(l.index);
+                                        }
+                                        rename-requested => {
+                                            Ed.select(l.index);
+                                            root.renaming = l.index;
+                                        }
+                                        renamed(name) => {
+                                            root.renaming = -1;
+                                            keys.focus();
+                                            Ed.rename(l.index, name);
+                                        }
+                                        toggle-eye => {
+                                            Ed.toggle-hidden(l.index);
+                                        }
+                                        // Die Liste steht andersherum: oben = vorne.
+                                        dragged(rows) => {
+                                            keys.focus();
+                                            Ed.move-layer(l.index, l.index - rows);
+                                        }
+                                        context(ax, ay) => {
+                                            keys.focus();
+                                            if (!l.selected) {
+                                                Ed.select(l.index);
+                                            }
+                                            root.open-menu(ax, ay);
                                         }
                                     }
                                 }
@@ -1872,6 +2398,144 @@ export component EditorPage inherits Rectangle {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // ---------- Rechtsklick-Menü ----------
+    if root.menu-open: TouchArea {
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down) {
+                root.menu-open = false;
+            }
+        }
+    }
+    if root.menu-open: Rectangle {
+        x: Math.min(root.menu-x, root.width - self.width - 6px);
+        y: Math.min(root.menu-y, root.height - self.height - 6px);
+        width: 250px;
+        height: mv.preferred-height;
+        background: Pal.popup;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Pal.line;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #000000aa;
+        TouchArea { }
+        mv := VerticalLayout {
+            padding: 4px;
+            MenuRow {
+                text: T.tr("ed.cmd.cut", T.rev);
+                keys: "Ctrl+X";
+                enabled: Ed.sel >= 0;
+                clicked => {
+                    root.run("cut");
+                }
+            }
+            MenuRow {
+                text: T.tr("ed.cmd.copy", T.rev);
+                keys: "Ctrl+C";
+                enabled: Ed.sel >= 0;
+                clicked => {
+                    root.run("copy");
+                }
+            }
+            MenuRow {
+                text: T.tr("ed.cmd.paste", T.rev);
+                keys: "Ctrl+V";
+                enabled: Ed.can-paste;
+                clicked => {
+                    root.run("paste");
+                }
+            }
+            MenuRow {
+                text: T.tr("ed.cmd.duplicate", T.rev);
+                keys: "Ctrl+D";
+                enabled: Ed.sel >= 0;
+                clicked => {
+                    root.run("duplicate");
+                }
+            }
+            MenuRow {
+                text: T.tr("ed.delete", T.rev);
+                keys: "Del";
+                enabled: Ed.sel >= 0;
+                clicked => {
+                    root.run("delete");
+                }
+            }
+            Rectangle {
+                height: 1px;
+                background: Pal.line;
+            }
+            MenuRow {
+                text: T.tr("ed.cmd.front", T.rev);
+                keys: "Ctrl+PgUp";
+                enabled: Ed.sel >= 0;
+                clicked => {
+                    root.run("front");
+                }
+            }
+            MenuRow {
+                text: T.tr("ed.forward", T.rev);
+                keys: "PgUp";
+                enabled: Ed.sel >= 0;
+                clicked => {
+                    root.run("up");
+                }
+            }
+            MenuRow {
+                text: T.tr("ed.backward", T.rev);
+                keys: "PgDn";
+                enabled: Ed.sel >= 0;
+                clicked => {
+                    root.run("down");
+                }
+            }
+            MenuRow {
+                text: T.tr("ed.cmd.back", T.rev);
+                keys: "Ctrl+PgDn";
+                enabled: Ed.sel >= 0;
+                clicked => {
+                    root.run("back");
+                }
+            }
+            Rectangle {
+                height: 1px;
+                background: Pal.line;
+            }
+            MenuRow {
+                text: T.tr("ed.cmd.hide", T.rev);
+                keys: "Ctrl+H";
+                enabled: Ed.sel >= 0;
+                clicked => {
+                    root.run("hide");
+                }
+            }
+            MenuRow {
+                text: T.tr("ed.cmd.fill", T.rev);
+                keys: "";
+                enabled: Ed.sel >= 0;
+                clicked => {
+                    root.run("fill");
+                }
+            }
+            MenuRow {
+                text: T.tr("ed.cmd.select_all", T.rev);
+                keys: "Ctrl+A";
+                enabled: true;
+                clicked => {
+                    root.run("select-all");
+                }
+            }
+            MenuRow {
+                text: T.tr("ed.cmd.rename", T.rev);
+                keys: "F2";
+                enabled: Ed.sel >= 0;
+                clicked => {
+                    root.menu-open = false;
+                    root.renaming = Ed.sel;
                 }
             }
         }

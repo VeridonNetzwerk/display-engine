@@ -85,7 +85,7 @@ const CLOCK_FORMATS: [&str; 15] = [
 ];
 
 /// Kleinste Ebene in Pixeln.
-const MIN_PX: f32 = 4.0;
+use crate::arrange::MIN_PX;
 
 pub fn kind_of(l: &Layer) -> &'static str {
     match l {
@@ -577,6 +577,17 @@ pub fn layer_at(theme: &Theme, fx: f32, fy: f32) -> Option<usize> {
         let r = rect_of(l);
         (fx >= r.x && fx <= r.x + r.w && fy >= r.y && fy <= r.y + r.h).then_some(i)
     })
+}
+
+/// Schriftgröße der Ebene (Anteil der Leinwandhöhe), falls sie Schrift hat.
+pub fn font_size(l: &Layer) -> Option<f32> {
+    style_of(l).map(|s| s.size)
+}
+
+pub fn set_font_size(l: &mut Layer, size: f32) {
+    if let Some(s) = style_mut(l) {
+        s.size = size;
+    }
 }
 
 /// Abstand in Pixeln, ab dem an Leinwandränder und -mitte eingerastet wird.
