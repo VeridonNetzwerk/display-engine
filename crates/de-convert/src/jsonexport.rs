@@ -237,7 +237,16 @@ pub fn export_libre_panel(pkg: &Package, dir: &Path) -> Result<Report, ConvertEr
             w.insert("w".into(), json!(ww));
             w.insert("h".into(), json!(hh));
         };
+        if e.layer.is_media() {
+            report.lost(
+                label,
+                "Musik-Anzeige gibt es in diesem Format nicht",
+                "this format has no music display",
+            );
+            continue;
+        }
         let kind = match &e.layer {
+            Layer::Cover { .. } => unreachable!("oben ausgeschlossen"),
             Layer::Rect {
                 rect,
                 color: c,
@@ -610,7 +619,16 @@ pub fn export_bezel(pkg: &Package, out_path: &Path) -> Result<Report, ConvertErr
                 &format!("there is no \"{sensor}\" reading in Bezel"),
             );
         };
+        if e.layer.is_media() {
+            report.lost(
+                label,
+                "Musik-Anzeige gibt es in diesem Format nicht",
+                "this format has no music display",
+            );
+            continue;
+        }
         let kind = match &e.layer {
+            Layer::Cover { .. } => unreachable!("oben ausgeschlossen"),
             Layer::Rect {
                 color: c, radius, ..
             } => json!({

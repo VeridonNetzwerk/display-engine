@@ -1033,6 +1033,24 @@ export component EditorPage inherits Rectangle {
                                 }
                             }
                         }
+                        RibbonStack {
+                            RibbonSmall {
+                                icon: Icons.k-video;
+                                text: T.tr("ed.kind.music", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("music");
+                                }
+                            }
+                            RibbonSmall {
+                                icon: Icons.image;
+                                text: T.tr("ed.kind.cover", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("cover");
+                                }
+                            }
+                        }
                     }
                     RibbonGroup {
                         title: T.tr("ed.tab.arrange", T.rev);
@@ -1155,6 +1173,22 @@ export component EditorPage inherits Rectangle {
                             enabled: Ed.has-theme;
                             clicked => {
                                 Ed.add("graph");
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.k-video;
+                            text: T.tr("ed.kind.music", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.add("music");
+                            }
+                        }
+                        RibbonButton {
+                            icon: Icons.image;
+                            text: T.tr("ed.kind.cover", T.rev);
+                            enabled: Ed.has-theme;
+                            clicked => {
+                                Ed.add("cover");
                             }
                         }
                     }

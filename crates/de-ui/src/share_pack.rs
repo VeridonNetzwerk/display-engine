@@ -29,6 +29,7 @@ pub fn package_with_preview(
 /// Standbild mit Beispielwerten (sonst stünde überall nur „–“); Verläufe haben schon Vergangenheit.
 fn still(pkg: &de_theme::Package, german: bool) -> image::RgbaImage {
     let mut r = de_theme::Renderer::new(pkg.clone(), german);
+    r.set_media(Some(de_sensors::media::NowPlaying::demo()));
     let mut videos = crate::theme_video::VideoLayers::open(&r);
     let sensors = r.sensors();
     let now = de_theme::clock::now();
@@ -56,6 +57,9 @@ const ANIM_MAX_BYTES: usize = 4 << 20;
 /// Beispielwert eines Sensors zur Zeit `t` (Sekunden): ruhig schwankend, je Sensor versetzt,
 /// damit Balken, Ringe und Kurven in der Vorschau leben.
 fn demo_value(id: &str, t: f64) -> f64 {
+    if id.ends_with(".progress") {
+        return 83.0 / 214.0 * 100.0;
+    }
     use de_sensors::Unit;
     let phase = id
         .bytes()
@@ -97,6 +101,7 @@ pub fn preview_gif(pkg: &de_theme::Package, german: bool) -> Option<Vec<u8>> {
     use image::codecs::gif::{GifEncoder, Repeat};
     use image::{Delay, Frame};
     let mut r = de_theme::Renderer::new(pkg.clone(), german);
+    r.set_media(Some(de_sensors::media::NowPlaying::demo()));
     // Videos im Theme laufen in der Vorschau mit (wie auf dem Display).
     let mut videos = crate::theme_video::VideoLayers::open(&r);
     let sensors = r.sensors();

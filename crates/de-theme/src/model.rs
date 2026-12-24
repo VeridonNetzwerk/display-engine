@@ -71,7 +71,8 @@ impl LayerEntry {
             | Layer::Bar { rect, .. }
             | Layer::Ring { rect, .. }
             | Layer::Graph { rect, .. }
-            | Layer::Clock { rect, .. } => *rect,
+            | Layer::Clock { rect, .. }
+            | Layer::Cover { rect, .. } => *rect,
         }
     }
 }
@@ -650,6 +651,13 @@ pub enum Layer {
         format: ClockFormat,
         style: TextStyle,
     },
+    /// Coverbild des Stücks, das gerade läuft (Spotify, Browser …).
+    Cover {
+        rect: Rect,
+        /// Eckenradius als Anteil der Leinwandhöhe.
+        #[serde(default)]
+        radius: f32,
+    },
 }
 
 fn hundred() -> f64 {
@@ -669,6 +677,15 @@ fn sixty() -> u32 {
 }
 
 impl Layer {
+    /// Zeigt etwas vom laufenden Stück (Cover oder `{media.…}`).
+    pub fn is_media(&self) -> bool {
+        match self {
+            Layer::Cover { .. } => true,
+            Layer::Text { text, .. } => text.contains("{media."),
+            _ => false,
+        }
+    }
+
     /// Sensor, den diese Ebene braucht.
     pub fn sensor(&self) -> Option<&str> {
         match self {

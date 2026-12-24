@@ -26,6 +26,7 @@ mod fps;
 mod gpu;
 #[cfg(windows)]
 mod input;
+pub mod media;
 #[cfg(windows)]
 mod nvapi;
 #[cfg(windows)]
@@ -101,6 +102,12 @@ const FIXED: &[(&str, Unit, &str, &str)] = &[
     ("mem.free", Unit::Bytes, "RAM frei", "RAM free"),
     ("audio.volume", Unit::Percent, "Lautstärke", "Volume"),
     ("uptime", Unit::Seconds, "Laufzeit", "Uptime"),
+    (
+        "media.progress",
+        Unit::Percent,
+        "Musik: Fortschritt",
+        "Music: progress",
+    ),
     ("net.down", Unit::BytesPerSec, "Netz ↓", "Network ↓"),
     ("net.up", Unit::BytesPerSec, "Netz ↑", "Network ↑"),
     ("gpu.load", Unit::Percent, "GPU-Last", "GPU load"),
@@ -548,6 +555,11 @@ impl Hub {
                 .and_then(|n| n.core_voltage())
         {
             out.insert("gpu.voltage".into(), v);
+        }
+        if has("media.progress")
+            && let Some(v) = media::current().progress(std::time::Instant::now())
+        {
+            out.insert("media.progress".into(), v);
         }
         self.game_fps(has("game.fps"), out);
         self.input_apm(has("input.apm"), out);

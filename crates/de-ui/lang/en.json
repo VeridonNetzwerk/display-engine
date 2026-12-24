@@ -173,6 +173,8 @@
   "ed.kind.ring": "Ring",
   "ed.kind.graph": "Graph",
   "ed.kind.clock": "Clock",
+  "ed.kind.music": "Music player",
+  "ed.kind.cover": "Cover art",
   "ed.new": "New",
   "ed.open": "Open",
   "ed.save": "Save",

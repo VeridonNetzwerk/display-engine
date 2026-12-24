@@ -173,6 +173,8 @@
   "ed.kind.ring": "圓環",
   "ed.kind.graph": "圖表",
   "ed.kind.clock": "時鐘",
+  "ed.kind.music": "音樂播放器",
+  "ed.kind.cover": "專輯封面",
   "ed.new": "新增",
   "ed.open": "開啟",
   "ed.save": "儲存",

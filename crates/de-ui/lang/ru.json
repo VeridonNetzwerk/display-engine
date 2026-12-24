@@ -173,6 +173,8 @@
   "ed.kind.ring": "Кольцо",
   "ed.kind.graph": "График",
   "ed.kind.clock": "Часы",
+  "ed.kind.music": "Музыкальный плеер",
+  "ed.kind.cover": "Обложка",
   "ed.new": "Создать",
   "ed.open": "Открыть",
   "ed.save": "Сохранить",

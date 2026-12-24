@@ -353,10 +353,11 @@ impl Editor {
 
     fn preview_png(&mut self) -> Option<Vec<u8>> {
         let values = self.values.clone();
-        let img = self
-            .renderer
-            .as_mut()?
-            .redraw(&values, &de_theme::clock::now());
+        let r = self.renderer.as_mut()?;
+        // Die Vorschau steckt in der Datei und wird geteilt: nie das eigene Lied hineinschreiben.
+        r.set_media(Some(de_sensors::media::NowPlaying::demo()));
+        let img = r.redraw(&values, &de_theme::clock::now());
+        r.set_media(None);
         Some(de_theme::preview_png(&img))
     }
 
@@ -1149,12 +1150,17 @@ impl Editor {
             self.push_header(w);
             return;
         }
-        let Some(layer) = edit::new_layer(kind, &p.theme.canvas) else {
-            return;
+        let layers = match kind {
+            "music" => edit::music_player(&p.theme.canvas),
+            _ => edit::new_layer(kind, &p.theme.canvas).into_iter().collect(),
         };
+        if layers.is_empty() || p.theme.layers.len() + layers.len() > de_theme::package::MAX_LAYERS
+        {
+            return;
+        }
         self.record();
         let Some(p) = self.pkg_mut() else { return };
-        p.theme.layers.push(layer.into());
+        p.theme.layers.extend(layers.into_iter().map(Into::into));
         let i = p.theme.layers.len() - 1;
         self.read_sensors();
         self.changed(w);

@@ -173,6 +173,8 @@
   "ed.kind.ring": "Anillo",
   "ed.kind.graph": "Gráfico",
   "ed.kind.clock": "Reloj",
+  "ed.kind.music": "Reproductor de música",
+  "ed.kind.cover": "Portada",
   "ed.new": "Nuevo",
   "ed.open": "Abrir",
   "ed.save": "Guardar",

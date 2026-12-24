@@ -173,6 +173,8 @@
   "ed.kind.ring": "Pierścień",
   "ed.kind.graph": "Wykres",
   "ed.kind.clock": "Zegar",
+  "ed.kind.music": "Odtwarzacz muzyki",
+  "ed.kind.cover": "Okładka",
   "ed.new": "Nowy",
   "ed.open": "Otwórz",
   "ed.save": "Zapisz",

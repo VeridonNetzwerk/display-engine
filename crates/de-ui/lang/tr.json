@@ -173,6 +173,8 @@
   "ed.kind.ring": "Halka",
   "ed.kind.graph": "Grafik",
   "ed.kind.clock": "Saat",
+  "ed.kind.music": "Müzik çalar",
+  "ed.kind.cover": "Kapak resmi",
   "ed.new": "Yeni",
   "ed.open": "Aç",
   "ed.save": "Kaydet",

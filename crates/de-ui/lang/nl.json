@@ -173,6 +173,8 @@
   "ed.kind.ring": "Ring",
   "ed.kind.graph": "Verloop",
   "ed.kind.clock": "Klok",
+  "ed.kind.music": "Muziekspeler",
+  "ed.kind.cover": "Coverafbeelding",
   "ed.new": "Nieuw",
   "ed.open": "Openen",
   "ed.save": "Opslaan",

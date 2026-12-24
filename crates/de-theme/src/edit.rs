@@ -98,6 +98,7 @@ pub fn kind_of(l: &Layer) -> &'static str {
         Layer::Ring { .. } => "ring",
         Layer::Graph { .. } => "graph",
         Layer::Clock { .. } => "clock",
+        Layer::Cover { .. } => "cover",
     }
 }
 
@@ -111,7 +112,8 @@ pub fn rect_of(l: &Layer) -> Rect {
         | Layer::Bar { rect, .. }
         | Layer::Ring { rect, .. }
         | Layer::Graph { rect, .. }
-        | Layer::Clock { rect, .. } => *rect,
+        | Layer::Clock { rect, .. }
+        | Layer::Cover { rect, .. } => *rect,
     }
 }
 
@@ -125,7 +127,8 @@ pub fn rect_mut(l: &mut Layer) -> &mut Rect {
         | Layer::Bar { rect, .. }
         | Layer::Ring { rect, .. }
         | Layer::Graph { rect, .. }
-        | Layer::Clock { rect, .. } => rect,
+        | Layer::Clock { rect, .. }
+        | Layer::Cover { rect, .. } => rect,
     }
 }
 
@@ -160,6 +163,7 @@ pub fn layer_detail(l: &Layer) -> String {
         | Layer::Ring { sensor, .. }
         | Layer::Graph { sensor, .. } => sensor.clone(),
         Layer::Clock { format, .. } => clock_name(*format).to_string(),
+        Layer::Cover { .. } => String::new(),
     }
 }
 
@@ -268,8 +272,82 @@ pub fn new_layer(kind: &str, canvas: &Canvas) -> Option<Layer> {
             format: ClockFormat::Time,
             style: style(text_size, Align::Center),
         },
+        "cover" => {
+            let side = h.min(w * aspect);
+            Layer::Cover {
+                rect: centered(side / aspect, side),
+                radius: 0.04,
+            }
+        }
         _ => return None,
     })
+}
+
+/// Fertiger Musik-Player aus Cover, Titel, Künstler, Zeit und Fortschrittsbalken.
+pub fn music_player(canvas: &Canvas) -> Vec<Layer> {
+    let (cw, ch) = (canvas.width as f32, canvas.height.max(1) as f32);
+    let at = |x: f32, y: f32, w: f32, h: f32| Rect { x, y, w, h };
+    // Breit: Cover links, Texte daneben. Hoch: Cover oben, Texte darunter.
+    let (cover, x, w, y, line, align) = if cw >= ch {
+        let h = 0.7_f32.min(0.4 * cw / ch);
+        let cover_w = h * ch / cw;
+        let x = 0.05 + cover_w + 0.04;
+        (
+            at(0.05, (1.0 - h) / 2.0, cover_w, h),
+            x,
+            0.95 - x,
+            (1.0 - h) / 2.0,
+            h / 5.0,
+            Align::Left,
+        )
+    } else {
+        let w = 0.8;
+        let h = (w * cw / ch).min(0.5);
+        let cover_w = h * ch / cw;
+        (
+            at((1.0 - cover_w) / 2.0, 0.08, cover_w, h),
+            0.08,
+            0.84,
+            0.08 + h + 0.04,
+            0.07,
+            Align::Center,
+        )
+    };
+    let text = |row: f32, share: f32, content: &str, bold: bool, color: &str| {
+        let mut s = style(line * share * 0.7, align);
+        s.bold = bold;
+        s.color = color.into();
+        Layer::Text {
+            rect: at(x, y + line * row, w, line * share),
+            text: content.into(),
+            style: s,
+        }
+    };
+    vec![
+        Layer::Cover {
+            rect: cover,
+            radius: 0.04,
+        },
+        text(0.2, 1.4, "{media.title}", true, "#ffffff"),
+        text(1.6, 1.0, "{media.artist}", false, "#ffffffb0"),
+        text(
+            3.0,
+            0.9,
+            "{media.position} / {media.duration}",
+            false,
+            "#ffffff80",
+        ),
+        Layer::Bar {
+            rect: at(x, y + line * 4.3, w, line * 0.3),
+            sensor: "media.progress".into(),
+            min: 0.0,
+            max: 100.0,
+            color: "#22d3ee".into(),
+            background: "#ffffff22".into(),
+            radius: line * 0.15,
+            vertical: false,
+        },
+    ]
 }
 
 /// Bild als Ebene hinzufügen. Die Datei kommt ins Theme (`assets/…`).
@@ -664,6 +742,9 @@ pub fn layer_fields(l: &Layer, canvas: &Canvas, sensors: &[String]) -> Vec<Field
             f.push(field("color", FieldKind::Color, color.clone()));
             f.push(field("radius", FieldKind::Number, px(*radius, ch)));
         }
+        Layer::Cover { radius, .. } => {
+            f.push(field("radius", FieldKind::Number, px(*radius, ch)));
+        }
         Layer::Image { src, cover, .. } => {
             f.push(field("src", FieldKind::Image, src.clone()));
             f.push(field("cover", FieldKind::Bool, bool_s(*cover)));
@@ -925,9 +1006,9 @@ pub fn set_field(
         | (Layer::Graph { color, .. }, "color") => *color = col(value)?,
         (Layer::Bar { background, .. }, "background")
         | (Layer::Ring { background, .. }, "background") => *background = col(value)?,
-        (Layer::Rect { radius, .. }, "radius") | (Layer::Bar { radius, .. }, "radius") => {
-            *radius = height_px(value)?
-        }
+        (Layer::Rect { radius, .. }, "radius")
+        | (Layer::Bar { radius, .. }, "radius")
+        | (Layer::Cover { radius, .. }, "radius") => *radius = height_px(value)?,
         (Layer::Image { cover, .. }, "cover") | (Layer::Video { cover, .. }, "cover") => {
             *cover = boolean(value)
         }

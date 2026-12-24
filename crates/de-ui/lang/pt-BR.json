@@ -173,6 +173,8 @@
   "ed.kind.ring": "Anel",
   "ed.kind.graph": "Gráfico",
   "ed.kind.clock": "Relógio",
+  "ed.kind.music": "Player de música",
+  "ed.kind.cover": "Capa do álbum",
   "ed.new": "Novo",
   "ed.open": "Abrir",
   "ed.save": "Salvar",

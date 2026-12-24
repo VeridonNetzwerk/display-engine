@@ -11,6 +11,9 @@ rust-version.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
+    "Foundation",
+    "Media_Control",
+    "Storage_Streams",
     "Win32_Foundation",
     "Win32_System_Performance",
     "Win32_System_SystemInformation",

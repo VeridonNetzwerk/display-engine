@@ -173,6 +173,8 @@
   "ed.kind.ring": "Anneau",
   "ed.kind.graph": "Graphique",
   "ed.kind.clock": "Horloge",
+  "ed.kind.music": "Lecteur de musique",
+  "ed.kind.cover": "Pochette",
   "ed.new": "Nouveau",
   "ed.open": "Ouvrir",
   "ed.save": "Enregistrer",

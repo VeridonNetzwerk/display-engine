@@ -173,6 +173,8 @@
   "ed.kind.ring": "링",
   "ed.kind.graph": "그래프",
   "ed.kind.clock": "시계",
+  "ed.kind.music": "음악 플레이어",
+  "ed.kind.cover": "앨범 표지",
   "ed.new": "새로 만들기",
   "ed.open": "열기",
   "ed.save": "저장",

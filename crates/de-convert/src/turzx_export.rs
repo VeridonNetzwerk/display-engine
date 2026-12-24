@@ -596,6 +596,7 @@ fn element_name(i: usize, l: &Layer) -> String {
         Layer::Ring { sensor, .. } => return format!("#{} Ring {sensor}", i + 1),
         Layer::Graph { sensor, .. } => return format!("#{} Verlauf {sensor}", i + 1),
         Layer::Clock { .. } => "Uhr",
+        Layer::Cover { .. } => "Cover",
     };
     format!("#{} {kind}", i + 1)
 }
@@ -724,6 +725,15 @@ pub fn export(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
     for (i, e) in pkg.theme.layers.iter().enumerate() {
         let l = &e.layer;
         let name = element_name(i, l);
+        // Sonst stünde das Lied, das gerade läuft, fest im exportierten Bild.
+        if l.is_media() {
+            report.lost(
+                name,
+                "Musik-Anzeige gibt es in TURZX nicht",
+                "TURZX has no music display",
+            );
+            continue;
+        }
         if !is_live(l) {
             if let Layer::Video { .. } = l {
                 report.approx(

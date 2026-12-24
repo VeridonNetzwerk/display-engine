@@ -304,6 +304,7 @@ fn check_layer(l: &Layer, assets: &BTreeMap<String, Vec<u8>>) -> Result<(), Stri
     }
     match l {
         Layer::Rect { color: c, .. } => color(c),
+        Layer::Cover { .. } => Ok(()),
         Layer::Image { src, .. } => {
             if assets.contains_key(src) {
                 Ok(())

@@ -173,6 +173,8 @@
   "ed.kind.ring": "リング",
   "ed.kind.graph": "グラフ",
   "ed.kind.clock": "時計",
+  "ed.kind.music": "音楽プレイヤー",
+  "ed.kind.cover": "ジャケット画像",
   "ed.new": "新規",
   "ed.open": "開く",
   "ed.save": "保存",

@@ -173,6 +173,8 @@
   "ed.kind.ring": "环形",
   "ed.kind.graph": "曲线",
   "ed.kind.clock": "时钟",
+  "ed.kind.music": "音乐播放器",
+  "ed.kind.cover": "封面",
   "ed.new": "新建",
   "ed.open": "打开",
   "ed.save": "保存",

@@ -7,7 +7,9 @@ use crate::model::{Align, Anim, Fx, Layer, LayerEntry, PropKind, Rect, TextStyle
 use crate::package::Package;
 use ab_glyph::{Font as _, FontVec, GlyphId, PxScale, ScaleFont as _};
 use de_sensors::Readings;
+use de_sensors::media::NowPlaying;
 use image::RgbaImage;
+use std::borrow::Cow;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use tiny_skia::{
@@ -46,7 +48,14 @@ pub struct Renderer {
     /// Fertig gerasterter Text je Ebene. Text ändert sich meist nur im Sensortakt, gezeichnet
     /// wird bei Animationen aber 30-mal pro Sekunde; das Rastern ist der teuerste Teil.
     stamps: HashMap<usize, Stamp>,
+    /// Feste Musik-Angaben statt der echten (Vorschaubilder: nie das eigene Lied zeigen).
+    media: Option<NowPlaying>,
+    /// Zuletzt zugeschnittenes Cover je Ebene.
+    covers: HashMap<usize, (CoverKey, Option<Pixmap>)>,
 }
+
+/// (Bild, Breite, Höhe, Radius)
+type CoverKey = (usize, u32, u32, u32);
 
 /// Gerasterter Text einer Ebene: nur der Bereich mit Schrift, vormultipliziert.
 struct Stamp {
@@ -86,7 +95,20 @@ impl Renderer {
             anim_t: 0.0,
             props: HashMap::new(),
             stamps: HashMap::new(),
+            media: None,
+            covers: HashMap::new(),
         }
+    }
+
+    /// Feste Musik-Angaben verwenden; `None`: was wirklich läuft.
+    pub fn set_media(&mut self, media: Option<NowPlaying>) {
+        self.media = media;
+    }
+
+    fn now_playing(&self) -> NowPlaying {
+        self.media
+            .clone()
+            .unwrap_or_else(de_sensors::media::current)
     }
 
     /// Zeit für Animationen in Sekunden.
@@ -314,7 +336,7 @@ impl Renderer {
                 Layer::Text { style, .. }
                 | Layer::Sensor { style, .. }
                 | Layer::Clock { style, .. } => style.color = c,
-                Layer::Image { .. } | Layer::Video { .. } => {}
+                Layer::Image { .. } | Layer::Video { .. } | Layer::Cover { .. } => {}
             }
         }
         if !e.fx.text_from.is_empty()
@@ -476,8 +498,10 @@ impl Renderer {
                     None => fill_round(pm, x, y, w, h, 0.0, color("#000000")),
                 }
             }
+            Layer::Cover { rect, radius } => self.cover(pm, i, rect, *radius),
             Layer::Text { rect, text, style } => {
                 let text = system_texts(text, self.de);
+                let text = self.media_texts(text);
                 self.text_cached(pm, rect, &text, style)
             }
             Layer::Sensor {
@@ -702,6 +726,58 @@ impl Renderer {
     /// Wie [`Self::text`], aber mit fertig gerastertem Text aus dem Zwischenspeicher, solange
     /// sich Text, Stil, Lage und Größe nicht ändern. Gleiches Ergebnis: Schrift wird ohnehin
     /// mit „darüberlegen“ (vormultipliziert) auf die Leinwand gemischt.
+    fn media_texts<'a>(&self, text: Cow<'a, str>) -> Cow<'a, str> {
+        if !text.contains("{media.") {
+            return text;
+        }
+        let m = self.now_playing();
+        let now = std::time::Instant::now();
+        let mut s = text.into_owned();
+        for key in de_sensors::media::TEXT_KEYS {
+            let token = format!("{{{key}}}");
+            if s.contains(&token) {
+                s = s.replace(&token, &m.text(key, now).unwrap_or_default());
+            }
+        }
+        s.into()
+    }
+
+    /// Cover mittig beschnitten; ohne Cover eine ruhige Fläche mit Notenzeichen.
+    fn cover(&mut self, pm: &mut Pixmap, layer: usize, rect: &Rect, radius: f32) {
+        let (x, y, w, h) = self.px(rect);
+        let (iw, ih) = (w.round() as u32, h.round() as u32);
+        let r = (radius * self.px_size().1 as f32).clamp(0.0, w.min(h) / 2.0);
+        let data = self.now_playing().cover;
+        let key = (
+            data.as_ref()
+                .map_or(0, |d| std::sync::Arc::as_ptr(d) as usize),
+            iw,
+            ih,
+            r.to_bits(),
+        );
+        if self.covers.get(&layer).is_none_or(|c| c.0 != key) {
+            let img = data
+                .and_then(|d| scaled_image(&d, iw, ih, true))
+                .map(|mut img| {
+                    round_corners(&mut img, r);
+                    img
+                });
+            self.covers.insert(layer, (key, img));
+        }
+        if let Some((_, Some(img))) = self.covers.get(&layer) {
+            blit_over(pm, x.round() as i32, y.round() as i32, img);
+            return;
+        }
+        fill_round(pm, x, y, w, h, r, color("#ffffff1a"));
+        // Notenzeichen aus Formen, damit es ohne Schrift geht.
+        let u = w.min(h) / 10.0;
+        let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+        let c = color("#ffffff66");
+        fill_round(pm, cx - 2.0 * u, cy + 0.8 * u, 2.2 * u, 1.6 * u, 0.8 * u, c);
+        fill_round(pm, cx - 0.2 * u, cy - 2.4 * u, 0.5 * u, 4.0 * u, 0.0, c);
+        fill_round(pm, cx - 0.2 * u, cy - 2.4 * u, 1.9 * u, 0.9 * u, 0.3 * u, c);
+    }
+
     fn text_cached(&mut self, pm: &mut Pixmap, rect: &Rect, text: &str, style: &TextStyle) {
         let layer = self.cur_layer;
         let (rb, size) = (rect_bits(*rect), (pm.width(), pm.height()));
@@ -1014,6 +1090,23 @@ fn rotated_pixmap(f: &image::RgbaImage, rotate: u16) -> Option<Pixmap> {
 }
 
 /// Setzt `{cpu.name}`, `{gpu.name}` und `{mem.name}` (Namen dieses PCs) in einen Text ein.
+/// Ecken eines vormultiplizierten Bilds rund schneiden (geglättet).
+fn round_corners(img: &mut Pixmap, r: f32) {
+    if r <= 0.0 {
+        return;
+    }
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    for (i, px) in img.data_mut().as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let (x, y) = ((i % w) as f32 + 0.5, (i / w) as f32 + 0.5);
+        let dx = (r - x).max(x - (w as f32 - r)).max(0.0);
+        let dy = (r - y).max(y - (h as f32 - r)).max(0.0);
+        if dx > 0.0 && dy > 0.0 {
+            let a = (r - (dx * dx + dy * dy).sqrt() + 0.5).clamp(0.0, 1.0);
+            px.iter_mut().for_each(|c| *c = (*c as f32 * a) as u8);
+        }
+    }
+}
+
 fn system_texts(text: &str, de: bool) -> std::borrow::Cow<'_, str> {
     if !text.contains('{') {
         return text.into();

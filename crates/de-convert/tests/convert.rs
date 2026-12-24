@@ -812,6 +812,7 @@ fn kinds(t: &de_theme::model::Theme) -> Vec<&'static str> {
             Layer::Graph { .. } => "graph",
             Layer::Image { .. } => "image",
             Layer::Video { .. } => "video",
+            Layer::Cover { .. } => "cover",
         })
         .collect()
 }
