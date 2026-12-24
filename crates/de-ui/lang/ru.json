@@ -1203,5 +1203,6 @@
   "ed.grp.blocks": "Блоки",
   "ed.kind.split_clock": "Раздельные часы",
   "ed.kind.stacked_clock": "Часы столбиком",
-  "ed.kind.date_block": "Дата"
+  "ed.kind.date_block": "Дата",
+  "ed.color.used": "Цвета темы и готовые"
 }

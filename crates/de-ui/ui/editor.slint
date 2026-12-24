@@ -23,6 +23,11 @@ export struct EdBox {
     h: float,
 }
 
+export struct EdSwatch {
+    c: color,
+    s: string,
+}
+
 export struct EdField {
     key: string,
     label: string,
@@ -139,6 +144,20 @@ export global Ed {
     callback redo();
     callback add(string);
     callback select(int);
+    // Farbwähler
+    in-out property <bool> cp-open;
+    in-out property <string> cp-key;
+    in-out property <float> cp-h;
+    in-out property <float> cp-s;
+    in-out property <float> cp-v;
+    in-out property <float> cp-a: 1;
+    in-out property <string> cp-hex;
+    in property <[EdSwatch]> cp-used;
+    callback color-open(string, string);
+    callback color-move();
+    // Zahl durch Ziehen am Namen ändern
+    callback scrub-start(string, string);
+    callback scrub(float);
     callback select-more(int);
     callback press(float, float, bool);
     // dx, dy, frei (Alt), Umschalt, Zoom
@@ -166,13 +185,8 @@ export global Ed {
 }
 
 // Farbvorschläge (eigene Auswahl).
-struct Swatch {
-    c: color,
-    s: string,
-}
-
 global Swatches {
-    out property <[Swatch]> list: [
+    out property <[EdSwatch]> list: [
         { c: #ffffff, s: "#ffffff" },
         { c: #8b8fa8, s: "#8b8fa8" },
         { c: #0c0d18, s: "#0c0d18" },
@@ -787,10 +801,25 @@ component FieldRow inherits VerticalLayout {
                 width: parent.width - 20px;
                 height: parent.height;
                 text: root.f.label;
-                color: Pal.text2;
+                color: root.f.kind == 1 && sa.has-hover ? Pal.text : Pal.text2;
                 font-size: 12px;
                 vertical-alignment: center;
                 overflow: elide;
+            }
+            // Zahlen lassen sich wie in Roblox Studio am Namen ziehen.
+            sa := TouchArea {
+                enabled: root.f.kind == 1;
+                mouse-cursor: self.enabled ? MouseCursor.ew-resize : MouseCursor.default;
+                pointer-event(ev) => {
+                    if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                        Ed.scrub-start(root.f.key, root.f.value);
+                    }
+                }
+                moved => {
+                    if (self.pressed) {
+                        Ed.scrub((self.mouse-x - self.pressed-x) / 2px);
+                    }
+                }
             }
         }
         Rectangle {
@@ -840,12 +869,18 @@ component FieldRow inherits VerticalLayout {
             }
             if root.f.kind == 4: Rectangle {
                 y: (parent.height - self.height) / 2;
-                width: 12px;
-                height: 12px;
-                border-radius: 2px;
+                width: 22px;
+                height: 16px;
+                border-radius: 4px;
                 background: root.f.swatch;
                 border-width: 1px;
-                border-color: Pal.line;
+                border-color: ca.has-hover ? Pal.text : Pal.line;
+                ca := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Ed.color-open(root.f.key, root.f.value);
+                    }
+                }
             }
             if root.f.kind == 4: CellEdit {
                 horizontal-stretch: 1;
@@ -2563,6 +2598,188 @@ export component EditorPage inherits Rectangle {
                 clicked => {
                     root.menu-open = false;
                     root.renaming = Ed.sel;
+                }
+            }
+        }
+    }
+
+    // ---------- Farbwähler ----------
+    if Ed.cp-open: TouchArea {
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down) {
+                Ed.cp-open = false;
+            }
+        }
+    }
+    if Ed.cp-open: Rectangle {
+        x: root.width - 272px - self.width - 8px;
+        y: Math.max(8px, (root.height - self.height) / 2);
+        width: 264px;
+        height: cpl.preferred-height;
+        background: Pal.popup;
+        border-radius: 14px;
+        border-width: 1px;
+        border-color: Pal.line;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #000000aa;
+        TouchArea { }
+        cpl := VerticalLayout {
+            padding: 12px;
+            spacing: 10px;
+            // Sättigung (waagerecht) und Helligkeit (senkrecht)
+            Rectangle {
+                height: 160px;
+                border-radius: 8px;
+                clip: true;
+                background: hsv(Ed.cp-h * 360, 1, 1);
+                Rectangle {
+                    background: @linear-gradient(90deg, #ffffffff 0%, #ffffff00 100%);
+                }
+                Rectangle {
+                    background: @linear-gradient(180deg, #00000000 0%, #000000ff 100%);
+                }
+                Rectangle {
+                    x: Ed.cp-s * parent.width - 7px;
+                    y: (1 - Ed.cp-v) * parent.height - 7px;
+                    width: 14px;
+                    height: 14px;
+                    border-radius: 7px;
+                    border-width: 2px;
+                    border-color: white;
+                }
+                sv := TouchArea {
+                    function apply() {
+                        Ed.cp-s = Math.clamp(self.mouse-x / self.width, 0, 1);
+                        Ed.cp-v = 1 - Math.clamp(self.mouse-y / self.height, 0, 1);
+                        Ed.color-move();
+                    }
+                    mouse-cursor: crosshair;
+                    pointer-event(ev) => {
+                        if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                            self.apply();
+                        }
+                    }
+                    moved => {
+                        if (self.pressed) {
+                            self.apply();
+                        }
+                    }
+                }
+            }
+            // Farbton
+            Rectangle {
+                height: 16px;
+                border-radius: 8px;
+                background: @linear-gradient(90deg, #ff0000 0%, #ffff00 16.6%, #00ff00 33.3%, #00ffff 50%, #0000ff 66.6%, #ff00ff 83.3%, #ff0000 100%);
+                Rectangle {
+                    x: Ed.cp-h * (parent.width - self.width);
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 8px;
+                    border-width: 3px;
+                    border-color: white;
+                }
+                hu := TouchArea {
+                    function apply() {
+                        Ed.cp-h = Math.clamp((self.mouse-x - 8px) / (self.width - 16px), 0, 1);
+                        Ed.color-move();
+                    }
+                    mouse-cursor: pointer;
+                    pointer-event(ev) => {
+                        if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                            self.apply();
+                        }
+                    }
+                    moved => {
+                        if (self.pressed) {
+                            self.apply();
+                        }
+                    }
+                }
+            }
+            // Deckkraft
+            Rectangle {
+                height: 16px;
+                border-radius: 8px;
+                background: @linear-gradient(90deg, hsv(Ed.cp-h * 360, Ed.cp-s, Ed.cp-v).with-alpha(0) 0%, hsv(Ed.cp-h * 360, Ed.cp-s, Ed.cp-v) 100%);
+                border-width: 1px;
+                border-color: Pal.line;
+                Rectangle {
+                    x: Ed.cp-a * (parent.width - self.width);
+                    width: 16px;
+                    height: 16px;
+                    border-radius: 8px;
+                    border-width: 3px;
+                    border-color: white;
+                }
+                al := TouchArea {
+                    function apply() {
+                        Ed.cp-a = Math.clamp((self.mouse-x - 8px) / (self.width - 16px), 0, 1);
+                        Ed.color-move();
+                    }
+                    mouse-cursor: pointer;
+                    pointer-event(ev) => {
+                        if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                            self.apply();
+                        }
+                    }
+                    moved => {
+                        if (self.pressed) {
+                            self.apply();
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Rectangle {
+                    width: 30px;
+                    height: 26px;
+                    border-radius: 6px;
+                    background: hsv(Ed.cp-h * 360, Ed.cp-s, Ed.cp-v, Ed.cp-a);
+                    border-width: 1px;
+                    border-color: Pal.line;
+                }
+                CellEdit {
+                    height: 26px;
+                    horizontal-stretch: 1;
+                    boxed: true;
+                    text: Ed.cp-hex;
+                    edited(t) => {
+                        Ed.field(Ed.cp-key, t, false);
+                    }
+                }
+                Text {
+                    text: Math.round(Ed.cp-a * 100) + " %";
+                    color: Pal.dim;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                }
+            }
+            if Ed.cp-used.length > 0: Text {
+                text: T.tr("ed.color.used", T.rev);
+                color: Pal.muted;
+                font-size: 11px;
+            }
+            for row in 3: HorizontalLayout {
+                height: row == 1 && Ed.cp-used.length <= 10 ? 0px : 20px;
+                spacing: 4px;
+                alignment: start;
+                // Zeile 0: Farben des Themes, 1: deren Rest, 2: Vorgaben
+                for c[i] in row < 2 ? Ed.cp-used : Swatches.list: Rectangle {
+                    visible: row == 2 ? true : (row == 0 ? i < 10 : i >= 10);
+                    width: row == 1 && i < 10 ? 0px : (row == 0 && i >= 10 ? 0px : 20px);
+                    border-radius: 5px;
+                    background: c.c;
+                    border-width: 1px;
+                    border-color: us.has-hover ? Pal.text : Pal.line;
+                    us := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            Ed.field(Ed.cp-key, c.s, true);
+                            Ed.color-open(Ed.cp-key, c.s);
+                        }
+                    }
                 }
             }
         }

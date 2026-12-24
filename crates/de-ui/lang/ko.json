@@ -1203,5 +1203,6 @@
   "ed.grp.blocks": "블록",
   "ed.kind.split_clock": "분리 시계",
   "ed.kind.stacked_clock": "세로 시계",
-  "ed.kind.date_block": "날짜"
+  "ed.kind.date_block": "날짜",
+  "ed.color.used": "테마 색상과 기본값"
 }

@@ -1203,5 +1203,6 @@
   "ed.grp.blocks": "ブロック",
   "ed.kind.split_clock": "分割時計",
   "ed.kind.stacked_clock": "縦積み時計",
-  "ed.kind.date_block": "日付"
+  "ed.kind.date_block": "日付",
+  "ed.color.used": "テーマの色とプリセット"
 }

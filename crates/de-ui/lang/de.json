@@ -1203,5 +1203,6 @@
   "ed.grp.blocks": "Bausteine",
   "ed.kind.split_clock": "Uhr geteilt",
   "ed.kind.stacked_clock": "Uhr gestapelt",
-  "ed.kind.date_block": "Datum"
+  "ed.kind.date_block": "Datum",
+  "ed.color.used": "Farben im Theme und Vorgaben"
 }

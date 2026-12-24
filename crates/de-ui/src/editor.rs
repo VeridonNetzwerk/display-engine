@@ -3,13 +3,15 @@
 //! überträgt Ebenen und Felder ins Fenster. Die eigentliche Bearbeitung steckt in
 //! `de_theme::edit` (getestet ohne Oberfläche).
 
-use crate::{AppWindow, Ed, EdAsset, EdBox, EdField, EdInfo, EdLayer, EdProp, PickItem};
+use crate::{AppWindow, Ed, EdAsset, EdBox, EdField, EdInfo, EdLayer, EdProp, EdSwatch, PickItem};
 use de_theme::arrange;
 use de_theme::edit::{self, Field, FieldError, FieldKind, History};
 use de_theme::model::{Layer, PropKind, Rect, parse_color};
 use de_theme::{Package, Renderer};
 use de_ui::i18n::{self, Lang, t, tf};
-use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, Timer, VecModel};
+use slint::{
+    ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, Timer, VecModel,
+};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -62,6 +64,8 @@ pub struct Editor {
     sel: Option<usize>,
     /// Weitere gewählte Ebenen (Mehrfachauswahl) neben `sel`.
     more: Vec<usize>,
+    /// Wert beim Anfassen eines Zahlenfelds (Ziehen am Namen).
+    scrub: Option<(String, f64)>,
     /// Zwischenablage für Ebenen.
     clip: Vec<de_theme::model::LayerEntry>,
     /// Gewählte Datei im Ordner „Assets“ (statt einer Ebene)
@@ -98,6 +102,7 @@ impl Default for Editor {
             dirty: false,
             sel: None,
             more: Vec::new(),
+            scrub: None,
             clip: Vec::new(),
             asset_sel: None,
             hist: History::default(),
@@ -1468,6 +1473,114 @@ impl Editor {
         }
     }
 
+    // ------------------------------------------------------------ Farbwähler, Zahlen ziehen
+
+    /// Farbwähler für ein Feld öffnen.
+    pub fn color_open(&mut self, key: &str, value: &str, w: &AppWindow) {
+        let [r, g, b, a] = parse_color(value).unwrap_or([255, 255, 255, 255]);
+        let (h, s, v) = rgb_to_hsv(r, g, b);
+        let ed = w.global::<Ed>();
+        ed.set_cp_key(key.into());
+        ed.set_cp_h(h);
+        ed.set_cp_s(s);
+        ed.set_cp_v(v);
+        ed.set_cp_a(f32::from(a) / 255.0);
+        ed.set_cp_hex(value.into());
+        ed.set_cp_used(ModelRc::new(VecModel::from(self.used_colors())));
+        ed.set_cp_open(true);
+    }
+
+    /// Farben, die das Theme schon verwendet (höchstens 16).
+    fn used_colors(&self) -> Vec<EdSwatch> {
+        let Some(p) = self.pkg() else {
+            return Vec::new();
+        };
+        let mut seen: Vec<String> = Vec::new();
+        for l in &p.theme.layers {
+            let fields = edit::layer_fields(l, &p.theme.canvas, &[])
+                .into_iter()
+                .chain(edit::fx_fields(l, &p.theme.properties, &p.theme.canvas));
+            for f in fields.filter(|f| f.kind == FieldKind::Color) {
+                let c = f.value.to_lowercase();
+                if !c.is_empty() && !seen.contains(&c) {
+                    seen.push(c);
+                }
+            }
+        }
+        seen.into_iter()
+            .take(16)
+            .filter_map(|s| {
+                let [r, g, b, a] = parse_color(&s)?;
+                Some(EdSwatch {
+                    c: slint::Color::from_argb_u8(a, r, g, b),
+                    s: s.into(),
+                })
+            })
+            .collect()
+    }
+
+    /// Neue Farbe aus dem Farbwähler (Regler oder Feld gezogen).
+    pub fn color_move(&mut self, w: &AppWindow) {
+        let ed = w.global::<Ed>();
+        let [r, g, b] = hsv_to_rgb(ed.get_cp_h(), ed.get_cp_s(), ed.get_cp_v());
+        let a = (ed.get_cp_a() * 255.0).round() as u8;
+        let hex = if a == 255 {
+            format!("#{r:02x}{g:02x}{b:02x}")
+        } else {
+            format!("#{r:02x}{g:02x}{b:02x}{a:02x}")
+        };
+        ed.set_cp_hex(hex.as_str().into());
+        let key = ed.get_cp_key();
+        self.field(&key, &hex, false, w);
+        self.refresh_rows(w);
+    }
+
+    /// Werte in den vorhandenen Eigenschaftszeilen nachziehen, ohne sie neu aufzubauen (sonst
+    /// verlöre die Zeile unter der Maus ihren Griff).
+    fn refresh_rows(&mut self, w: &AppWindow) {
+        let Some(p) = self.pkg() else { return };
+        let theme = p.theme.clone();
+        let ed = w.global::<Ed>();
+        let Some(l) = self.sel.and_then(|i| theme.layers.get(i)) else {
+            return;
+        };
+        let sensors = self.sensor_ids();
+        let main = edit::layer_fields(l, &theme.canvas, &sensors);
+        let fx = edit::fx_fields(l, &theme.properties, &theme.canvas);
+        for (model, fields) in [(ed.get_fields(), main), (ed.get_fx_fields(), fx)] {
+            for f in fields {
+                let row = (0..model.row_count())
+                    .find(|&i| model.row_data(i).is_some_and(|r| r.key == f.key));
+                if let Some(i) = row {
+                    model.set_row_data(i, self.ui_field(f));
+                }
+            }
+        }
+    }
+
+    pub fn scrub_start(&mut self, key: &str, value: &str) {
+        self.hist.seal();
+        let value = value.trim().replace(',', ".").parse().ok();
+        self.scrub = value.map(|v| (key.to_string(), v));
+    }
+
+    /// `steps`: waagerechter Weg seit dem Anfassen.
+    pub fn scrub_to(&mut self, steps: f32, w: &AppWindow) {
+        let Some((key, base)) = self.scrub.clone() else {
+            return;
+        };
+        let step = if key == "fx_period" { 0.1 } else { 1.0 };
+        let v = base + f64::from(steps.round()) * step;
+        let v = (v * 10.0).round() / 10.0;
+        self.field(&key, &v.to_string(), false, w);
+        // Am Anschlag einfach stehen bleiben, ohne Fehlermeldung.
+        if !self.error.is_empty() {
+            self.error.clear();
+            self.push_header(w);
+        }
+        self.refresh_rows(w);
+    }
+
     fn record(&mut self) {
         if let Some(p) = self.pkg() {
             let before = p.theme.clone();
@@ -2069,6 +2182,33 @@ pub(crate) mod probe {
     }
 }
 
+/// RGB (0–255) → Farbton, Sättigung, Helligkeit (je 0–1).
+fn rgb_to_hsv(r: u8, g: u8, b: u8) -> (f32, f32, f32) {
+    let [r, g, b] = [r, g, b].map(|c| f32::from(c) / 255.0);
+    let max = r.max(g).max(b);
+    let d = max - r.min(g).min(b);
+    let h = if d == 0.0 {
+        0.0
+    } else if max == r {
+        ((g - b) / d).rem_euclid(6.0)
+    } else if max == g {
+        (b - r) / d + 2.0
+    } else {
+        (r - g) / d + 4.0
+    };
+    (h / 6.0, if max == 0.0 { 0.0 } else { d / max }, max)
+}
+
+fn hsv_to_rgb(h: f32, s: f32, v: f32) -> [u8; 3] {
+    let h = h.rem_euclid(1.0) * 6.0;
+    let x = |n: f32| {
+        let k = (n + h).rem_euclid(6.0);
+        let c = v - v * s * k.min(4.0 - k).clamp(0.0, 1.0);
+        (c * 255.0).round() as u8
+    };
+    [x(5.0), x(3.0), x(1.0)]
+}
+
 /// Name eines Uhrzeigers („clock.minute“ → „Uhr: Minute“).
 fn needle_label(id: &str) -> String {
     t(&format!("ed.needle.{}", id.trim_start_matches("clock.")))
@@ -2279,6 +2419,18 @@ pub fn wire(w: &AppWindow) {
     });
     ed.on_select(|i| {
         with_ed(|e, w| e.select(i, w));
+    });
+    ed.on_color_open(|key, value| {
+        with_ed(|e, w| e.color_open(&key, &value, w));
+    });
+    ed.on_color_move(|| {
+        with_ed(|e, w| e.color_move(w));
+    });
+    ed.on_scrub_start(|key, value| {
+        with_ed(|e, _| e.scrub_start(&key, &value));
+    });
+    ed.on_scrub(|steps| {
+        with_ed(|e, w| e.scrub_to(steps, w));
     });
     ed.on_select_more(|i| {
         with_ed(|e, w| e.toggle(i, w));

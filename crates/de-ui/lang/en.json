@@ -1203,5 +1203,6 @@
   "ed.grp.blocks": "Blocks",
   "ed.kind.split_clock": "Split clock",
   "ed.kind.stacked_clock": "Stacked clock",
-  "ed.kind.date_block": "Date"
+  "ed.kind.date_block": "Date",
+  "ed.color.used": "Theme colors and presets"
 }

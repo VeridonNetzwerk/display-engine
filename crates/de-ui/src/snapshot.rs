@@ -1019,6 +1019,29 @@ fn editor_input() {
     canvas("input-menu.png");
     key(Key::Escape.into(), false);
 
+    // Farbwähler öffnen, im Feld klicken: die Farbe der Ebene ändert sich.
+    probe::with(|e, w| {
+        e.new_blank(1920, 480, "", Some(w));
+        e.add("rect", w);
+        e.color_open("color", "#6d5bff", w);
+    });
+    settle();
+    grab(&win, size, &dir.join("color-picker.png"));
+    probe::with(|e, w| {
+        let g = w.global::<Ed>();
+        g.set_cp_h(0.0);
+        g.set_cp_s(1.0);
+        g.set_cp_v(1.0);
+        e.color_move(w);
+        let l = &e.package().expect("Theme").theme.layers[0];
+        let f = de_theme::edit::layer_fields(l, &e.package().unwrap().theme.canvas, &[]);
+        assert!(f.iter().any(|f| f.key == "color" && f.value == "#ff0000"));
+        e.scrub_start("x", "100");
+        e.scrub_to(25.0, w);
+    });
+    assert_eq!(layers()[0].0, 125, "Zahl ziehen");
+    w.global::<Ed>().set_cp_open(false);
+
     // Bausteine auf breiter und hoher Leinwand (zum Ansehen)
     for (name, size_) in [("wide", (1920, 480)), ("tall", (480, 1920))] {
         for kind in ["split_clock", "stacked_clock", "date_block", "music"] {

@@ -1203,5 +1203,6 @@
   "ed.grp.blocks": "Bloklar",
   "ed.kind.split_clock": "Bölünmüş saat",
   "ed.kind.stacked_clock": "Üst üste saat",
-  "ed.kind.date_block": "Tarih"
+  "ed.kind.date_block": "Tarih",
+  "ed.color.used": "Tema renkleri ve hazırlar"
 }
