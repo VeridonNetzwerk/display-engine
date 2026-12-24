@@ -901,8 +901,24 @@ pub fn layer_fields(l: &Layer, canvas: &Canvas, sensors: &[String]) -> Vec<Field
         f.push(field("size", FieldKind::Number, px(s.size, ch)));
         f.push(field("text_color", FieldKind::Color, s.color.clone()));
         f.push(choice("align", align_name(s.align), &ALIGNS));
+        f.push(field("gradient", FieldKind::Color, s.gradient.clone()));
+        if !s.gradient.is_empty() {
+            let dir = GRADIENT_DIRS[usize::from(s.gradient_dir.min(3))];
+            f.push(choice("gradient_dir", dir, &GRADIENT_DIRS));
+        }
     }
     f
+}
+
+/// Richtungen des Schriftverlaufs, in der Reihenfolge von `TextStyle::gradient_dir`.
+const GRADIENT_DIRS: [&str; 4] = ["grad_h", "grad_v", "grad_d1", "grad_d2"];
+
+/// Farbe, die auch leer sein darf („-“ oder nichts: keine Farbe).
+fn opt_col(v: &str) -> Result<String, FieldError> {
+    match v.trim() {
+        "" | "-" => Ok(String::new()),
+        v => col(v),
+    }
 }
 
 fn num(v: &str) -> Result<f64, FieldError> {
@@ -1004,7 +1020,7 @@ pub fn set_field(
             .collect();
         let e = theme.layers.get_mut(i).ok_or(FieldError::Unknown)?;
         let is_text = matches!(e.layer, Layer::Text { .. });
-        return set_fx(&mut e.fx, is_text, k, value, &props);
+        return set_fx(&mut e.fx, is_text, k, value, &props, ch);
     }
     let l = theme.layers.get_mut(i).ok_or(FieldError::Unknown)?;
     // Lage und Größe (Pixel → Anteile)
@@ -1050,6 +1066,15 @@ pub fn set_field(
             }
             "text_color" => {
                 s.color = col(value)?;
+                return Ok(());
+            }
+            "gradient" => {
+                s.gradient = opt_col(value)?;
+                return Ok(());
+            }
+            "gradient_dir" => {
+                let dir = GRADIENT_DIRS.iter().position(|d| *d == value);
+                s.gradient_dir = dir.ok_or(FieldError::Choice)? as u8;
                 return Ok(());
             }
             "align" => {
@@ -1256,8 +1281,9 @@ pub const MAX_PROPS: usize = 32;
 /// Felder für Name, Sichtbarkeit, Deckkraft, Drehung, Animation und Verknüpfungen einer Ebene.
 /// Schlüssel beginnen mit `fx_`; Verknüpfungen erscheinen nur, wenn passende Eigenschaften
 /// existieren.
-pub fn fx_fields(e: &LayerEntry, props: &[UserProp]) -> Vec<Field> {
+pub fn fx_fields(e: &LayerEntry, props: &[UserProp], canvas: &Canvas) -> Vec<Field> {
     let fx = &e.fx;
+    let ch = canvas.height;
     let mut f = vec![
         field("fx_name", FieldKind::Text, fx.name.clone()),
         field("fx_hidden", FieldKind::Bool, bool_s(fx.hidden)),
@@ -1318,11 +1344,50 @@ pub fn fx_fields(e: &LayerEntry, props: &[UserProp]) -> Vec<Field> {
         f.extend(link("fx_text_from", "text", &fx.text_from));
     }
     f.extend(link("fx_opacity_from", "slider", &fx.opacity_from));
+    // Feinheiten je nach Art der Ebene.
+    match e.layer {
+        Layer::Bar { .. } => {
+            f.push(field(
+                "fx_segments",
+                FieldKind::Number,
+                fx.segments.to_string(),
+            ));
+            f.push(field("fx_reverse", FieldKind::Bool, bool_s(fx.reverse)));
+        }
+        Layer::Ring { .. } => {
+            f.push(field(
+                "fx_segments",
+                FieldKind::Number,
+                fx.segments.to_string(),
+            ));
+            f.push(field("fx_square", FieldKind::Bool, bool_s(fx.square)));
+        }
+        Layer::Sensor { .. } => {
+            f.push(field("fx_pad", FieldKind::Number, fx.pad.to_string()));
+        }
+        Layer::Graph { .. } => {
+            f.push(field(
+                "fx_line_width",
+                FieldKind::Number,
+                px(fx.line_width, ch),
+            ));
+            f.push(field("fx_fill", FieldKind::Color, fx.fill.clone()));
+            f.push(field("fx_border", FieldKind::Color, fx.border.clone()));
+            if !fx.border.is_empty() {
+                f.push(field(
+                    "fx_border_width",
+                    FieldKind::Number,
+                    px(fx.border_width, ch),
+                ));
+            }
+        }
+        _ => {}
+    }
     // Zeiger: Bild dreht sich mit einem Sensorwert (z. B. Tachonadel).
     if matches!(e.layer, Layer::Image { .. }) {
         f.push(field(
             "fx_rotate_from",
-            FieldKind::Text,
+            FieldKind::Choice,
             fx.rotate_from.clone(),
         ));
         if !fx.rotate_from.is_empty() {
@@ -1357,7 +1422,13 @@ fn set_fx(
     key: &str,
     value: &str,
     props: &[(String, &'static str)],
+    canvas_height: f64,
 ) -> Result<(), FieldError> {
+    let part = |v: &str| -> Result<f32, FieldError> {
+        Ok((ranged(v, 0.0, 200.0)? / canvas_height) as f32)
+    };
+    let count =
+        |v: &str, max: f64| -> Result<u32, FieldError> { Ok(ranged(v, 0.0, max)?.round() as u32) };
     let link = |kind: &str| -> Result<String, FieldError> {
         let v = value.trim();
         if v.is_empty() || v == NO_LINK {
@@ -1384,8 +1455,25 @@ fn set_fx(
         "color_from" => fx.color_from = link("color")?,
         "text_from" if is_text => fx.text_from = link("text")?,
         "opacity_from" => fx.opacity_from = link("slider")?,
+        "segments" => fx.segments = count(value, 200.0)?,
+        "reverse" => fx.reverse = boolean(value),
+        "square" => fx.square = boolean(value),
+        "pad" => fx.pad = count(value, 32.0)?,
+        "fill" => fx.fill = opt_col(value)?,
+        "border" => {
+            fx.border = opt_col(value)?;
+            // Ein neuer Rahmen soll sofort zu sehen sein.
+            if !fx.border.is_empty() && fx.border_width == 0.0 {
+                fx.border_width = part("2")?;
+            }
+        }
+        "border_width" => fx.border_width = part(value)?,
+        "line_width" => fx.line_width = part(value)?,
         "rotate_from" => {
-            let v = value.trim();
+            let v = match value.trim() {
+                NO_LINK => "",
+                v => v,
+            };
             if !v.is_empty()
                 && de_sensors::unit_of(v).is_none()
                 && !crate::model::CLOCK_NEEDLES.contains(&v)
@@ -1545,4 +1633,37 @@ pub fn add_video(
         .into(),
     );
     Ok(pkg.theme.layers.len() - 1)
+}
+
+#[cfg(test)]
+mod detail_tests {
+    use super::*;
+
+    #[test]
+    fn gradient_can_be_set_and_removed() {
+        let mut t = blank(480, 480, "t");
+        t.layers.push(new_layer("text", &t.canvas).unwrap().into());
+        set_field(&mut t, Some(0), "gradient", "#ff0000").unwrap();
+        set_field(&mut t, Some(0), "gradient_dir", "grad_v").unwrap();
+        let s = style_of(&t.layers[0]).unwrap();
+        assert_eq!((s.gradient.as_str(), s.gradient_dir), ("#ff0000", 1));
+        set_field(&mut t, Some(0), "gradient", "-").unwrap();
+        assert!(style_of(&t.layers[0]).unwrap().gradient.is_empty());
+    }
+
+    #[test]
+    fn bar_and_graph_details_are_editable() {
+        let mut t = blank(800, 400, "t");
+        t.layers.push(new_layer("bar", &t.canvas).unwrap().into());
+        t.layers.push(new_layer("graph", &t.canvas).unwrap().into());
+        set_field(&mut t, Some(0), "fx_segments", "12").unwrap();
+        set_field(&mut t, Some(1), "fx_border", "#ffffff").unwrap();
+        assert_eq!(t.layers[0].fx.segments, 12);
+        assert!((t.layers[1].fx.border_width * 400.0 - 2.0).abs() < 0.01);
+        let keys: Vec<_> = fx_fields(&t.layers[1], &[], &t.canvas)
+            .iter()
+            .map(|f| f.key)
+            .collect();
+        assert!(keys.contains(&"fx_fill") && keys.contains(&"fx_border_width"));
+    }
 }

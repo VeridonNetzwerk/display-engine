@@ -713,7 +713,8 @@ component FieldRow inherits VerticalLayout {
                     }
                 }
             }
-            if root.f.kind == 9 && root.f.value != "": MiniButton {
+            // Freiwillige Farben lassen sich wieder entfernen.
+            if (root.f.kind == 9 || root.f.key == "gradient" || root.f.key == "fx_fill" || root.f.key == "fx_border") && root.f.value != "": MiniButton {
                 icon: Icons.trash;
                 clicked => {
                     Ed.field(root.f.key, "-", true);

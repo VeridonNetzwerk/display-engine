@@ -30,6 +30,7 @@ enum Picker {
     #[default]
     None,
     Sensor,
+    Needle,
     Font,
     Image,
 }
@@ -731,6 +732,7 @@ impl Editor {
             "width" | "height" => "px",
             "fx_opacity" | "fx_amount" | "audio_volume" => "%",
             "fx_rotate" => "°",
+            "fx_border_width" | "fx_line_width" => "px",
             "fx_period" => "s",
             _ => "",
         };
@@ -742,7 +744,7 @@ impl Editor {
             FieldKind::Text => 0,
             FieldKind::Number => 1,
             FieldKind::Bool => 2,
-            FieldKind::Choice if f.key == "sensor" => 7,
+            FieldKind::Choice if f.key == "sensor" || f.key == "fx_rotate_from" => 7,
             FieldKind::Choice => 3,
             FieldKind::Color => 4,
             FieldKind::Image => 5,
@@ -787,6 +789,10 @@ impl Editor {
             .map(|[r, g, b, a]| slint::Color::from_argb_u8(a, r, g, b))
             .unwrap_or(slint::Color::from_argb_u8(0, 0, 0, 0));
         let shown = match kind {
+            7 if f.value.is_empty() => t("ed.link.none"),
+            7 if de_theme::model::CLOCK_NEEDLES.contains(&f.value.as_str()) => {
+                needle_label(&f.value)
+            }
             7 => {
                 let v = self
                     .values
@@ -876,7 +882,7 @@ impl Editor {
         ed.set_fields_title(title.into());
         ed.set_fields(ModelRc::new(VecModel::from(rows)));
         let fx: Vec<EdField> = match self.sel.and_then(|i| theme.layers.get(i)) {
-            Some(e) => edit::fx_fields(e, &theme.properties)
+            Some(e) => edit::fx_fields(e, &theme.properties, &theme.canvas)
                 .into_iter()
                 .map(|f| self.ui_field(f))
                 .collect(),
@@ -1331,15 +1337,21 @@ impl Editor {
             .and_then(|i| {
                 let p = self.pkg()?;
                 let sensors: Vec<String> = Vec::new();
-                edit::layer_fields(p.theme.layers.get(i)?, &p.theme.canvas, &sensors)
+                let l = p.theme.layers.get(i)?;
+                edit::layer_fields(l, &p.theme.canvas, &sensors)
                     .into_iter()
+                    .chain(edit::fx_fields(l, &p.theme.properties, &p.theme.canvas))
                     .find(|f| f.key == key)
                     .map(|f| f.value)
             })
             .unwrap_or_default();
         match key {
-            "sensor" => {
-                self.picker = Picker::Sensor;
+            "sensor" | "fx_rotate_from" => {
+                self.picker = if key == "sensor" {
+                    Picker::Sensor
+                } else {
+                    Picker::Needle
+                };
                 // Alle Werte einmal lesen, damit die Liste zeigt, was der PC gerade misst.
                 let ids = self.sensor_ids();
                 if let Some(hub) = self.hub.as_mut() {
@@ -1377,7 +1389,7 @@ impl Editor {
         let q = text.trim().to_lowercase();
         let hit = |s: &str| q.is_empty() || s.to_lowercase().contains(&q);
         let items: Vec<PickItem> = match self.picker {
-            Picker::Sensor => {
+            Picker::Sensor | Picker::Needle => {
                 let values = self.values.clone();
                 let de = german();
                 let group = self.picker_group.clone();
@@ -1406,6 +1418,20 @@ impl Editor {
                 w.global::<Ed>()
                     .set_picker_groups(ModelRc::new(VecModel::from(groups)));
                 let mut v = Vec::new();
+                // Zeiger: auch „keine“ und die Uhrzeiger.
+                if self.picker == Picker::Needle && group.is_empty() {
+                    let fixed = std::iter::once((edit::NO_LINK, t("ed.link.none"))).chain(
+                        de_theme::model::CLOCK_NEEDLES
+                            .iter()
+                            .map(|n| (*n, needle_label(n))),
+                    );
+                    v.extend(fixed.filter(|(_, l)| hit(l)).map(|(id, l)| PickItem {
+                        value: id.into(),
+                        label: l.into(),
+                        sub: "".into(),
+                        header: false,
+                    }));
+                }
                 for g in SENSOR_GROUPS {
                     if !group.is_empty() && group != g {
                         continue;
@@ -1543,6 +1569,7 @@ impl Editor {
         }
         let key = match self.picker {
             Picker::Sensor => "sensor",
+            Picker::Needle => "fx_rotate_from",
             Picker::Font => "font",
             Picker::Image => "src",
             Picker::None => return true,
@@ -1554,6 +1581,11 @@ impl Editor {
 }
 
 // ------------------------------------------------------------------ Dialoge & Rückrufe
+
+/// Name eines Uhrzeigers („clock.minute“ → „Uhr: Minute“).
+fn needle_label(id: &str) -> String {
+    t(&format!("ed.needle.{}", id.trim_start_matches("clock.")))
+}
 
 fn with_ed<R>(f: impl FnOnce(&mut Editor, &AppWindow) -> R) -> Option<R> {
     crate::app::with_app(|a| {

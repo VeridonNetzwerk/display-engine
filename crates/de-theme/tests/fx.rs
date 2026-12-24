@@ -57,7 +57,7 @@ fn fx_fields_set_and_roundtrip() {
         edit::set_field(&mut p.theme, Some(0), "fx_anim", "wackeln"),
         Err(edit::FieldError::Choice)
     );
-    let keys: Vec<&str> = edit::fx_fields(&p.theme.layers[0], &p.theme.properties)
+    let keys: Vec<&str> = edit::fx_fields(&p.theme.layers[0], &p.theme.properties, &p.theme.canvas)
         .iter()
         .map(|f| f.key)
         .collect();
