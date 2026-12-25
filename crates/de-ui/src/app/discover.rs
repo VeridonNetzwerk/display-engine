@@ -40,6 +40,8 @@ pub struct State {
     image_gen: Arc<AtomicU64>,
     /// Kennungen auf der sichtbaren Seite
     page_ids: Vec<String>,
+    /// Displaygröße, für die der Größenfilter zuletzt vorausgewählt wurde
+    size_for: String,
     /// Liste der sichtbaren Seite (für Bilder, die nachkommen)
     items: Option<Rc<VecModel<DcItem>>>,
     /// Bewertungen der letzten 30 Tage: Kennung → (Likes, Dislikes), für „Im Trend“
@@ -111,12 +113,28 @@ fn model_class(m: &Model) -> Option<(u32, u32)> {
     fb_class(m).map(canon)
 }
 
-/// Größenklasse eines Eintrags: aus seiner Auflösung, sonst aus dem Display, für das er gemacht
-/// ist. `None`: für beliebige Größen.
+/// Größe eines Eintrags als (Breite, Höhe): aus seiner Auflösung, sonst aus dem Display, für
+/// das er gemacht ist (dann quer). `None`: für beliebige Größen. Hoch- und Querformat sind
+/// verschiedene Größen.
 fn class_of(e: &Entry) -> Option<(u32, u32)> {
     store::size_class(e.width, e.height)
         .or_else(|| catalog().find(&e.display).and_then(fb_class))
-        .map(canon)
+        .map(|c| oriented(canon(c), e.height > e.width))
+}
+
+/// (kurze, lange Seite) als (Breite, Höhe).
+fn oriented((short, long): (u32, u32), portrait: bool) -> (u32, u32) {
+    if portrait {
+        (short, long)
+    } else {
+        (long, short)
+    }
+}
+
+/// Größe des gewählten Displays so, wie es gerade gedreht ist.
+fn display_class(model: Option<&Model>, full: Option<(u32, u32)>) -> Option<(u32, u32)> {
+    let c = model.and_then(model_class)?;
+    Some(oriented(c, full.is_some_and(|(w, h)| h > w)))
 }
 
 fn class_key(c: Option<(u32, u32)>) -> String {
@@ -162,8 +180,8 @@ fn ratio_value((a, b): (u32, u32)) -> f32 {
     b.max(a) as f32 / b.min(a).max(1) as f32
 }
 
-fn res_text((a, b): (u32, u32)) -> String {
-    format!("{b} \u{d7} {a}")
+fn res_text((w, h): (u32, u32)) -> String {
+    format!("{w} \u{d7} {h}")
 }
 
 /// Beschriftung einer Größenklasse: (Seitenverhältnis, Auflösung).
@@ -918,19 +936,13 @@ impl App {
     /// zeigt „Entdecken“ die Größe des eigenen Displays.
     pub(super) fn discover_restore_filters(&self, w: &AppWindow) {
         let g = w.global::<Dc>();
-        match &self.settings.discover_filters {
-            Some(f) => {
-                g.set_category(f.category.clone().into());
-                g.set_sub(f.sub.clone().into());
-                g.set_size(f.size.clone().into());
-                g.set_color(f.color.clone().into());
-                g.set_sort(f.sort.clamp(0, 5));
-                g.set_hide_installed(f.hide_installed);
-            }
-            None => {
-                let mine = self.current_model().as_ref().and_then(model_class);
-                g.set_size(mine.map(|c| class_key(Some(c))).unwrap_or_default().into());
-            }
+        if let Some(f) = &self.settings.discover_filters {
+            g.set_category(f.category.clone().into());
+            g.set_sub(f.sub.clone().into());
+            g.set_size(f.size.clone().into());
+            g.set_color(f.color.clone().into());
+            g.set_sort(f.sort.clamp(0, 5));
+            g.set_hide_installed(f.hide_installed);
         }
     }
 
@@ -1006,11 +1018,28 @@ impl App {
         let hide_installed = g.get_hide_installed();
         let model = self.current_model();
         let full = self.full_size();
+        // Die Größe des gewählten Displays ist vorausgewählt; eine eigene Wahl bleibt, bis
+        // ein anderes Display (oder eine andere Drehung) gewählt wird.
+        let mine = display_class(model.as_ref(), full);
+        let mine_key = mine.map(|c| class_key(Some(c)));
+        if let Some(k) = mine_key.clone()
+            && k != self.discover.size_for
+            && !self.discover.entries.is_empty()
+        {
+            let any = self
+                .discover
+                .entries
+                .iter()
+                .any(|e| class_key(class_of(e)) == k);
+            g.set_size(if any { k.as_str() } else { "" }.into());
+            g.set_page(0);
+            self.discover.size_for = k;
+        }
         let fits = |e: &Entry| -> bool {
             match (&model, full) {
                 (Some(m), _) if !e.display.is_empty() && e.display == m.id => true,
                 // gleiche Größenklasse (z. B. 8,8" und 9,2")
-                (Some(m), _) if class_of(e).is_some() && class_of(e) == model_class(m) => true,
+                (Some(_), _) if class_of(e).is_some() && class_of(e) == mine => true,
                 (_, Some((fw, fh))) if e.width > 0 && e.height > 0 => {
                     // gleiches Seitenverhältnis (auf 2 % genau)
                     let a = e.width as f32 / e.height as f32;
@@ -1067,8 +1096,6 @@ impl App {
         let size = g.get_size().to_string();
         let sub = g.get_sub().to_string();
         let color = g.get_color().to_string();
-        let mine = model.as_ref().and_then(model_class);
-        let mine_key = mine.map(|c| class_key(Some(c)));
         let keys: HashMap<&str, String> = base
             .iter()
             .map(|e| (e.id.as_str(), class_key(class_of(e))))
@@ -1476,6 +1503,7 @@ impl App {
         let page = (g.get_page().max(0) as usize).min(pages - 1);
         g.set_page(page as i32);
         g.set_pages(pages as i32);
+        g.set_found(v.len() as i32);
         let shown: Vec<&Entry> = v.iter().skip(page * per).take(per).copied().collect();
         self.discover.page_ids = shown.iter().map(|e| e.id.clone()).collect();
         let items: Vec<DcItem> = shown
@@ -1483,7 +1511,9 @@ impl App {
             .map(|e| {
                 let mut item = self.dc_item(e, fits(e));
                 let (n, sizes) = &sizes_of[&store::album_key(e)];
-                if sizes.len() > 1 {
+                if !size.is_empty() {
+                    // Nach Größe gefiltert: nur diese Größe zählt.
+                } else if sizes.len() > 1 {
                     item.album = tf("dc.album.badge", &[("0", &sizes.len().to_string())]).into();
                 } else if *n > 1 {
                     item.album = tf("dc.album.versions", &[("0", &n.to_string())]).into();
@@ -1515,6 +1545,8 @@ impl App {
                     .entries
                     .iter()
                     .filter(|x| store::album_key(x) == key)
+                    // Bei gewählter Größe nur die, die dazu passen.
+                    .filter(|x| size.is_empty() || x.id == e.id || class_key(class_of(x)) == size)
                     .collect();
                 all.sort_by_key(|x| std::cmp::Reverse((x.width * x.height, x.width)));
                 let variants: Vec<DcCat> = if all.len() < 2 {
@@ -1807,15 +1839,15 @@ mod tests {
     fn eight_eight_and_nine_two_share_a_size() {
         let a = class_of(&entry("turzx-8.8-usb", 0, 0));
         let b = class_of(&entry("turzx-9.2-usb", 0, 0));
-        assert_eq!(a, Some((480, 1920)));
+        assert_eq!(a, Some((1920, 480)));
         assert_eq!(a, b);
-        // Querformat und nur der sichtbare Bereich des 9,2" zählen genauso.
-        assert_eq!(class_of(&entry("", 1920, 480)), a);
-        assert_eq!(class_of(&entry("", 464, 1920)), a);
+        // Nur der sichtbare Bereich des 9,2" zählt genauso; hochkant ist eine eigene Größe.
+        assert_eq!(class_of(&entry("", 1920, 464)), a);
+        assert_eq!(class_of(&entry("", 464, 1920)), Some((480, 1920)));
         assert_eq!(class_of(&entry("", 0, 0)), None);
         assert_eq!(class_of(&entry("turzx-9.2-a092-usb", 0, 0)), a);
         // 11,3" (440 breit) ist eine eigene Größe.
-        assert_eq!(class_of(&entry("turzx-11.3-usb", 0, 0)), Some((440, 1920)));
+        assert_eq!(class_of(&entry("turzx-11.3-usb", 0, 0)), Some((1920, 440)));
         assert_eq!(
             class_label(a),
             ("4:1".to_string(), "1920 \u{d7} 480".to_string())

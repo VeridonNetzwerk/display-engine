@@ -11,7 +11,7 @@ import { Cc, ColorDialog } from "color.slint";
 import { St, SettingsDialog } from "settings.slint";
 import { SetupDialog, DisplayEntry } from "setup.slint";
 import { Sh, ShareDialog } from "share.slint";
-import { Dc, DiscoverPage, ReportDialog } from "discover.slint";
+import { Dc, DiscoverPage, ReportDialog, FilterDialog } from "discover.slint";
 
 export { DisplayEntry }
 export { T, Vw, Ed, EdLayer, EdField, EdProp, EdAsset, EdInfo, PickItem, Cv, CvEntry, Pl, PlItem, PlEntry, Pr, PrItem, Ro, RoItem, Vd, Ta, Hp, Cc, St, Dc, Pal, Sh, Scene }
@@ -2408,6 +2408,7 @@ export component AppWindow inherits Window {
             if Hp.help-open: HelpDialog { }
             if Cc.open: ColorDialog { }
             if Sh.open: ShareDialog { }
+            if Dc.filters-open && root.tab == 1: FilterDialog { }
             if Dc.report-open: ReportDialog { }
 
 

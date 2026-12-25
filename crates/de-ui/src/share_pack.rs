@@ -39,10 +39,16 @@ fn still(pkg: &de_theme::Package, german: bool) -> image::RgbaImage {
     let sensors = r.sensors();
     let now = de_theme::clock::now();
     videos.update(&mut r, std::time::Duration::from_millis(500));
-    for k in 0..60 {
-        r.render(&demo_values(&sensors, k as f64 / 10.0), &now);
-    }
+    warm(&mut r, &sensors);
     r.render(&demo_values(&sensors, 6.0), &now)
+}
+
+/// Füllt den Verlauf der Graphen mit Beispielwerten.
+pub fn warm(r: &mut de_theme::Renderer, sensors: &[String]) {
+    let now = de_theme::clock::now();
+    for k in 0..120 {
+        r.render(&demo_values(sensors, f64::from(k) / 4.0), &now);
+    }
 }
 
 fn demo_values<'a>(ids: impl IntoIterator<Item = &'a String>, t: f64) -> de_sensors::Readings {
@@ -125,6 +131,8 @@ pub fn preview_gif(pkg: &de_theme::Package, german: bool) -> Option<Vec<u8>> {
     } else {
         ANIM_FRAMES
     };
+    // Verläufe haben schon eine Vergangenheit, sonst bleiben die Graphen in der Vorschau leer.
+    warm(&mut r, &sensors);
     let mut frames = Vec::with_capacity(count as usize);
     for k in 0..count {
         let t = k as f64 / ANIM_FPS as f64;

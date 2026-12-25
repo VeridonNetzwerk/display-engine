@@ -391,8 +391,12 @@ impl Editor {
         let r = self.renderer.as_mut()?;
         // Die Vorschau steckt in der Datei und wird geteilt: nie das eigene Lied hineinschreiben.
         r.set_media(Some(de_sensors::media::NowPlaying::demo()));
+        // Graphen mit Verlauf statt leerer Fläche.
+        let sensors = r.sensors();
+        de_ui::share_pack::warm(r, &sensors);
         let img = r.redraw(&values, &de_theme::clock::now());
         r.set_media(None);
+        r.clear_history();
         Some(de_theme::preview_png(&img))
     }
 

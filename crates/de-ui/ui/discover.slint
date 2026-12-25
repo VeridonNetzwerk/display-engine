@@ -137,6 +137,8 @@ export global Dc {
     callback open-author(string);
     // Live-Vorschau des gewählten Themes mit echten Werten: 0 aus, 1 lädt, 2 läuft
     in-out property <bool> filters-open;
+    // Treffer mit den gewählten Filtern (alle Seiten)
+    in property <int> found;
     in property <string> live-id;
     in property <int> live-state;
     in property <image> live-frame;
@@ -534,155 +536,269 @@ component DcCatRow inherits Rectangle {
     }
 }
 
-export component DiscoverPage inherits HorizontalLayout {
-    spacing: 12px;
-    vertical-stretch: 1;
-    // ---- Filter: Kategorien, Formate, Farben (erst auf Wunsch, sonst gehört der Platz den Themes) ----
-    if Dc.filters-open: lpanel := Rectangle {
-        min-width: 140px;
-        preferred-width: Vw.dc-left * 1px;
-        max-width: Vw.dc-left * 1px;
-        horizontal-stretch: 0;
-        background: Pal.card.with-alpha(Pal.light ? 0.55 : 0.35);
+// Filterfenster wie bei Shops: links die Gruppen, rechts die Werte mit Trefferzahl. Jede Wahl
+// wirkt sofort auf die Zahlen der anderen Gruppen; Werte ohne Treffer verschwinden.
+component FilterGroup inherits Rectangle {
+    in property <string> text;
+    in property <string> value;
+    in property <bool> active;
+    callback clicked;
+    height: 46px;
+    border-radius: 12px;
+    background: root.active ? Pal.accent.with-alpha(0.18) : ta.has-hover ? Pal.hover : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+    VerticalLayout {
+        padding-left: 12px;
+        padding-right: 8px;
+        alignment: center;
+        Text {
+            text: root.text;
+            color: Pal.text;
+            font-size: 13px;
+            font-weight: root.active ? 600 : 400;
+            overflow: elide;
+        }
+        if root.value != "": Text {
+            text: root.value;
+            color: Pal.accent2;
+            font-size: 11px;
+            overflow: elide;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component FilterDialog inherits Rectangle {
+    // 0 Kategorie, 1 Unterfilter, 2 Format, 3 Farbe, 4 Sammlungen, 5 Weiteres
+    in-out property <int> group: 0;
+    background: #000000aa;
+    TouchArea {
+        clicked => {
+            Dc.filters-open = false;
+        }
+    }
+    Rectangle {
+        width: Math.min(parent.width - 40px, 720px);
+        height: Math.min(parent.height - 40px, 560px);
+        background: Pal.panel;
         border-radius: 20px;
-        ScrollView {
-            width: parent.width;
-            height: parent.height;
-            VerticalLayout {
-            padding: 10px;
-            spacing: 2px;
-            alignment: start;
+        border-width: 1px;
+        border-color: Pal.line;
+        TouchArea { }
+        VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
             HorizontalLayout {
-                height: 34px;
-                spacing: 8px;
-                padding-left: 4px;
+                height: 32px;
                 Text {
                     horizontal-stretch: 1;
-                    text: T.tr("dc.hide_installed", T.rev);
-                    color: Pal.text2;
-                    font-size: 12px;
+                    text: T.tr("dc.filters", T.rev);
+                    color: Pal.text;
+                    font-size: 18px;
+                    font-weight: 650;
                     vertical-alignment: center;
-                    wrap: word-wrap;
                 }
-                Toggle {
-                    y: (parent.height - self.height) / 2;
-                    checked <=> Dc.hide-installed;
-                    toggled => {
-                        Dc.filter-changed();
+                IconButton {
+                    icon: Icons.close;
+                    clicked => {
+                        Dc.filters-open = false;
                     }
                 }
             }
-            Rectangle {
-                height: 8px;
-            }
-            if Dc.lists.length > 0: Text {
-                text: T.tr("dc.lists", T.rev);
-                color: Pal.dim;
-                font-size: 11px;
-                font-weight: 600;
-                height: 24px;
-                vertical-alignment: center;
-            }
-            for c in Dc.lists: DcCatRow {
-                cat: c;
-                active: Dc.list == c.key;
-                clicked => {
-                    Dc.list = Dc.list == c.key ? "" : c.key;
-                    Dc.filter-changed();
-                }
-            }
-            if Dc.lists.length > 0: Rectangle {
-                height: 12px;
-            }
-            Text {
-                text: T.tr("dc.categories", T.rev);
-                color: Pal.dim;
-                font-size: 11px;
-                font-weight: 600;
-                height: 24px;
-                vertical-alignment: center;
-            }
-            for c in Dc.cats: DcCatRow {
-                cat: c;
-                active: Dc.category == c.key;
-                clicked => {
-                    if Dc.category != c.key {
-                        Dc.sub = "";
+            HorizontalLayout {
+                spacing: 14px;
+                VerticalLayout {
+                    width: 210px;
+                    spacing: 4px;
+                    alignment: start;
+                    FilterGroup {
+                        text: T.tr("dc.categories", T.rev);
+                        active: root.group == 0;
+                        clicked => {
+                            root.group = 0;
+                        }
                     }
-                    Dc.category = c.key;
-                    Dc.filter-changed();
+                    if Dc.subs.length > 0: FilterGroup {
+                        text: Dc.sub-title;
+                        active: root.group == 1;
+                        clicked => {
+                            root.group = 1;
+                        }
+                    }
+                    FilterGroup {
+                        text: T.tr("dc.sizes", T.rev);
+                        active: root.group == 2;
+                        clicked => {
+                            root.group = 2;
+                        }
+                    }
+                    if Dc.colors.length > 0: FilterGroup {
+                        text: T.tr("dc.colors", T.rev);
+                        active: root.group == 3;
+                        clicked => {
+                            root.group = 3;
+                        }
+                    }
+                    if Dc.lists.length > 0: FilterGroup {
+                        text: T.tr("dc.lists", T.rev);
+                        active: root.group == 4;
+                        clicked => {
+                            root.group = 4;
+                        }
+                    }
+                    FilterGroup {
+                        text: T.tr("dc.more_filters", T.rev);
+                        active: root.group == 5;
+                        clicked => {
+                            root.group = 5;
+                        }
+                    }
+                }
+                Rectangle {
+                    width: 1px;
+                    background: Pal.line;
+                }
+                ScrollView {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        spacing: 2px;
+                        alignment: start;
+                        padding-right: 8px;
+                        if root.group == 0: VerticalLayout {
+                            spacing: 2px;
+                            for c in Dc.cats: DcCatRow {
+                                cat: c;
+                                active: Dc.category == c.key;
+                                clicked => {
+                                    if Dc.category != c.key {
+                                        Dc.sub = "";
+                                    }
+                                    Dc.category = c.key;
+                                    Dc.filter-changed();
+                                }
+                            }
+                            if Dc.subs.length == 0: Label {
+                                text: T.tr("dc.filter_hint", T.rev);
+                                wrap: word-wrap;
+                                font-size: 12px;
+                            }
+                        }
+                        if root.group == 1: VerticalLayout {
+                            spacing: 2px;
+                            for c in Dc.subs: DcCatRow {
+                                cat: c;
+                                active: Dc.sub == c.key;
+                                clicked => {
+                                    Dc.sub = c.key;
+                                    Dc.filter-changed();
+                                }
+                            }
+                        }
+                        if root.group == 2: VerticalLayout {
+                            spacing: 2px;
+                            for c in Dc.sizes: DcCatRow {
+                                cat: c;
+                                active: Dc.size == c.key;
+                                clicked => {
+                                    Dc.size = c.key;
+                                    Dc.filter-changed();
+                                }
+                            }
+                        }
+                        if root.group == 3: VerticalLayout {
+                            spacing: 2px;
+                            for c in Dc.colors: DcCatRow {
+                                cat: c;
+                                active: Dc.color == c.key;
+                                clicked => {
+                                    Dc.color = c.key;
+                                    Dc.filter-changed();
+                                }
+                            }
+                        }
+                        if root.group == 4: VerticalLayout {
+                            spacing: 2px;
+                            for c in Dc.lists: DcCatRow {
+                                cat: c;
+                                active: Dc.list == c.key;
+                                clicked => {
+                                    Dc.list = Dc.list == c.key ? "" : c.key;
+                                    Dc.filter-changed();
+                                }
+                            }
+                        }
+                        if root.group == 5: HorizontalLayout {
+                            height: 36px;
+                            spacing: 10px;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: T.tr("dc.hide_installed", T.rev);
+                                color: Pal.text;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+                            Toggle {
+                                y: (parent.height - self.height) / 2;
+                                checked <=> Dc.hide-installed;
+                                toggled => {
+                                    Dc.filter-changed();
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            if Dc.subs.length > 0: Rectangle {
-                height: 12px;
-            }
-            if Dc.subs.length > 0: Text {
-                text: Dc.sub-title;
-                color: Pal.dim;
-                font-size: 11px;
-                font-weight: 600;
-                height: 24px;
-                vertical-alignment: center;
-            }
-            for c in Dc.subs: DcCatRow {
-                cat: c;
-                active: Dc.sub == c.key;
-                clicked => {
-                    Dc.sub = c.key;
-                    Dc.filter-changed();
+            // Aktive Wahl auf einen Blick
+            if Dc.chips.length > 0: ScrollView {
+                height: 34px;
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    for c in Dc.chips: Button2 {
+                        text: c.label + "  ×";
+                        clicked => {
+                            Dc.chip-remove(c.key);
+                        }
+                    }
                 }
             }
-            Rectangle {
-                height: 12px;
-            }
-            Text {
-                text: T.tr("dc.sizes", T.rev);
-                color: Pal.dim;
-                font-size: 11px;
-                font-weight: 600;
-                height: 24px;
-                vertical-alignment: center;
-            }
-            for c in Dc.sizes: DcCatRow {
-                cat: c;
-                active: Dc.size == c.key;
-                clicked => {
-                    Dc.size = c.key;
-                    Dc.filter-changed();
+            HorizontalLayout {
+                height: 36px;
+                spacing: 8px;
+                Button2 {
+                    text: T.tr("dc.reset", T.rev);
+                    clicked => {
+                        Dc.reset-filters();
+                    }
                 }
-            }
-            if Dc.colors.length > 0: Rectangle {
-                height: 12px;
-            }
-            if Dc.colors.length > 0: Text {
-                text: T.tr("dc.colors", T.rev);
-                color: Pal.dim;
-                font-size: 11px;
-                font-weight: 600;
-                height: 24px;
-                vertical-alignment: center;
-            }
-            for c in Dc.colors: DcCatRow {
-                cat: c;
-                active: Dc.color == c.key;
-                clicked => {
-                    Dc.color = c.key;
-                    Dc.filter-changed();
+                Rectangle {
+                    horizontal-stretch: 1;
                 }
-            }
-            }
-        }
-        Splitter {
-            x: parent.width - self.width;
-            height: parent.height;
-            drag(d) => {
-                Vw.dc-left = Math.clamp(lpanel.width / 1px + d / 1px, 140, 360);
-            }
-            done => {
-                Vw.panes-done();
+                PrimaryButton {
+                    min-width: 200px;
+                    horizontal-stretch: 0;
+                    text: T.tr("dc.show_results", T.rev) + " (" + Dc.found + ")";
+                    clicked => {
+                        Dc.filters-open = false;
+                    }
+                }
             }
         }
     }
+}
+
+export component DiscoverPage inherits HorizontalLayout {
+    spacing: 12px;
+    vertical-stretch: 1;
     // ---- Liste ----
     VerticalLayout {
         horizontal-stretch: 1;
@@ -729,10 +845,10 @@ export component DiscoverPage inherits HorizontalLayout {
                 }
             }
             Button2 {
-                text: T.tr("dc.filters", T.rev);
+                text: T.tr("dc.filters", T.rev) + (Dc.chips.length > 0 ? " (" + Dc.chips.length + ")" : "");
                 icon: Icons.filter;
                 clicked => {
-                    Dc.filters-open = !Dc.filters-open;
+                    Dc.filters-open = true;
                 }
             }
             Dropdown {

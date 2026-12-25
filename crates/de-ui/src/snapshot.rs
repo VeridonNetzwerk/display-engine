@@ -663,6 +663,13 @@ fn snapshot_share_dialog() {
 
     // Rundgang: Sprechblase unter, über und neben dem gezeigten Element
     w.set_settings_open(false);
+    w.set_tab(1);
+    w.global::<crate::Dc>().set_filters_open(true);
+    w.global::<crate::Dc>().set_found(42);
+    grab(&win, size, &dir.join("discover-filter.png"));
+    w.global::<crate::Dc>().set_filters_open(false);
+    w.set_tab(0);
+
     w.set_setup_open(true);
     for step in 0..7 {
         w.set_setup_step(step);
