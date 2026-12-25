@@ -928,27 +928,6 @@ component FieldRow inherits VerticalLayout {
             }
         }
     }
-    if root.f.kind == 4: HorizontalLayout {
-        height: 16px;
-        padding-left: 110px;
-        spacing: 3px;
-        alignment: start;
-        for c in Swatches.list: Rectangle {
-            y: 1px;
-            width: 12px;
-            height: 12px;
-            border-radius: 2px;
-            background: c.c;
-            border-width: 1px;
-            border-color: sw.has-hover ? Pal.text : Pal.line;
-            sw := TouchArea {
-                mouse-cursor: pointer;
-                clicked => {
-                    Ed.field(root.f.key, c.s, true);
-                }
-            }
-        }
-    }
     Rectangle {
         height: 1px;
         background: Pal.line.with-alpha(0.5);
@@ -1937,7 +1916,8 @@ export component EditorPage inherits Rectangle {
                             border-color: Pal.black;
                         }
                         for p in [{ fx: 0.0, fy: 0.0 }, { fx: 0.5, fy: 0.0 }, { fx: 1.0, fy: 0.0 }, { fx: 0.0, fy: 0.5 }, { fx: 1.0, fy: 0.5 }, { fx: 0.0, fy: 1.0 }, { fx: 0.5, fy: 1.0 }, { fx: 1.0, fy: 1.0 }]: Rectangle {
-                            visible: area.handles;
+                            // Bei kleinen Ebenen nur die Ecken, sonst verdecken die Griffe alles.
+                            visible: area.handles && (p.fx != 0.5 || area.sw > 36px) && (p.fy != 0.5 || area.sh > 36px);
                             x: area.sx + p.fx * area.sw - 4.5px;
                             y: area.sy + p.fy * area.sh - 4.5px;
                             width: 9px;

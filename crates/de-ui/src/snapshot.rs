@@ -1042,6 +1042,20 @@ fn editor_input() {
     assert_eq!(layers()[0].0, 125, "Zahl ziehen");
     w.global::<Ed>().set_cp_open(false);
 
+    // Echte Themes öffnen (z. B. aus dem Theme-Studio) und die größte Textebene wählen.
+    if let Ok(files) = std::env::var("DE_EDITOR_THEMES") {
+        for (n, file) in files.split(';').enumerate() {
+            probe::with(|e, w| {
+                e.open(std::path::Path::new(file), Some(w)).expect("öffnen");
+                let count = e.package().expect("Theme").theme.layers.len();
+                e.select(count as i32 - 1, w);
+                e.push_all(w);
+            });
+            settle();
+            grab(&win, size, &dir.join(format!("studio-{n}.png")));
+        }
+    }
+
     // Bausteine auf breiter und hoher Leinwand (zum Ansehen)
     for (name, size_) in [("wide", (1920, 480)), ("tall", (480, 1920))] {
         for kind in ["split_clock", "stacked_clock", "date_block", "music"] {
