@@ -73,6 +73,8 @@ export global Dc {
     in property <string> sub-title;
     in-out property <string> sub;
     in property <[DcCat]> colors;
+    in property <[DcCat]> langs;
+    in-out property <string> lang;
     in-out property <string> color;
     // Mit GitHub angemeldet: Bewerten möglich
     in property <bool> signed-in;
@@ -653,6 +655,13 @@ export component FilterDialog inherits Rectangle {
                             root.group = 3;
                         }
                     }
+                    if Dc.langs.length > 0: FilterGroup {
+                        text: T.tr("dc.langs", T.rev);
+                        active: root.group == 6;
+                        clicked => {
+                            root.group = 6;
+                        }
+                    }
                     if Dc.lists.length > 0: FilterGroup {
                         text: T.tr("dc.lists", T.rev);
                         active: root.group == 4;
@@ -726,6 +735,17 @@ export component FilterDialog inherits Rectangle {
                                 active: Dc.color == c.key;
                                 clicked => {
                                     Dc.color = c.key;
+                                    Dc.filter-changed();
+                                }
+                            }
+                        }
+                        if root.group == 6: VerticalLayout {
+                            spacing: 2px;
+                            for c in Dc.langs: DcCatRow {
+                                cat: c;
+                                active: Dc.lang == c.key;
+                                clicked => {
+                                    Dc.lang = c.key;
                                     Dc.filter-changed();
                                 }
                             }

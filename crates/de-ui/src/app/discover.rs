@@ -200,6 +200,14 @@ fn class_label(c: Option<(u32, u32)>) -> (String, String) {
 }
 
 /// Angezeigter Name einer Farbe: bekannte Schlüssel übersetzt, sonst wie eingegeben.
+pub(super) fn lang_label(v: &str) -> String {
+    if store::LANGUAGES.contains(&v) {
+        t(&format!("lang.{v}"))
+    } else {
+        v.to_string()
+    }
+}
+
 pub(super) fn color_label(v: &str) -> String {
     if store::COLORS.iter().any(|c| c.0 == v) {
         t(&format!("col.{v}"))
@@ -1054,6 +1062,7 @@ impl App {
             g.set_sub(f.sub.clone().into());
             g.set_size(f.size.clone().into());
             g.set_color(f.color.clone().into());
+            g.set_lang(f.language.clone().into());
             g.set_sort(f.sort.clamp(0, 6));
             g.set_hide_installed(f.hide_installed);
         }
@@ -1071,6 +1080,7 @@ impl App {
             sub: g.get_sub().into(),
             size: g.get_size().into(),
             color: g.get_color().into(),
+            language: g.get_lang().into(),
             sort: g.get_sort(),
             hide_installed: g.get_hide_installed(),
         };
@@ -1099,6 +1109,7 @@ impl App {
             "sub" => g.set_sub("".into()),
             "size" => g.set_size("".into()),
             "color" => g.set_color("".into()),
+            "lang" => g.set_lang("".into()),
             "author" => g.set_author("".into()),
             "list" => g.set_list("".into()),
             "installed" => g.set_hide_installed(false),
@@ -1113,6 +1124,7 @@ impl App {
             "cat",
             "size",
             "color",
+            "lang",
             "author",
             "installed",
             "list",
@@ -1236,9 +1248,12 @@ impl App {
         };
         let in_sub = |e: &Entry| sub.is_empty() || e.has_value(sub_key, &sub);
         // Haupt- oder Akzentfarbe: wer „Rot“ sucht, will auch rote Akzente sehen.
-        let in_color = |e: &Entry| {
+        let lang = g.get_lang().to_string();
+        let in_lang = |e: &Entry| lang.is_empty() || e.has_value(store::LANGUAGE_KEY, &lang);
+        let in_tone = |e: &Entry| {
             color.is_empty() || e.has_value("color", &color) || e.has_value("accent", &color)
         };
+        let in_color = |e: &Entry| in_tone(e) && in_lang(e);
 
         let for_cats: Vec<&Entry> = base
             .iter()
@@ -1444,6 +1459,39 @@ impl App {
             );
         }
         g.set_colors(ModelRc::new(VecModel::from(colors)));
+        // Sprachen: gezählt mit allen anderen Filtern, ohne die Sprache selbst.
+        let for_lang: Vec<&Entry> = base
+            .iter()
+            .copied()
+            .filter(|e| in_size(e, &size) && in_cat(e) && in_sub(e) && in_tone(e))
+            .collect();
+        let mut langs: Vec<DcCat> = store::LANGUAGES
+            .iter()
+            .filter_map(|k| {
+                let n = for_lang
+                    .iter()
+                    .filter(|e| e.has_value(store::LANGUAGE_KEY, k))
+                    .count();
+                (n > 0 || lang == *k).then(|| DcCat {
+                    key: (*k).into(),
+                    label: lang_label(k).into(),
+                    count: n as i32,
+                    ..Default::default()
+                })
+            })
+            .collect();
+        if !langs.is_empty() {
+            langs.insert(
+                0,
+                DcCat {
+                    key: "".into(),
+                    label: t("dc.lang.all").into(),
+                    count: for_lang.len() as i32,
+                    ..Default::default()
+                },
+            );
+        }
+        g.set_langs(ModelRc::new(VecModel::from(langs)));
 
         // Aktive Filter als Chips.
         let chip = |key: &str, label: String| DcCat {
@@ -1468,6 +1516,9 @@ impl App {
                 class_label(size_class).0
             };
             chips.push(chip("size", label));
+        }
+        if !lang.is_empty() {
+            chips.push(chip("lang", lang_label(&lang)));
         }
         if !color.is_empty() {
             chips.push(chip("color", t(&format!("col.{color}"))));

@@ -515,6 +515,12 @@ pub fn guess_color(name: &str) -> Option<u32> {
     })
 }
 
+/// Sprache der festen Texte in einem Theme. `none`: keine (nur Werte, Uhrzeit, Datum, Kürzel).
+pub const LANGUAGE_KEY: &str = "language";
+pub const LANGUAGES: &[&str] = &[
+    "none", "en", "de", "ja", "zh", "ko", "ru", "es", "fr", "it", "pt", "pl", "tr", "nl",
+];
+
 /// Fragen mit Farben als Antwort: Hauptfarben (`color`) und Akzentfarben (`accent`).
 pub const COLOR_KEYS: [&str; 2] = ["color", "accent"];
 
@@ -586,7 +592,7 @@ pub fn join_values<S: AsRef<str>>(v: &[S]) -> String {
 
 /// Gültiger Antwort-Schlüssel (irgendeine Frage oder `color`).
 pub fn known_detail(key: &str) -> bool {
-    is_color_key(key) || QUESTIONS.iter().any(|(_, q)| q.contains(&key))
+    key == LANGUAGE_KEY || is_color_key(key) || QUESTIONS.iter().any(|(_, q)| q.contains(&key))
 }
 
 /// Antworten bereinigen: nur bekannte Schlüssel, je Antwort höchstens
@@ -607,7 +613,7 @@ pub fn clean_details(
             (k, join_values(&vals))
         })
         .filter(|(_, v)| !v.is_empty())
-        .take(8)
+        .take(10)
         .collect()
 }
 

@@ -139,6 +139,8 @@ pub struct DiscoverFilters {
     /// Größenklasse („480x1920“, „any“), leer: alle
     pub size: String,
     pub color: String,
+    /// Sprache der Themes, leer: alle
+    pub language: String,
     pub sort: i32,
     pub hide_installed: bool,
 }

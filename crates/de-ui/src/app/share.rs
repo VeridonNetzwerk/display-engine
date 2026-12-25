@@ -6,7 +6,7 @@
 //! Der GitHub-Schlüssel liegt in der Windows-Anmeldeinformationsverwaltung, nicht in einer
 //! Datei. Er erlaubt nur, das öffentliche Profil zu lesen (keine Berechtigungen angefordert).
 
-use super::discover::{color_key, color_label};
+use super::discover::{color_key, color_label, lang_label};
 use super::*;
 use crate::{Sh, ShOpt, ShQ, ShSub};
 use de_ui::share_pack::package_with_preview;
@@ -532,6 +532,7 @@ impl App {
     /// Fragen aller gewählten Kategorien (jede einmal) und die Farben: (Kategorie, Schlüssel).
     fn share_qs(&self) -> Vec<(&'static str, &'static str)> {
         let mut v = store::questions_for(&self.share.cats);
+        v.push(("", store::LANGUAGE_KEY));
         v.extend(store::COLOR_KEYS.iter().map(|k| ("", *k)));
         v
     }
@@ -544,7 +545,7 @@ impl App {
             .into_iter()
             .map(|(cat, k)| {
                 let values = self.answer_values(k);
-                let (label, hint) = if store::is_color_key(k) {
+                let (label, hint) = if store::is_color_key(k) || k == store::LANGUAGE_KEY {
                     (t(&format!("sh.f.{k}")), t(&format!("sh.qh.{k}")))
                 } else {
                     (
@@ -719,7 +720,17 @@ impl App {
                 }
             }
         }
-        let n = if store::is_color_key(key) {
+        if key == store::LANGUAGE_KEY {
+            for c in store::LANGUAGES {
+                let l = lang_label(c);
+                if !known.iter().any(|k| k.0 == l) {
+                    known.push((l, 0));
+                }
+            }
+        }
+        let n = if key == store::LANGUAGE_KEY {
+            store::LANGUAGES.len()
+        } else if store::is_color_key(key) {
             store::COLORS.len()
         } else {
             12
@@ -1004,6 +1015,11 @@ impl App {
             g.set_message_error(true);
             return;
         }
+        if self.answer_values(store::LANGUAGE_KEY).is_empty() {
+            g.set_message(t("sh.err.language").into());
+            g.set_message_error(true);
+            return;
+        }
         let desc = g.get_description().trim().to_string();
         if desc.is_empty() {
             g.set_message(t("sh.err.desc").into());
@@ -1141,6 +1157,8 @@ fn popular_answers(mut known: Vec<(String, usize)>, n: usize) -> Vec<(String, us
 fn shown(key: &str, v: &str) -> String {
     if store::is_color_key(key) {
         color_label(v)
+    } else if key == store::LANGUAGE_KEY {
+        lang_label(v)
     } else {
         v.to_string()
     }
@@ -1150,6 +1168,8 @@ fn shown(key: &str, v: &str) -> String {
 fn stored(key: &str, v: &str) -> String {
     if store::is_color_key(key) {
         color_key(v)
+    } else if key == store::LANGUAGE_KEY {
+        lang_key(v)
     } else {
         v.trim().to_string()
     }
@@ -1289,6 +1309,15 @@ mod anim_tests {
         let t = time_after(&base, 2);
         assert_eq!((t.hour, t.minute, t.second), (0, 0, 1));
     }
+}
+
+/// Gewählter oder getippter Sprachname als Schlüssel.
+fn lang_key(v: &str) -> String {
+    let f = store::fold_key(v);
+    store::LANGUAGES
+        .iter()
+        .find(|c| store::fold_key(c) == f || store::fold_key(&lang_label(c)) == f)
+        .map_or_else(|| v.trim().to_string(), |c| (*c).to_string())
 }
 
 #[cfg(test)]
