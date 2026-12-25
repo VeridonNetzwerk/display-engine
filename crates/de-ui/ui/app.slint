@@ -1646,27 +1646,11 @@ export component AppWindow inherits Window {
                             root.show-now();
                         }
                     }
-                }
-                // Darunter Bearbeiten, der Rest im Menü „…“
-                if root.selected-id >= 0: HorizontalLayout {
-                    height: 38px;
-                    spacing: 8px;
-                    if root.selected-kind == 6: PrimaryButton {
-                        height: 38px;
-                        horizontal-stretch: 1;
-                        text: T.tr("props.edit_theme", T.rev);
-                        icon: Icons.edit;
-                        clicked => {
-                            root.edit-selected();
-                        }
-                    }
-                    if root.selected-kind != 6: Rectangle {
-                        horizontal-stretch: 1;
-                    }
-                    Rectangle {
-                        width: 38px;
-                        height: 38px;
-                        border-radius: 19px;
+                    // alles Weitere im Menü „…“
+                    if root.selected-id >= 0: Rectangle {
+                        width: 46px;
+                        height: 46px;
+                        border-radius: 23px;
                         background: mta2.has-hover ? Pal.btn-hover : Pal.card;
                         border-width: 1px;
                         border-color: Pal.line;
@@ -1724,6 +1708,19 @@ export component AppWindow inherits Window {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+                // Theme: eigene Zeile zum Bearbeiten
+                if root.selected-id >= 0 && root.selected-kind == 6: HorizontalLayout {
+                    height: 38px;
+                    PrimaryButton {
+                        height: 38px;
+                        horizontal-stretch: 1;
+                        text: T.tr("props.edit_theme", T.rev);
+                        icon: Icons.edit;
+                        clicked => {
+                            root.edit-selected();
                         }
                     }
                 }

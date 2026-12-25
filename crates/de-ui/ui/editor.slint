@@ -1114,97 +1114,221 @@ export component EditorPage inherits Rectangle {
                 height: 1px;
                 background: Pal.line;
             }
-            HorizontalLayout {
-                padding-left: 2px;
-                padding-bottom: 1px;
-                alignment: start;
-                if root.rtab == 0: HorizontalLayout {
+            // Passt das Band nicht ins Fenster (kleines Fenster, lange Wörter), lässt es sich schieben.
+            Flickable {
+                viewport-width: Math.max(self.width, rib.preferred-width);
+                viewport-height: self.height;
+                rib := HorizontalLayout {
+                    padding-left: 2px;
+                    padding-bottom: 1px;
                     alignment: start;
-                    RibbonGroup {
-                        title: T.tr("ed.grp.file", T.rev);
-                        RibbonButton {
-                            icon: Icons.plus;
-                            text: T.tr("ed.new", T.rev);
-                            clicked => {
-                                Ed.new-theme();
+                    if root.rtab == 0: HorizontalLayout {
+                        alignment: start;
+                        RibbonGroup {
+                            title: T.tr("ed.grp.file", T.rev);
+                            RibbonButton {
+                                icon: Icons.plus;
+                                text: T.tr("ed.new", T.rev);
+                                clicked => {
+                                    Ed.new-theme();
+                                }
                             }
-                        }
-                        RibbonButton {
-                            icon: Icons.folder;
-                            text: T.tr("ed.open", T.rev);
-                            clicked => {
-                                Ed.open();
+                            RibbonButton {
+                                icon: Icons.folder;
+                                text: T.tr("ed.open", T.rev);
+                                clicked => {
+                                    Ed.open();
+                                }
                             }
-                        }
-                        RibbonButton {
-                            icon: Icons.save;
-                            text: T.tr("ed.save", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.save();
-                            }
-                        }
-                        RibbonStack {
-                            RibbonSmall {
-                                icon: Icons.copy;
-                                text: T.tr("ed.save_as", T.rev);
+                            RibbonButton {
+                                icon: Icons.save;
+                                text: T.tr("ed.save", T.rev);
                                 enabled: Ed.has-theme;
                                 clicked => {
-                                    Ed.save-as();
+                                    Ed.save();
                                 }
                             }
-                            RibbonSmall {
-                                icon: Icons.layers;
-                                text: T.tr("ed.template", T.rev);
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.copy;
+                                    text: T.tr("ed.save_as", T.rev);
+                                    enabled: Ed.has-theme;
+                                    clicked => {
+                                        Ed.save-as();
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.layers;
+                                    text: T.tr("ed.template", T.rev);
+                                    clicked => {
+                                        Ed.template();
+                                    }
+                                }
+                            }
+                        }
+                        RibbonGroup {
+                            title: T.tr("ed.grp.edit", T.rev);
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.undo;
+                                    text: T.tr("ed.undo_short", T.rev);
+                                    enabled: Ed.can-undo;
+                                    clicked => {
+                                        Ed.undo();
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.redo;
+                                    text: T.tr("ed.redo_short", T.rev);
+                                    enabled: Ed.can-redo;
+                                    clicked => {
+                                        Ed.redo();
+                                    }
+                                }
+                            }
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.copy;
+                                    text: T.tr("ed.duplicate", T.rev);
+                                    enabled: Ed.sel >= 0;
+                                    clicked => {
+                                        Ed.command("duplicate");
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.trash;
+                                    text: T.tr("ed.delete", T.rev);
+                                    enabled: Ed.sel >= 0;
+                                    clicked => {
+                                        Ed.command("delete");
+                                    }
+                                }
+                            }
+                        }
+                        RibbonGroup {
+                            title: T.tr("ed.tab.insert", T.rev);
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.k-text;
+                                    text: T.tr("ed.kind.text", T.rev);
+                                    enabled: Ed.has-theme;
+                                    clicked => {
+                                        Ed.add("text");
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.image;
+                                    text: T.tr("ed.kind.image", T.rev);
+                                    enabled: Ed.has-theme;
+                                    clicked => {
+                                        Ed.add("image");
+                                    }
+                                }
+                            }
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.k-sensor;
+                                    text: T.tr("ed.kind.sensor", T.rev);
+                                    enabled: Ed.has-theme;
+                                    clicked => {
+                                        Ed.add("sensor");
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.k-clock;
+                                    text: T.tr("ed.kind.clock", T.rev);
+                                    enabled: Ed.has-theme;
+                                    clicked => {
+                                        Ed.add("clock");
+                                    }
+                                }
+                            }
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.k-video;
+                                    text: T.tr("ed.kind.music", T.rev);
+                                    enabled: Ed.has-theme;
+                                    clicked => {
+                                        Ed.add("music");
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.image;
+                                    text: T.tr("ed.kind.cover", T.rev);
+                                    enabled: Ed.has-theme;
+                                    clicked => {
+                                        Ed.add("cover");
+                                    }
+                                }
+                            }
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.k-graph;
+                                    text: T.tr("ed.kind.visualizer", T.rev);
+                                    enabled: Ed.has-theme;
+                                    clicked => {
+                                        Ed.add("visualizer");
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.k-text;
+                                    text: T.tr("ed.kind.mic", T.rev);
+                                    enabled: Ed.has-theme;
+                                    clicked => {
+                                        Ed.add("mic");
+                                    }
+                                }
+                            }
+                        }
+                        if root.width >= 1140px: RibbonGroup {
+                            title: T.tr("ed.tab.arrange", T.rev);
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.arrow-up;
+                                    text: T.tr("ed.forward", T.rev);
+                                    enabled: Ed.sel >= 0;
+                                    clicked => {
+                                        Ed.command("up");
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.arrow-down;
+                                    text: T.tr("ed.backward", T.rev);
+                                    enabled: Ed.sel >= 0;
+                                    clicked => {
+                                        Ed.command("down");
+                                    }
+                                }
+                            }
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.grid;
+                                    text: T.tr("ed.snap", T.rev);
+                                    active: Ed.snap;
+                                    clicked => {
+                                        Ed.snap = !Ed.snap;
+                                    }
+                                }
+                            }
+                        }
+                        RibbonGroup {
+                            title: T.tr("ed.grp.display", T.rev);
+                            RibbonButton {
+                                icon: Icons.monitor;
+                                text: T.tr("ed.show", T.rev);
+                                enabled: Ed.has-theme;
+                                primary: Ed.has-theme;
                                 clicked => {
-                                    Ed.template();
+                                    Ed.show();
                                 }
                             }
                         }
                     }
-                    RibbonGroup {
-                        title: T.tr("ed.grp.edit", T.rev);
-                        RibbonStack {
-                            RibbonSmall {
-                                icon: Icons.undo;
-                                text: T.tr("ed.undo_short", T.rev);
-                                enabled: Ed.can-undo;
-                                clicked => {
-                                    Ed.undo();
-                                }
-                            }
-                            RibbonSmall {
-                                icon: Icons.redo;
-                                text: T.tr("ed.redo_short", T.rev);
-                                enabled: Ed.can-redo;
-                                clicked => {
-                                    Ed.redo();
-                                }
-                            }
-                        }
-                        RibbonStack {
-                            RibbonSmall {
-                                icon: Icons.copy;
-                                text: T.tr("ed.duplicate", T.rev);
-                                enabled: Ed.sel >= 0;
-                                clicked => {
-                                    Ed.command("duplicate");
-                                }
-                            }
-                            RibbonSmall {
-                                icon: Icons.trash;
-                                text: T.tr("ed.delete", T.rev);
-                                enabled: Ed.sel >= 0;
-                                clicked => {
-                                    Ed.command("delete");
-                                }
-                            }
-                        }
-                    }
-                    RibbonGroup {
-                        title: T.tr("ed.tab.insert", T.rev);
-                        RibbonStack {
-                            RibbonSmall {
+                    if root.rtab == 1: HorizontalLayout {
+                        alignment: start;
+                        RibbonGroup {
+                            title: T.tr("ed.grp.basic", T.rev);
+                            RibbonButton {
                                 icon: Icons.k-text;
                                 text: T.tr("ed.kind.text", T.rev);
                                 enabled: Ed.has-theme;
@@ -1212,7 +1336,7 @@ export component EditorPage inherits Rectangle {
                                     Ed.add("text");
                                 }
                             }
-                            RibbonSmall {
+                            RibbonButton {
                                 icon: Icons.image;
                                 text: T.tr("ed.kind.image", T.rev);
                                 enabled: Ed.has-theme;
@@ -1220,9 +1344,53 @@ export component EditorPage inherits Rectangle {
                                     Ed.add("image");
                                 }
                             }
+                            RibbonButton {
+                                icon: Icons.k-video;
+                                text: T.tr("ed.kind.video", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("video");
+                                }
+                            }
+                            RibbonButton {
+                                icon: Icons.k-rect;
+                                text: T.tr("ed.kind.rect", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("rect");
+                                }
+                            }
                         }
-                        RibbonStack {
-                            RibbonSmall {
+                        RibbonGroup {
+                            title: T.tr("ed.grp.blocks", T.rev);
+                            RibbonButton {
+                                icon: Icons.k-clock;
+                                text: T.tr("ed.kind.split_clock", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("split_clock");
+                                }
+                            }
+                            RibbonButton {
+                                icon: Icons.rows;
+                                text: T.tr("ed.kind.stacked_clock", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("stacked_clock");
+                                }
+                            }
+                            RibbonButton {
+                                icon: Icons.k-text;
+                                text: T.tr("ed.kind.date_block", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("date_block");
+                                }
+                            }
+                        }
+                        RibbonGroup {
+                            title: T.tr("ed.grp.live", T.rev);
+                            RibbonButton {
                                 icon: Icons.k-sensor;
                                 text: T.tr("ed.kind.sensor", T.rev);
                                 enabled: Ed.has-theme;
@@ -1230,7 +1398,7 @@ export component EditorPage inherits Rectangle {
                                     Ed.add("sensor");
                                 }
                             }
-                            RibbonSmall {
+                            RibbonButton {
                                 icon: Icons.k-clock;
                                 text: T.tr("ed.kind.clock", T.rev);
                                 enabled: Ed.has-theme;
@@ -1238,9 +1406,31 @@ export component EditorPage inherits Rectangle {
                                     Ed.add("clock");
                                 }
                             }
-                        }
-                        RibbonStack {
-                            RibbonSmall {
+                            RibbonButton {
+                                icon: Icons.k-ring;
+                                text: T.tr("ed.kind.ring", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("ring");
+                                }
+                            }
+                            RibbonButton {
+                                icon: Icons.k-bar;
+                                text: T.tr("ed.kind.bar", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("bar");
+                                }
+                            }
+                            RibbonButton {
+                                icon: Icons.k-graph;
+                                text: T.tr("ed.kind.graph", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("graph");
+                                }
+                            }
+                            RibbonButton {
                                 icon: Icons.k-video;
                                 text: T.tr("ed.kind.music", T.rev);
                                 enabled: Ed.has-theme;
@@ -1248,7 +1438,7 @@ export component EditorPage inherits Rectangle {
                                     Ed.add("music");
                                 }
                             }
-                            RibbonSmall {
+                            RibbonButton {
                                 icon: Icons.image;
                                 text: T.tr("ed.kind.cover", T.rev);
                                 enabled: Ed.has-theme;
@@ -1256,9 +1446,7 @@ export component EditorPage inherits Rectangle {
                                     Ed.add("cover");
                                 }
                             }
-                        }
-                        RibbonStack {
-                            RibbonSmall {
+                            RibbonButton {
                                 icon: Icons.k-graph;
                                 text: T.tr("ed.kind.visualizer", T.rev);
                                 enabled: Ed.has-theme;
@@ -1266,7 +1454,7 @@ export component EditorPage inherits Rectangle {
                                     Ed.add("visualizer");
                                 }
                             }
-                            RibbonSmall {
+                            RibbonButton {
                                 icon: Icons.k-text;
                                 text: T.tr("ed.kind.mic", T.rev);
                                 enabled: Ed.has-theme;
@@ -1276,10 +1464,11 @@ export component EditorPage inherits Rectangle {
                             }
                         }
                     }
-                    RibbonGroup {
-                        title: T.tr("ed.tab.arrange", T.rev);
-                        RibbonStack {
-                            RibbonSmall {
+                    if root.rtab == 2: HorizontalLayout {
+                        alignment: start;
+                        RibbonGroup {
+                            title: T.tr("ed.grp.order", T.rev);
+                            RibbonButton {
                                 icon: Icons.arrow-up;
                                 text: T.tr("ed.forward", T.rev);
                                 enabled: Ed.sel >= 0;
@@ -1287,7 +1476,7 @@ export component EditorPage inherits Rectangle {
                                     Ed.command("up");
                                 }
                             }
-                            RibbonSmall {
+                            RibbonButton {
                                 icon: Icons.arrow-down;
                                 text: T.tr("ed.backward", T.rev);
                                 enabled: Ed.sel >= 0;
@@ -1296,8 +1485,84 @@ export component EditorPage inherits Rectangle {
                                 }
                             }
                         }
-                        RibbonStack {
-                            RibbonSmall {
+                        RibbonGroup {
+                            title: T.tr("ed.grp.align", T.rev);
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.arrow-left;
+                                    text: T.tr("ed.align.left", T.rev);
+                                    enabled: Ed.sel >= 0;
+                                    clicked => {
+                                        Ed.command("align-left");
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.arrow-up;
+                                    text: T.tr("ed.align.top", T.rev);
+                                    enabled: Ed.sel >= 0;
+                                    clicked => {
+                                        Ed.command("align-top");
+                                    }
+                                }
+                            }
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.grid;
+                                    text: T.tr("ed.align.center", T.rev);
+                                    enabled: Ed.sel >= 0;
+                                    clicked => {
+                                        Ed.command("align-center");
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.grid;
+                                    text: T.tr("ed.align.middle", T.rev);
+                                    enabled: Ed.sel >= 0;
+                                    clicked => {
+                                        Ed.command("align-middle");
+                                    }
+                                }
+                            }
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.arrow-right;
+                                    text: T.tr("ed.align.right", T.rev);
+                                    enabled: Ed.sel >= 0;
+                                    clicked => {
+                                        Ed.command("align-right");
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.arrow-down;
+                                    text: T.tr("ed.align.bottom", T.rev);
+                                    enabled: Ed.sel >= 0;
+                                    clicked => {
+                                        Ed.command("align-bottom");
+                                    }
+                                }
+                            }
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.columns;
+                                    text: T.tr("ed.dist.h", T.rev);
+                                    enabled: Ed.sel-count > 2;
+                                    clicked => {
+                                        Ed.command("dist-h");
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.rows;
+                                    text: T.tr("ed.dist.v", T.rev);
+                                    enabled: Ed.sel-count > 2;
+                                    clicked => {
+                                        Ed.command("dist-v");
+                                    }
+                                }
+                            }
+                        }
+                        RibbonGroup {
+                            title: T.tr("ed.grp.place", T.rev);
+                            RibbonButton {
                                 icon: Icons.grid;
                                 text: T.tr("ed.snap", T.rev);
                                 active: Ed.snap;
@@ -1305,296 +1570,36 @@ export component EditorPage inherits Rectangle {
                                     Ed.snap = !Ed.snap;
                                 }
                             }
-                        }
-                    }
-                    RibbonGroup {
-                        title: T.tr("ed.grp.display", T.rev);
-                        RibbonButton {
-                            icon: Icons.monitor;
-                            text: T.tr("ed.show", T.rev);
-                            enabled: Ed.has-theme;
-                            primary: Ed.has-theme;
-                            clicked => {
-                                Ed.show();
+                            RibbonButton {
+                                icon: Icons.k-rect;
+                                text: T.tr("ed.canvas_settings", T.rev);
+                                enabled: Ed.has-theme;
+                                active: Ed.has-theme && Ed.sel < 0;
+                                clicked => {
+                                    Ed.select(-1);
+                                }
                             }
                         }
                     }
-                }
-                if root.rtab == 1: HorizontalLayout {
-                    alignment: start;
-                    RibbonGroup {
-                        title: T.tr("ed.grp.basic", T.rev);
-                        RibbonButton {
-                            icon: Icons.k-text;
-                            text: T.tr("ed.kind.text", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("text");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.image;
-                            text: T.tr("ed.kind.image", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("image");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.k-video;
-                            text: T.tr("ed.kind.video", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("video");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.k-rect;
-                            text: T.tr("ed.kind.rect", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("rect");
-                            }
-                        }
-                    }
-                    RibbonGroup {
-                        title: T.tr("ed.grp.blocks", T.rev);
-                        RibbonButton {
-                            icon: Icons.k-clock;
-                            text: T.tr("ed.kind.split_clock", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("split_clock");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.rows;
-                            text: T.tr("ed.kind.stacked_clock", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("stacked_clock");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.k-text;
-                            text: T.tr("ed.kind.date_block", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("date_block");
-                            }
-                        }
-                    }
-                    RibbonGroup {
-                        title: T.tr("ed.grp.live", T.rev);
-                        RibbonButton {
-                            icon: Icons.k-sensor;
-                            text: T.tr("ed.kind.sensor", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("sensor");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.k-clock;
-                            text: T.tr("ed.kind.clock", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("clock");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.k-ring;
-                            text: T.tr("ed.kind.ring", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("ring");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.k-bar;
-                            text: T.tr("ed.kind.bar", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("bar");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.k-graph;
-                            text: T.tr("ed.kind.graph", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("graph");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.k-video;
-                            text: T.tr("ed.kind.music", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("music");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.image;
-                            text: T.tr("ed.kind.cover", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("cover");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.k-graph;
-                            text: T.tr("ed.kind.visualizer", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("visualizer");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.k-text;
-                            text: T.tr("ed.kind.mic", T.rev);
-                            enabled: Ed.has-theme;
-                            clicked => {
-                                Ed.add("mic");
-                            }
-                        }
-                    }
-                }
-                if root.rtab == 2: HorizontalLayout {
-                    alignment: start;
-                    RibbonGroup {
-                        title: T.tr("ed.grp.order", T.rev);
-                        RibbonButton {
-                            icon: Icons.arrow-up;
-                            text: T.tr("ed.forward", T.rev);
-                            enabled: Ed.sel >= 0;
-                            clicked => {
-                                Ed.command("up");
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.arrow-down;
-                            text: T.tr("ed.backward", T.rev);
-                            enabled: Ed.sel >= 0;
-                            clicked => {
-                                Ed.command("down");
-                            }
-                        }
-                    }
-                    RibbonGroup {
-                        title: T.tr("ed.grp.align", T.rev);
-                        RibbonStack {
-                            RibbonSmall {
-                                icon: Icons.arrow-left;
-                                text: T.tr("ed.align.left", T.rev);
-                                enabled: Ed.sel >= 0;
-                                clicked => {
-                                    Ed.command("align-left");
-                                }
-                            }
-                            RibbonSmall {
-                                icon: Icons.arrow-up;
-                                text: T.tr("ed.align.top", T.rev);
-                                enabled: Ed.sel >= 0;
-                                clicked => {
-                                    Ed.command("align-top");
-                                }
-                            }
-                        }
-                        RibbonStack {
-                            RibbonSmall {
-                                icon: Icons.grid;
-                                text: T.tr("ed.align.center", T.rev);
-                                enabled: Ed.sel >= 0;
-                                clicked => {
-                                    Ed.command("align-center");
-                                }
-                            }
-                            RibbonSmall {
-                                icon: Icons.grid;
-                                text: T.tr("ed.align.middle", T.rev);
-                                enabled: Ed.sel >= 0;
-                                clicked => {
-                                    Ed.command("align-middle");
-                                }
-                            }
-                        }
-                        RibbonStack {
-                            RibbonSmall {
-                                icon: Icons.arrow-right;
-                                text: T.tr("ed.align.right", T.rev);
-                                enabled: Ed.sel >= 0;
-                                clicked => {
-                                    Ed.command("align-right");
-                                }
-                            }
-                            RibbonSmall {
-                                icon: Icons.arrow-down;
-                                text: T.tr("ed.align.bottom", T.rev);
-                                enabled: Ed.sel >= 0;
-                                clicked => {
-                                    Ed.command("align-bottom");
-                                }
-                            }
-                        }
-                        RibbonStack {
-                            RibbonSmall {
-                                icon: Icons.columns;
-                                text: T.tr("ed.dist.h", T.rev);
-                                enabled: Ed.sel-count > 2;
-                                clicked => {
-                                    Ed.command("dist-h");
-                                }
-                            }
-                            RibbonSmall {
+                    if root.rtab == 3: HorizontalLayout {
+                        alignment: start;
+                        RibbonGroup {
+                            title: T.tr("ed.grp.props", T.rev);
+                            RibbonButton {
                                 icon: Icons.rows;
-                                text: T.tr("ed.dist.v", T.rev);
-                                enabled: Ed.sel-count > 2;
+                                text: T.tr("ed.mode.simple", T.rev);
+                                active: !Ed.advanced;
                                 clicked => {
-                                    Ed.command("dist-v");
+                                    Ed.advanced = false;
                                 }
                             }
-                        }
-                    }
-                    RibbonGroup {
-                        title: T.tr("ed.grp.place", T.rev);
-                        RibbonButton {
-                            icon: Icons.grid;
-                            text: T.tr("ed.snap", T.rev);
-                            active: Ed.snap;
-                            clicked => {
-                                Ed.snap = !Ed.snap;
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.k-rect;
-                            text: T.tr("ed.canvas_settings", T.rev);
-                            enabled: Ed.has-theme;
-                            active: Ed.has-theme && Ed.sel < 0;
-                            clicked => {
-                                Ed.select(-1);
-                            }
-                        }
-                    }
-                }
-                if root.rtab == 3: HorizontalLayout {
-                    alignment: start;
-                    RibbonGroup {
-                        title: T.tr("ed.grp.props", T.rev);
-                        RibbonButton {
-                            icon: Icons.rows;
-                            text: T.tr("ed.mode.simple", T.rev);
-                            active: !Ed.advanced;
-                            clicked => {
-                                Ed.advanced = false;
-                            }
-                        }
-                        RibbonButton {
-                            icon: Icons.gear;
-                            text: T.tr("ed.mode.advanced", T.rev);
-                            active: Ed.advanced;
-                            clicked => {
-                                Ed.advanced = true;
+                            RibbonButton {
+                                icon: Icons.gear;
+                                text: T.tr("ed.mode.advanced", T.rev);
+                                active: Ed.advanced;
+                                clicked => {
+                                    Ed.advanced = true;
+                                }
                             }
                         }
                     }

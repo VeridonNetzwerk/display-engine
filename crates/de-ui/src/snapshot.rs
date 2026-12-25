@@ -1056,6 +1056,34 @@ fn editor_input() {
         }
     }
 
+    // Die übrigen Reiter der Werkzeugleiste und das kleinste Fenster.
+    for (name, x) in [("einfuegen", 96.0), ("anordnen", 167.0), ("ansicht", 232.0)] {
+        for ev in [
+            Ev::PointerPressed {
+                position: slint::LogicalPosition::new(x, 68.0),
+                button: Btn::Left,
+            },
+            Ev::PointerReleased {
+                position: slint::LogicalPosition::new(x, 68.0),
+                button: Btn::Left,
+            },
+        ] {
+            win.dispatch_event(ev);
+        }
+        settle();
+        grab(&win, size, &dir.join(format!("ribbon-{name}.png")));
+    }
+    win.set_size(slint::PhysicalSize::new(1040, 660));
+    settle();
+    for page in [0, 1, 2, 4] {
+        w.set_tab(page);
+        settle();
+        grab(&win, (1040, 660), &dir.join(format!("small-{page}.png")));
+    }
+    w.set_tab(4);
+    win.set_size(slint::PhysicalSize::new(size.0, size.1));
+    settle();
+
     // Bausteine auf breiter und hoher Leinwand (zum Ansehen)
     for (name, size_) in [("wide", (1920, 480)), ("tall", (480, 1920))] {
         for kind in ["split_clock", "stacked_clock", "date_block", "music"] {

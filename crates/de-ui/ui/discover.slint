@@ -690,14 +690,16 @@ export component DiscoverPage inherits HorizontalLayout {
             height: 34px;
             spacing: 8px;
             Rectangle {
-                min-width: 120px;
+                min-width: 180px;
                 max-width: 300px;
-                horizontal-stretch: 1;
+                horizontal-stretch: 4;
                 border-radius: self.height / 2;
                 background: Pal.card;
                 if Dc.query == "": Text {
                     x: 16px;
+                    width: parent.width - 48px;
                     height: parent.height;
+                    overflow: elide;
                     text: T.tr("dc.search", T.rev);
                     color: Pal.dim;
                     font-size: 13px;
