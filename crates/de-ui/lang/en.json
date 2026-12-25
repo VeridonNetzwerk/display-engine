@@ -604,6 +604,7 @@
   "set.about.privacy_title": "Privacy",
   "set.about.privacy": "Display Engine sends nothing about you. It only goes online when you open \"Discover\" or download something there (public GitHub repository), when an entry in your library is a web page, and while a theme shows weather (Open-Meteo, rounded coordinates only). The weather location map loads tiles from OpenStreetMap, and place search asks Open-Meteo or OpenStreetMap Nominatim – only when you open the Sensors page or search.",
   "dc.search": "Search themes …",
+  "dc.sort.foryou": "For you",
   "dc.sort.new": "Newest first",
   "dc.sort.name": "By name",
   "dc.sort.author": "By author",

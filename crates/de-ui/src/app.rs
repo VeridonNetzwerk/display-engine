@@ -28,6 +28,7 @@ use std::time::Duration;
 
 mod color;
 mod discover;
+mod feed;
 mod fork;
 pub(crate) mod help;
 mod hover;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! „Entdecken“: Liste aus dem Theme-Repository laden, filtern, herunterladen.
 
+use super::feed;
 use super::*;
 use crate::{Dc, DcCat, DcItem};
 use de_core::settings::DiscoverFilters;
@@ -42,6 +43,10 @@ pub struct State {
     page_ids: Vec<String>,
     /// Displaygröße, für die der Größenfilter zuletzt vorausgewählt wurde
     size_for: String,
+    /// Reihenfolge „Für dich“: Kennung → Platz. Leer: beim nächsten Zeigen neu berechnen.
+    /// So springt nichts, während man klickt und installiert.
+    feed: HashMap<String, usize>,
+    feed_seed: u64,
     /// Liste der sichtbaren Seite (für Bilder, die nachkommen)
     items: Option<Rc<VecModel<DcItem>>>,
     /// Bewertungen der letzten 30 Tage: Kennung → (Likes, Dislikes), für „Im Trend“
@@ -330,6 +335,40 @@ impl App {
             .collect()
     }
 
+    /// Reihenfolge „Für dich“ aus dem, was man installiert, gemerkt und bewertet hat.
+    fn build_feed(&self, fits: &dyn Fn(&Entry) -> bool) -> HashMap<String, usize> {
+        let d = &self.discover;
+        feed::rank(
+            &d.entries,
+            |e| {
+                let installed = d.in_library.contains_key(&e.id);
+                let kept = self
+                    .settings
+                    .collections
+                    .iter()
+                    .any(|l| l.ids.contains(&e.id));
+                let vote = d.my_votes.get(&e.id).copied().unwrap_or(0);
+                let (up, down) = d.votes.get(&e.id).copied().unwrap_or((0, 0));
+                let mut taste = f32::from(u8::from(installed)) * 2.0;
+                taste += f32::from(u8::from(kept)) * 3.0;
+                if vote > 0 {
+                    taste += 3.0;
+                } else if vote < 0 {
+                    taste = -3.0;
+                }
+                feed::Signals {
+                    taste,
+                    installed,
+                    fits: fits(e),
+                    up,
+                    down,
+                    downloads: d.stats.get(&e.id).map_or(0, |s| u64::from(s.0)),
+                }
+            },
+            d.feed_seed,
+        )
+    }
+
     fn discover_refresh(&mut self) {
         if self.discover.state == 1 {
             return;
@@ -348,6 +387,9 @@ impl App {
         match r {
             Ok(v) => {
                 self.discover.state = 2;
+                // Neu geladen (auch über den Knopf): neu mischen.
+                self.discover.feed.clear();
+                self.discover.feed_seed = self.discover.feed_seed.wrapping_add(2);
                 self.discover.message.clear();
                 self.discover.entries = v;
                 self.discover_scan_library();
@@ -941,7 +983,7 @@ impl App {
             g.set_sub(f.sub.clone().into());
             g.set_size(f.size.clone().into());
             g.set_color(f.color.clone().into());
-            g.set_sort(f.sort.clamp(0, 5));
+            g.set_sort(f.sort.clamp(0, 6));
             g.set_hide_installed(f.hide_installed);
         }
     }
@@ -1034,6 +1076,7 @@ impl App {
             g.set_size(if any { k.as_str() } else { "" }.into());
             g.set_page(0);
             self.discover.size_for = k;
+            self.discover.feed.clear();
         }
         let fits = |e: &Entry| -> bool {
             match (&model, full) {
@@ -1433,6 +1476,14 @@ impl App {
         }
         g.set_chips(ModelRc::new(VecModel::from(chips)));
 
+        if self.discover.feed.is_empty() && !self.discover.entries.is_empty() {
+            if self.discover.feed_seed == 0 {
+                self.discover.feed_seed = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(1, |d| d.as_secs() | 1);
+            }
+            self.discover.feed = self.build_feed(&|e| mine.is_some() && class_of(e) == mine);
+        }
         let mut v: Vec<&Entry> = base
             .into_iter()
             .filter(|e| in_size(e, &size) && in_cat(e) && in_sub(e) && in_color(e))
@@ -1462,7 +1513,8 @@ impl App {
                     .then(b.added.cmp(&a.added))
             }),
             5 => v.sort_by(|a, b| downloads(b).cmp(&downloads(a)).then(b.added.cmp(&a.added))),
-            _ => v.sort_by(|a, b| b.added.cmp(&a.added)),
+            6 => v.sort_by(|a, b| b.added.cmp(&a.added)),
+            _ => v.sort_by_key(|e| self.discover.feed.get(&e.id).copied().unwrap_or(usize::MAX)),
         }
         // Mit Suche: bester Treffer zuerst, bei Gleichstand die gewählte Sortierung.
         if !query.is_empty() {

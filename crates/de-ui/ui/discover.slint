@@ -854,7 +854,7 @@ export component DiscoverPage inherits HorizontalLayout {
             Dropdown {
                 width: 176px;
                 y: 1px;
-                options: [T.tr("dc.sort.new", T.rev), T.tr("dc.sort.name", T.rev), T.tr("dc.sort.author", T.rev), T.tr("dc.sort.popular", T.rev), T.tr("dc.sort.trend", T.rev), T.tr("dc.sort.downloads", T.rev)];
+                options: [T.tr("dc.sort.foryou", T.rev), T.tr("dc.sort.name", T.rev), T.tr("dc.sort.author", T.rev), T.tr("dc.sort.popular", T.rev), T.tr("dc.sort.trend", T.rev), T.tr("dc.sort.downloads", T.rev), T.tr("dc.sort.new", T.rev)];
                 index <=> Dc.sort;
                 changed(i) => {
                     Dc.filter-changed();

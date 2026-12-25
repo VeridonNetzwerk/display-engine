@@ -604,6 +604,7 @@
   "set.about.privacy_title": "Datenschutz",
   "set.about.privacy": "Display Engine sendet nichts über dich. Ins Internet geht es nur, wenn du „Entdecken“ öffnest oder dort etwas herunterlädst (öffentliches GitHub-Repository), wenn ein Eintrag in deiner Bibliothek eine Webseite ist und solange ein Theme Wetter zeigt (Open-Meteo, nur gerundete Koordinaten). Die Karte für den Wetter-Ort lädt Kacheln von OpenStreetMap, und die Ortssuche fragt Open-Meteo bzw. OpenStreetMap Nominatim – nur, wenn du die Seite „Sensoren“ öffnest oder suchst.",
   "dc.search": "Themes suchen …",
+  "dc.sort.foryou": "Für dich",
   "dc.sort.new": "Neueste zuerst",
   "dc.sort.name": "Nach Name",
   "dc.sort.author": "Nach Autor",
