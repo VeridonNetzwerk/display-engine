@@ -338,6 +338,25 @@ fn check_layer(l: &Layer, assets: &BTreeMap<String, Vec<u8>>) -> Result<(), Stri
             }
             color(c)
         }
+        Layer::Particles {
+            effect,
+            color: c,
+            amount,
+            speed,
+            size,
+            ..
+        } => {
+            if !crate::model::EFFECTS.contains(&effect.as_str()) {
+                return Err("Effekt: rain, snow oder leaves".into());
+            }
+            if !(1..=300).contains(amount)
+                || !(10..=400).contains(speed)
+                || !(25..=400).contains(size)
+            {
+                return Err("Effekt: Wert außerhalb des Bereichs".into());
+            }
+            color(c)
+        }
         Layer::Visualizer { color: c, bars, .. } => {
             if !(1..=64).contains(bars) {
                 return Err("Visualizer: 1 bis 64 Balken".into());

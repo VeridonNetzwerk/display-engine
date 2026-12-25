@@ -191,7 +191,10 @@ impl Renderer {
         self.pkg.theme.layers.iter().any(|l| {
             self.shown(l)
                 && (l.fx.animated()
-                    || matches!(l.layer, Layer::Video { .. } | Layer::Visualizer { .. })
+                    || matches!(
+                        l.layer,
+                        Layer::Video { .. } | Layer::Visualizer { .. } | Layer::Particles { .. }
+                    )
                     || matches!(l.layer, Layer::Model { spin, .. } if spin > 0.0))
         })
     }
@@ -399,6 +402,7 @@ impl Renderer {
             | Layer::Ring { color, .. }
             | Layer::Graph { color, .. }
             | Layer::Visualizer { color, .. }
+            | Layer::Particles { color, .. }
             | Layer::Model { color, .. } => color,
             Layer::Text { style, .. }
             | Layer::Sensor { style, .. }
@@ -428,7 +432,9 @@ impl Renderer {
                 Layer::Text { style, .. }
                 | Layer::Sensor { style, .. }
                 | Layer::Clock { style, .. } => style.color = c,
-                Layer::Visualizer { color, .. } | Layer::Model { color, .. } => *color = c,
+                Layer::Visualizer { color, .. }
+                | Layer::Particles { color, .. }
+                | Layer::Model { color, .. } => *color = c,
                 Layer::Image { .. } | Layer::Video { .. } | Layer::Cover { .. } => {}
             }
         }
@@ -640,6 +646,25 @@ impl Renderer {
                 color: c,
                 bars,
             } => self.visualizer(pm, rect, color(c), (*bars).clamp(1, 64) as usize),
+            Layer::Particles {
+                rect,
+                effect,
+                color: c,
+                amount,
+                speed,
+                size,
+            } => {
+                let px = self.px(rect);
+                particles(
+                    pm,
+                    px,
+                    effect,
+                    color(c),
+                    (*amount).clamp(1, 300),
+                    self.anim_t * (*speed).clamp(10, 400) as f64 / 100.0,
+                    ch * (*size).clamp(25, 400) as f32 / 100.0,
+                );
+            }
             Layer::Text { rect, text, style } => {
                 let text = system_texts(text, self.de);
                 let mut text = self.media_texts(text);
@@ -1413,6 +1438,105 @@ fn paint(c: Color) -> Paint<'static> {
     p.set_color(c);
     p.anti_alias = true;
     p
+}
+
+/// Fester „Zufall“ 0..1 je Teilchen und Zweck: So sieht jedes Bild zur selben Zeit gleich aus.
+fn noise(i: u32, salt: u32) -> f32 {
+    let mut x = i.wrapping_mul(0x9E37_79B1) ^ salt.wrapping_mul(0x85EB_CA6B);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x2C1B_3C6D);
+    x ^= x >> 13;
+    (x % 10_000) as f32 / 10_000.0
+}
+
+/// Regen, Schnee oder Blätter im Rechteck `(x, y, w, h)`. `t` ist die Zeit in Sekunden,
+/// `unit` die Bezugshöhe für die Größe der Teilchen.
+fn particles(
+    pm: &mut Pixmap,
+    (x, y, w, h): (f32, f32, f32, f32),
+    effect: &str,
+    c: Color,
+    amount: u32,
+    t: f64,
+    unit: f32,
+) {
+    let mut paint = Paint {
+        anti_alias: true,
+        ..Paint::default()
+    };
+    // Anteil der Höhe je Sekunde.
+    let fall = match effect {
+        "rain" => 1.3,
+        "snow" => 0.14,
+        _ => 0.11,
+    };
+    for i in 0..amount {
+        // Nahe Teilchen sind größer und schneller.
+        let near = 0.5 + noise(i, 1) * 0.8;
+        let p = (noise(i, 2) as f64 + t * (fall * near) as f64).fract() as f32;
+        let sway = (t as f32 * (0.6 + noise(i, 3)) + noise(i, 4) * std::f32::consts::TAU).sin();
+        let mut alpha = c.alpha() * (0.45 + 0.55 * (near - 0.5) / 0.8);
+        // Oben ein- und unten ausblenden statt aufzutauchen.
+        alpha *= (p * 12.0).min((1.0 - p) * 12.0).clamp(0.0, 1.0);
+        let mut own = c;
+        own.set_alpha(alpha.clamp(0.0, 1.0));
+        paint.set_color(own);
+        let px = x + noise(i, 5) * w;
+        let py = y + p * h;
+        let mut path = PathBuilder::new();
+        match effect {
+            "rain" => {
+                let len = unit * 0.05 * near;
+                path.move_to(px - p * w * 0.04, py);
+                path.line_to(px - p * w * 0.04 - len * 0.18, py + len);
+                if let Some(path) = path.finish() {
+                    let stroke = Stroke {
+                        width: (unit * 0.003 * near).max(1.0),
+                        ..Stroke::default()
+                    };
+                    pm.stroke_path(&path, &paint, &stroke, Transform::identity(), None);
+                }
+            }
+            "snow" => {
+                let r = (unit * 0.008 * near).max(1.0);
+                path.push_circle(px + sway * unit * 0.02, py, r);
+                if let Some(path) = path.finish() {
+                    pm.fill_path(
+                        &path,
+                        &paint,
+                        FillRule::Winding,
+                        Transform::identity(),
+                        None,
+                    );
+                }
+            }
+            _ => {
+                // Blatt: zwei Bögen mit Spitzen, taumelt beim Fallen.
+                let r = unit * 0.022 * near;
+                path.move_to(-r, 0.0);
+                path.quad_to(0.0, -r * 0.8, r, 0.0);
+                path.quad_to(0.0, r * 0.8, -r, 0.0);
+                path.close();
+                // Leicht verschiedene Töne.
+                let shade = 0.75 + noise(i, 6) * 0.25;
+                if let Some(tone) = Color::from_rgba(
+                    own.red() * shade,
+                    own.green() * shade,
+                    own.blue(),
+                    own.alpha(),
+                ) {
+                    paint.set_color(tone);
+                }
+                let turn = noise(i, 7) * 360.0 + sway * 70.0;
+                let place = Transform::from_rotate(turn)
+                    .post_scale(1.0, 0.55 + 0.45 * sway.abs())
+                    .post_translate(px + sway * unit * 0.05, py);
+                if let Some(path) = path.finish() {
+                    pm.fill_path(&path, &paint, FillRule::Winding, place, None);
+                }
+            }
+        }
+    }
 }
 
 fn fill_round(pm: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, c: Color) {

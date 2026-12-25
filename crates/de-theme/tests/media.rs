@@ -73,3 +73,20 @@ fn bar_takes_the_cover_color_and_mic_and_visualizer_draw() {
     v.layers = vec![edit::new_layer("visualizer", &v.canvas).unwrap().into()];
     assert_ne!(render(v, NowPlaying::default()), blank);
 }
+
+#[test]
+fn effects_are_drawn() {
+    let empty = edit::blank(480, 480, "x");
+    let plain = render(empty.clone(), NowPlaying::default());
+    for kind in ["rain", "snow", "leaves"] {
+        let mut t = empty.clone();
+        t.layers = vec![edit::new_layer(kind, &t.canvas).unwrap().into()];
+        let img = render(t, NowPlaying::default());
+        let changed = img
+            .pixels()
+            .zip(plain.pixels())
+            .filter(|(a, b)| a != b)
+            .count();
+        assert!(changed > 100, "{kind}: {changed}");
+    }
+}

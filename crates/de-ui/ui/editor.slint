@@ -229,7 +229,7 @@ global Swatches {
 // Symbol zur Art einer Ebene
 global Kinds {
     pure public function icon(key: string) -> string {
-        return key == "text" ? Icons.k-text : key == "sensor" ? Icons.k-sensor : key == "clock" ? Icons.k-clock : key == "image" ? Icons.image : key == "video" ? Icons.k-video : key == "model" ? Icons.k-model : key == "ring" ? Icons.k-ring : key == "bar" ? Icons.k-bar : key == "graph" ? Icons.k-graph : key == "rect" ? Icons.k-rect : key == "web" ? Icons.k-web : Icons.layers;
+        return key == "text" ? Icons.k-text : key == "sensor" ? Icons.k-sensor : key == "clock" ? Icons.k-clock : key == "image" ? Icons.image : key == "video" ? Icons.k-video : key == "model" ? Icons.k-model : key == "ring" ? Icons.k-ring : key == "bar" ? Icons.k-bar : key == "graph" ? Icons.k-graph : key == "rect" ? Icons.k-rect : key == "web" ? Icons.k-web : key == "particles" ? Icons.k-snow : Icons.layers;
     }
 }
 
@@ -1623,6 +1623,32 @@ export component EditorPage inherits Rectangle {
                                     }
                                 }
                             }
+                            RibbonStack {
+                                RibbonSmall {
+                                    icon: Icons.k-rain;
+                                    text: T.tr("ed.kind.rain", T.rev);
+                                    enabled: Ed.has-theme;
+                                    clicked => {
+                                        Ed.add("rain");
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.k-snow;
+                                    text: T.tr("ed.kind.snow", T.rev);
+                                    enabled: Ed.has-theme;
+                                    clicked => {
+                                        Ed.add("snow");
+                                    }
+                                }
+                                RibbonSmall {
+                                    icon: Icons.k-leaves;
+                                    text: T.tr("ed.kind.leaves", T.rev);
+                                    enabled: Ed.has-theme;
+                                    clicked => {
+                                        Ed.add("leaves");
+                                    }
+                                }
+                            }
                         }
                         if root.width >= 1140px: RibbonGroup {
                             title: T.tr("ed.tab.arrange", T.rev);
@@ -1816,6 +1842,30 @@ export component EditorPage inherits Rectangle {
                                 enabled: Ed.has-theme;
                                 clicked => {
                                     Ed.add("visualizer");
+                                }
+                            }
+                            RibbonButton {
+                                icon: Icons.k-rain;
+                                text: T.tr("ed.kind.rain", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("rain");
+                                }
+                            }
+                            RibbonButton {
+                                icon: Icons.k-snow;
+                                text: T.tr("ed.kind.snow", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("snow");
+                                }
+                            }
+                            RibbonButton {
+                                icon: Icons.k-leaves;
+                                text: T.tr("ed.kind.leaves", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("leaves");
                                 }
                             }
                             RibbonButton {

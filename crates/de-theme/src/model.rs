@@ -74,6 +74,7 @@ impl LayerEntry {
             | Layer::Clock { rect, .. }
             | Layer::Cover { rect, .. }
             | Layer::Visualizer { rect, .. }
+            | Layer::Particles { rect, .. }
             | Layer::Model { rect, .. } => *rect,
         }
     }
@@ -680,6 +681,20 @@ pub enum Layer {
         #[serde(default = "bars")]
         bars: u32,
     },
+    /// Fallende Teilchen als fertiger Effekt: Regen, Schnee oder Blätter.
+    Particles {
+        rect: Rect,
+        /// `rain`, `snow` oder `leaves`.
+        effect: String,
+        color: String,
+        #[serde(default = "amount")]
+        amount: u32,
+        /// Tempo und Größe in Prozent.
+        #[serde(default = "percent")]
+        speed: u32,
+        #[serde(default = "percent")]
+        size: u32,
+    },
     /// 3D-Objekt, zu einem flachen Bild gezeichnet.
     Model {
         rect: Rect,
@@ -713,6 +728,15 @@ fn start() -> f32 {
 }
 fn sweep() -> f32 {
     270.0
+}
+/// Arten von [`Layer::Particles`].
+pub const EFFECTS: [&str; 3] = ["rain", "snow", "leaves"];
+
+fn amount() -> u32 {
+    60
+}
+fn percent() -> u32 {
+    100
 }
 fn bars() -> u32 {
     24

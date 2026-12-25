@@ -102,6 +102,7 @@ pub fn kind_of(l: &Layer) -> &'static str {
         Layer::Clock { .. } => "clock",
         Layer::Cover { .. } => "cover",
         Layer::Visualizer { .. } => "visualizer",
+        Layer::Particles { .. } => "particles",
         Layer::Model { .. } => "model",
     }
 }
@@ -119,6 +120,7 @@ pub fn rect_of(l: &Layer) -> Rect {
         | Layer::Clock { rect, .. }
         | Layer::Cover { rect, .. }
         | Layer::Visualizer { rect, .. }
+        | Layer::Particles { rect, .. }
         | Layer::Model { rect, .. } => *rect,
     }
 }
@@ -136,6 +138,7 @@ pub fn rect_mut(l: &mut Layer) -> &mut Rect {
         | Layer::Clock { rect, .. }
         | Layer::Cover { rect, .. }
         | Layer::Visualizer { rect, .. }
+        | Layer::Particles { rect, .. }
         | Layer::Model { rect, .. } => rect,
     }
 }
@@ -173,6 +176,7 @@ pub fn layer_detail(l: &Layer) -> String {
         Layer::Clock { format, .. } => clock_name(*format).to_string(),
         Layer::Cover { .. } => String::new(),
         Layer::Visualizer { color, .. } => color.clone(),
+        Layer::Particles { effect, .. } => effect.clone(),
         Layer::Model { src, .. } => src
             .trim_start_matches("assets/")
             .trim_start_matches(crate::mesh::BUILTIN)
@@ -306,6 +310,28 @@ pub fn new_layer(kind: &str, canvas: &Canvas) -> Option<Layer> {
                 radius: 0.04,
             }
         }
+        "rain" | "snow" | "leaves" => Layer::Particles {
+            rect: Rect {
+                x: 0.0,
+                y: 0.0,
+                w: 1.0,
+                h: 1.0,
+            },
+            effect: kind.into(),
+            color: match kind {
+                "rain" => "#9cc4ffaa",
+                "snow" => "#ffffffdd",
+                _ => "#d9822bee",
+            }
+            .into(),
+            amount: match kind {
+                "rain" => 90,
+                "snow" => 60,
+                _ => 24,
+            },
+            speed: 100,
+            size: 100,
+        },
         "visualizer" => Layer::Visualizer {
             rect: centered(0.6, 0.25_f32.min(h)),
             color: "#22d3ee".into(),
@@ -985,6 +1011,20 @@ pub fn layer_fields(l: &Layer, canvas: &Canvas, sensors: &[String]) -> Vec<Field
             f.push(field("color", FieldKind::Color, color.clone()));
             f.push(field("radius", FieldKind::Number, px(*radius, ch)));
         }
+        Layer::Particles {
+            effect,
+            color,
+            amount,
+            speed,
+            size,
+            ..
+        } => {
+            f.push(choice("effect", effect, &crate::model::EFFECTS));
+            f.push(field("color", FieldKind::Color, color.clone()));
+            f.push(field("amount", FieldKind::Number, amount.to_string()));
+            f.push(field("speed", FieldKind::Number, speed.to_string()));
+            f.push(field("size", FieldKind::Number, size.to_string()));
+        }
         Layer::Visualizer { color, bars, .. } => {
             f.push(field("color", FieldKind::Color, color.clone()));
             f.push(field("bars", FieldKind::Number, bars.to_string()));
@@ -1313,6 +1353,7 @@ pub fn set_field(
         | (Layer::Ring { color, .. }, "color")
         | (Layer::Graph { color, .. }, "color")
         | (Layer::Visualizer { color, .. }, "color")
+        | (Layer::Particles { color, .. }, "color")
         | (Layer::Model { color, .. }, "color") => *color = col(value)?,
         (Layer::Model { src, .. }, "shape") => {
             if crate::mesh::SHAPES.contains(&value) {
@@ -1332,6 +1373,17 @@ pub fn set_field(
         (Layer::Model { rz, .. }, "rz") => *rz = num(value)?.clamp(-3600.0, 3600.0) as f32,
         (Layer::Model { spin, .. }, "spin") => *spin = num(value)?.clamp(0.0, 600.0) as f32,
         (Layer::Model { wire, .. }, "wire") => *wire = boolean(value),
+        (Layer::Particles { effect, .. }, "effect") => {
+            if !crate::model::EFFECTS.contains(&value) {
+                return Err(FieldError::Choice);
+            }
+            *effect = value.into();
+        }
+        (Layer::Particles { amount, .. }, "amount") => {
+            *amount = num(value)?.clamp(1.0, 300.0) as u32
+        }
+        (Layer::Particles { speed, .. }, "speed") => *speed = num(value)?.clamp(10.0, 400.0) as u32,
+        (Layer::Particles { size, .. }, "size") => *size = num(value)?.clamp(25.0, 400.0) as u32,
         (Layer::Visualizer { bars, .. }, "bars") => {
             *bars = value
                 .trim()

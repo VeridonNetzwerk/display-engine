@@ -815,6 +815,7 @@ fn kinds(t: &de_theme::model::Theme) -> Vec<&'static str> {
             Layer::Cover { .. } => "cover",
             Layer::Visualizer { .. } => "visualizer",
             Layer::Model { .. } => "model",
+            Layer::Particles { .. } => "particles",
         })
         .collect()
 }
