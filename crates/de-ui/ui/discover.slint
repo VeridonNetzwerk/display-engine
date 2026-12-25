@@ -79,6 +79,12 @@ export global Dc {
     // false: Kacheln, true: Vollansicht (ganzes Vorschaubild in voller Breite)
     in-out property <bool> full-view;
     callback vote(string, int);
+    // Angaben zum gewählten Bibliothekseintrag, wenn er aus „Entdecken“ stammt
+    in property <string> lib-id;
+    in property <string> lib-by;
+    in property <int> lib-up;
+    in property <int> lib-down;
+    in property <int> lib-vote;
     callback sign-in();
     // 0 noch nicht geladen, 1 lädt, 2 fertig, 3 Fehler
     in property <int> state;
@@ -324,7 +330,7 @@ component StatChip inherits VerticalLayout {
     }
 }
 
-component VoteButton inherits Rectangle {
+export component VoteButton inherits Rectangle {
     in property <string> icon;
     in property <int> count;
     in property <bool> on;

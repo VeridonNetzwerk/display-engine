@@ -15,6 +15,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 /// Themes pro Seite: Kacheln und Vollansicht. Nur die Bilder der sichtbaren Seite werden geladen.
+/// Zuletzt geladene Liste im Datenordner.
+const INDEX_CACHE: &str = "store-index.json";
+
 const PAGE_TILES: usize = 30;
 const PAGE_FULL: usize = 8;
 /// Gleichzeitige Downloads von Vorschaubildern.
@@ -376,11 +379,67 @@ impl App {
         self.discover.state = 1;
         self.discover.message = store::INDEX_URL.to_string();
         self.push_discover();
-        std::thread::spawn(|| {
-            let r =
-                store::get(store::INDEX_URL, store::MAX_INDEX).and_then(|b| store::parse_index(&b));
+        let cache = self.dir.as_ref().map(|d| d.join(INDEX_CACHE));
+        std::thread::spawn(move || {
+            let r = store::get(store::INDEX_URL, store::MAX_INDEX).and_then(|b| {
+                let v = store::parse_index(&b)?;
+                // Für den nächsten Start: Namen und Autoren der Bibliothek ohne Netz.
+                if let Some(p) = cache {
+                    let _ = std::fs::write(p, &b);
+                }
+                Ok(v)
+            });
             post(move |a| a.discover_loaded(r));
         });
+    }
+
+    /// Beim Start: die zuletzt geladene Liste, damit heruntergeladene Themes in der
+    /// Bibliothek Namen, Autor und Bewertung behalten.
+    pub fn discover_restore(&mut self) {
+        let Some(dir) = self.dir.clone() else { return };
+        if let Some(v) = std::fs::read(dir.join(INDEX_CACHE))
+            .ok()
+            .and_then(|b| store::parse_index(&b).ok())
+        {
+            self.discover.entries = v;
+            self.discover_scan_library();
+        }
+        let themes = themes_dir(&dir);
+        if self
+            .library
+            .items
+            .iter()
+            .any(|i| i.path.starts_with(&themes))
+        {
+            self.discover_refresh();
+        }
+    }
+
+    /// Name eines Bibliothekseintrags: bei Themes aus „Entdecken“ deren Titel.
+    pub(super) fn shown_title(&self, i: &de_core::library::Item) -> String {
+        self.discover_id_of(i.id)
+            .and_then(|id| self.discover.entries.iter().find(|e| e.id == id))
+            .map_or_else(|| i.title(), |e| e.title.clone())
+    }
+
+    /// Autor und Bewertung des gewählten Bibliothekseintrags.
+    pub(super) fn push_library_meta(&self) {
+        let Some(w) = &self.window else { return };
+        let g = w.global::<Dc>();
+        let e = self
+            .selected
+            .and_then(|lib| self.discover_id_of(lib))
+            .and_then(|id| self.discover.entries.iter().find(|e| e.id == id));
+        let Some(e) = e else {
+            g.set_lib_id("".into());
+            return;
+        };
+        let (up, down) = self.discover.votes.get(&e.id).copied().unwrap_or((0, 0));
+        g.set_lib_id(e.id.clone().into());
+        g.set_lib_by(format!("{} {}", t("dc.by"), e.author).into());
+        g.set_lib_up(up as i32);
+        g.set_lib_down(down as i32);
+        g.set_lib_vote(self.discover.my_votes.get(&e.id).copied().unwrap_or(0));
     }
 
     fn discover_loaded(&mut self, r: Result<Vec<Entry>, String>) {
@@ -393,6 +452,8 @@ impl App {
                 self.discover.message.clear();
                 self.discover.entries = v;
                 self.discover_scan_library();
+                self.rebuild_tiles();
+                self.push_selection();
                 self.votes_reload();
             }
             Err(e) => {
@@ -656,6 +717,10 @@ impl App {
                     self.stats_send(&id, "download");
                     self.discover.in_library.insert(id.clone(), lib_id);
                     self.schedule_save();
+                    // Vorschaubild erzeugen, sonst bleibt die Kachel leer.
+                    if let Some(i) = self.library.get(lib_id) {
+                        let _ = self.thumbs_tx.send(self.thumb_job(i));
+                    }
                     self.rebuild_tiles();
                     let title = self
                         .discover
@@ -1645,6 +1710,7 @@ impl App {
         g.set_items(ModelRc::from(model.clone()));
         self.discover.items = Some(model);
         self.discover_images();
+        self.push_library_meta();
     }
 }
 

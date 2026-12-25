@@ -412,7 +412,7 @@ impl App {
                 let thumb = self.thumbs.get(&e.item);
                 PlEntry {
                     title: item
-                        .map(|it| it.title())
+                        .map(|it| self.shown_title(it))
                         .unwrap_or_else(|| format!("#{}", e.item))
                         .into(),
                     kind: item
@@ -792,7 +792,7 @@ impl App {
                 .on_display
                 .get(key)
                 .and_then(|id| self.library.get(*id))
-                .map(|i| i.title());
+                .map(|i| self.shown_title(i));
             let what = match (&playing, &item) {
                 (Some((n, pos, len, paused)), _) => tf(
                     if *paused {
@@ -881,7 +881,11 @@ impl App {
                 }
                 self.pending_show.insert(key.clone(), id);
                 self.last_attempt = Some((key.clone(), id));
-                let title = self.library.get(id).map(|i| i.title()).unwrap_or_default();
+                let title = self
+                    .library
+                    .get(id)
+                    .map(|i| self.shown_title(i))
+                    .unwrap_or_default();
                 Ok(tf(
                     "cli.shown",
                     &[("title", &title), ("display", &self.display_label(&key))],

@@ -129,6 +129,7 @@ fn main() {
     app::install(state);
     app::with_app(|a| {
         a.apply_prefs();
+        a.discover_restore();
         a.request_all_thumbs();
         a.start_player();
         a.rebuild_tray_profiles();

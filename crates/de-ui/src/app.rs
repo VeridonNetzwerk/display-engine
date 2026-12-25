@@ -760,7 +760,7 @@ impl App {
 
     fn tile_for(&self, id: u64) -> Option<TileData> {
         let item = self.library.get(id)?;
-        let title = item.title();
+        let title = self.shown_title(item);
         let thumb = self.thumbs.get(&id);
         let key = self.current_key().unwrap_or_default();
         // Art nur zeigen, wenn die Bibliothek verschiedene Arten enthält.
@@ -804,7 +804,7 @@ impl App {
             .library
             .items
             .iter()
-            .map(|i| (i.title(), i.id))
+            .map(|i| (self.shown_title(i), i.id))
             .filter(|(t, id)| self.fits_filter(*id, t))
             .collect();
         // Bibliotheksreihenfolge ist die Reihenfolge des Hinzufügens.
@@ -884,7 +884,10 @@ impl App {
 
     /// Titel eines Eintrags (für die Rückfrage).
     pub fn item_title(&self, id: u64) -> String {
-        self.library.get(id).map(|i| i.title()).unwrap_or_default()
+        self.library
+            .get(id)
+            .map(|i| self.shown_title(i))
+            .unwrap_or_default()
     }
 
     /// Dateien, die mit diesen Einträgen gelöscht werden: Bilder, GIFs, Videos und Themes,
@@ -1245,7 +1248,7 @@ impl App {
         match self.selected.and_then(|id| self.library.get(id)) {
             Some(item) => {
                 w.set_selected_id(item.id as i32);
-                w.set_selected_title(item.title().into());
+                w.set_selected_title(self.shown_title(item).into());
                 w.set_fit(match item.fit {
                     LibFit::Fill => 0,
                     LibFit::Contain => 1,
@@ -1296,6 +1299,7 @@ impl App {
                 w.set_theme_props(ModelRc::default());
             }
         }
+        self.push_library_meta();
     }
 
     pub fn placement_changed(&mut self) {
@@ -2155,7 +2159,7 @@ impl App {
             .on_display
             .get(&key)
             .and_then(|id| self.library.get(*id))
-            .map(|i| i.title())
+            .map(|i| self.shown_title(i))
             .unwrap_or_default();
         if let Some(w) = &self.window {
             w.set_on_display_title(title.into());
