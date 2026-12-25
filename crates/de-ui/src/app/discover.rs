@@ -23,7 +23,6 @@ const PAGE_FULL: usize = 8;
 /// Gleichzeitige Downloads von Vorschaubildern.
 const IMAGE_THREADS: usize = 4;
 /// Ähnliche Themes in der rechten Spalte.
-const SIMILAR: usize = 4;
 /// So viele Animationen bleiben im Speicher (nie auf der Platte).
 const ANIM_CACHE: usize = 3;
 /// Höchstens so viele Bilder je Animation.
@@ -420,6 +419,13 @@ impl App {
         self.discover_id_of(i.id)
             .and_then(|id| self.discover.entries.iter().find(|e| e.id == id))
             .map_or_else(|| i.title(), |e| e.title.clone())
+    }
+
+    /// Autor eines Bibliothekseintrags aus „Entdecken“ (sonst leer).
+    pub(super) fn discover_author(&self, lib: u64) -> String {
+        self.discover_id_of(lib)
+            .and_then(|id| self.discover.entries.iter().find(|e| e.id == id))
+            .map_or_else(String::new, |e| e.author.clone())
     }
 
     /// Autor und Bewertung des gewählten Bibliothekseintrags.
@@ -1683,22 +1689,10 @@ impl App {
                         .collect()
                 };
                 g.set_variants(ModelRc::new(VecModel::from(variants)));
-                let sim: Vec<DcItem> = similar(e, &self.discover.entries)
-                    .into_iter()
-                    .map(|s| DcItem {
-                        id: s.id.clone().into(),
-                        title: s.title.clone().into(),
-                        author: s.author.clone().into(),
-                        byline: byline(s).into(),
-                        ..Default::default()
-                    })
-                    .collect();
-                g.set_similar(ModelRc::new(VecModel::from(sim)));
             }
             None => {
                 g.set_has_current(false);
                 g.set_variants(ModelRc::new(VecModel::from(Vec::<DcCat>::new())));
-                g.set_similar(ModelRc::new(VecModel::from(Vec::<DcItem>::new())));
             }
         }
 
@@ -1726,52 +1720,6 @@ fn byline(e: &Entry) -> String {
     t("dc.credit")
         .replace("{orig}", orig)
         .replace("{by}", &e.author)
-}
-
-fn similar<'a>(e: &Entry, all: &'a [Entry]) -> Vec<&'a Entry> {
-    // Erste Frage jeder Kategorie (z. B. welcher Anime, welcher Film).
-    let firsts: Vec<&str> = e
-        .categories
-        .iter()
-        .filter_map(|c| store::questions(c).first().copied())
-        .collect();
-    let key = |x: &Entry| -> Vec<String> {
-        firsts
-            .iter()
-            .flat_map(|f| x.values(f))
-            .map(|v| terms::key(&v))
-            .filter(|v| !v.is_empty())
-            .collect()
-    };
-    let mine = key(e);
-    let my_colors = e.all_colors();
-    let class = class_of(e);
-    let mut v: Vec<(u32, &Entry)> = all
-        .iter()
-        .filter(|x| x.id != e.id)
-        .map(|x| {
-            let mut s = 0;
-            if e.categories.iter().any(|c| x.in_category(c)) {
-                s += 2;
-                if key(x).iter().any(|k| mine.contains(k)) {
-                    s += 5;
-                }
-            }
-            if x.all_colors().iter().any(|c| my_colors.contains(c)) {
-                s += 1;
-            }
-            if class.is_some() && class_of(x) == class {
-                s += 1;
-            }
-            if !e.author.is_empty() && x.author == e.author {
-                s += 1;
-            }
-            (s, x)
-        })
-        .filter(|(s, _)| *s >= 3)
-        .collect();
-    v.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.added.cmp(&a.1.added)));
-    v.into_iter().take(SIMILAR).map(|(_, x)| x).collect()
 }
 
 /// GIF in Einzelbilder zerlegen (im Ladefaden). `None`, wenn kaputt, zu groß oder unbewegt.
@@ -1919,37 +1867,6 @@ mod tests {
         assert!(
             b.starts_with("varaci") && b.ends_with("VeridonNetzwerk"),
             "{b}"
-        );
-    }
-
-    #[test]
-    fn similar_prefers_same_answer() {
-        let mk = |id: &str, cat: &str, anime: &str, added: &str| Entry {
-            id: id.into(),
-            category: cat.into(),
-            categories: vec![cat.into()],
-            added: added.into(),
-            details: if anime.is_empty() {
-                Default::default()
-            } else {
-                [("anime".to_string(), anime.to_string())].into()
-            },
-            ..Default::default()
-        };
-        let all = vec![
-            mk("a", "anime", "Frieren", "1"),
-            mk("b", "anime", "frieren", "2"),
-            mk("c", "anime", "Naruto", "3"),
-            mk("d", "gaming", "", "4"),
-        ];
-        let s: Vec<&str> = similar(&all[0], &all)
-            .iter()
-            .map(|e| e.id.as_str())
-            .collect();
-        assert_eq!(
-            s,
-            vec!["b"],
-            "nur derselbe Anime reicht für ähnlich (gleiche Kategorie allein: 2)"
         );
     }
 

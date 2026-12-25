@@ -774,7 +774,9 @@ impl App {
             .1
             .map(|(w, h)| format!("{w} × {h}"))
             .unwrap_or_default();
-        let sub = [kind.as_str(), size.as_str()]
+        // Aus „Entdecken“: der Autor steht wie dort unter dem Namen.
+        let by = self.discover_author(id);
+        let sub = [by.as_str(), kind.as_str(), size.as_str()]
             .into_iter()
             .filter(|s| !s.is_empty())
             .collect::<Vec<_>>()

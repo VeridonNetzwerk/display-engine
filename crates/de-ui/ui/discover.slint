@@ -2,8 +2,8 @@
 // „Entdecken“: Themes aus dem öffentlichen Theme-Repository durchsuchen und herunterladen.
 // Kostenlos, ohne Konto und ohne Bezahlung.
 
-import { ScrollView, LineEdit, TextEdit } from "std-widgets.slint";
-import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label, Badge, Toggle, Vw, TileSizeSlider, CardShell, Splitter } from "theme.slint";
+import { LineEdit, TextEdit } from "std-widgets.slint";
+import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label, Badge, Toggle, Vw, TileSizeSlider, CardShell, Splitter } from "theme.slint";
 
 export struct DcItem {
     id: string,
@@ -112,7 +112,6 @@ export global Dc {
     // Gewähltes Theme für die rechte Spalte (auch wenn es nicht auf der Seite steht)
     in property <DcItem> current;
     in property <bool> has-current;
-    in property <[DcItem]> similar;
     // Andere Größen des gewählten Themes (Album); `mine` = gerade gewählt
     in property <[DcCat]> variants;
     callback pick(string);
@@ -1464,45 +1463,6 @@ export component DiscoverPage inherits HorizontalLayout {
                 wrap: word-wrap;
                 font-size: 12px;
             }
-            if Dc.similar.length > 0: Text {
-                text: T.tr("dc.similar", T.rev);
-                color: Pal.dim;
-                font-size: 11px;
-                font-weight: 600;
-            }
-            for s in Dc.similar: Rectangle {
-                height: 30px;
-                border-radius: 12px;
-                background: sta.has-hover ? Pal.hover : transparent;
-                HorizontalLayout {
-                    padding-left: 6px;
-                    padding-right: 6px;
-                    spacing: 6px;
-                    Text {
-                        text: s.title;
-                        color: Pal.text2;
-                        font-size: 12px;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        horizontal-stretch: 1;
-                    }
-                    Text {
-                        text: s.byline;
-                        color: Pal.dim;
-                        font-size: 11px;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        max-width: 90px;
-                    }
-                }
-                sta := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        Dc.selected = s.id;
-                        Dc.pick(s.id);
-                    }
-                }
-            }
             }
           }
           VerticalLayout {
@@ -1522,11 +1482,10 @@ export component DiscoverPage inherits HorizontalLayout {
                 text: T.tr("dc.downloading", T.rev);
                 enabled: false;
             }
-            if Dc.current.state == 2: HorizontalLayout {
+            if Dc.current.state == 2: VerticalLayout {
                 spacing: 6px;
                 Button2 {
                     height: 34px;
-                    horizontal-stretch: 1;
                     text: T.tr("dc.in_library", T.rev);
                     icon: Icons.check;
                     clicked => {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Theme-Editor: Ebenenliste, Leinwand mit Live-Werten, Eigenschaften.
 
-import { ScrollView, LineEdit, ComboBox } from "std-widgets.slint";
-import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, Card, Badge, Label } from "theme.slint";
+import { LineEdit, ComboBox } from "std-widgets.slint";
+import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, Card, Badge, Label } from "theme.slint";
 import { Hp } from "help.slint";
 
 export struct EdLayer {
@@ -963,7 +963,7 @@ component TimelinePanel inherits Rectangle {
         Rectangle {
             vertical-stretch: 1;
             Flickable {
-                viewport-height: Math.max(self.height, Ed.tl-tracks.length * 22px);
+                content-height: Math.max(self.height, Ed.tl-tracks.length * 22px);
                 for tr[i] in Ed.tl-tracks: Rectangle {
                     y: i * 22px;
                     height: 22px;
@@ -1459,8 +1459,8 @@ export component EditorPage inherits Rectangle {
             }
             // Passt das Band nicht ins Fenster (kleines Fenster, lange Wörter), lässt es sich schieben.
             Flickable {
-                viewport-width: Math.max(self.width, rib.preferred-width);
-                viewport-height: self.height;
+                content-width: Math.max(self.width, rib.preferred-width);
+                content-height: self.height;
                 rib := HorizontalLayout {
                     padding-left: 2px;
                     padding-bottom: 1px;

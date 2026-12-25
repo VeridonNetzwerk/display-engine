@@ -264,7 +264,6 @@ fn snapshot_share_dialog() {
     d.set_current(items[0].clone());
     d.set_has_current(true);
     d.set_selected(items[0].id.clone());
-    d.set_similar(ModelRc::new(VecModel::from(items[1..].to_vec())));
     w.set_tab(1);
     // Live-Vorschau mit einem Hinweis (Messwert ohne Wert auf diesem PC).
     d.set_live_id(items[0].id.clone());
@@ -834,7 +833,6 @@ fn readme_shots(
     d.set_current(items[0].clone());
     d.set_has_current(true);
     d.set_selected(items[0].id.clone());
-    d.set_similar(ModelRc::new(VecModel::from(items[1..3].to_vec())));
     d.set_live_id("".into());
     w.set_tab(1);
     settle();

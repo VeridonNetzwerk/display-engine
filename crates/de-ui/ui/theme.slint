@@ -12,22 +12,22 @@ export global Pal {
     out property <color> accent: Pal.accent-pick.alpha == 0 ? Pal.ink : Pal.accent-pick;
     out property <color> accent-text: Pal.accent-pick.alpha == 0 ? Pal.ink-text : #ffffff;
     out property <color> header: Pal.bg;
-    out property <color> bg: Pal.light ? #eef3fb : #090c17;
-    out property <color> glass: Pal.bg;
-    out property <color> glass-line: Pal.light ? #141a2e33 : #eef3fb26;
-    out property <color> panel: Pal.bg;
-    out property <color> card: Pal.light ? #dfe5f1 : #12172a;
-    out property <color> card2: Pal.light ? #d3dae9 : #1a2036;
+    out property <color> bg: Pal.light ? #d3dbeb : #04060b;
+    out property <color> glass: Pal.light ? #f7f9fe : #111830;
+    out property <color> glass-line: Pal.light ? #141a2e40 : #eef3fb30;
+    out property <color> panel: Pal.glass;
+    out property <color> card: Pal.light ? #e3e9f6 : #1c2647;
+    out property <color> card2: Pal.light ? #d4dcee : #27335c;
     out property <color> input: Pal.card;
     out property <color> hover: Pal.light ? #141a2e14 : #eef3fb14;
     out property <color> selected: Pal.light ? #141a2e24 : #eef3fb24;
     out property <color> line: Pal.light ? #141a2e33 : #eef3fb26;
     out property <color> card-line: Pal.light ? #141a2e1f : #eef3fb17;
     out property <color> btn: Pal.card;
-    out property <color> btn-hover: Pal.light ? #d3dae9 : #1c2339;
-    out property <color> btn-pressed: Pal.light ? #c6cee0 : #252d45;
+    out property <color> btn-hover: Pal.light ? #d4dcee : #27335c;
+    out property <color> btn-pressed: Pal.light ? #c6cee0 : #323f6e;
     out property <color> btn-text: Pal.text;
-    out property <color> popup: Pal.light ? #eef3fb : #10152a;
+    out property <color> popup: Pal.light ? #f7f9fe : #161e3a;
     out property <color> text: Pal.light ? #141a2e : #eef3fb;
     out property <color> text2: Pal.text;
     out property <color> muted: Pal.light ? #384059 : #cdd5e6;
@@ -880,5 +880,97 @@ export component Spinner inherits Rectangle {
         stroke: root.tint.with-alpha(0.2);
         stroke-width: 2.4px;
         fill: transparent;
+    }
+}
+
+// Eigene Bildlaufleiste statt der von Windows: ein schmaler Griff, der unter der Maus breiter wird.
+component ScrollThumb inherits Rectangle {
+    in property <bool> horizontal;
+    in property <length> content;
+    in property <length> page;
+    in-out property <length> value;
+    property <length> track: (root.horizontal ? root.width : root.height) - 4px;
+    property <length> over: max(1px, root.content - root.page);
+    property <length> len: max(min(32px, root.track), root.track * (root.page / max(1px, root.content)));
+    property <length> at: 2px + (root.track - root.len) * clamp(-root.value / root.over, 0, 1);
+    property <bool> active: ta.has-hover || ta.pressed;
+    visible: root.content > root.page + 1px;
+    Rectangle {
+        property <length> thick: root.active ? 8px : 5px;
+        x: root.horizontal ? root.at : root.width - self.width - 1px;
+        y: root.horizontal ? root.height - self.height - 1px : root.at;
+        width: root.horizontal ? root.len : self.thick;
+        height: root.horizontal ? self.thick : root.len;
+        border-radius: self.thick / 2;
+        background: Pal.text.with-alpha(root.active ? 0.6 : 0.28);
+        animate thick, background { duration: 120ms; }
+    }
+    function go(to: length) {
+        root.value = -clamp(to, 0px, root.over);
+    }
+    ta := TouchArea {
+        property <length> start;
+        property <length> from;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                self.start = root.horizontal ? self.mouse-x : self.mouse-y;
+                // Klick neben den Griff springt dorthin.
+                if self.start < root.at || self.start > root.at + root.len {
+                    root.go((self.start - 2px - root.len / 2) / max(1px, root.track - root.len) * root.over);
+                }
+                self.from = -root.value;
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.go(self.from + ((root.horizontal ? self.mouse-x : self.mouse-y) - self.start) * (root.over / max(1px, root.track - root.len)));
+            }
+        }
+        scroll-event(e) => {
+            root.go(-root.value - (root.horizontal ? e.delta-x : e.delta-y));
+            accept
+        }
+    }
+}
+
+export component ScrollView inherits Rectangle {
+    out property <length> visible-width <=> flick.width;
+    out property <length> visible-height <=> flick.height;
+    in-out property <length> content-width <=> flick.content-width;
+    in-out property <length> content-height <=> flick.content-height;
+    in-out property <length> content-x <=> flick.content-x;
+    in-out property <length> content-y <=> flick.content-y;
+    in property <bool> mouse-drag-pan-enabled <=> flick.mouse-drag-pan-enabled;
+    // Die alten Namen, die an manchen Stellen noch benutzt werden.
+    in-out property <length> viewport-x <=> flick.content-x;
+    in-out property <length> viewport-y <=> flick.content-y;
+    out property <length> viewport-width <=> flick.content-width;
+    out property <length> viewport-height <=> flick.content-height;
+    min-height: 50px;
+    min-width: 50px;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    preferred-width: 100%;
+    preferred-height: 100%;
+    flick := Flickable {
+        width: parent.width;
+        height: parent.height;
+        mouse-drag-pan-enabled: false;
+        @children
+    }
+    ScrollThumb {
+        x: parent.width - self.width;
+        width: 10px;
+        content: flick.content-height;
+        page: flick.height;
+        value <=> flick.content-y;
+    }
+    ScrollThumb {
+        horizontal: true;
+        y: parent.height - self.height;
+        height: 8px;
+        content: flick.content-width;
+        page: flick.width;
+        value <=> flick.content-x;
     }
 }
