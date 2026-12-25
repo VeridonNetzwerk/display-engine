@@ -3,6 +3,7 @@
 
 import { ScrollView, LineEdit, ComboBox } from "std-widgets.slint";
 import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, Card, Badge, Label } from "theme.slint";
+import { Hp } from "help.slint";
 
 export struct EdLayer {
     index: int,
@@ -569,8 +570,23 @@ component RibbonStack inherits VerticalLayout {
 }
 
 // Gruppe im Menüband mit Beschriftung unten und Trennlinie rechts.
+// Meldet dem Tutorial, wo das Element liegt, in dem es steckt.
+component TourSpot inherits Rectangle {
+    Timer {
+        interval: 50ms;
+        running: true;
+        triggered => {
+            Hp.spot-x = root.absolute-position.x;
+            Hp.spot-y = root.absolute-position.y;
+            Hp.spot-w = root.width;
+            Hp.spot-h = root.height;
+        }
+    }
+}
+
 component RibbonGroup inherits Rectangle {
     in property <string> title;
+    in property <bool> spot;
     width: rgl.preferred-width + 1px;
     rgl := VerticalLayout {
         padding-left: 4px;
@@ -598,6 +614,7 @@ component RibbonGroup inherits Rectangle {
         height: parent.height - 10px;
         background: Pal.line;
     }
+    if root.spot: TourSpot { }
 }
 
 // Reiter des Menübands.
@@ -769,6 +786,7 @@ component TimelinePanel inherits Rectangle {
     private property <length> track: root.width - root.names - 24px;
     height: 164px;
     background: Pal.panel;
+    if Hp.tour-key == "e_timeline" || Hp.tour-key == "e_record" || Hp.tour-key == "e_keys": TourSpot { }
     function clock(s: float) -> string {
         return (Math.floor(s * 100 + 0.5) / 100) + " s";
     }
@@ -1379,6 +1397,20 @@ export component EditorPage inherits Rectangle {
         root.menu-open = false;
         Ed.command(cmd);
     }
+    // Tutorial: den passenden Reiter des Menübands öffnen.
+    Timer {
+        interval: 50ms;
+        running: Hp.tour-open;
+        triggered => {
+            if Hp.tour-key == "e_file" || Hp.tour-key == "e_show" || Hp.tour-key == "e_timeline" {
+                root.rtab = 0;
+            } else if Hp.tour-key == "e_insert" || Hp.tour-key == "e_blocks" || Hp.tour-key == "e_live" || Hp.tour-key == "e_music" || Hp.tour-key == "e_3d" {
+                root.rtab = 1;
+            } else if Hp.tour-key == "e_arrange" {
+                root.rtab = 2;
+            }
+        }
+    }
     VerticalLayout {
         // ---------- Menüband (wie in Roblox Studio: Reiter, darunter Gruppen) ----------
         Rectangle {
@@ -1437,6 +1469,7 @@ export component EditorPage inherits Rectangle {
                         alignment: start;
                         RibbonGroup {
                             title: T.tr("ed.grp.file", T.rev);
+                            spot: Hp.tour-key == "e_file";
                             RibbonButton {
                                 icon: Icons.plus;
                                 text: T.tr("ed.new", T.rev);
@@ -1624,6 +1657,7 @@ export component EditorPage inherits Rectangle {
                         }
                         RibbonGroup {
                             title: T.tr("ed.grp.display", T.rev);
+                            spot: Hp.tour-key == "e_show";
                             RibbonButton {
                                 icon: Icons.monitor;
                                 text: T.tr("ed.show", T.rev);
@@ -1639,6 +1673,7 @@ export component EditorPage inherits Rectangle {
                         alignment: start;
                         RibbonGroup {
                             title: T.tr("ed.grp.basic", T.rev);
+                            spot: Hp.tour-key == "e_insert" || Hp.tour-key == "e_3d";
                             RibbonButton {
                                 icon: Icons.k-text;
                                 text: T.tr("ed.kind.text", T.rev);
@@ -1690,6 +1725,7 @@ export component EditorPage inherits Rectangle {
                         }
                         RibbonGroup {
                             title: T.tr("ed.grp.blocks", T.rev);
+                            spot: Hp.tour-key == "e_blocks";
                             RibbonButton {
                                 icon: Icons.k-clock;
                                 text: T.tr("ed.kind.split_clock", T.rev);
@@ -1717,6 +1753,7 @@ export component EditorPage inherits Rectangle {
                         }
                         RibbonGroup {
                             title: T.tr("ed.grp.live", T.rev);
+                            spot: Hp.tour-key == "e_live" || Hp.tour-key == "e_music";
                             RibbonButton {
                                 icon: Icons.k-sensor;
                                 text: T.tr("ed.kind.sensor", T.rev);
@@ -1795,6 +1832,7 @@ export component EditorPage inherits Rectangle {
                         alignment: start;
                         RibbonGroup {
                             title: T.tr("ed.grp.order", T.rev);
+                            spot: Hp.tour-key == "e_arrange";
                             RibbonButton {
                                 icon: Icons.arrow-up;
                                 text: T.tr("ed.forward", T.rev);
@@ -2153,6 +2191,7 @@ export component EditorPage inherits Rectangle {
                     }
                     // Leinwand
                     if Ed.has-theme: area := Rectangle {
+                        if Hp.tour-key == "e_canvas" || Hp.tour-key == "e_handles": TourSpot { }
                         vertical-stretch: 1;
                         background: Pal.black;
                         clip: true;
@@ -2454,6 +2493,7 @@ export component EditorPage inherits Rectangle {
             Rectangle {
                 width: 272px;
                 background: Pal.panel;
+                if Hp.tour-key == "e_explorer" || Hp.tour-key == "e_props" || Hp.tour-key == "e_user" || Hp.tour-key == "e_fx" || Hp.tour-key == "e_3dprops": TourSpot { }
                 Rectangle {
                     x: 0;
                     width: 1px;

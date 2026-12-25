@@ -664,24 +664,51 @@ fn snapshot_share_dialog() {
     // Rundgang: Sprechblase unter, über und neben dem gezeigten Element
     w.set_settings_open(false);
     let hp = w.global::<crate::Hp>();
-    hp.set_tour_total(13);
     hp.set_tour_open(true);
-    hp.set_tour_spot(true);
-    for (name, step, key, rect) in [
-        ("tour-tabs", 2, "tabs", (16.0, 58.0, 344.0, 30.0)),
-        ("tour-show", 8, "show", (1000.0, 776.0, 190.0, 32.0)),
-        ("tour-tiles", 4, "tiles", (16.0, 140.0, 950.0, 620.0)),
-    ] {
-        hp.set_tour_step(step);
-        hp.set_tour_key(key.into());
-        hp.set_tour_title(i18n::t(&format!("tour.{key}.title")).into());
-        hp.set_tour_text(i18n::t(&format!("tour.{key}.text")).into());
-        hp.set_spot_x(rect.0);
-        hp.set_spot_y(rect.1);
-        hp.set_spot_w(rect.2);
-        hp.set_spot_h(rect.3);
+    for (name, choice) in [("tut-choice", 1), ("tut-choice-editor", 2)] {
+        hp.set_tour_choice(choice);
         grab(&win, size, &dir.join(format!("{name}.png")));
     }
+    hp.set_tour_choice(0);
+    let editor = w.global::<crate::Ed>();
+    // Name, Reiter, Schritt, mit Markierung, Karte unten rechts
+    for (key, tab, spot, corner) in [
+        ("picker", 0, true, false),
+        ("props", 0, true, false),
+        ("again", 0, true, false),
+        ("set_perf", 0, false, true),
+        ("discover_find", 1, false, true),
+        ("converter", 2, true, false),
+        ("e_insert", 4, true, false),
+        ("e_canvas", 4, true, false),
+        ("e_props", 4, true, false),
+        ("e_record", 4, true, false),
+    ] {
+        w.set_tab(tab);
+        w.set_settings_open(key.starts_with("set_"));
+        w.global::<crate::St>().set_page(1);
+        editor.set_tl_open(key == "e_record");
+        hp.set_tour_total(9);
+        hp.set_tour_step(if key == "again" { 8 } else { 3 });
+        hp.set_spot_w(0.0);
+        hp.set_tour_key(key.into());
+        hp.set_tour_spot(spot);
+        hp.set_tour_corner(corner);
+        hp.set_tour_title(i18n::t(&format!("tut.{key}.title")).into());
+        hp.set_tour_text(i18n::t(&format!("tut.{key}.text")).into());
+        // Erst zeichnen (dabei entstehen neue Elemente), dann laufen ihre Melde-Zeitgeber.
+        grab(&win, size, &dir.join(format!("tut-{key}.png")));
+        for _ in 0..4 {
+            grab(&win, size, &dir.join(format!("tut-{key}.png")));
+            slint::platform::update_timers_and_animations();
+            settle();
+            std::thread::sleep(std::time::Duration::from_millis(60));
+        }
+        grab(&win, size, &dir.join(format!("tut-{key}.png")));
+    }
+    editor.set_tl_open(false);
+    w.set_tab(0);
+    w.set_settings_open(false);
     hp.set_tour_open(false);
     readme_shots(&w, &win, size, &dir);
 }

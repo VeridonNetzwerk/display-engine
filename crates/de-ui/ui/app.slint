@@ -643,6 +643,9 @@ export component AppWindow inherits Window {
 
     // --- Zustand (von Rust gesetzt) ---
     in-out property <int> tab: 0;
+    changed tab => {
+        Hp.tab-changed(self.tab);
+    }
     in-out property <bool> settings-open: false;
     in-out property <bool> filters-open: false;
     // 0 Name, 1 Hinzugefügt
@@ -784,56 +787,21 @@ export component AppWindow inherits Window {
                     interval: 50ms;
                     running: Hp.tour-open;
                     triggered => {
-                        if Hp.tour-key == "picker" {
-                            Hp.spot-x = pick.absolute-position.x;
-                            Hp.spot-y = pick.absolute-position.y;
-                            Hp.spot-w = pick.width;
-                            Hp.spot-h = pick.height;
-                        } else if Hp.tour-key == "tabs" {
-                            Hp.spot-x = tlib.absolute-position.x;
-                            Hp.spot-y = tlib.absolute-position.y;
-                            Hp.spot-w = tcv.absolute-position.x + tcv.width - tlib.absolute-position.x;
-                            Hp.spot-h = tlib.height;
-                        } else if Hp.tour-key == "search" {
+                        if Hp.tour-key == "search" || Hp.tour-key == "view" {
                             Hp.spot-x = searchrow.absolute-position.x;
                             Hp.spot-y = searchrow.absolute-position.y;
                             Hp.spot-w = searchrow.width;
                             Hp.spot-h = searchrow.height;
-                        } else if Hp.tour-key == "tiles" {
+                        } else if Hp.tour-key == "tiles" || Hp.tour-key == "multi" {
                             Hp.spot-x = tilearea.absolute-position.x;
                             Hp.spot-y = tilearea.absolute-position.y;
                             Hp.spot-w = tilearea.width;
                             Hp.spot-h = tilearea.height;
-                        } else if Hp.tour-key == "add" {
+                        } else if Hp.tour-key == "add" || Hp.tour-key == "sources" {
                             Hp.spot-x = addbtn.absolute-position.x;
                             Hp.spot-y = addbtn.absolute-position.y;
                             Hp.spot-w = addbtn.width;
                             Hp.spot-h = addbtn.height;
-                        } else if Hp.tour-key == "editor" {
-                            Hp.spot-x = ted.absolute-position.x;
-                            Hp.spot-y = ted.absolute-position.y;
-                            Hp.spot-w = ted.width;
-                            Hp.spot-h = ted.height;
-                        } else if Hp.tour-key == "discover" {
-                            Hp.spot-x = tdc.absolute-position.x;
-                            Hp.spot-y = tdc.absolute-position.y;
-                            Hp.spot-w = tdc.width;
-                            Hp.spot-h = tdc.height;
-                        } else if Hp.tour-key == "devices" {
-                            Hp.spot-x = tdev.absolute-position.x;
-                            Hp.spot-y = tdev.absolute-position.y;
-                            Hp.spot-w = tdev.width;
-                            Hp.spot-h = tdev.height;
-                        } else if Hp.tour-key == "settings" {
-                            Hp.spot-x = tset.absolute-position.x;
-                            Hp.spot-y = tset.absolute-position.y;
-                            Hp.spot-w = tset.width;
-                            Hp.spot-h = tset.height;
-                        } else if Hp.tour-key == "help" {
-                            Hp.spot-x = thelp.absolute-position.x;
-                            Hp.spot-y = thelp.absolute-position.y;
-                            Hp.spot-w = thelp.width;
-                            Hp.spot-h = thelp.height;
                         }
                     }
                 }
@@ -1566,7 +1534,7 @@ export component AppWindow inherits Window {
                 interval: 50ms;
                 running: Hp.tour-open;
                 triggered => {
-                    if Hp.tour-key == "props" {
+                    if Hp.tour-key == "props" || Hp.tour-key == "adjust" {
                         Hp.spot-x = rightcol.absolute-position.x;
                         Hp.spot-y = rightcol.absolute-position.y;
                         Hp.spot-w = rightcol.width;
@@ -2721,6 +2689,54 @@ export component AppWindow inherits Window {
             font-size: 13px;
             horizontal-alignment: center;
             vertical-alignment: center;
+        }
+    }
+    // Rundgang: Ziele in der Titelleiste (in jedem Reiter sichtbar).
+    Timer {
+        interval: 50ms;
+        running: Hp.tour-open;
+        triggered => {
+            if Hp.tour-key == "picker" {
+                Hp.spot-x = pick.absolute-position.x;
+                Hp.spot-y = pick.absolute-position.y;
+                Hp.spot-w = pick.width;
+                Hp.spot-h = pick.height;
+            } else if Hp.tour-key == "tabs" {
+                Hp.spot-x = tlib.absolute-position.x;
+                Hp.spot-y = tlib.absolute-position.y;
+                Hp.spot-w = tcv.absolute-position.x + tcv.width - tlib.absolute-position.x;
+                Hp.spot-h = tlib.height;
+            } else if Hp.tour-key == "editor_tab" {
+                Hp.spot-x = ted.absolute-position.x;
+                Hp.spot-y = ted.absolute-position.y;
+                Hp.spot-w = ted.width;
+                Hp.spot-h = ted.height;
+            } else if Hp.tour-key == "discover" {
+                Hp.spot-x = tdc.absolute-position.x;
+                Hp.spot-y = tdc.absolute-position.y;
+                Hp.spot-w = tdc.width;
+                Hp.spot-h = tdc.height;
+            } else if Hp.tour-key == "converter" {
+                Hp.spot-x = tcv.absolute-position.x;
+                Hp.spot-y = tcv.absolute-position.y;
+                Hp.spot-w = tcv.width;
+                Hp.spot-h = tcv.height;
+            } else if Hp.tour-key == "devices" {
+                Hp.spot-x = tdev.absolute-position.x;
+                Hp.spot-y = tdev.absolute-position.y;
+                Hp.spot-w = tdev.width;
+                Hp.spot-h = tdev.height;
+            } else if Hp.tour-key == "again" {
+                Hp.spot-x = thelp.absolute-position.x;
+                Hp.spot-y = thelp.absolute-position.y;
+                Hp.spot-w = thelp.width;
+                Hp.spot-h = thelp.height;
+            } else if Hp.tour-key == "collapse" {
+                Hp.spot-x = winbtns.absolute-position.x;
+                Hp.spot-y = winbtns.absolute-position.y;
+                Hp.spot-w = 46px;
+                Hp.spot-h = winbtns.height;
+            }
         }
     }
     if Hp.tour-open: TourCard { }

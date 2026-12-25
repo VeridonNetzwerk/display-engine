@@ -214,8 +214,10 @@ pub struct Settings {
     /// Farbausgleich als Standard je Modell (Katalog-Kennung).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub model_colors: BTreeMap<String, ColorCorrection>,
-    /// Der Rundgang beim ersten Start wurde gezeigt (oder übersprungen).
-    pub tour_done: bool,
+    /// Das Tutorial wurde gezeigt oder übersprungen.
+    pub tutorial_done: bool,
+    /// Dasselbe für das Tutorial des Theme-Editors.
+    pub editor_tutorial_done: bool,
     pub appearance: Appearance,
     /// Akzentfarbe (Index in der Farbauswahl der App; 0 = Standard).
     pub accent: u8,
@@ -274,7 +276,8 @@ impl Default for Settings {
             virtual_displays: None,
             displays: BTreeMap::new(),
             model_colors: BTreeMap::new(),
-            tour_done: false,
+            tutorial_done: false,
+            editor_tutorial_done: false,
             appearance: Appearance::Dark,
             accent: 0,
             max_fps: 30,

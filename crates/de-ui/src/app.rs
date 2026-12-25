@@ -39,6 +39,7 @@ mod routines;
 mod sensors;
 mod share;
 mod stats;
+mod tour;
 mod trash;
 mod update;
 mod vote;
@@ -162,7 +163,7 @@ pub struct App {
     /// Laufender Testassistent.
     assist: Option<help::Assist>,
     /// Schritt des Rundgangs (`None`: kein Rundgang).
-    tour_step: Option<usize>,
+    tour: tour::Tour,
     /// Einstellungsseite „Sensoren“ und Wetterabruf.
     sensors: sensors::State,
     hover: hover::State,
@@ -286,7 +287,7 @@ impl App {
             routine_busy: false,
             autostart: None,
             assist: None,
-            tour_step: None,
+            tour: Default::default(),
             sensors: Default::default(),
             hover: Default::default(),
         }

@@ -96,6 +96,10 @@ export global Hp {
     // Schlüssel des Schritts; mit `tour-spot` zeigt die Karte auf ein Element
     in property <string> tour-key;
     in property <bool> tour-spot;
+    // Karte unten rechts, die Seite dahinter bleibt gut lesbar
+    in property <bool> tour-corner;
+    // Auswahlkarte: 0 keine, 1 Programm, 2 Theme-Editor
+    in property <int> tour-choice;
     // Lage des Elements im Fenster (melden die Zeitgeber in app.slint)
     in-out property <length> spot-x;
     in-out property <length> spot-y;
@@ -106,6 +110,8 @@ export global Hp {
     callback tour-back();
     callback tour-end();
     callback tour-start();
+    callback tour-choose(int);
+    callback tab-changed(int);
 }
 
 component Choice inherits Rectangle {
@@ -406,6 +412,45 @@ export component AssistDialog inherits Overlay {
     }
 }
 
+component ChoiceRow inherits Rectangle {
+    in property <string> title;
+    in property <string> hint;
+    in property <bool> primary;
+    callback clicked;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: root.primary ? Pal.accent : transparent;
+    background: ta.has-hover ? Pal.hover : Pal.btn;
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-action-default => {
+        root.clicked();
+    }
+    VerticalLayout {
+        padding: 10px;
+        padding-left: 14px;
+        spacing: 2px;
+        Text {
+            text: root.title;
+            color: Pal.text;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        Text {
+            text: root.hint;
+            color: Pal.text2;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
 // Rundgang wie in SpeedScan Manager: Fenster abdunkeln, das gemeinte Element hervorheben und
 // daneben eine Sprechblase mit Erklärung. Tasten: Enter/→ weiter, ← zurück, Esc beenden.
 export component TourCard inherits Rectangle {
@@ -415,7 +460,8 @@ export component TourCard inherits Rectangle {
     property <length> sy: Hp.spot-y - self.absolute-position.y - pad;
     property <length> sw: Hp.spot-w + 2 * pad;
     property <length> sh: Hp.spot-h + 2 * pad;
-    property <brush> dim: #000000b0;
+    property <brush> dim: Hp.tour-corner ? #00000050 : #000000b0;
+    property <bool> last: Hp.tour-step + 1 == Hp.tour-total;
     TouchArea { }
     if !root.has: Rectangle {
         background: root.dim;
@@ -472,16 +518,19 @@ export component TourCard inherits Rectangle {
     }
     // Sprechblase: unter dem Element, sonst darüber, sonst daneben
     bubble := Rectangle {
+        visible: Hp.tour-choice == 0;
         property <bool> below: root.has && root.sy + root.sh + 16px + self.height < root.height - 8px;
         property <bool> above: root.has && !self.below && root.sy - self.height - 16px > 8px;
         property <bool> left-side: root.has && !self.below && !self.above && root.sx > self.width + 24px;
         width: 400px;
         height: bl.preferred-height;
-        x: !root.has ? (root.width - self.width) / 2
+        x: Hp.tour-corner ? root.width - self.width - 16px
+            : !root.has ? (root.width - self.width) / 2
             : self.left-side ? root.sx - self.width - 16px
             : (self.below || self.above) ? Math.clamp(root.sx + root.sw / 2 - self.width / 2, 12px, root.width - self.width - 12px)
             : Math.min(root.sx + root.sw + 16px, root.width - self.width - 12px);
-        y: !root.has ? (root.height - self.height) / 2
+        y: Hp.tour-corner ? root.height - self.height - 16px
+            : !root.has ? (root.height - self.height) / 2
             : self.below ? root.sy + root.sh + 14px
             : self.above ? root.sy - self.height - 14px
             : Math.clamp(root.sy + root.sh / 2 - self.height / 2, 12px, root.height - self.height - 12px);
@@ -549,8 +598,8 @@ export component TourCard inherits Rectangle {
             }
             HorizontalLayout {
                 spacing: 8px;
-                Button2 {
-                    text: T.tr("tour.skip", T.rev);
+                if !root.last: Button2 {
+                    text: T.tr("tut.end", T.rev);
                     clicked => {
                         Hp.tour-end();
                     }
@@ -558,7 +607,7 @@ export component TourCard inherits Rectangle {
                 Rectangle {
                     horizontal-stretch: 1;
                 }
-                if Hp.tour-step > 0: Button2 {
+                if Hp.tour-step > 0 && !root.last: Button2 {
                     text: T.tr("ta.back", T.rev);
                     clicked => {
                         Hp.tour-back();
@@ -567,9 +616,68 @@ export component TourCard inherits Rectangle {
                 PrimaryButton {
                     min-width: 120px;
                     horizontal-stretch: 0;
-                    text: Hp.tour-step + 1 == Hp.tour-total ? T.tr("tour.done", T.rev) : T.tr("ta.next", T.rev);
+                    text: root.last ? T.tr("tut.ok", T.rev) : T.tr("ta.next", T.rev);
                     clicked => {
                         Hp.tour-next();
+                    }
+                }
+            }
+        }
+    }
+    // Auswahl: kurz, ausführlich, später oder überspringen
+    if Hp.tour-choice != 0: Rectangle {
+        width: 440px;
+        height: ch.preferred-height;
+        background: Pal.panel;
+        border-radius: 16px;
+        border-width: 1px;
+        border-color: Pal.accent;
+        drop-shadow-blur: 30px;
+        drop-shadow-color: #000000aa;
+        ch := VerticalLayout {
+            padding: 22px;
+            spacing: 10px;
+            Text {
+                text: Hp.tour-choice == 2 ? T.tr("tut.choose.editor_title", T.rev) : T.tr("tut.choose.title", T.rev);
+                color: Pal.text;
+                font-size: 19px;
+                font-weight: 650;
+                wrap: word-wrap;
+            }
+            Text {
+                text: Hp.tour-choice == 2 ? T.tr("tut.choose.editor_text", T.rev) : T.tr("tut.choose.text", T.rev);
+                color: Pal.text2;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+            ChoiceRow {
+                primary: true;
+                title: T.tr("tut.short", T.rev);
+                hint: Hp.tour-choice == 2 ? T.tr("tut.editor_short_hint", T.rev) : T.tr("tut.short_hint", T.rev);
+                clicked => {
+                    Hp.tour-choose(1);
+                }
+            }
+            ChoiceRow {
+                title: T.tr("tut.long", T.rev);
+                hint: Hp.tour-choice == 2 ? T.tr("tut.editor_long_hint", T.rev) : T.tr("tut.long_hint", T.rev);
+                clicked => {
+                    Hp.tour-choose(2);
+                }
+            }
+            ChoiceRow {
+                title: T.tr("tut.later", T.rev);
+                hint: T.tr("tut.later_hint", T.rev);
+                clicked => {
+                    Hp.tour-choose(3);
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                Button2 {
+                    text: T.tr("tut.skip", T.rev);
+                    clicked => {
+                        Hp.tour-choose(4);
                     }
                 }
             }
@@ -584,6 +692,9 @@ export component TourCard inherits Rectangle {
         key-pressed(e) => {
             if e.text == Key.Escape {
                 Hp.tour-end();
+                return accept;
+            }
+            if Hp.tour-choice != 0 {
                 return accept;
             }
             if e.text == Key.Return || e.text == Key.RightArrow || e.text == " " {

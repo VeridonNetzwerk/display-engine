@@ -30,11 +30,6 @@ const TOPICS: [&str; 8] = [
 ];
 
 /// Schritte des Rundgangs; außer `welcome` zeigt jeder auf ein Element (siehe app.slint).
-const TOUR: [&str; 13] = [
-    "welcome", "picker", "tabs", "search", "tiles", "add", "editor", "props", "show", "discover",
-    "devices", "settings", "help",
-];
-
 pub struct Assist {
     key: String,
     step: usize,
@@ -454,7 +449,7 @@ impl App {
 
     // ------------------------------------------------------------------ Hilfe und Rundgang
 
-    pub(super) fn push_help(&self) {
+    pub(super) fn push_help(&mut self) {
         let Some(w) = &self.window else { return };
         let g = w.global::<Hp>();
         let topics: Vec<SharedString> = TOPICS
@@ -465,63 +460,7 @@ impl App {
         let i = (g.get_topic().max(0) as usize).min(TOPICS.len() - 1);
         g.set_topic_title(t(&format!("help.{}.title", TOPICS[i])).into());
         g.set_topic_text(t(&format!("help.{}.text", TOPICS[i])).into());
-        g.set_tour_total(TOUR.len() as i32);
-        match self.tour_step {
-            Some(s) => {
-                // Der Rundgang zeigt auf die rechte Spalte: aufklappen (nur für jetzt).
-                w.global::<crate::Vw>().set_right_collapsed(false);
-                g.set_tour_open(true);
-                g.set_tour_step(s as i32);
-                g.set_tour_title(t(&format!("tour.{}.title", TOUR[s])).into());
-                g.set_tour_text(t(&format!("tour.{}.text", TOUR[s])).into());
-                g.set_tour_key(TOUR[s].into());
-                g.set_tour_spot(TOUR[s] != "welcome");
-            }
-            None => g.set_tour_open(false),
-        }
-    }
-
-    /// Bibliothek zeigen, Dialoge schließen (der Rundgang zeigt auf deren Elemente).
-    fn tour_prepare(&mut self) {
-        if let Some(w) = &self.window {
-            w.set_tab(0);
-            w.set_settings_open(false);
-            w.global::<Hp>().set_help_open(false);
-        }
-    }
-
-    /// Rundgang beim ersten Start.
-    pub(super) fn maybe_start_tour(&mut self) {
-        if !self.settings.tour_done {
-            self.tour_prepare();
-            self.tour_step = Some(0);
-            self.push_help();
-        }
-    }
-
-    fn tour_go(&mut self, delta: i32) {
-        let Some(s) = self.tour_step else { return };
-        let n = s as i32 + delta;
-        if n < 0 {
-            return;
-        }
-        if n as usize >= TOUR.len() {
-            self.tour_end();
-            return;
-        }
-        self.tour_step = Some(n as usize);
-        // Der Rundgang zeigt alles auf der Bibliothek (dort liegen die Elemente).
-        self.tour_prepare();
-        self.push_help();
-    }
-
-    fn tour_end(&mut self) {
-        self.tour_step = None;
-        if !self.settings.tour_done {
-            self.settings.tour_done = true;
-            self.schedule_save();
-        }
-        self.push_help();
+        self.push_tour();
     }
 }
 
@@ -582,23 +521,5 @@ pub fn wire(w: &AppWindow) {
             a.push_help();
         });
     });
-    hp.on_tour_next(|| {
-        with_app(|a| a.tour_go(1));
-    });
-    hp.on_tour_back(|| {
-        with_app(|a| a.tour_go(-1));
-    });
-    hp.on_tour_end(|| {
-        with_app(|a| a.tour_end());
-    });
-    hp.on_tour_start(|| {
-        with_app(|a| {
-            a.tour_prepare();
-            a.tour_step = Some(0);
-            if let Some(w) = &a.window {
-                w.set_tab(0);
-            }
-            a.push_help();
-        });
-    });
+    super::tour::wire(&hp);
 }
