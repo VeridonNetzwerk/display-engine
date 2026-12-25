@@ -11,6 +11,8 @@ use de_render::{
 };
 use image::RgbaImage;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 /// Setzt ein Quellbild ein und legt den Vordergrund darüber.
@@ -184,6 +186,11 @@ type Produced = Result<(RgbaImage, Duration), String>;
 pub struct MediaAnimation {
     start: Option<(Source, Layers)>,
     rx: Option<std::sync::mpsc::Receiver<Produced>>,
+    /// Gesetzt vom Erzeuger-Thread: Das Theme hört auf den Ton.
+    live: Arc<AtomicBool>,
+    /// Bei `live` fordert jedes `next` sein Bild erst an, damit es den Ton von jetzt zeigt.
+    ask: Option<std::sync::mpsc::Sender<()>>,
+    started: bool,
 }
 
 impl MediaAnimation {
@@ -191,14 +198,25 @@ impl MediaAnimation {
         Self {
             start: Some((source, layers)),
             rx: None,
+            live: Arc::default(),
+            ask: None,
+            started: false,
         }
     }
 
     fn spawn(
         source: Source,
         layers: Layers,
-    ) -> Result<std::sync::mpsc::Receiver<Produced>, String> {
+        live: Arc<AtomicBool>,
+    ) -> Result<
+        (
+            std::sync::mpsc::Receiver<Produced>,
+            std::sync::mpsc::Sender<()>,
+        ),
+        String,
+    > {
         let (tx, rx) = std::sync::mpsc::sync_channel::<Produced>(2);
+        let (ask, asked) = std::sync::mpsc::channel::<()>();
         std::thread::Builder::new()
             .name("media".into())
             .spawn(move || {
@@ -236,7 +254,10 @@ impl MediaAnimation {
                         *edge,
                     )) as Box<dyn FrameSource>),
                     Source::Theme(p, props) => crate::theme_src::ThemeSource::open(p, props)
-                        .map(|s| Box::new(s.with_audio()) as Box<dyn FrameSource>)
+                        .map(|s| {
+                            live.store(s.has_visualizer(), Ordering::Release);
+                            Box::new(s.with_audio()) as Box<dyn FrameSource>
+                        })
                         .map_err(|e| e.to_string()),
                 };
                 let mut src = match opened {
@@ -246,7 +267,13 @@ impl MediaAnimation {
                         return;
                     }
                 };
+                let mut first = true;
                 loop {
+                    // Equalizer: erst rendern, wenn die Engine das Bild braucht.
+                    if !first && live.load(Ordering::Acquire) && asked.recv().is_err() {
+                        return;
+                    }
+                    first = false;
                     let item = src
                         .next_frame()
                         .map(|f| (layers.frame(&f.image), layers.delay(f.delay)))
@@ -258,15 +285,29 @@ impl MediaAnimation {
                 }
             })
             .map_err(|e| e.to_string())?;
-        Ok(rx)
+        Ok((rx, ask))
     }
 }
 
 impl Animation for MediaAnimation {
+    fn live(&self) -> bool {
+        self.live.load(Ordering::Acquire)
+    }
+
     fn next(&mut self) -> Result<(RgbaImage, Duration), String> {
         if let Some((source, layers)) = self.start.take() {
-            self.rx = Some(Self::spawn(source, layers)?);
+            let (rx, ask) = Self::spawn(source, layers, self.live.clone())?;
+            self.rx = Some(rx);
+            self.ask = Some(ask);
         }
+        // Das erste Bild kommt von selbst.
+        if self.started
+            && self.live()
+            && let Some(ask) = &self.ask
+        {
+            let _ = ask.send(());
+        }
+        self.started = true;
         match &self.rx {
             Some(rx) => rx.recv().map_err(|_| "Wiedergabe beendet".to_string())?,
             None => Err("Wiedergabe beendet".into()),

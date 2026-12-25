@@ -7,7 +7,11 @@ use std::time::{Duration, Instant};
 
 /// So viele Bänder liefert [`levels`].
 pub const BANDS: usize = 64;
+/// Länge der Transformation (Auflösung der Tonhöhen).
 const SIZE: usize = 2048;
+/// So viele Abtastwerte gehen ein (21 ms bei 48 kHz). Mehr wäre träger: Ein Schlag zählt erst voll,
+/// wenn er in der Mitte des Fensters liegt.
+const WINDOW: usize = 1024;
 const IDLE: Duration = Duration::from_secs(3);
 
 struct State {
@@ -71,12 +75,15 @@ fn fft(re: &mut [f32], im: &mut [f32]) {
 
 /// Bänder (logarithmisch 40 Hz bis 16 kHz) aus den letzten `SIZE` Abtastwerten.
 fn bands(samples: &[f32], rate: f32) -> [f32; BANDS] {
-    let n = samples.len().next_power_of_two() / 2 * 2;
+    // Nur die neuesten Werte, der Rest bleibt null.
+    let n = SIZE;
+    let newest = &samples[samples.len().saturating_sub(WINDOW)..];
+    let len = newest.len().max(1) as f32;
     let mut re = vec![0.0f32; n];
     let mut im = vec![0.0f32; n];
-    for (i, v) in samples.iter().take(n).enumerate() {
+    for (i, v) in newest.iter().enumerate() {
         // Hann-Fenster gegen Verschmieren.
-        re[i] = v * (0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / n as f32).cos());
+        re[i] = v * (0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / len).cos());
     }
     fft(&mut re, &mut im);
     let (lo, hi) = (40.0f32, 16_000.0f32.min(rate / 2.0));
@@ -85,7 +92,7 @@ fn bands(samples: &[f32], rate: f32) -> [f32; BANDS] {
         let a = bin(lo * (hi / lo).powf(b as f32 / BANDS as f32));
         let z = bin(lo * (hi / lo).powf((b + 1) as f32 / BANDS as f32)).max(a + 1);
         let peak = (a..z)
-            .map(|i| (re[i] * re[i] + im[i] * im[i]).sqrt() * 4.0 / n as f32)
+            .map(|i| (re[i] * re[i] + im[i] * im[i]).sqrt() * 4.0 / len)
             .fold(0.0f32, f32::max);
         // -60 dB .. 0 dB auf 0 .. 1
         ((20.0 * peak.max(1e-6).log10() + 60.0) / 60.0).clamp(0.0, 1.0)
@@ -160,8 +167,9 @@ fn capture() -> windows::core::Result<()> {
         let mut ring = std::collections::VecDeque::from(vec![0.0f32; SIZE]);
         let mut silent = Instant::now();
         let opened = Instant::now();
+        let mut last = Instant::now();
         loop {
-            std::thread::sleep(Duration::from_millis(30));
+            std::thread::sleep(Duration::from_millis(5));
             while cap.GetNextPacketSize()? > 0 {
                 let (mut data, mut frames, mut flags) = (std::ptr::null_mut(), 0, 0);
                 cap.GetBuffer(&mut data, &mut frames, &mut flags, None, None)?;
@@ -186,10 +194,12 @@ fn capture() -> windows::core::Result<()> {
                 ring.iter_mut().for_each(|v| *v = 0.0);
             }
             let new = bands(ring.make_contiguous(), rate);
+            // Schnell hoch, sanft runter (nach Zeit, nicht je Durchlauf).
+            let fall = last.elapsed().as_secs_f32() * 2.5;
+            last = Instant::now();
             let mut s = state();
             for (old, new) in s.levels.iter_mut().zip(new) {
-                // Schnell hoch, sanft runter.
-                *old = new.max(*old - 0.06);
+                *old = new.max(*old - fall);
             }
             if s.wanted.is_none_or(|t| t.elapsed() > IDLE) {
                 break;
@@ -218,6 +228,10 @@ mod tests {
         // 1 kHz liegt bei log(25)/log(400) ≈ 54 % der Bänder.
         assert!((31..=38).contains(&top), "{top}");
         assert!(b[top] > 0.8);
+        // Ein Ton, der erst vor 21 ms begann, schlägt schon voll aus.
+        let mut late = vec![0.0; SIZE - WINDOW];
+        late.extend_from_slice(&tone[..WINDOW]);
+        assert!(bands(&late, 48_000.0)[top] > 0.8);
         assert_eq!(bands(&[0.0; SIZE], 48_000.0), [0.0; BANDS]);
     }
 

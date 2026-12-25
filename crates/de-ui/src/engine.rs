@@ -62,6 +62,11 @@ pub enum FailKind {
 /// jedes stehen bleibt. Läuft im Engine-Thread.
 pub trait Animation: Send {
     fn next(&mut self) -> Result<(RgbaImage, Duration), String>;
+
+    /// Zeigt etwas, das sofort sichtbar sein muss (Equalizer): nichts im Voraus rendern oder kodieren.
+    fn live(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -605,6 +610,7 @@ impl<B: Backend> Engine<B> {
             }
         }
         let (img, delay) = got?;
+        let live = anim.live();
         slot.step = delay;
         // Unverändertes Bild (Sensorwerte gleich geblieben): nicht neu kodieren und senden.
         // Nur ohne Bild in der Kodier-Warteschlange, sonst bliebe dort ein anderes stehen.
@@ -624,7 +630,7 @@ impl<B: Backend> Engine<B> {
         let sent = match slot.pipe.as_mut() {
             Some(pipe) => {
                 let mut r = Ok(());
-                for (img, data) in pipe.push(img, slot.color, delay < PIPE_MAX_DELAY) {
+                for (img, data) in pipe.push(img, slot.color, !live && delay < PIPE_MAX_DELAY) {
                     r = data.and_then(|d| conn.display.show_encoded(&d));
                     slot.frame = Some(img);
                     if r.is_err() {

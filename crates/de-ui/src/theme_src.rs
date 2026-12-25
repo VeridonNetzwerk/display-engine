@@ -87,6 +87,14 @@ impl ThemeSource {
             .collect()
     }
 
+    /// Hat das Theme Balken, die zum Ton ausschlagen?
+    pub fn has_visualizer(&self) -> bool {
+        let layers = &self.renderer.package().theme.layers;
+        layers
+            .iter()
+            .any(|l| matches!(&**l, de_theme::model::Layer::Visualizer { .. }))
+    }
+
     /// Ton des Themes abspielen, solange diese Quelle lebt.
     pub fn with_audio(mut self) -> Self {
         let pkg = self.renderer.package();
