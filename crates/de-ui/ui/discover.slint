@@ -136,6 +136,7 @@ export global Dc {
     in property <int> head-list;
     callback open-author(string);
     // Live-Vorschau des gewählten Themes mit echten Werten: 0 aus, 1 lädt, 2 läuft
+    in-out property <bool> filters-open;
     in property <string> live-id;
     in property <int> live-state;
     in property <image> live-frame;
@@ -536,8 +537,8 @@ component DcCatRow inherits Rectangle {
 export component DiscoverPage inherits HorizontalLayout {
     spacing: 12px;
     vertical-stretch: 1;
-    // ---- Kategorien und Displaygrößen (wie die Seitenleiste in Wallpaper Engine) ----
-    lpanel := Rectangle {
+    // ---- Filter: Kategorien, Formate, Farben (erst auf Wunsch, sonst gehört der Platz den Themes) ----
+    if Dc.filters-open: lpanel := Rectangle {
         min-width: 140px;
         preferred-width: Vw.dc-left * 1px;
         max-width: Vw.dc-left * 1px;
@@ -727,8 +728,15 @@ export component DiscoverPage inherits HorizontalLayout {
                     color: Pal.text;
                 }
             }
+            Button2 {
+                text: T.tr("dc.filters", T.rev);
+                icon: Icons.filter;
+                clicked => {
+                    Dc.filters-open = !Dc.filters-open;
+                }
+            }
             Dropdown {
-                width: 130px;
+                width: 176px;
                 y: 1px;
                 options: [T.tr("dc.sort.new", T.rev), T.tr("dc.sort.name", T.rev), T.tr("dc.sort.author", T.rev), T.tr("dc.sort.popular", T.rev), T.tr("dc.sort.trend", T.rev), T.tr("dc.sort.downloads", T.rev)];
                 index <=> Dc.sort;
@@ -1048,74 +1056,11 @@ export component DiscoverPage inherits HorizontalLayout {
                 background: Pal.black;
                 border-radius: 12px;
                 clip: true;
-                if Dc.current.has-preview && !(Dc.live-id == Dc.current.id && Dc.live-state == 2): Image {
+                if Dc.current.has-preview: Image {
                     width: parent.width;
                     height: parent.height;
                     source: Dc.anim-id == Dc.current.id ? Dc.anim-frame : Dc.current.preview;
                     image-fit: contain;
-                }
-                if Dc.live-id == Dc.current.id && Dc.live-state == 2: Image {
-                    width: parent.width;
-                    height: parent.height;
-                    source: Dc.live-frame;
-                    image-fit: contain;
-                }
-                // Knopf unten rechts: Live-Vorschau mit echten Werten
-                lvr := Rectangle {
-                    property <bool> on: Dc.live-id == Dc.current.id;
-                    x: parent.width - self.width - 8px;
-                    y: parent.height - self.height - 8px;
-                    height: 26px;
-                    width: lvl.preferred-width;
-                    border-radius: 13px;
-                    background: self.on ? (lva.has-hover ? Pal.bad.darker(0.2) : Pal.bad) : (lva.has-hover ? #000000e0 : #000000b0);
-                    lvl := HorizontalLayout {
-                        padding-left: 9px;
-                        padding-right: 11px;
-                        spacing: 6px;
-                        Rectangle {
-                            width: 8px;
-                            height: 8px;
-                            y: (parent.height - self.height) / 2;
-                            border-radius: 4px;
-                            background: lvr.on ? #ffffff : Pal.bad;
-                        }
-                        Text {
-                            text: !lvr.on || Dc.live-state == 3 ? T.tr("dc.live.start", T.rev) : Dc.live-state == 1 ? T.tr("dc.live.loading", T.rev) : T.tr("dc.live.stop", T.rev);
-                            color: #ffffff;
-                            font-size: 11.5px;
-                            font-weight: 600;
-                            vertical-alignment: center;
-                        }
-                    }
-                    lva := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            Dc.live-toggle(Dc.current.id);
-                        }
-                    }
-                }
-            }
-            // Ergebnis der Live-Vorschau: Fehler oder Messwerte ohne Wert auf diesem PC.
-            if Dc.live-id == Dc.current.id && Dc.live-checked: Rectangle {
-                border-radius: 12px;
-                background: Dc.live-issues.length == 0 ? Pal.ok.with-alpha(0.12) : Dc.live-state == 3 ? Pal.bad.with-alpha(0.14) : Pal.warn.with-alpha(0.14);
-                VerticalLayout {
-                    padding: 8px;
-                    spacing: 3px;
-                    Text {
-                        text: Dc.live-issues.length == 0 ? "✓ " + T.tr("dc.live.ok", T.rev) : Dc.live-state == 3 ? T.tr("dc.live.failed", T.rev) : T.tr("dc.live.issues", T.rev);
-                        color: Pal.text;
-                        font-size: 12px;
-                        font-weight: 600;
-                        wrap: word-wrap;
-                    }
-                    for s in Dc.live-issues: Text {
-                        text: "• " + s;
-                        color: Pal.muted;
-                        font-size: 11.5px;
-                        wrap: word-wrap;
-                    }
                 }
             }
             Text {

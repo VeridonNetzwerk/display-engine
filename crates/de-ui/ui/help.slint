@@ -110,6 +110,7 @@ export global Hp {
     callback tour-back();
     callback tour-end();
     callback tour-start();
+    callback setup-start();
     callback tour-choose(int);
     callback tab-changed(int);
 }
@@ -724,6 +725,13 @@ export component HelpDialog inherits Overlay {
             font-weight: 650;
             horizontal-stretch: 1;
             vertical-alignment: center;
+        }
+        Button2 {
+            text: T.tr("help.setup", T.rev);
+            clicked => {
+                Hp.help-open = false;
+                Hp.setup-start();
+            }
         }
         Button2 {
             text: T.tr("help.tour", T.rev);

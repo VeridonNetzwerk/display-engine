@@ -521,5 +521,5 @@ pub fn wire(w: &AppWindow) {
             a.push_help();
         });
     });
-    super::tour::wire(&hp);
+    super::tour::wire(w);
 }

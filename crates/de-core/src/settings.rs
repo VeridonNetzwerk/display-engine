@@ -214,6 +214,10 @@ pub struct Settings {
     /// Farbausgleich als Standard je Modell (Katalog-Kennung).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub model_colors: BTreeMap<String, ColorCorrection>,
+    /// Die Einrichtung beim ersten Start ist erledigt.
+    pub setup_done: bool,
+    /// Größe der Oberfläche in Prozent (100, 125 oder 150).
+    pub ui_size: u16,
     /// Das Tutorial wurde gezeigt oder übersprungen.
     pub tutorial_done: bool,
     /// Dasselbe für das Tutorial des Theme-Editors.
@@ -276,6 +280,8 @@ impl Default for Settings {
             virtual_displays: None,
             displays: BTreeMap::new(),
             model_colors: BTreeMap::new(),
+            setup_done: false,
+            ui_size: 125,
             tutorial_done: false,
             editor_tutorial_done: false,
             appearance: Appearance::Dark,

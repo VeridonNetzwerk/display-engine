@@ -663,6 +663,13 @@ fn snapshot_share_dialog() {
 
     // Rundgang: Sprechblase unter, über und neben dem gezeigten Element
     w.set_settings_open(false);
+    w.set_setup_open(true);
+    for step in 0..7 {
+        w.set_setup_step(step);
+        grab(&win, size, &dir.join(format!("setup-{step}.png")));
+    }
+    w.set_setup_open(false);
+
     let hp = w.global::<crate::Hp>();
     hp.set_tour_open(true);
     for (name, choice) in [("tut-choice", 1), ("tut-choice-editor", 2)] {

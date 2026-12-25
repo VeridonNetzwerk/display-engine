@@ -108,6 +108,7 @@ impl App {
         w.global::<Pal>().set_accent_pick(accent_color(s.accent));
         let g = w.global::<St>();
         g.set_appearance(appearance_index(s.appearance));
+        g.set_ui_size(crate::scale::index(s.ui_size));
         let accents: Vec<slint::Color> = (0..ACCENTS.len() as u8).map(accent_color).collect();
         g.set_accents(ModelRc::new(VecModel::from(accents)));
         g.set_accent((s.accent as usize).min(ACCENTS.len() - 1) as i32);
@@ -134,6 +135,14 @@ impl App {
                 .unwrap_or_default()
                 .into(),
         );
+    }
+
+    fn ui_size_changed(&mut self, i: i32) {
+        self.settings.ui_size = crate::scale::percent(i);
+        if let Some(w) = &self.window {
+            crate::scale::apply(w, self.settings.ui_size);
+        }
+        self.schedule_save();
     }
 
     fn appearance_changed(&mut self, i: i32) {
@@ -199,6 +208,9 @@ pub fn wire(w: &AppWindow) {
     let g = w.global::<St>();
     g.on_accent_changed(|i| {
         with_app(|a| a.accent_changed(i));
+    });
+    g.on_ui_size_changed(|i| {
+        with_app(|a| a.ui_size_changed(i));
     });
     g.on_appearance_changed(|i| {
         with_app(|a| a.appearance_changed(i));

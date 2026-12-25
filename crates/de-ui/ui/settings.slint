@@ -30,6 +30,9 @@ export global St {
     in-out property <bool> muted;
     in-out property <bool> mute-others;
     in property <string> data-folder;
+    // Größe der Oberfläche: 0 normal, 1 groß, 2 sehr groß
+    in-out property <int> ui-size: 1;
+    callback ui-size-changed(int);
     callback appearance-changed(int);
     // Akzentfarbe: Auswahl (Index) und die angebotenen Farben
     in-out property <int> accent: 0;
@@ -112,7 +115,7 @@ component NavItem inherits Rectangle {
 }
 
 // Eine Einstellung: Titel und Erklärung links, Bedienelement rechts.
-component SetRow inherits HorizontalLayout {
+export component SetRow inherits HorizontalLayout {
     in property <string> title;
     in property <string> hint;
     in property <length> control-width: 220px;
@@ -389,6 +392,18 @@ export component SettingsDialog inherits Rectangle {
                                         index <=> root.language;
                                         changed(i) => {
                                             root.language-changed(i);
+                                        }
+                                    }
+                                }
+                                SetRow {
+                                    title: T.tr("set.size", T.rev);
+                                    hint: T.tr("set.size_hint", T.rev);
+                                    Dropdown {
+                                        width: 220px;
+                                        options: [T.tr("set.size.normal", T.rev), T.tr("set.size.large", T.rev), T.tr("set.size.huge", T.rev)];
+                                        index <=> St.ui-size;
+                                        changed(i) => {
+                                            St.ui-size-changed(i);
                                         }
                                     }
                                 }

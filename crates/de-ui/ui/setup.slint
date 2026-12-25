@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Einrichtung beim ersten Start: fragt das Wichtigste ab und sagt, wo es später zu finden ist.
+import { Pal, T, Button2, PrimaryButton, Toggle, Label, Dropdown, DSlider } from "theme.slint";
+import { St, SetRow } from "settings.slint";
+import { StartupCard } from "multi.slint";
+
+export struct DisplayEntry {
+    key: string,
+    label: string,
+    sub: string,
+    // 0 = bereit, 1 = virtuell, 2 = Zustimmung nötig, 3 = nicht unterstützt
+    state: int,
+}
+
+component Choice inherits Rectangle {
+    in property <string> text;
+    in property <string> sub;
+    in property <bool> active;
+    callback clicked;
+    min-height: 44px;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: root.active ? Pal.accent : transparent;
+    background: root.active ? Pal.accent-soft : ta.has-hover ? Pal.hover : Pal.btn;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 10px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.text;
+            color: Pal.text;
+            font-size: 13.5px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: root.sub;
+            color: Pal.muted;
+            font-size: 12px;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component SetupDialog inherits Rectangle {
+    in-out property <int> step: 0;
+    in-out property <int> language;
+    in property <[string]> language-options;
+    in-out property <bool> close-to-tray;
+    in-out property <float> brightness;
+    in property <[DisplayEntry]> displays;
+    in property <int> display-index;
+    callback language-changed(int);
+    callback close-to-tray-changed(bool);
+    callback brightness-changed(float);
+    callback select-display(int);
+    callback done();
+    property <int> count: 7;
+    property <[string]> titles: [
+        T.tr("setup.welcome.title", T.rev), T.tr("setup.look.title", T.rev), T.tr("setup.display.title", T.rev),
+        T.tr("setup.start.title", T.rev), T.tr("setup.power.title", T.rev), T.tr("setup.sensors.title", T.rev),
+        T.tr("setup.ready.title", T.rev),
+    ];
+    property <[string]> texts: [
+        T.tr("setup.welcome.text", T.rev), T.tr("setup.look.text", T.rev), T.tr("setup.display.text", T.rev),
+        T.tr("setup.start.text", T.rev), T.tr("setup.power.text", T.rev), T.tr("setup.sensors.text", T.rev),
+        T.tr("setup.ready.text", T.rev),
+    ];
+    // Wo man das später wiederfindet
+    property <[string]> places: [
+        T.tr("set.page.general", T.rev), T.tr("set.page.general", T.rev), "",
+        T.tr("set.page.general", T.rev), T.tr("set.page.performance", T.rev) + ", " + T.tr("set.page.audio", T.rev),
+        T.tr("set.page.sensors", T.rev), "",
+    ];
+    function go(to: int) {
+        root.step = to;
+        if (to == 5) {
+            St.sensors-opened();
+        }
+    }
+    background: Pal.bg.with-alpha(0.96);
+    TouchArea { }
+    Rectangle {
+        width: Math.min(parent.width - 40px, 680px);
+        height: Math.min(parent.height - 40px, 580px);
+        background: Pal.panel;
+        border-radius: 20px;
+        border-width: 1px;
+        border-color: Pal.line;
+        VerticalLayout {
+            padding: 28px;
+            spacing: 14px;
+            // Fortschritt
+            HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+                height: 6px;
+                for d[i] in root.count: Rectangle {
+                    width: i == root.step ? 22px : 8px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: i <= root.step ? Pal.accent : Pal.btn;
+                }
+            }
+            Text {
+                text: root.titles[root.step];
+                color: Pal.text;
+                font-size: 22px;
+                font-weight: 650;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.texts[root.step];
+                color: Pal.text2;
+                font-size: 13.5px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            VerticalLayout {
+                vertical-stretch: 1;
+                alignment: center;
+                spacing: 12px;
+                if root.step == 0: SetRow {
+                    title: T.tr("set.language", T.rev);
+                    Dropdown {
+                        width: 220px;
+                        options: root.language-options;
+                        index <=> root.language;
+                        changed(i) => {
+                            root.language-changed(i);
+                        }
+                    }
+                }
+                if root.step == 0 || root.step == 1: SetRow {
+                    title: T.tr("set.size", T.rev);
+                    hint: T.tr("set.size_hint", T.rev);
+                    Dropdown {
+                        width: 220px;
+                        options: [T.tr("set.size.normal", T.rev), T.tr("set.size.large", T.rev), T.tr("set.size.huge", T.rev)];
+                        index <=> St.ui-size;
+                        changed(i) => {
+                            St.ui-size-changed(i);
+                        }
+                    }
+                }
+                if root.step == 1: SetRow {
+                    title: T.tr("set.appearance", T.rev);
+                    Dropdown {
+                        width: 220px;
+                        options: [T.tr("set.appearance.dark", T.rev), T.tr("set.appearance.light", T.rev), T.tr("set.appearance.system", T.rev)];
+                        index <=> St.appearance;
+                        changed(i) => {
+                            St.appearance-changed(i);
+                        }
+                    }
+                }
+                if root.step == 1: SetRow {
+                    title: T.tr("set.accent", T.rev);
+                    control-width: 260px;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        alignment: end;
+                        for c[i] in St.accents: Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: 26px;
+                            height: 26px;
+                            border-radius: 13px;
+                            border-width: i == St.accent ? 2px : 0px;
+                            border-color: Pal.text;
+                            Rectangle {
+                                width: i == St.accent ? 18px : 22px;
+                                height: self.width;
+                                border-radius: self.width / 2;
+                                background: c.alpha == 0 ? Pal.ink : c;
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    St.accent = i;
+                                    St.accent-changed(i);
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.step == 2: VerticalLayout {
+                    spacing: 6px;
+                    for d[i] in root.displays: Choice {
+                        text: d.label;
+                        sub: d.sub;
+                        active: i == root.display-index;
+                        clicked => {
+                            root.select-display(i);
+                        }
+                    }
+                }
+                if root.step == 2: SetRow {
+                    title: T.tr("props.brightness", T.rev);
+                    DSlider {
+                        width: 220px;
+                        minimum: 0;
+                        maximum: 100;
+                        value <=> root.brightness;
+                        changed(v) => {
+                            root.brightness-changed(v);
+                        }
+                    }
+                }
+                if root.step == 3: StartupCard { }
+                if root.step == 3: SetRow {
+                    title: T.tr("set.tray", T.rev);
+                    hint: T.tr("set.tray_hint", T.rev);
+                    control-width: 60px;
+                    Toggle {
+                        checked <=> root.close-to-tray;
+                        toggled(v) => {
+                            root.close-to-tray-changed(v);
+                        }
+                    }
+                }
+                if root.step == 3: SetRow {
+                    title: T.tr("set.updates", T.rev);
+                    hint: T.tr("set.updates_hint", T.rev);
+                    control-width: 60px;
+                    Toggle {
+                        checked <=> St.check-updates;
+                        toggled(v) => {
+                            St.check-updates-changed(v);
+                        }
+                    }
+                }
+                if root.step == 3: SetRow {
+                    title: T.tr("set.stats", T.rev);
+                    hint: T.tr("set.stats_hint", T.rev);
+                    control-width: 60px;
+                    Toggle {
+                        checked <=> St.send-stats;
+                        toggled(v) => {
+                            St.send-stats-changed(v);
+                        }
+                    }
+                }
+                if root.step == 4: SetRow {
+                    title: T.tr("set.fps", T.rev);
+                    hint: T.tr("set.fps_hint", T.rev);
+                    Dropdown {
+                        width: 220px;
+                        options: St.fps-options;
+                        index <=> St.fps-index;
+                        changed(i) => {
+                            St.fps-changed(i);
+                        }
+                    }
+                }
+                if root.step == 4: SetRow {
+                    title: T.tr("set.video_fw", T.rev);
+                    Dropdown {
+                        width: 220px;
+                        options: [T.tr("set.video_fw.sw", T.rev), T.tr("set.video_fw.hw", T.rev)];
+                        index <=> St.video-hw;
+                        changed(i) => {
+                            St.video-hw-changed(i);
+                        }
+                    }
+                }
+                if root.step == 4: SetRow {
+                    title: T.tr("set.volume", T.rev);
+                    DSlider {
+                        width: 220px;
+                        minimum: 0;
+                        maximum: 100;
+                        value <=> St.volume;
+                        changed(v) => {
+                            St.audio-changed();
+                        }
+                    }
+                }
+                if root.step == 5: SetRow {
+                    title: T.tr("set.cpu_driver", T.rev);
+                    hint: St.cpu-driver-checking ? T.tr("set.cpu_driver_checking_short", T.rev) : St.cpu-driver;
+                    control-width: 200px;
+                    HorizontalLayout {
+                        alignment: end;
+                        if !St.cpu-driver-ok && !St.cpu-driver-checking && St.cpu-driver-local: Button2 {
+                            text: T.tr("set.cpu_driver_install", T.rev);
+                            enabled: !St.cpu-driver-busy;
+                            clicked => {
+                                St.install-pawnio();
+                            }
+                        }
+                    }
+                }
+                if root.step == 5: SetRow {
+                    title: T.tr("set.weather_mode", T.rev);
+                    hint: St.weather-place;
+                    Dropdown {
+                        width: 220px;
+                        options: [T.tr("set.weather_mode.auto", T.rev), T.tr("set.weather_mode.manual", T.rev), T.tr("set.weather_mode.off", T.rev)];
+                        index <=> St.weather-mode;
+                        changed(i) => {
+                            St.weather-mode-changed(i);
+                        }
+                    }
+                }
+            }
+            if root.places[root.step] != "": Label {
+                text: T.tr("setup.later", T.rev) + " " + root.places[root.step];
+                horizontal-alignment: center;
+                font-size: 12px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                height: 36px;
+                if root.step < root.count - 1: Button2 {
+                    text: T.tr("setup.skip", T.rev);
+                    clicked => {
+                        root.done();
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                if root.step > 0: Button2 {
+                    text: T.tr("ta.back", T.rev);
+                    clicked => {
+                        root.go(root.step - 1);
+                    }
+                }
+                PrimaryButton {
+                    min-width: 150px;
+                    horizontal-stretch: 0;
+                    text: root.step == root.count - 1 ? T.tr("setup.finish", T.rev) : T.tr("ta.next", T.rev);
+                    clicked => {
+                        if (root.step == root.count - 1) {
+                            root.done();
+                        } else {
+                            root.go(root.step + 1);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

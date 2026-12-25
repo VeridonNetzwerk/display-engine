@@ -9,9 +9,11 @@ import { Pl, PlItem, PlEntry, Pr, PrItem, Ro, RoItem, Vd, AddVirtualCard } from 
 import { Ta, Hp, AssistDialog, HelpDialog, TourCard } from "help.slint";
 import { Cc, ColorDialog } from "color.slint";
 import { St, SettingsDialog } from "settings.slint";
+import { SetupDialog, DisplayEntry } from "setup.slint";
 import { Sh, ShareDialog } from "share.slint";
 import { Dc, DiscoverPage, ReportDialog } from "discover.slint";
 
+export { DisplayEntry }
 export { T, Vw, Ed, EdLayer, EdField, EdProp, EdAsset, EdInfo, PickItem, Cv, CvEntry, Pl, PlItem, PlEntry, Pr, PrItem, Ro, RoItem, Vd, Ta, Hp, Cc, St, Dc, Pal, Sh, Scene }
 
 export struct TileData {
@@ -52,13 +54,6 @@ export struct WindowEntry {
     exe: string,
 }
 
-export struct DisplayEntry {
-    key: string,
-    label: string,
-    sub: string,
-    // 0 = bereit, 1 = virtuell, 2 = Zustimmung nötig, 3 = nicht unterstützt
-    state: int,
-}
 
 export struct DeviceCardData {
     key: string,
@@ -616,7 +611,15 @@ component PropRow inherits Rectangle {
             vertical-alignment: center;
             overflow: elide;
         }
-        @children
+        // Felder und Knöpfe mittig in der Zeile (sonst hängen sie oben).
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 8px;
+                @children
+            }
+        }
     }
 }
 
@@ -643,6 +646,10 @@ export component AppWindow inherits Window {
 
     // --- Zustand (von Rust gesetzt) ---
     in-out property <int> tab: 0;
+    in-out property <bool> setup-open;
+    callback setup-finished();
+    // Zum Ansehen einzelner Schritte (Tests)
+    in-out property <int> setup-step;
     changed tab => {
         Hp.tab-changed(self.tab);
     }
@@ -2737,6 +2744,32 @@ export component AppWindow inherits Window {
                 Hp.spot-w = 46px;
                 Hp.spot-h = winbtns.height;
             }
+        }
+    }
+    if root.setup-open: SetupDialog {
+        step <=> root.setup-step;
+        language <=> root.language;
+        language-options: root.language-options;
+        close-to-tray <=> root.close-to-tray;
+        brightness <=> root.brightness;
+        displays: root.displays;
+        display-index: root.display-index;
+        language-changed(i) => {
+            root.language-changed(i);
+        }
+        close-to-tray-changed(v) => {
+            root.close-to-tray-changed(v);
+        }
+        brightness-changed(v) => {
+            root.brightness-changed(v);
+        }
+        select-display(i) => {
+            root.display-index = i;
+            root.select-display(i);
+        }
+        done => {
+            root.setup-open = false;
+            root.setup-finished();
         }
     }
     if Hp.tour-open: TourCard { }

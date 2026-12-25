@@ -231,12 +231,37 @@ impl App {
         self.push_tour();
     }
 
-    /// Auswahl beim ersten Start.
+    /// Beim ersten Start: erst die Einrichtung, dann die Auswahl des Tutorials.
     pub(super) fn maybe_start_tour(&mut self) {
-        if !self.settings.tutorial_done {
+        if !self.settings.setup_done {
+            if let Some(w) = self.window.clone_strong_opt() {
+                w.set_setup_step(0);
+                w.set_setup_open(true);
+            }
+        } else if !self.settings.tutorial_done {
             self.tour.choice = 1;
             self.push_tour();
         }
+    }
+
+    pub(super) fn setup_finished(&mut self) {
+        if !self.settings.setup_done {
+            self.settings.setup_done = true;
+            self.schedule_save();
+        }
+        self.maybe_start_tour();
+    }
+
+    fn setup_restart(&mut self) {
+        let Some(w) = self.window.clone_strong_opt() else {
+            return;
+        };
+        self.tour.steps = &[];
+        self.tour.choice = 0;
+        self.push_tour();
+        w.set_settings_open(false);
+        w.set_setup_step(0);
+        w.set_setup_open(true);
     }
 
     /// Beim ersten Öffnen des Editors dessen Tutorial anbieten.
@@ -355,7 +380,14 @@ impl CloneStrongOpt for Option<AppWindow> {
     }
 }
 
-pub fn wire(hp: &Hp) {
+pub fn wire(w: &AppWindow) {
+    w.on_setup_finished(|| {
+        with_app(|a| a.setup_finished());
+    });
+    let hp = w.global::<Hp>();
+    hp.on_setup_start(|| {
+        with_app(|a| a.setup_restart());
+    });
     hp.on_tour_next(|| {
         with_app(|a| a.tour_go(1));
     });
