@@ -245,7 +245,16 @@ pub fn export_libre_panel(pkg: &Package, dir: &Path) -> Result<Report, ConvertEr
             );
             continue;
         }
+        if matches!(e.layer, Layer::Model { .. }) {
+            report.lost(
+                label,
+                "3D-Objekte gibt es in diesem Format nicht",
+                "this format has no 3D objects",
+            );
+            continue;
+        }
         let kind = match &e.layer {
+            Layer::Model { .. } => unreachable!("oben ausgeschlossen"),
             Layer::Cover { .. } | Layer::Visualizer { .. } => unreachable!("oben ausgeschlossen"),
             Layer::Rect {
                 rect,
@@ -627,7 +636,16 @@ pub fn export_bezel(pkg: &Package, out_path: &Path) -> Result<Report, ConvertErr
             );
             continue;
         }
+        if matches!(e.layer, Layer::Model { .. }) {
+            report.lost(
+                label,
+                "3D-Objekte gibt es in diesem Format nicht",
+                "this format has no 3D objects",
+            );
+            continue;
+        }
         let kind = match &e.layer {
+            Layer::Model { .. } => unreachable!("oben ausgeschlossen"),
             Layer::Cover { .. } | Layer::Visualizer { .. } => unreachable!("oben ausgeschlossen"),
             Layer::Rect {
                 color: c, radius, ..

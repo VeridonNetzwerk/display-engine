@@ -23,6 +23,14 @@ export struct EdBox {
     h: float,
 }
 
+export struct EdTrack {
+    index: int,
+    name: string,
+    selected: bool,
+    // Zeiten der Schlüsselbilder in Sekunden
+    keys: [float],
+}
+
 export struct EdSwatch {
     c: color,
     s: string,
@@ -155,6 +163,23 @@ export global Ed {
     in property <[EdSwatch]> cp-used;
     callback color-open(string, string);
     callback color-move();
+    // Zeitleiste
+    in-out property <bool> tl-open;
+    in-out property <bool> tl-record;
+    in-out property <bool> tl-playing;
+    in-out property <float> tl-time;
+    in-out property <float> tl-duration: 4;
+    in-out property <[EdTrack]> tl-tracks;
+    in-out property <string> tl-ease;
+    callback tl-toggle();
+    callback tl-play();
+    callback tl-record-toggle();
+    callback tl-seek(float);
+    callback tl-add-key();
+    callback tl-delete-key();
+    callback tl-next-ease();
+    callback tl-move-key(int, float, float);
+    callback tl-set-duration(string);
     // Zahl durch Ziehen am Namen ändern
     callback scrub-start(string, string);
     callback scrub(float);
@@ -203,7 +228,7 @@ global Swatches {
 // Symbol zur Art einer Ebene
 global Kinds {
     pure public function icon(key: string) -> string {
-        return key == "text" ? Icons.k-text : key == "sensor" ? Icons.k-sensor : key == "clock" ? Icons.k-clock : key == "image" ? Icons.image : key == "video" ? Icons.k-video : key == "ring" ? Icons.k-ring : key == "bar" ? Icons.k-bar : key == "graph" ? Icons.k-graph : key == "rect" ? Icons.k-rect : key == "web" ? Icons.k-web : Icons.layers;
+        return key == "text" ? Icons.k-text : key == "sensor" ? Icons.k-sensor : key == "clock" ? Icons.k-clock : key == "image" ? Icons.image : key == "video" ? Icons.k-video : key == "model" ? Icons.k-model : key == "ring" ? Icons.k-ring : key == "bar" ? Icons.k-bar : key == "graph" ? Icons.k-graph : key == "rect" ? Icons.k-rect : key == "web" ? Icons.k-web : Icons.layers;
     }
 }
 
@@ -694,6 +719,292 @@ component CellEdit inherits Rectangle {
     }
 }
 
+// Ein Schlüsselbild auf der Leiste (Raute, ziehbar).
+component KeyMark inherits Rectangle {
+    in property <int> layer;
+    in property <float> at;
+    in property <float> duration;
+    in property <length> track;
+    in property <bool> selected;
+    property <length> pulled;
+    width: 12px;
+    height: 20px;
+    x: Math.clamp(root.at / root.duration, 0, 1) * root.track - 6px + root.pulled;
+    Path {
+        width: 12px;
+        height: 12px;
+        y: 4px;
+        viewbox-width: 12;
+        viewbox-height: 12;
+        commands: "M 6 0 L 12 6 L 6 12 L 0 6 Z";
+        fill: Math.abs(Ed.tl-time - root.at) < 0.03 && root.selected ? #ffffff : (root.selected ? #ffc53d : #b98f33);
+        stroke: #000000a0;
+        stroke-width: 1px;
+    }
+    ta := TouchArea {
+        mouse-cursor: ew-resize;
+        moved => {
+            if self.pressed {
+                root.pulled += self.mouse-x - self.pressed-x;
+            }
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                Ed.select(root.layer);
+                Ed.tl-seek(root.at);
+            }
+            if e.kind == PointerEventKind.up && abs(root.pulled) > 2px {
+                Ed.tl-move-key(root.layer, root.at, root.at + root.pulled / root.track * root.duration);
+            }
+            if e.kind == PointerEventKind.up {
+                root.pulled = 0px;
+            }
+        }
+    }
+}
+
+// Zeitleiste: oben Abspielen und Aufnahme, darunter eine Zeile je bewegter Ebene.
+component TimelinePanel inherits Rectangle {
+    private property <length> names: 160px;
+    private property <length> track: root.width - root.names - 24px;
+    height: 164px;
+    background: Pal.panel;
+    function clock(s: float) -> string {
+        return (Math.floor(s * 100 + 0.5) / 100) + " s";
+    }
+    Rectangle {
+        y: 0;
+        height: 1px;
+        background: Pal.line;
+    }
+    VerticalLayout {
+        padding-top: 1px;
+        HorizontalLayout {
+            height: 30px;
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 6px;
+            RibbonSmall {
+                y: 5px;
+                icon: Ed.tl-playing ? Icons.pause : Icons.play;
+                text: Ed.tl-playing ? T.tr("ed.tl.pause", T.rev) : T.tr("ed.tl.play", T.rev);
+                clicked => {
+                    Ed.tl-play();
+                }
+            }
+            Text {
+                width: 92px;
+                text: root.clock(Ed.tl-time) + " / " + root.clock(Ed.tl-duration);
+                color: Pal.text;
+                font-size: 11px;
+                vertical-alignment: center;
+                horizontal-alignment: center;
+            }
+            // Aufnahme: rot, solange jede Änderung ein Schlüsselbild wird
+            Rectangle {
+                y: 5px;
+                height: 20px;
+                width: rec.preferred-width;
+                border-radius: 10px;
+                background: Ed.tl-record ? #c93434 : (rta.has-hover ? Pal.hover : transparent);
+                rec := HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 9px;
+                    spacing: 5px;
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: Ed.tl-record ? #ffffff : #e24b4b;
+                    }
+                    Text {
+                        text: T.tr("ed.tl.record", T.rev);
+                        color: Ed.tl-record ? #ffffff : Pal.text;
+                        font-size: 11px;
+                        vertical-alignment: center;
+                    }
+                }
+                rta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        Ed.tl-record-toggle();
+                    }
+                }
+            }
+            RibbonSmall {
+                y: 5px;
+                icon: Icons.plus;
+                text: T.tr("ed.tl.add", T.rev);
+                enabled: Ed.sel >= 0;
+                clicked => {
+                    Ed.tl-add-key();
+                }
+            }
+            RibbonSmall {
+                y: 5px;
+                icon: Icons.trash;
+                text: T.tr("ed.tl.delete", T.rev);
+                enabled: Ed.tl-ease != "";
+                clicked => {
+                    Ed.tl-delete-key();
+                }
+            }
+            if Ed.tl-ease != "": RibbonSmall {
+                y: 5px;
+                icon: Icons.k-graph;
+                text: Ed.tl-ease;
+                clicked => {
+                    Ed.tl-next-ease();
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: Ed.tl-record ? T.tr("ed.tl.hint", T.rev) : T.tr("ed.tl.hint_off", T.rev);
+                color: Pal.dim;
+                font-size: 11px;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            Text {
+                text: T.tr("ed.tl.length", T.rev);
+                color: Pal.muted;
+                font-size: 11px;
+                vertical-alignment: center;
+            }
+            CellEdit {
+                y: 5px;
+                width: 42px;
+                boxed: true;
+                text: "" + Ed.tl-duration;
+                edited(t) => {
+                    dur.value = t;
+                    dur.restart();
+                }
+            }
+            // erst übernehmen, wenn die Eingabe ruht (sonst stört das Tippen von „12“)
+            dur := Timer {
+                property <string> value;
+                interval: 900ms;
+                running: false;
+                triggered => {
+                    self.running = false;
+                    Ed.tl-set-duration(self.value);
+                }
+            }
+            MiniButton {
+                y: 5px;
+                icon: Icons.close;
+                clicked => {
+                    Ed.tl-toggle();
+                }
+            }
+        }
+        // Skala mit Abspielzeiger
+        ruler := Rectangle {
+            height: 18px;
+            background: Pal.bg;
+            for i in 11: Text {
+                x: root.names + i / 10 * root.track - 20px;
+                width: 40px;
+                text: Math.floor(i / 10 * Ed.tl-duration * 10 + 0.5) / 10;
+                color: Pal.dim;
+                font-size: 10px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                height: parent.height;
+            }
+            TouchArea {
+                x: root.names;
+                width: root.track;
+                mouse-cursor: pointer;
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down {
+                        Ed.tl-seek(self.mouse-x / root.track * Ed.tl-duration);
+                    }
+                }
+                moved => {
+                    if self.pressed {
+                        Ed.tl-seek(Math.clamp(self.mouse-x / root.track, 0, 1) * Ed.tl-duration);
+                    }
+                }
+            }
+            Rectangle {
+                x: root.names + Ed.tl-time / Ed.tl-duration * root.track - 4px;
+                width: 8px;
+                height: parent.height;
+                Rectangle {
+                    y: parent.height - 8px;
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: #e24b4b;
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            Flickable {
+                viewport-height: Math.max(self.height, Ed.tl-tracks.length * 22px);
+                for tr[i] in Ed.tl-tracks: Rectangle {
+                    y: i * 22px;
+                    height: 22px;
+                    width: parent.width;
+                    background: tr.selected ? Pal.selected : transparent;
+                    TouchArea {
+                        clicked => {
+                            Ed.select(tr.index);
+                        }
+                    }
+                    Text {
+                        x: 12px;
+                        width: root.names - 18px;
+                        height: parent.height;
+                        text: tr.name;
+                        color: tr.selected ? Pal.text : Pal.text2;
+                        font-size: 11px;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        x: root.names;
+                        y: 11px;
+                        width: root.track;
+                        height: 1px;
+                        background: Pal.line;
+                    }
+                    Rectangle {
+                        x: root.names;
+                        width: root.track;
+                        height: parent.height;
+                        for k in tr.keys: KeyMark {
+                            y: 1px;
+                            layer: tr.index;
+                            at: k;
+                            duration: Ed.tl-duration;
+                            track: root.track;
+                            selected: tr.selected;
+                        }
+                    }
+                }
+            }
+            // Abspielzeiger über den Zeilen
+            Rectangle {
+                x: root.names + Ed.tl-time / Ed.tl-duration * root.track - 0.5px;
+                width: 1px;
+                background: #e24b4bc0;
+            }
+            if Ed.tl-tracks.length == 0: Text {
+                text: T.tr("ed.tl.empty", T.rev);
+                color: Pal.dim;
+                font-size: 11px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
 // Kleines Kästchen für Ja/Nein.
 component CheckCell inherits Rectangle {
     in property <bool> checked;
@@ -909,7 +1220,7 @@ component FieldRow inherits VerticalLayout {
                         y: (parent.height - self.height) / 2;
                         width: 13px;
                         height: 13px;
-                        d: root.f.kind == 5 || root.f.kind == 8 || root.f.kind == 9 ? Icons.folder : Icons.chevron;
+                        d: root.f.kind == 5 || root.f.kind == 8 || root.f.kind == 9 || root.f.kind == 10 ? Icons.folder : Icons.chevron;
                     }
                 }
                 pta := TouchArea {
@@ -1353,6 +1664,22 @@ export component EditorPage inherits Rectangle {
                                 }
                             }
                             RibbonButton {
+                                icon: Icons.k-model;
+                                text: T.tr("ed.kind.model", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("model");
+                                }
+                            }
+                            RibbonButton {
+                                icon: Icons.folder;
+                                text: T.tr("ed.kind.model_file", T.rev);
+                                enabled: Ed.has-theme;
+                                clicked => {
+                                    Ed.add("model_file");
+                                }
+                            }
+                            RibbonButton {
                                 icon: Icons.k-rect;
                                 text: T.tr("ed.kind.rect", T.rev);
                                 enabled: Ed.has-theme;
@@ -1584,6 +1911,18 @@ export component EditorPage inherits Rectangle {
                     if root.rtab == 3: HorizontalLayout {
                         alignment: start;
                         RibbonGroup {
+                            title: T.tr("ed.tl.title", T.rev);
+                            RibbonButton {
+                                icon: Icons.play;
+                                text: T.tr("ed.tl.title", T.rev);
+                                enabled: Ed.has-theme;
+                                active: Ed.tl-open;
+                                clicked => {
+                                    Ed.tl-toggle();
+                                }
+                            }
+                        }
+                        RibbonGroup {
                             title: T.tr("ed.grp.props", T.rev);
                             RibbonButton {
                                 icon: Icons.rows;
@@ -1702,6 +2041,14 @@ export component EditorPage inherits Rectangle {
                             return accept;
                         }
                         return reject;
+                    }
+                    if (Ed.tl-open && e.text == " ") {
+                        Ed.tl-play();
+                        return accept;
+                    }
+                    if (Ed.tl-open && (e.text == "k" || e.text == "K")) {
+                        Ed.tl-add-key();
+                        return accept;
                     }
                     if (e.text == "f" || e.text == "F") {
                         root.zoom-request = "fit";
@@ -2039,6 +2386,7 @@ export component EditorPage inherits Rectangle {
                             root.zoom = z;
                         }
                     }
+                    if Ed.has-theme && Ed.tl-open: TimelinePanel { }
                     // Statusleiste
                     if Ed.has-theme: Rectangle {
                         height: 26px;
@@ -2061,6 +2409,15 @@ export component EditorPage inherits Rectangle {
                                 color: Pal.muted;
                                 font-size: 11px;
                                 vertical-alignment: center;
+                            }
+                            RibbonSmall {
+                                y: 2px;
+                                icon: Icons.play;
+                                text: T.tr("ed.tl.title", T.rev);
+                                active: Ed.tl-open;
+                                clicked => {
+                                    Ed.tl-toggle();
+                                }
                             }
                             RibbonSmall {
                                 y: 2px;

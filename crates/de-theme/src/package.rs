@@ -210,6 +210,11 @@ impl Package {
         if parse_color(&c.background).is_none() {
             return Err(ThemeError::Canvas(format!("Farbe „{}“", c.background)));
         }
+        if !(0.5..=crate::anim::MAX_DURATION).contains(&c.duration) {
+            return Err(ThemeError::Canvas(
+                "Länge der Animation außerhalb 0,5–120 Sekunden".into(),
+            ));
+        }
         if t.layers.len() > MAX_LAYERS {
             return Err(ThemeError::TooLarge(format!(
                 "mehr als {MAX_LAYERS} Ebenen"
@@ -305,6 +310,34 @@ fn check_layer(l: &Layer, assets: &BTreeMap<String, Vec<u8>>) -> Result<(), Stri
     match l {
         Layer::Rect { color: c, .. } => color(c),
         Layer::Cover { .. } => Ok(()),
+        Layer::Model {
+            src,
+            color: c,
+            rx,
+            ry,
+            rz,
+            spin,
+            ..
+        } => {
+            if ![*rx, *ry, *rz]
+                .iter()
+                .all(|a| (-3600.0..=3600.0).contains(a))
+                || !(0.0..=600.0).contains(spin)
+            {
+                return Err("3D-Objekt: Drehung außerhalb des Bereichs".into());
+            }
+            match src.strip_prefix(crate::mesh::BUILTIN) {
+                Some(shape) if crate::mesh::SHAPES.contains(&shape) => {}
+                Some(shape) => return Err(format!("unbekannte 3D-Form „{shape}“")),
+                None => {
+                    let bytes = assets
+                        .get(src)
+                        .ok_or_else(|| format!("3D-Objekt „{src}“ fehlt im Theme"))?;
+                    crate::mesh::load(src, bytes)?;
+                }
+            }
+            color(c)
+        }
         Layer::Visualizer { color: c, bars, .. } => {
             if !(1..=64).contains(bars) {
                 return Err("Visualizer: 1 bis 64 Balken".into());
@@ -540,6 +573,20 @@ fn check_props(t: &crate::model::Theme) -> Result<(), ThemeError> {
 /// Ebenen-Einstellungen: Wertebereiche und Verknüpfungen auf passende Eigenschaften.
 fn check_fx(l: &crate::model::LayerEntry, t: &crate::model::Theme) -> Result<(), String> {
     let fx = &l.fx;
+    if fx.keys.len() > crate::anim::MAX_KEYS
+        || !fx.keys.windows(2).all(|w| w[0].t < w[1].t)
+        || !fx.keys.iter().all(|k| {
+            (0.0..=crate::anim::MAX_DURATION).contains(&k.t)
+                && [k.x, k.y, k.rotate, k.rx, k.ry]
+                    .iter()
+                    .all(|v| (-3600.0..=3600.0).contains(v))
+                && (0.0..=100.0).contains(&k.sx)
+                && (0.0..=100.0).contains(&k.sy)
+                && (0.0..=1.0).contains(&k.opacity)
+        })
+    {
+        return Err("Schlüsselbilder ungültig".into());
+    }
     if !(0.0..=1.0).contains(&fx.opacity) || !(0.0..=1.0).contains(&fx.amount) {
         return Err("Deckkraft oder Stärke außerhalb 0–1".into());
     }

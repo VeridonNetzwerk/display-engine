@@ -22,6 +22,8 @@ pub enum FieldKind {
     Video,
     Font,
     Audio,
+    /// 3D-Datei (OBJ, STL).
+    Model,
 }
 
 /// Ein Feld im Eigenschaftenbereich. `value` ist immer Text, so wie er im Feld steht.
@@ -100,6 +102,7 @@ pub fn kind_of(l: &Layer) -> &'static str {
         Layer::Clock { .. } => "clock",
         Layer::Cover { .. } => "cover",
         Layer::Visualizer { .. } => "visualizer",
+        Layer::Model { .. } => "model",
     }
 }
 
@@ -115,7 +118,8 @@ pub fn rect_of(l: &Layer) -> Rect {
         | Layer::Graph { rect, .. }
         | Layer::Clock { rect, .. }
         | Layer::Cover { rect, .. }
-        | Layer::Visualizer { rect, .. } => *rect,
+        | Layer::Visualizer { rect, .. }
+        | Layer::Model { rect, .. } => *rect,
     }
 }
 
@@ -131,7 +135,8 @@ pub fn rect_mut(l: &mut Layer) -> &mut Rect {
         | Layer::Graph { rect, .. }
         | Layer::Clock { rect, .. }
         | Layer::Cover { rect, .. }
-        | Layer::Visualizer { rect, .. } => rect,
+        | Layer::Visualizer { rect, .. }
+        | Layer::Model { rect, .. } => rect,
     }
 }
 
@@ -168,6 +173,10 @@ pub fn layer_detail(l: &Layer) -> String {
         Layer::Clock { format, .. } => clock_name(*format).to_string(),
         Layer::Cover { .. } => String::new(),
         Layer::Visualizer { color, .. } => color.clone(),
+        Layer::Model { src, .. } => src
+            .trim_start_matches("assets/")
+            .trim_start_matches(crate::mesh::BUILTIN)
+            .to_string(),
     }
 }
 
@@ -185,6 +194,7 @@ pub fn blank(width: u32, height: u32, name: &str) -> Theme {
             height: height.clamp(16, 4096),
             background: "#0c0d18".into(),
             refresh_ms: 1000,
+            duration: 4.0,
         },
         layers: Vec::new(),
         properties: Vec::new(),
@@ -276,6 +286,19 @@ pub fn new_layer(kind: &str, canvas: &Canvas) -> Option<Layer> {
             format: ClockFormat::Time,
             style: style(text_size, Align::Center),
         },
+        "model" => {
+            let side = (h * 2.0).min(0.7).min(w * aspect * 1.5);
+            Layer::Model {
+                rect: centered(side / aspect, side),
+                src: format!("{}cube", crate::mesh::BUILTIN),
+                color: "#6d5bff".into(),
+                rx: 20.0,
+                ry: 30.0,
+                rz: 0.0,
+                spin: 8.0,
+                wire: false,
+            }
+        }
         "cover" => {
             let side = h.min(w * aspect);
             Layer::Cover {
@@ -593,6 +616,40 @@ fn image_ext(bytes: &[u8], ext: &str) -> Option<String> {
 
 /// Legt eine Datei unter einem sicheren, freien Namen in `assets/` ab.
 /// Gleiche Datei unter gleichem Namen wird nicht doppelt abgelegt.
+/// Neue Ebene mit einem eigenen 3D-Objekt (die Datei wandert ins Theme).
+pub fn add_model(pkg: &mut Package, file_name: &str, bytes: Vec<u8>) -> Result<usize, String> {
+    if pkg.theme.layers.len() >= crate::package::MAX_LAYERS {
+        return Err("layers".into());
+    }
+    let asset = import_asset(pkg, file_name, bytes)?;
+    let Some(Layer::Model {
+        rect,
+        color,
+        rx,
+        ry,
+        rz,
+        wire,
+        ..
+    }) = new_layer("model", &pkg.theme.canvas)
+    else {
+        return Err("layers".into());
+    };
+    pkg.theme.layers.push(
+        Layer::Model {
+            rect,
+            src: asset,
+            color,
+            rx,
+            ry,
+            rz,
+            spin: 0.0,
+            wire,
+        }
+        .into(),
+    );
+    Ok(pkg.theme.layers.len() - 1)
+}
+
 pub fn import_asset(pkg: &mut Package, file_name: &str, bytes: Vec<u8>) -> Result<String, String> {
     if bytes.len() as u64 > MAX_FILE_BYTES {
         return Err("size".into());
@@ -935,6 +992,41 @@ pub fn layer_fields(l: &Layer, canvas: &Canvas, sensors: &[String]) -> Vec<Field
         Layer::Cover { radius, .. } => {
             f.push(field("radius", FieldKind::Number, px(*radius, ch)));
         }
+        Layer::Model {
+            src,
+            color,
+            rx,
+            ry,
+            rz,
+            spin,
+            wire,
+            ..
+        } => {
+            let shape = src.strip_prefix(crate::mesh::BUILTIN);
+            let mut shapes: Vec<&str> = crate::mesh::SHAPES.to_vec();
+            if shape.is_none() {
+                shapes.push("file");
+            }
+            f.push(choice("shape", shape.unwrap_or("file"), &shapes));
+            f.push(field(
+                "src",
+                FieldKind::Model,
+                if shape.is_some() {
+                    String::new()
+                } else {
+                    src.clone()
+                },
+            ));
+            f.push(field("color", FieldKind::Color, color.clone()));
+            for (key, v) in [("rx", rx), ("ry", ry), ("rz", rz), ("spin", spin)] {
+                f.push(field(
+                    key,
+                    FieldKind::Number,
+                    format!("{}", (v * 10.0).round() / 10.0),
+                ));
+            }
+            f.push(field("wire", FieldKind::Bool, bool_s(*wire)));
+        }
         Layer::Image { src, cover, .. } => {
             f.push(field("src", FieldKind::Image, src.clone()));
             f.push(field("cover", FieldKind::Bool, bool_s(*cover)));
@@ -1220,7 +1312,26 @@ pub fn set_field(
         | (Layer::Bar { color, .. }, "color")
         | (Layer::Ring { color, .. }, "color")
         | (Layer::Graph { color, .. }, "color")
-        | (Layer::Visualizer { color, .. }, "color") => *color = col(value)?,
+        | (Layer::Visualizer { color, .. }, "color")
+        | (Layer::Model { color, .. }, "color") => *color = col(value)?,
+        (Layer::Model { src, .. }, "shape") => {
+            if crate::mesh::SHAPES.contains(&value) {
+                *src = format!("{}{value}", crate::mesh::BUILTIN);
+            } else if value != "file" {
+                return Err(FieldError::Choice);
+            }
+        }
+        (Layer::Model { src, .. }, "src") => {
+            if !crate::mesh::is_model_name(value) {
+                return Err(FieldError::Choice);
+            }
+            *src = value.to_string();
+        }
+        (Layer::Model { rx, .. }, "rx") => *rx = num(value)?.clamp(-3600.0, 3600.0) as f32,
+        (Layer::Model { ry, .. }, "ry") => *ry = num(value)?.clamp(-3600.0, 3600.0) as f32,
+        (Layer::Model { rz, .. }, "rz") => *rz = num(value)?.clamp(-3600.0, 3600.0) as f32,
+        (Layer::Model { spin, .. }, "spin") => *spin = num(value)?.clamp(0.0, 600.0) as f32,
+        (Layer::Model { wire, .. }, "wire") => *wire = boolean(value),
         (Layer::Visualizer { bars, .. }, "bars") => {
             *bars = value
                 .trim()

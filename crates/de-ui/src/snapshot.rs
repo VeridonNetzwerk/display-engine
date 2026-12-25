@@ -1056,6 +1056,81 @@ fn editor_input() {
         }
     }
 
+    // Zeitleiste und 3D: Objekt einfügen, zu Sekunde 2 gehen, mit der Maus verschieben.
+    probe::with(|e, w| {
+        e.new_blank(1920, 480, "", Some(w));
+        e.field("canvas_bg", "#ff00ff", true, w);
+        e.add("model", w);
+        e.field("color", "#00ff00", true, w);
+        e.field("spin", "0", true, w);
+        e.push_all(w);
+    });
+    let (ox, oy, cw, ch) = canvas("tl-0.png");
+    probe::with(|e, w| e.tl_toggle(w));
+    settle();
+    let (ox2, oy2, cw2, ch2) = canvas("tl-open.png");
+    let _ = (ox, oy, cw, ch);
+    probe::with(|e, w| e.tl_seek(2.0, w));
+    let mid = (ox2 + cw2 / 2.0, oy2 + ch2 / 2.0);
+    drag(mid, (mid.0 + cw2 / 4.0, mid.1), Btn::Left);
+    let layer = || {
+        let mut l = None;
+        probe::with(|e, _| l = Some(e.package().expect("Theme").theme.layers[0].clone()));
+        l.expect("Ebene")
+    };
+    let l = layer();
+    assert_eq!(l.fx.keys.len(), 2, "Anfang und Ziel: {:?}", l.fx.keys);
+    assert!((l.fx.keys[1].x - 0.25).abs() < 0.02, "{:?}", l.fx.keys[1]);
+    let base = de_theme::edit::rect_of(&l);
+    assert!(
+        (base.x + base.w / 2.0 - 0.5).abs() < 0.01,
+        "Grundlage bleibt"
+    );
+    // Zu einer dritten Zeit drehen; die Grundlage bleibt, ein Schlüsselbild kommt dazu.
+    probe::with(|e, w| {
+        e.tl_seek(3.0, w);
+        e.posed(w, |e, w| e.field("ry", "210", true, w));
+    });
+    let l = layer();
+    assert_eq!(l.fx.keys.len(), 3, "{:?}", l.fx.keys);
+    assert!((l.fx.keys[2].ry - 180.0).abs() < 1.0, "{:?}", l.fx.keys[2]);
+    // Rückgängig nimmt genau das letzte Schlüsselbild zurück.
+    probe::with(|e, w| e.undo(false, w));
+    assert_eq!(layer().fx.keys.len(), 2);
+    probe::with(|e, w| {
+        e.undo(true, w);
+        e.tl_seek(1.0, w);
+    });
+    settle();
+    grab(&win, size, &dir.join("timeline.png"));
+    probe::with(|e, w| {
+        e.tl_move_key(0, 2.0, 2.5, w);
+        e.tl_ease(w);
+    });
+    assert_eq!(layer().fx.keys[1].t, 2.5);
+    probe::with(|e, _| {
+        e.package()
+            .expect("Theme")
+            .validate()
+            .expect("mit Schlüsselbildern gültig");
+    });
+    // Alle fertigen Formen nebeneinander.
+    probe::with(|e, w| {
+        e.tl_toggle(w);
+        e.new_blank(1920, 480, "", Some(w));
+        for (i, shape) in de_theme::mesh::SHAPES.iter().enumerate() {
+            e.add("model", w);
+            e.field("shape", shape, true, w);
+            e.field("x", &format!("{}", 30 + 310 * i), true, w);
+            e.field("y", "90", true, w);
+            e.field("w", "300", true, w);
+            e.field("h", "300", true, w);
+        }
+        e.select(-1, w);
+    });
+    settle();
+    grab(&win, size, &dir.join("shapes.png"));
+
     // Die übrigen Reiter der Werkzeugleiste und das kleinste Fenster.
     for (name, x) in [("einfuegen", 96.0), ("anordnen", 167.0), ("ansicht", 232.0)] {
         for ev in [

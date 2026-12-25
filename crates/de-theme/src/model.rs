@@ -73,7 +73,8 @@ impl LayerEntry {
             | Layer::Graph { rect, .. }
             | Layer::Clock { rect, .. }
             | Layer::Cover { rect, .. }
-            | Layer::Visualizer { rect, .. } => *rect,
+            | Layer::Visualizer { rect, .. }
+            | Layer::Model { rect, .. } => *rect,
         }
     }
 }
@@ -214,6 +215,9 @@ pub struct Fx {
     pub rotate_max: f64,
     #[serde(skip_serializing_if = "is_zero_f32")]
     pub rotate_sweep: f32,
+    /// Schlüsselbilder auf der Zeitleiste, nach Zeit sortiert.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub keys: Vec<crate::anim::Key>,
 }
 
 fn is_zero_f64(v: &f64) -> bool {
@@ -258,6 +262,7 @@ impl Default for Fx {
             rotate_max: 100.0,
             rotate_sweep: 0.0,
             line_width: 0.0,
+            keys: Vec::new(),
         }
     }
 }
@@ -269,7 +274,7 @@ impl Fx {
 
     /// Braucht laufende Neuzeichnung (Animation).
     pub fn animated(&self) -> bool {
-        self.anim != Anim::None && !self.hidden
+        (self.anim != Anim::None || self.keys.len() > 1) && !self.hidden
     }
 }
 
@@ -350,8 +355,17 @@ pub struct Canvas {
     /// Neu zeichnen alle … Millisekunden (Uhr mit Sekunden: 1000).
     #[serde(default = "second")]
     pub refresh_ms: u32,
+    /// Länge der Zeitleiste in Sekunden; die Schlüsselbilder laufen in Schleife.
+    #[serde(default = "four", skip_serializing_if = "is_four")]
+    pub duration: f32,
 }
 
+fn four() -> f32 {
+    4.0
+}
+fn is_four(v: &f32) -> bool {
+    *v == 4.0
+}
 fn black() -> String {
     "#000000".into()
 }
@@ -665,6 +679,26 @@ pub enum Layer {
         color: String,
         #[serde(default = "bars")]
         bars: u32,
+    },
+    /// 3D-Objekt, zu einem flachen Bild gezeichnet.
+    Model {
+        rect: Rect,
+        /// `builtin:cube` u. a. oder eine OBJ-/STL-Datei in `assets/`.
+        src: String,
+        color: String,
+        /// Neigung, Drehung um die Hochachse und in der Bildebene, in Grad.
+        #[serde(default)]
+        rx: f32,
+        #[serde(default)]
+        ry: f32,
+        #[serde(default)]
+        rz: f32,
+        /// Sekunden für eine Umdrehung um die Hochachse (0 = steht still).
+        #[serde(default, skip_serializing_if = "is_zero_f32")]
+        spin: f32,
+        /// Nur das Kantennetz zeichnen.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        wire: bool,
     },
 }
 

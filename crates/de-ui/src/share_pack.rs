@@ -117,8 +117,16 @@ pub fn preview_gif(pkg: &de_theme::Package, german: bool) -> Option<Vec<u8>> {
         ((w as f32 * scale).round() as u32).max(1),
         ((h as f32 * scale).round() as u32).max(1),
     );
-    let mut frames = Vec::with_capacity(ANIM_FRAMES as usize);
-    for k in 0..ANIM_FRAMES {
+    // Mit Schlüsselbildern eine ganze Runde der Zeitleiste zeigen (bis zum Doppelten).
+    let keyed = pkg.theme.layers.iter().any(|l| l.fx.keys.len() > 1);
+    let count = if keyed {
+        ((pkg.theme.canvas.duration * ANIM_FPS as f32).round() as u32)
+            .clamp(ANIM_FRAMES, ANIM_FRAMES * 2)
+    } else {
+        ANIM_FRAMES
+    };
+    let mut frames = Vec::with_capacity(count as usize);
+    for k in 0..count {
         let t = k as f64 / ANIM_FPS as f64;
         let values = demo_values(&sensors, t);
         r.set_anim_time(t);

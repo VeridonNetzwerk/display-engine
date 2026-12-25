@@ -4,11 +4,13 @@
 //! Das Format ist reine Daten. Es gibt keine Skripte und keine Pfade außerhalb des Themes.
 //! Das JSON-Schema liegt in `docs/formats/detheme-1.schema.json`.
 
+pub mod anim;
 pub mod arrange;
 pub mod clock;
 pub mod edit;
 pub mod font;
 pub mod gdi;
+pub mod mesh;
 pub mod model;
 pub mod package;
 pub mod render;

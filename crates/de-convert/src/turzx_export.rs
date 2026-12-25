@@ -598,6 +598,7 @@ fn element_name(i: usize, l: &Layer) -> String {
         Layer::Clock { .. } => "Uhr",
         Layer::Cover { .. } => "Cover",
         Layer::Visualizer { .. } => "Visualizer",
+        Layer::Model { .. } => "3D",
     };
     format!("#{} {kind}", i + 1)
 }

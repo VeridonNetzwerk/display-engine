@@ -16,6 +16,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+mod timeline;
+
 /// Eigene Vorlage (liegt im Repository unter `themes/systemmonitor`).
 const TEMPLATE: &str = include_str!("../../../themes/systemmonitor/theme.json");
 
@@ -86,6 +88,7 @@ pub struct Editor {
     timer: Timer,
     /// Start der Animationszeit und letztes Lesen der Sensoren.
     started: Instant,
+    tl: timeline::Timeline,
     last_read: Option<Instant>,
     videos: de_ui::theme_video::VideoLayers,
 }
@@ -118,6 +121,7 @@ impl Default for Editor {
             error: String::new(),
             timer: Timer::default(),
             started: Instant::now(),
+            tl: Default::default(),
             last_read: None,
             videos: Default::default(),
         }
@@ -443,13 +447,14 @@ impl Editor {
         if w.get_tab() != 4 || self.renderer.is_none() || !w.window().is_visible() {
             return;
         }
-        if self.drag != Drag::None {
+        if self.drag != Drag::None || self.tl_step(w) {
             return;
         }
         let due = self
             .last_read
             .is_none_or(|t| t.elapsed() >= Duration::from_secs(1));
-        let animated = self.renderer.as_ref().is_some_and(|r| r.animated());
+        // Angehaltene Zeitleiste: nur die Werte nachführen.
+        let animated = !self.tl.open && self.renderer.as_ref().is_some_and(|r| r.animated());
         if !due && !animated {
             return;
         }
@@ -458,7 +463,7 @@ impl Editor {
             self.last_read = Some(Instant::now());
         }
         let values = self.values.clone();
-        let secs = self.started.elapsed().as_secs_f64();
+        let secs = self.preview_secs();
         let elapsed = self.started.elapsed();
         if let Some(r) = self.renderer.as_mut() {
             r.set_german(german());
@@ -491,7 +496,7 @@ impl Editor {
 
     fn redraw(&mut self, w: &AppWindow) {
         let values = self.values.clone();
-        let secs = self.started.elapsed().as_secs_f64();
+        let secs = self.preview_secs();
         if let Some(r) = self.renderer.as_mut() {
             r.set_german(german());
             r.set_scale(sharp_scale(r.size()));
@@ -714,6 +719,9 @@ impl Editor {
             | Layer::Graph { sensor, .. } => sensor_label(sensor),
             Layer::Clock { .. } => t(&format!("ed.opt.{}", edit::layer_detail(l))),
             Layer::Text { text, .. } if text.trim().is_empty() => "–".into(),
+            Layer::Model { src, .. } if src.starts_with(de_theme::mesh::BUILTIN) => {
+                t(&format!("ed.opt.{}", edit::layer_detail(l)))
+            }
             _ => edit::layer_detail(l),
         }
     }
@@ -759,13 +767,18 @@ impl Editor {
     }
 
     fn ui_field(&self, f: Field) -> EdField {
-        let label = t(&format!("ed.f.{}", f.key));
+        let label = if f.kind == FieldKind::Model {
+            t("ed.f.model")
+        } else {
+            t(&format!("ed.f.{}", f.key))
+        };
         let unit = match f.key {
             "x" | "y" | "w" | "h" | "radius" | "thickness" | "size" => "px",
             "refresh" => "ms",
             "width" | "height" => "px",
             "fx_opacity" | "fx_amount" | "audio_volume" => "%",
-            "fx_rotate" => "°",
+            "fx_rotate" | "rx" | "ry" | "rz" => "°",
+            "spin" => "s",
             "fx_border_width" | "fx_line_width" => "px",
             "fx_period" => "s",
             _ => "",
@@ -785,6 +798,7 @@ impl Editor {
             FieldKind::Font => 6,
             FieldKind::Video => 8,
             FieldKind::Audio => 9,
+            FieldKind::Model => 10,
         };
         let labels: Vec<slint::SharedString> = f
             .options
@@ -844,7 +858,7 @@ impl Editor {
                 )
             }
             9 if f.value.is_empty() => t("ed.audio.none"),
-            5 | 8 | 9 => f.value.trim_start_matches("assets/").to_string(),
+            5 | 8 | 9 | 10 => f.value.trim_start_matches("assets/").to_string(),
             _ => f.value.clone(),
         };
         let options: Vec<slint::SharedString> = f.options.iter().map(|o| o.into()).collect();
@@ -895,7 +909,8 @@ impl Editor {
             ed.set_fields(ModelRc::default());
             return;
         };
-        let theme = p.theme.clone();
+        let mut theme = p.theme.clone();
+        theme.layers = theme.layers.iter().map(|l| self.seen(l)).collect();
         let (title, fields) = match self.sel.and_then(|i| theme.layers.get(i)) {
             Some(l) => {
                 let sensors = self.sensor_ids();
@@ -991,7 +1006,7 @@ impl Editor {
     /// Luft), sonst das Rechteck der Ebene.
     fn shown_rect(&self, i: usize) -> Option<de_theme::model::Rect> {
         let l = self.pkg()?.theme.layers.get(i)?;
-        let base = edit::rect_of(l);
+        let base = edit::rect_of(&self.seen(l));
         let Some(t) = self.renderer.as_ref().and_then(|r| r.text_box(i)) else {
             return Some(base);
         };
@@ -1072,6 +1087,7 @@ impl Editor {
         self.push_assets(w);
         self.push_sel(w);
         self.push_header(w);
+        self.push_timeline(w);
     }
 
     /// Nur die Auswahl neu übertragen (ohne Änderung am Theme).
@@ -1084,6 +1100,7 @@ impl Editor {
         self.push_fields(w);
         self.push_sel(w);
         self.push_header(w);
+        self.push_timeline(w);
     }
 
     // ------------------------------------------------------------ Bearbeiten
@@ -1334,7 +1351,8 @@ impl Editor {
             }
             _ => return,
         };
-        let scale_font = matches!(mode, Drag::Resize(hx, hy) if hx != 0 && hy != 0);
+        let scale_font =
+            !self.recording() && matches!(mode, Drag::Resize(hx, hy) if hx != 0 && hy != 0);
         let Some(p) = self.pkg_mut() else { return };
         for (b, r) in new {
             let Some(l) = p.theme.layers.get_mut(b.index) else {
@@ -1412,7 +1430,7 @@ impl Editor {
         }
         let Some(p) = self.pkg() else { return };
         let before = p.theme.clone();
-        self.hist.record(&before, self.sel, Some("nudge"));
+        self.history(before.clone(), self.sel, Some("nudge"));
         let Some(p) = self.pkg_mut() else { return };
         let (cw, ch) = (p.theme.canvas.width as f32, p.theme.canvas.height as f32);
         for i in all {
@@ -1444,7 +1462,7 @@ impl Editor {
                     }
                 }
                 let before = std::mem::replace(&mut p.theme, theme);
-                self.hist.record(&before, sel, Some(key));
+                self.history(before, sel, Some(key));
                 self.error.clear();
                 let canvas_changed = matches!(key, "width" | "height");
                 if canvas_changed {
@@ -1584,7 +1602,7 @@ impl Editor {
     fn record(&mut self) {
         if let Some(p) = self.pkg() {
             let before = p.theme.clone();
-            self.hist.record(&before, self.sel, None);
+            self.history(before, self.sel, None);
         }
     }
 
@@ -1646,6 +1664,31 @@ impl Editor {
         }
     }
 
+    /// Neues 3D-Objekt aus einer OBJ- oder STL-Datei.
+    pub fn add_model(&mut self, name: &str, bytes: Vec<u8>, w: &AppWindow) {
+        if let Err(e) = de_theme::mesh::load(name, &bytes) {
+            self.error = model_error(&e);
+            self.push_header(w);
+            return;
+        }
+        self.record();
+        let Some(p) = self.pkg_mut() else { return };
+        match edit::add_model(p, name, bytes) {
+            Ok(i) => {
+                self.changed(w);
+                self.select(i as i32, w);
+            }
+            Err(e) => {
+                self.error = if e == "layers" {
+                    t("ed.err.full")
+                } else {
+                    model_error(&e)
+                };
+                self.push_header(w);
+            }
+        }
+    }
+
     /// Neue Bild- oder Schriftdatei für das Feld `key` der gewählten Ebene.
     /// Art der gewählten Ebene (`image`, `video`, …).
     pub fn selected_kind(&self) -> Option<&'static str> {
@@ -1685,6 +1728,22 @@ impl Editor {
                 Ok(asset) => self.field("audio", &asset, true, w),
                 Err(_) => {
                     self.error = t("ed.err.audio");
+                    self.push_header(w);
+                }
+            }
+            return;
+        }
+        if key == "src" && self.selected_kind() == Some("model") {
+            if let Err(e) = de_theme::mesh::load(name, &bytes) {
+                self.error = model_error(&e);
+                self.push_header(w);
+                return;
+            }
+            let Some(p) = self.pkg_mut() else { return };
+            match edit::import_asset(p, name, bytes) {
+                Ok(asset) => self.field("src", &asset, true, w),
+                Err(e) => {
+                    self.error = model_error(&e);
                     self.push_header(w);
                 }
             }
@@ -2348,6 +2407,23 @@ fn pick_image() -> Option<(String, Vec<u8>)> {
     )
 }
 
+fn pick_model() -> Option<(String, Vec<u8>)> {
+    pick_file(
+        &t("dialog.pick_model"),
+        &t("dialog.models"),
+        &de_theme::mesh::EXTENSIONS,
+    )
+}
+
+/// Meldung zu einer 3D-Datei, die sich nicht übernehmen lässt.
+fn model_error(e: &str) -> String {
+    if e == "size" || e.contains("Dreiecke") {
+        t("ed.err.model_big")
+    } else {
+        t("ed.err.model")
+    }
+}
+
 fn pick_font() -> Option<(String, Vec<u8>)> {
     pick_file(&t("dialog.pick_font"), &t("dialog.fonts"), &["ttf", "otf"])
 }
@@ -2409,6 +2485,10 @@ pub fn wire(w: &AppWindow) {
             if let Some((name, bytes)) = pick_video() {
                 with_ed(|e, w| e.add_video(&name, bytes, w));
             }
+        } else if kind == "model_file" {
+            if let Some((name, bytes)) = pick_model() {
+                with_ed(|e, w| e.add_model(&name, bytes, w));
+            }
         } else if kind == "image" {
             if let Some((name, bytes)) = pick_image() {
                 with_ed(|e, w| e.add_image(&name, bytes, w));
@@ -2430,40 +2510,74 @@ pub fn wire(w: &AppWindow) {
         with_ed(|e, _| e.scrub_start(&key, &value));
     });
     ed.on_scrub(|steps| {
-        with_ed(|e, w| e.scrub_to(steps, w));
+        with_ed(|e, w| e.posed(w, |e, w| e.scrub_to(steps, w)));
+    });
+    ed.on_tl_toggle(|| {
+        with_ed(|e, w| e.tl_toggle(w));
+    });
+    ed.on_tl_play(|| {
+        with_ed(|e, w| e.tl_play(w));
+    });
+    ed.on_tl_record_toggle(|| {
+        with_ed(|e, w| e.tl_record(w));
+    });
+    ed.on_tl_seek(|t| {
+        with_ed(|e, w| e.tl_seek(t, w));
+    });
+    ed.on_tl_add_key(|| {
+        with_ed(|e, w| e.tl_add_key(w));
+    });
+    ed.on_tl_delete_key(|| {
+        with_ed(|e, w| e.tl_delete_key(w));
+    });
+    ed.on_tl_next_ease(|| {
+        with_ed(|e, w| e.tl_ease(w));
+    });
+    ed.on_tl_move_key(|layer, from, to| {
+        with_ed(|e, w| e.tl_move_key(layer, from, to, w));
+    });
+    ed.on_tl_set_duration(|v| {
+        with_ed(|e, w| e.tl_duration(&v, w));
     });
     ed.on_select_more(|i| {
         with_ed(|e, w| e.toggle(i, w));
     });
     ed.on_press(|x, y, add| {
-        with_ed(|e, w| e.press(x, y, add, w));
+        with_ed(|e, w| e.posed(w, |e, w| e.press(x, y, add, w)));
     });
     ed.on_drag(|dx, dy, free, shift, view| {
         with_ed(|e, w| {
             let snap = w.global::<Ed>().get_snap() && !free;
-            e.drag_to(dx, dy, snap, shift, view, w)
+            e.posed(w, |e, w| e.drag_to(dx, dy, snap, shift, view, w))
         });
     });
     ed.on_resize_start(|hx, hy| {
-        with_ed(|e, _| e.resize_start(hx, hy));
+        with_ed(|e, w| e.posed(w, |e, _| e.resize_start(hx, hy)));
     });
     ed.on_rotate_start(|x, y| {
-        with_ed(|e, _| e.rotate_start(x, y));
+        with_ed(|e, w| e.posed(w, |e, _| e.rotate_start(x, y)));
     });
     ed.on_rotate(|x, y, free| {
-        with_ed(|e, w| e.rotate_to(x, y, free, w));
+        with_ed(|e, w| e.posed(w, |e, w| e.rotate_to(x, y, free, w)));
     });
     ed.on_release(|| {
-        with_ed(|e, w| e.release(w));
+        with_ed(|e, w| e.posed(w, |e, w| e.release(w)));
     });
     ed.on_hover_at(|x, y| {
         with_ed(|e, w| e.hover(x, y, w));
     });
     ed.on_nudge(|dx, dy| {
-        with_ed(|e, w| e.nudge(dx, dy, w));
+        with_ed(|e, w| e.posed(w, |e, w| e.nudge(dx, dy, w)));
     });
     ed.on_command(|cmd| {
-        with_ed(|e, w| e.command(&cmd, w));
+        with_ed(|e, w| {
+            // Ausrichten ändert nur die Lage, der Rest baut die Ebenenliste um.
+            if cmd == "fill" || cmd.starts_with("align-") || cmd.starts_with("dist-") {
+                e.posed(w, |e, w| e.command(&cmd, w));
+            } else {
+                e.command(&cmd, w);
+            }
+        });
     });
     ed.on_move_layer(|from, to| {
         with_ed(|e, w| e.move_layer(from, to, w));
@@ -2475,7 +2589,7 @@ pub fn wire(w: &AppWindow) {
         with_ed(|e, w| e.rename(i, &name, w));
     });
     ed.on_field(|key, value, refresh| {
-        with_ed(|e, w| e.field(&key, &value, refresh, w));
+        with_ed(|e, w| e.posed(w, |e, w| e.field(&key, &value, refresh, w)));
     });
     ed.on_add_prop(|kind| {
         with_ed(|e, w| e.add_prop(&kind, w));
@@ -2494,6 +2608,12 @@ pub fn wire(w: &AppWindow) {
                 &de_theme::package::AUDIO_EXTENSIONS,
             ) {
                 with_ed(|e, w| e.set_file_field("audio", &name, bytes, w));
+            }
+            return;
+        }
+        if key == "src" && with_ed(|e, _| e.selected_kind() == Some("model")).unwrap_or(false) {
+            if let Some((name, bytes)) = pick_model() {
+                with_ed(|e, w| e.set_file_field("src", &name, bytes, w));
             }
             return;
         }

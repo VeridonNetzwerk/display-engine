@@ -24,6 +24,7 @@ fn theme(layers: Vec<Layer>) -> Theme {
             height: 100,
             background: "#000000".into(),
             refresh_ms: 1000,
+            duration: 4.0,
         },
         layers: layers.into_iter().map(Into::into).collect(),
         properties: Vec::new(),

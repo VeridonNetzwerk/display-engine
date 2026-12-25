@@ -56,7 +56,16 @@ pub struct Renderer {
     show_all: bool,
     /// Hauptfarbe des Covers: (Bild, Farbe).
     accent: (usize, Option<[u8; 3]>),
+    /// Geladene 3D-Objekte je Datei bzw. Form.
+    meshes: HashMap<String, Option<crate::mesh::Mesh>>,
+    /// Fertiges Bild je 3D-Ebene, bis sich Ansicht, Größe oder Farbe ändern.
+    models: HashMap<usize, (ModelKey, Option<Pixmap>)>,
+    /// Neigung und Drehung aus den Schlüsselbildern der Ebene, die gerade gezeichnet wird.
+    key_angles: (f32, f32),
 }
+
+/// (Datei, Breite, Höhe, Farbe, Netz, Winkel in Zehntelgrad)
+type ModelKey = (String, u32, u32, [u8; 4], bool, [i32; 3]);
 
 /// (Bild, Breite, Höhe, Radius)
 type CoverKey = (usize, u32, u32, u32);
@@ -103,6 +112,9 @@ impl Renderer {
             covers: HashMap::new(),
             show_all: false,
             accent: (0, None),
+            meshes: HashMap::new(),
+            models: HashMap::new(),
+            key_angles: (0.0, 0.0),
         }
     }
 
@@ -179,7 +191,8 @@ impl Renderer {
         self.pkg.theme.layers.iter().any(|l| {
             self.shown(l)
                 && (l.fx.animated()
-                    || matches!(l.layer, Layer::Video { .. } | Layer::Visualizer { .. }))
+                    || matches!(l.layer, Layer::Video { .. } | Layer::Visualizer { .. })
+                    || matches!(l.layer, Layer::Model { spin, .. } if spin > 0.0))
         })
     }
 
@@ -219,6 +232,10 @@ impl Renderer {
         if self.images.len() > 64 {
             self.images.clear();
         }
+        if self.meshes.len() > 16 {
+            self.meshes.clear();
+        }
+        self.models.clear();
         // Schriften können sich geändert haben.
         self.stamps.clear();
         &mut self.pkg
@@ -324,7 +341,9 @@ impl Renderer {
                 continue;
             }
             let layer = self.bound_layer(e);
-            let (alpha, tfs) = self.motion(e, values, time);
+            let key = self.key_at(e);
+            self.key_angles = (key.rx, key.ry);
+            let (alpha, tfs) = self.motion(e, &key, values, time);
             if alpha <= 0.002 {
                 continue;
             }
@@ -379,7 +398,8 @@ impl Renderer {
             | Layer::Bar { color, .. }
             | Layer::Ring { color, .. }
             | Layer::Graph { color, .. }
-            | Layer::Visualizer { color, .. } => color,
+            | Layer::Visualizer { color, .. }
+            | Layer::Model { color, .. } => color,
             Layer::Text { style, .. }
             | Layer::Sensor { style, .. }
             | Layer::Clock { style, .. } => &style.color,
@@ -408,7 +428,7 @@ impl Renderer {
                 Layer::Text { style, .. }
                 | Layer::Sensor { style, .. }
                 | Layer::Clock { style, .. } => style.color = c,
-                Layer::Visualizer { color, .. } => *color = c,
+                Layer::Visualizer { color, .. } | Layer::Model { color, .. } => *color = c,
                 Layer::Image { .. } | Layer::Video { .. } | Layer::Cover { .. } => {}
             }
         }
@@ -422,7 +442,24 @@ impl Renderer {
     }
 
     /// Deckkraft und Lage (eine oder zwei Kopien bei Laufschrift) zum aktuellen Zeitpunkt.
-    fn motion(&self, e: &LayerEntry, values: &Readings, t: &LocalTime) -> (f32, Vec<Transform>) {
+    /// Lage aus den Schlüsselbildern zum aktuellen Zeitpunkt (ohne welche: unverändert).
+    fn key_at(&self, e: &LayerEntry) -> crate::anim::Key {
+        let d = self.pkg.theme.canvas.duration.max(0.1) as f64;
+        // Die Zeitleiste läuft in Schleife; der allerletzte Moment gehört noch zu ihr.
+        let mut t = self.anim_t % d;
+        if t == 0.0 && self.anim_t > 0.0 {
+            t = d;
+        }
+        crate::anim::sample(&e.fx.keys, t as f32)
+    }
+
+    fn motion(
+        &self,
+        e: &LayerEntry,
+        key: &crate::anim::Key,
+        values: &Readings,
+        t: &LocalTime,
+    ) -> (f32, Vec<Transform>) {
         let fx = &e.fx;
         let (cw, ch) = self.px_size();
         let (cw, ch) = (cw as f32, ch as f32);
@@ -471,9 +508,13 @@ impl Renderer {
             Anim::Float => dy = amt * 0.25 * h * (tau * ph).sin(),
             Anim::Breathe => scale = 1.0 + amt * 0.25 * (tau * ph).sin(),
         }
+        alpha *= key.opacity;
+        angle += key.rotate;
+        dx += key.x * cw;
+        dy += key.y * ch;
         let base = Transform::from_rotate_at(angle, cx, cy).pre_concat(
             Transform::from_translate(cx, cy)
-                .pre_scale(scale, scale)
+                .pre_scale(scale * key.sx, scale * key.sy)
                 .pre_translate(-cx, -cy),
         );
         let tfs = copies
@@ -504,6 +545,28 @@ impl Renderer {
     ) {
         let ch = self.px_size().1 as f32;
         match l {
+            Layer::Model {
+                rect,
+                src,
+                color: c,
+                rx,
+                ry,
+                rz,
+                spin,
+                wire,
+            } => {
+                let turn = if *spin > 0.0 {
+                    ((self.anim_t / *spin as f64).fract() * 360.0) as f32
+                } else {
+                    0.0
+                };
+                let view = crate::mesh::View {
+                    rx: rx + self.key_angles.0,
+                    ry: ry + self.key_angles.1 + turn,
+                    rz: *rz,
+                };
+                self.model(pm, i, rect, src, view, c, *wire);
+            }
             Layer::Rect {
                 rect,
                 color: c,
@@ -816,6 +879,45 @@ impl Renderer {
     /// Wie [`Self::text`], aber mit fertig gerastertem Text aus dem Zwischenspeicher, solange
     /// sich Text, Stil, Lage und Größe nicht ändern. Gleiches Ergebnis: Schrift wird ohnehin
     /// mit „darüberlegen“ (vormultipliziert) auf die Leinwand gemischt.
+    #[allow(clippy::too_many_arguments)]
+    fn model(
+        &mut self,
+        pm: &mut Pixmap,
+        layer: usize,
+        rect: &Rect,
+        src: &str,
+        view: crate::mesh::View,
+        color: &str,
+        wire: bool,
+    ) {
+        let (x, y, w, h) = self.px(rect);
+        let side = |v: f32| v.round().clamp(0.0, MAX_IMAGE_SIDE as f32) as u32;
+        let (w, h) = (side(w), side(h));
+        if w == 0 || h == 0 {
+            return;
+        }
+        let c = parse_color(color).unwrap_or([255; 4]);
+        let tenth = |a: f32| (a.rem_euclid(360.0) * 10.0).round() as i32;
+        let angles = [tenth(view.rx), tenth(view.ry), tenth(view.rz)];
+        let key: ModelKey = (src.to_string(), w, h, c, wire, angles);
+        if self.models.get(&layer).is_none_or(|(k, _)| *k != key) {
+            let mesh = self.meshes.entry(src.to_string()).or_insert_with(|| {
+                match src.strip_prefix(crate::mesh::BUILTIN) {
+                    Some(shape) => crate::mesh::builtin(shape),
+                    None => crate::mesh::load(src, self.pkg.assets.get(src)?).ok(),
+                }
+            });
+            let img = mesh.as_ref().and_then(|m| {
+                let data = crate::mesh::render(m, w, h, view, c, wire);
+                Pixmap::from_vec(data, tiny_skia::IntSize::from_wh(w, h)?)
+            });
+            self.models.insert(layer, (key, img));
+        }
+        if let Some((_, Some(img))) = self.models.get(&layer) {
+            blit_over(pm, x.round() as i32, y.round() as i32, img);
+        }
+    }
+
     fn visualizer(&mut self, pm: &mut Pixmap, rect: &Rect, c: Color, bars: usize) {
         let (x, y, w, h) = self.px(rect);
         let all: [f32; de_sensors::spectrum::BANDS] = if self.media.is_some() || self.show_all {
