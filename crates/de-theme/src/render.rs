@@ -88,8 +88,39 @@ struct StampKey {
     size: (u32, u32),
 }
 
+/// Rechteck um alles Sichtbare, mit zwei Pixeln Rand für die weiche Kante beim Drehen.
+/// `None`: nichts gemalt.
+fn painted(pm: &Pixmap) -> Option<tiny_skia::IntRect> {
+    let (w, h) = (pm.width() as usize, pm.height() as usize);
+    let (mut x0, mut x1, mut y0, mut y1) = (w, 0, h, 0);
+    for (y, row) in pm.data().chunks_exact(w * 4).enumerate() {
+        // Farben sind vormultipliziert: unsichtbar heißt vier Nullen. Leere Zeilen schnell
+        // überspringen.
+        let (blocks, rest) = row.as_chunks::<64>();
+        if blocks.iter().all(|b| *b == [0; 64]) && rest.iter().all(|b| *b == 0) {
+            continue;
+        }
+        let pixels = row.as_chunks::<4>().0;
+        let first = pixels.iter().position(|p| p[3] != 0);
+        let last = pixels.iter().rposition(|p| p[3] != 0);
+        if let (Some(a), Some(b)) = (first, last) {
+            x0 = x0.min(a);
+            x1 = x1.max(b + 1);
+            y0 = y0.min(y);
+            y1 = y + 1;
+        }
+    }
+    if x1 == 0 {
+        return None;
+    }
+    const EDGE: usize = 2;
+    let (x0, y0) = (x0.saturating_sub(EDGE), y0.saturating_sub(EDGE));
+    let (x1, y1) = ((x1 + EDGE).min(w), (y1 + EDGE).min(h));
+    tiny_skia::IntRect::from_xywh(x0 as i32, y0 as i32, (x1 - x0) as u32, (y1 - y0) as u32)
+}
+
 /// Takt bei animierten Themes (30 Bilder/s).
-pub const ANIM_MS: u32 = 33;
+pub const ANIM_MS: u32 = 16;
 
 impl Renderer {
     pub fn new(pkg: Package, german: bool) -> Self {
@@ -366,8 +397,16 @@ impl Renderer {
                 quality: tiny_skia::FilterQuality::Bilinear,
                 ..PixmapPaint::default()
             };
+            // Nur den bemalten Ausschnitt verrechnen: Eine kleine bewegte Ebene kostete sonst
+            // so viel wie ein Bild in voller Größe.
+            let Some(area) = painted(&tmp) else {
+                continue;
+            };
+            let Some(part) = tmp.as_ref().clone_rect(area) else {
+                continue;
+            };
             for t in tfs {
-                pm.draw_pixmap(0, 0, tmp.as_ref(), &paint, t, None);
+                pm.draw_pixmap(area.x(), area.y(), part.as_ref(), &paint, t, None);
             }
         }
         self.pkg.theme.layers = layers;

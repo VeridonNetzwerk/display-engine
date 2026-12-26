@@ -413,6 +413,7 @@ impl<B: Backend> Engine<B> {
             Cmd::Color { key, fix } => self.color(&key, fix),
             Cmd::MaxFps(f) => {
                 self.min_interval = Duration::from_secs(1) / f.clamp(5, 60);
+                crate::theme_src::set_max_fps(f);
                 Vec::new()
             }
             Cmd::Grant { key } => {

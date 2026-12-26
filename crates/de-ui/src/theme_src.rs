@@ -8,6 +8,7 @@ use de_theme::model::Theme;
 use de_theme::{Package, Renderer};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -170,6 +171,18 @@ impl Feed {
     }
 }
 
+/// Kürzester Bildabstand laut Einstellung „Bildrate“: mehr zu zeichnen, als gesendet wird,
+/// wäre verschwendet.
+static FRAME_MS: AtomicU64 = AtomicU64::new(33);
+
+pub fn set_max_fps(fps: u32) {
+    FRAME_MS.store(u64::from(1000 / fps.clamp(5, 60)), Ordering::Relaxed);
+}
+
+fn theme_step(refresh_ms: u32) -> Duration {
+    Duration::from_millis(u64::from(refresh_ms).max(FRAME_MS.load(Ordering::Relaxed)))
+}
+
 /// So oft schaut das Display nach Änderungen aus dem Editor.
 const FEED_STEP: Duration = Duration::from_millis(50);
 
@@ -274,7 +287,23 @@ impl FrameSource for ThemeSource {
         let delay = self
             .videos
             .frame_step()
-            .unwrap_or(Duration::from_millis(self.renderer.refresh_ms() as u64));
+            .unwrap_or(theme_step(self.renderer.refresh_ms()));
         Ok(Frame { image, delay })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{set_max_fps, theme_step};
+    use std::time::Duration;
+
+    #[test]
+    fn frame_rate_setting_limits_animated_themes() {
+        set_max_fps(60);
+        assert_eq!(theme_step(16), Duration::from_millis(16));
+        set_max_fps(30);
+        assert_eq!(theme_step(16), Duration::from_millis(33));
+        // Sensor-Themes im Sekundentakt bleiben, wie sie sind.
+        assert_eq!(theme_step(1000), Duration::from_millis(1000));
     }
 }

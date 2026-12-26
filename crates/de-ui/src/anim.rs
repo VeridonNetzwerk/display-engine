@@ -192,7 +192,6 @@ pub struct MediaAnimation {
     live: Arc<AtomicBool>,
     /// Bei `live` fordert jedes `next` sein Bild erst an, damit es den Ton von jetzt zeigt.
     ask: Option<std::sync::mpsc::Sender<()>>,
-    started: bool,
 }
 
 impl MediaAnimation {
@@ -202,7 +201,6 @@ impl MediaAnimation {
             rx: None,
             live: Arc::default(),
             ask: None,
-            started: false,
         }
     }
 
@@ -277,7 +275,7 @@ impl MediaAnimation {
                 };
                 let mut first = true;
                 loop {
-                    // Equalizer: erst rendern, wenn die Engine das Bild braucht.
+                    // Equalizer: nur ein Bild im Voraus, sonst hinkt es dem Ton hinterher.
                     if !first && live.load(Ordering::Acquire) && asked.recv().is_err() {
                         return;
                     }
@@ -308,17 +306,17 @@ impl Animation for MediaAnimation {
             self.rx = Some(rx);
             self.ask = Some(ask);
         }
-        // Das erste Bild kommt von selbst.
-        if self.started
-            && self.live()
+        let item = match &self.rx {
+            Some(rx) => rx.recv().map_err(|_| "Wiedergabe beendet".to_string())?,
+            None => Err("Wiedergabe beendet".into()),
+        };
+        // Equalizer: das nächste Bild schon jetzt bestellen, es entsteht, während dieses
+        // kodiert und gesendet wird. Ohne das teilen sich Zeichnen und Senden eine Bildzeit.
+        if self.live()
             && let Some(ask) = &self.ask
         {
             let _ = ask.send(());
         }
-        self.started = true;
-        match &self.rx {
-            Some(rx) => rx.recv().map_err(|_| "Wiedergabe beendet".to_string())?,
-            None => Err("Wiedergabe beendet".into()),
-        }
+        item
     }
 }
