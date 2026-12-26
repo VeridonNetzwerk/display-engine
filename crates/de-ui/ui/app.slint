@@ -2,7 +2,7 @@
 // Hauptfenster von Display Engine.
 
 import { LineEdit, Palette } from "std-widgets.slint";
-import { ScrollView, Dropdown, Pal, Scene, Mark, Wordmark, Glass, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, DSlider, Card, Badge, Label, SectionTitle, Vw, TileSizeSlider, CardShell, CardPill, Splitter, CheckDot } from "theme.slint";
+import { ScrollView, Dropdown, Pal, Scene, Mark, Wordmark, Glass, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, DSlider, Card, Badge, Label, Vw, TileSizeSlider, CardShell, CardPill, Splitter, CheckDot, MenuPanel, MenuItem, MenuSeparator, AskDialog, Ask } from "theme.slint";
 import { EditorPage, Ed, EdLayer, EdField, EdProp, EdAsset, EdInfo, PickItem } from "editor.slint";
 import { ConverterPage, Cv, CvEntry } from "converter.slint";
 import { Pl, PlItem, PlEntry, Pr, PrItem, Ro, RoItem, Vd, AddVirtualCard } from "multi.slint";
@@ -11,10 +11,10 @@ import { Cc, ColorDialog } from "color.slint";
 import { St, SettingsDialog } from "settings.slint";
 import { SetupDialog, DisplayEntry } from "setup.slint";
 import { Sh, ShareDialog } from "share.slint";
-import { Dc, DiscoverPage, ReportDialog, FilterDialog, VoteButton } from "discover.slint";
+import { Dc, DiscoverPage, ReportDialog, FilterDialog, VoteButton, DcCat, DcCatRow, FilterGroup } from "discover.slint";
 
 export { DisplayEntry }
-export { T, Vw, Ed, EdLayer, EdField, EdProp, EdAsset, EdInfo, PickItem, Cv, CvEntry, Pl, PlItem, PlEntry, Pr, PrItem, Ro, RoItem, Vd, Ta, Hp, Cc, St, Dc, Pal, Sh, Scene }
+export { T, Vw, Ed, EdLayer, EdField, EdProp, EdAsset, EdInfo, PickItem, Cv, CvEntry, Pl, PlItem, PlEntry, Pr, PrItem, Ro, RoItem, Vd, Ta, Hp, Cc, St, Dc, Pal, Sh, Scene, Ask }
 
 export struct TileData {
     id: int,
@@ -92,52 +92,20 @@ component WinButton inherits Rectangle {
     in property <string> icon;
     in property <bool> danger: false;
     callback clicked;
-    width: 46px;
-    height: 36px;
-    background: wta.has-hover ? (root.danger ? #e81123 : Pal.hover) : transparent;
+    width: 44px;
+    height: 56px;
+    background: wta.has-hover ? (root.danger ? #c42b1c : Pal.hover) : transparent;
     animate background { duration: 100ms; }
     Icon {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        width: 14px;
-        height: 14px;
+        width: 15px;
+        height: 15px;
+        stroke-width: 1.3px;
         d: root.icon;
         color: wta.has-hover && root.danger ? #ffffff : Pal.text;
     }
     wta := TouchArea {
-        clicked => {
-            root.clicked();
-        }
-    }
-}
-
-component MenuItem inherits Rectangle {
-    in property <string> text;
-    in property <string> icon;
-    callback clicked;
-    height: 34px;
-    border-radius: 4px;
-    background: mta.has-hover ? Pal.hover : transparent;
-    HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 12px;
-        spacing: 10px;
-        if root.icon != "": Icon {
-            y: (parent.height - self.height) / 2;
-            width: 16px;
-            height: 16px;
-            d: root.icon;
-            color: mta.has-hover ? Pal.text : Pal.muted;
-        }
-        Text {
-            text: root.text;
-            color: Pal.text;
-            font-size: 13px;
-            vertical-alignment: center;
-        }
-    }
-    mta := TouchArea {
-        mouse-cursor: pointer;
         clicked => {
             root.clicked();
         }
@@ -226,6 +194,177 @@ component NoticeBar inherits Rectangle {
 
 // Kachel: Vorschau füllt die ganze Fläche, Name unten auf dem Bild (wie Wallpaper Engine).
 // Eintrag der Vollansicht: ganzes Vorschaubild in voller Breite, darunter der Name.
+// Filterfenster der Bibliothek, aufgebaut wie das von „Entdecken“
+component LibFilter inherits Rectangle {
+    in property <[DcCat]> cats;
+    in-out property <string> category;
+    in-out property <int> orient;
+    in-out property <int> kind;
+    in-out property <bool> fav-only;
+    in property <int> found;
+    callback changed();
+    callback reset();
+    callback close();
+    // 0 Kategorie, 1 Format, 2 Art, 3 Weiteres
+    property <int> group: root.cats.length > 1 ? 0 : 1;
+    background: #000000aa;
+    TouchArea {
+        clicked => {
+            root.close();
+        }
+    }
+    Rectangle {
+        width: Math.min(parent.width - 40px, 620px);
+        height: Math.min(parent.height - 40px, 480px);
+        background: Pal.panel;
+        border-radius: 4px;
+        border-width: 1px;
+        border-color: Pal.line;
+        TouchArea { }
+        VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            HorizontalLayout {
+                height: 32px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: T.tr("dc.filters", T.rev);
+                    color: Pal.text;
+                    font-size: 18px;
+                    font-weight: 650;
+                    vertical-alignment: center;
+                }
+                IconButton {
+                    icon: Icons.close;
+                    clicked => {
+                        root.close();
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 14px;
+                VerticalLayout {
+                    width: 190px;
+                    spacing: 4px;
+                    alignment: start;
+                    if root.cats.length > 1: FilterGroup {
+                        text: T.tr("dc.categories", T.rev);
+                        active: root.group == 0;
+                        clicked => {
+                            root.group = 0;
+                        }
+                    }
+                    FilterGroup {
+                        text: T.tr("filter.orientation", T.rev);
+                        active: root.group == 1;
+                        clicked => {
+                            root.group = 1;
+                        }
+                    }
+                    FilterGroup {
+                        text: T.tr("filter.kind", T.rev);
+                        active: root.group == 2;
+                        clicked => {
+                            root.group = 2;
+                        }
+                    }
+                    FilterGroup {
+                        text: T.tr("dc.more_filters", T.rev);
+                        active: root.group == 3;
+                        clicked => {
+                            root.group = 3;
+                        }
+                    }
+                }
+                Rectangle {
+                    width: 1px;
+                    background: Pal.line;
+                }
+                ScrollView {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        spacing: 2px;
+                        alignment: start;
+                        padding-right: 8px;
+                        if root.group == 0: VerticalLayout {
+                            spacing: 2px;
+                            for c in root.cats: DcCatRow {
+                                cat: c;
+                                active: root.category == c.key;
+                                clicked => {
+                                    root.category = c.key;
+                                    root.changed();
+                                }
+                            }
+                        }
+                        if root.group == 1: VerticalLayout {
+                            spacing: 2px;
+                            for o[i] in [T.tr("filter.all", T.rev), T.tr("filter.landscape", T.rev), T.tr("filter.portrait", T.rev)]: DcCatRow {
+                                cat: { label: o, count: -1 };
+                                active: root.orient == i;
+                                clicked => {
+                                    root.orient = i;
+                                    root.changed();
+                                }
+                            }
+                        }
+                        if root.group == 2: VerticalLayout {
+                            spacing: 2px;
+                            for o[i] in [T.tr("filter.all", T.rev), T.tr("filter.still", T.rev), T.tr("filter.moving", T.rev)]: DcCatRow {
+                                cat: { label: o, count: -1 };
+                                active: root.kind == i;
+                                clicked => {
+                                    root.kind = i;
+                                    root.changed();
+                                }
+                            }
+                        }
+                        if root.group == 3: HorizontalLayout {
+                            height: 36px;
+                            spacing: 10px;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: T.tr("lib.fav_only", T.rev);
+                                color: Pal.text;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+                            Toggle {
+                                y: (parent.height - self.height) / 2;
+                                checked <=> root.fav-only;
+                                toggled => {
+                                    root.changed();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                height: 36px;
+                spacing: 8px;
+                Button2 {
+                    text: T.tr("dc.reset", T.rev);
+                    clicked => {
+                        root.reset();
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                PrimaryButton {
+                    min-width: 200px;
+                    horizontal-stretch: 0;
+                    text: T.tr("dc.show_results", T.rev) + " (" + root.found + ")";
+                    clicked => {
+                        root.close();
+                    }
+                }
+            }
+        }
+    }
+}
+
 component FullTile inherits Rectangle {
     in property <TileData> data;
     in property <bool> selected;
@@ -245,6 +384,28 @@ component FullTile inherits Rectangle {
     drop-shadow-blur: 12px;
     drop-shadow-offset-y: 3px;
     drop-shadow-color: root.selected ? Pal.accent.with-alpha(0.3) : (Pal.light ? #1214181a : #00000040);
+    // Maus auf der Zeile: ein Theme läuft mit den echten Werten dieses PCs
+    property <string> key: "lib:" + root.data.id;
+    property <bool> hovered: fta.has-hover || fcheck.hov || fha.has-hover;
+    changed hovered => {
+        Vw.hover(root.key, self.hovered);
+    }
+    // Liegt unter dem Inhalt, damit das Herz anklickbar bleibt
+    fta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            if root.selecting {
+                root.check();
+            } else {
+                root.select();
+            }
+        }
+        double-clicked => {
+            if !root.selecting {
+                root.activate();
+            }
+        }
+    }
     VerticalLayout {
         padding: 7px;
         padding-bottom: 0px;
@@ -262,7 +423,7 @@ component FullTile inherits Rectangle {
             if root.data.has-thumb: Image {
                 width: parent.width;
                 height: parent.height;
-                source: root.data.thumb;
+                source: Vw.hover-shown == root.key ? Vw.hover-frame : root.data.thumb;
                 image-fit: contain;
             }
             if root.data.missing: Text {
@@ -357,25 +518,10 @@ component FullTile inherits Rectangle {
             }
         }
     }
-    fta := TouchArea {
-        mouse-cursor: pointer;
-        clicked => {
-            if root.selecting {
-                root.check();
-            } else {
-                root.select();
-            }
-        }
-        double-clicked => {
-            if !root.selecting {
-                root.activate();
-            }
-        }
-    }
     fcheck := CheckDot {
         x: 15px;
         y: 15px;
-        visible: fta.has-hover || self.hov || root.selecting || root.data.checked;
+        visible: root.hovered || root.selecting || root.data.checked;
         checked: root.data.checked;
         toggled => {
             root.check();
@@ -553,18 +699,16 @@ component RoundTool inherits Rectangle {
     in property <string> icon;
     in property <bool> active;
     callback clicked;
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 34px;
     border-radius: 4px;
-    background: active ? Pal.card2 : ta.has-hover ? Pal.card : Pal.glass;
-    border-width: 1px;
-    border-color: active ? transparent : Pal.glass-line;
-    animate background { duration: 160ms; }
+    background: active ? Pal.card2 : ta.has-hover ? Pal.btn : transparent;
+    animate background { duration: 120ms; }
     Icon {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         d: root.icon;
-        color: root.active ? Pal.accent2 : Pal.text;
+        color: root.active ? Pal.accent2 : ta.has-hover ? Pal.text : Pal.muted;
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -680,6 +824,10 @@ export component AppWindow inherits Window {
     in-out property <int> orient-filter: 0;
     in-out property <int> kind-filter: 0;
     in-out property <bool> fav-only: false;
+    // Kategorie aus „Entdecken“ (leer: alle) und die, die es in der Bibliothek gibt
+    in-out property <string> cat-filter;
+    in property <[DcCat]> lib-cats;
+    property <int> filter-count: (root.cat-filter != "" ? 1 : 0) + (root.orient-filter != 0 ? 1 : 0) + (root.kind-filter != 0 ? 1 : 0) + (root.fav-only ? 1 : 0);
     callback toggle-fav(int);
     // 0 Bild, 1 GIF, 2 Video, 3 Diashow
     in property <int> selected-kind: 0;
@@ -821,17 +969,19 @@ export component AppWindow inherits Window {
                 }
                 // Eine Reihe: Suche, Sortierung, Filter, Favoriten, Ansicht, Hinzufügen
                 searchrow := HorizontalLayout {
-                    height: 40px;
-                    spacing: 6px;
+                    height: 34px;
+                    spacing: 8px;
                     Rectangle {
-                        horizontal-stretch: 1;
+                        min-width: 180px;
+                        max-width: 300px;
+                        horizontal-stretch: 4;
                         border-radius: 4px;
                         background: Pal.card;
                         drop-shadow-blur: 10px;
                         drop-shadow-offset-y: 2px;
                         drop-shadow-color: Pal.light ? #12141812 : #00000030;
                         if root.search == "": Text {
-                            x: 18px;
+                            x: 16px;
                             height: parent.height;
                             text: T.tr("lib.search", T.rev);
                             color: Pal.dim;
@@ -839,8 +989,8 @@ export component AppWindow inherits Window {
                             vertical-alignment: center;
                         }
                         TextInput {
-                            x: 18px;
-                            width: parent.width - 62px - cnt.width;
+                            x: 16px;
+                            width: parent.width - 56px - cnt.width;
                             height: parent.height;
                             text <=> root.search;
                             color: Pal.text;
@@ -853,7 +1003,7 @@ export component AppWindow inherits Window {
                         }
                         // Anzahl leise im Suchfeld
                         cnt := Text {
-                            x: parent.width - 44px - self.width;
+                            x: parent.width - 38px - self.width;
                             height: parent.height;
                             text: root.tiles.length == root.library-count ? "" : root.tiles.length + " / " + root.library-count;
                             color: Pal.dim;
@@ -861,139 +1011,72 @@ export component AppWindow inherits Window {
                             vertical-alignment: center;
                         }
                         Rectangle {
-                            x: parent.width - 36px;
-                            y: 4px;
-                            width: 32px;
-                            height: 32px;
+                            x: parent.width - 30px;
+                            y: (parent.height - self.height) / 2;
+                            width: 26px;
+                            height: 26px;
                             border-radius: 4px;
                             background: Pal.ink;
                             Icon {
                                 x: (parent.width - self.width) / 2;
                                 y: (parent.height - self.height) / 2;
-                                width: 16px;
-                                height: 16px;
+                                width: 14px;
+                                height: 14px;
                                 d: Icons.search;
                                 color: Pal.ink-text;
                             }
                         }
                     }
-                    viewbtn := Rectangle {
-                        property <bool> on: root.filters-open || root.fav-only;
-                        y: (parent.height - self.height) / 2;
-                        height: 40px;
-                        width: vl.preferred-width;
-                        border-radius: 4px;
-                        background: self.on ? Pal.ink : vta.has-hover ? Pal.btn-hover : Pal.card;
-                        vl := HorizontalLayout {
-                            padding-left: 16px;
-                            padding-right: 18px;
-                            spacing: 9px;
-                            Icon {
-                                y: (parent.height - self.height) / 2;
-                                width: 16px;
-                                height: 16px;
-                                d: Icons.filter;
-                                color: viewbtn.on ? Pal.ink-text : Pal.text;
-                            }
-                            Text {
-                                text: T.tr("lib.view", T.rev);
-                                color: viewbtn.on ? Pal.ink-text : Pal.text;
-                                font-size: 13px;
-                                vertical-alignment: center;
-                            }
+                    Button2 {
+                        text: T.tr("dc.filters", T.rev) + (root.filter-count > 0 ? " (" + root.filter-count + ")" : "");
+                        icon: Icons.filter;
+                        height: 34px;
+                        clicked => {
+                            root.filters-open = true;
                         }
-                        vta := TouchArea {
-                            mouse-cursor: pointer;
+                    }
+                    // Nochmal dieselbe Wahl dreht die Reihenfolge um
+                    Dropdown {
+                        width: 160px;
+                        options: [(root.sort == 0 ? (root.sort-desc ? "↓ " : "↑ ") : "") + T.tr("sort.name", T.rev), (root.sort == 1 ? (root.sort-desc ? "↓ " : "↑ ") : "") + T.tr("sort.added", T.rev)];
+                        index: root.sort;
+                        changed(i) => {
+                            root.sort-desc = root.sort == i && !root.sort-desc;
+                            root.sort = i;
+                            root.filter-changed();
+                        }
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                    }
+                    if !root.lib-full-view && root.width >= 1240px: TileSizeSlider {
+                        width: 110px;
+                    }
+                    HorizontalLayout {
+                        spacing: 2px;
+                        IconButton {
+                            y: 1px;
+                            icon: Icons.grid;
+                            tooltip: T.tr("dc.view.tiles", T.rev);
+                            active: !root.lib-full-view;
                             clicked => {
-                                view-menu.show();
+                                root.lib-full-view = false;
+                                root.view-changed();
                             }
                         }
-                        view-menu := PopupWindow {
-                            x: parent.width - self.width;
-                            y: parent.height + 6px;
-                            width: 240px;
-                            close-policy: close-on-click-outside;
-                            Rectangle {
-                                background: Pal.popup;
-                                border-radius: 4px;
-                                border-width: 1px;
-                                border-color: Pal.line;
-                                drop-shadow-blur: 24px;
-                                drop-shadow-offset-y: 8px;
-                                drop-shadow-color: Pal.light ? #12141830 : #00000080;
-                                VerticalLayout {
-                                    padding: 4px;
-                                    spacing: 2px;
-                                    // Nochmal anklicken dreht die Reihenfolge um
-                                    MenuItem {
-                                        text: (root.sort == 0 ? (root.sort-desc ? "↓ " : "↑ ") : "   ") + T.tr("sort.name", T.rev);
-                                        clicked => {
-                                            root.sort-desc = root.sort == 0 && !root.sort-desc;
-                                            root.sort = 0;
-                                            root.filter-changed();
-                                        }
-                                    }
-                                    MenuItem {
-                                        text: (root.sort == 1 ? (root.sort-desc ? "↓ " : "↑ ") : "   ") + T.tr("sort.added", T.rev);
-                                        clicked => {
-                                            root.sort-desc = root.sort == 1 && !root.sort-desc;
-                                            root.sort = 1;
-                                            root.filter-changed();
-                                        }
-                                    }
-                                    Rectangle {
-                                        height: 1px;
-                                        background: Pal.line;
-                                    }
-                                    MenuItem {
-                                        text: (root.filters-open ? "✓ " : "   ") + T.tr("lib.filter_results", T.rev);
-                                        icon: Icons.filter;
-                                        clicked => {
-                                            root.filters-open = !root.filters-open;
-                                        }
-                                    }
-                                    MenuItem {
-                                        text: (root.fav-only ? "✓ " : "   ") + T.tr("lib.fav_only", T.rev);
-                                        icon: Icons.heart;
-                                        clicked => {
-                                            root.fav-only = !root.fav-only;
-                                            root.filter-changed();
-                                        }
-                                    }
-                                    Rectangle {
-                                        height: 1px;
-                                        background: Pal.line;
-                                    }
-                                    MenuItem {
-                                        text: (root.lib-full-view ? "   " : "✓ ") + T.tr("dc.view.tiles", T.rev);
-                                        icon: Icons.grid;
-                                        clicked => {
-                                            root.lib-full-view = false;
-                                            root.view-changed();
-                                        }
-                                    }
-                                    MenuItem {
-                                        text: (root.lib-full-view ? "✓ " : "   ") + T.tr("dc.view.full", T.rev);
-                                        icon: Icons.rows;
-                                        clicked => {
-                                            root.lib-full-view = true;
-                                            root.view-changed();
-                                        }
-                                    }
-                                    if !root.lib-full-view: HorizontalLayout {
-                                        height: 36px;
-                                        padding-left: 12px;
-                                        padding-right: 12px;
-                                        TileSizeSlider {
-                                            width: 208px;
-                                        }
-                                    }
-                                }
+                        IconButton {
+                            y: 1px;
+                            icon: Icons.rows;
+                            tooltip: T.tr("dc.view.full", T.rev);
+                            active: root.lib-full-view;
+                            clicked => {
+                                root.lib-full-view = true;
+                                root.view-changed();
                             }
                         }
                     }
                     addbtn := PrimaryButton {
-                        height: 40px;
+                        height: 34px;
                         horizontal-stretch: 0;
                         text: T.tr("lib.add", T.rev);
                         icon: Icons.plus;
@@ -1004,63 +1087,49 @@ export component AppWindow inherits Window {
                             x: parent.width - self.width;
                             y: parent.height + 6px;
                             width: 250px;
-                            Rectangle {
-                                background: Pal.popup;
-                                border-radius: 4px;
-                                border-width: 1px;
-                                border-color: Pal.line;
-                                drop-shadow-blur: 24px;
-                                drop-shadow-offset-y: 8px;
-                                drop-shadow-color: Pal.light ? #12141830 : #00000080;
-                                VerticalLayout {
-                                    padding: 4px;
-                                    spacing: 2px;
-                                    MenuItem {
-                                        text: T.tr("lib.open_file", T.rev);
-                                        icon: Icons.upload;
-                                        clicked => {
-                                            root.add-files();
-                                        }
+                            MenuPanel {
+                                MenuItem {
+                                    text: T.tr("lib.open_file", T.rev);
+                                    icon: Icons.upload;
+                                    clicked => {
+                                        root.add-files();
                                     }
-                                    MenuItem {
-                                        text: T.tr("lib.add_folder", T.rev);
-                                        icon: Icons.folder;
-                                        clicked => {
-                                            root.add-folder();
-                                        }
+                                }
+                                MenuItem {
+                                    text: T.tr("lib.add_folder", T.rev);
+                                    icon: Icons.folder;
+                                    clicked => {
+                                        root.add-folder();
                                     }
-                                    MenuItem {
-                                        text: T.tr("lib.add_web", T.rev);
-                                        icon: Icons.globe;
-                                        clicked => {
-                                            root.dialog = 1;
-                                        }
+                                }
+                                MenuItem {
+                                    text: T.tr("lib.add_web", T.rev);
+                                    icon: Icons.globe;
+                                    clicked => {
+                                        root.dialog = 1;
                                     }
-                                    MenuItem {
-                                        text: T.tr("lib.add_slideshow", T.rev);
-                                        icon: Icons.image;
-                                        clicked => {
-                                            root.add-slideshow();
-                                        }
+                                }
+                                MenuItem {
+                                    text: T.tr("lib.add_slideshow", T.rev);
+                                    icon: Icons.image;
+                                    clicked => {
+                                        root.add-slideshow();
                                     }
-                                    MenuItem {
-                                        text: T.tr("lib.add_window", T.rev);
-                                        icon: Icons.monitor;
-                                        clicked => {
-                                            root.refresh-windows();
-                                            root.dialog = 2;
-                                        }
+                                }
+                                MenuItem {
+                                    text: T.tr("lib.add_window", T.rev);
+                                    icon: Icons.monitor;
+                                    clicked => {
+                                        root.refresh-windows();
+                                        root.dialog = 2;
                                     }
-                                    Rectangle {
-                                        height: 1px;
-                                        background: Pal.line;
-                                    }
-                                    MenuItem {
-                                        text: T.tr("lib.new_theme", T.rev);
-                                        icon: Icons.edit;
-                                        clicked => {
-                                            root.tab = 4;
-                                        }
+                                }
+                                MenuSeparator { }
+                                MenuItem {
+                                    text: T.tr("lib.new_theme", T.rev);
+                                    icon: Icons.edit;
+                                    clicked => {
+                                        root.tab = 4;
                                     }
                                 }
                             }
@@ -1164,61 +1233,6 @@ export component AppWindow inherits Window {
                 tilearea := HorizontalLayout {
                     vertical-stretch: 1;
                     spacing: 10px;
-                    if root.filters-open: fpanel := Rectangle {
-                        min-width: 150px;
-                        preferred-width: Vw.lib-filter * 1px;
-                        max-width: Vw.lib-filter * 1px;
-                        background: Pal.panel;
-                        border-radius: 4px;
-                        Splitter {
-                            x: parent.width - self.width;
-                            height: parent.height;
-                            drag(d) => {
-                                Vw.lib-filter = Math.clamp(fpanel.width / 1px + d / 1px, 150, 340);
-                            }
-                            done => {
-                                Vw.panes-done();
-                            }
-                        }
-                        VerticalLayout {
-                            padding: 12px;
-                            spacing: 8px;
-                            alignment: start;
-                            SectionTitle {
-                                text: T.tr("filter.orientation", T.rev).to-uppercase();
-                            }
-                            Segmented {
-                                options: [T.tr("filter.all", T.rev), T.tr("filter.landscape", T.rev), T.tr("filter.portrait", T.rev)];
-                                index <=> root.orient-filter;
-                                changed => {
-                                    root.filter-changed();
-                                }
-                            }
-                            Rectangle {
-                                height: 4px;
-                            }
-                            SectionTitle {
-                                text: T.tr("filter.kind", T.rev).to-uppercase();
-                            }
-                            Segmented {
-                                options: [T.tr("filter.all", T.rev), T.tr("filter.still", T.rev), T.tr("filter.moving", T.rev)];
-                                index <=> root.kind-filter;
-                                changed => {
-                                    root.filter-changed();
-                                }
-                            }
-                            Rectangle {
-                                height: 4px;
-                            }
-                            Button2 {
-                                compact: true;
-                                text: T.tr("lib.reset_filter", T.rev);
-                                clicked => {
-                                    root.reset-filter();
-                                }
-                            }
-                        }
-                    }
                     if root.library-count == 0: Rectangle {
                         horizontal-stretch: 1;
                         VerticalLayout {
@@ -1652,9 +1666,10 @@ export component AppWindow inherits Window {
                 // Die Hauptaktion zuerst
                 HorizontalLayout {
                     spacing: 8px;
-                    height: 46px;
+                    height: 32px;
                     showbtn := PrimaryButton {
-                        height: 46px;
+                        height: 32px;
+                        secondary: root.selected-kind == 6;
                         horizontal-stretch: 1;
                         icon: Icons.play;
                         text: T.tr("props.show", T.rev);
@@ -1665,8 +1680,8 @@ export component AppWindow inherits Window {
                     }
                     // alles Weitere im Menü „…“
                     if root.selected-id >= 0: Rectangle {
-                        width: 46px;
-                        height: 46px;
+                        width: 40px;
+                        height: 32px;
                         border-radius: 4px;
                         background: mta2.has-hover ? Pal.btn-hover : Pal.card;
                         border-width: 1px;
@@ -1687,41 +1702,27 @@ export component AppWindow inherits Window {
                             x: parent.width - self.width;
                             y: parent.height + 6px;
                             width: 240px;
-                            Rectangle {
-                                background: Pal.popup;
-                                border-radius: 4px;
-                                border-width: 1px;
-                                border-color: Pal.line;
-                                drop-shadow-blur: 24px;
-                                drop-shadow-offset-y: 8px;
-                                drop-shadow-color: Pal.light ? #12141830 : #00000080;
-                                VerticalLayout {
-                                    padding: 4px;
-                                    spacing: 2px;
-                                    if root.selected-kind == 6: MenuItem {
-                                        text: T.tr("props.fork_theme", T.rev);
-                                        icon: Icons.copy;
-                                        clicked => {
-                                            root.fork-selected();
-                                        }
+                            MenuPanel {
+                                if root.selected-kind == 6: MenuItem {
+                                    text: T.tr("props.fork_theme", T.rev);
+                                    icon: Icons.copy;
+                                    clicked => {
+                                        root.fork-selected();
                                     }
-                                    if root.selected-kind == 6: MenuItem {
-                                        text: T.tr("props.share_theme", T.rev);
-                                        icon: Icons.upload;
-                                        clicked => {
-                                            root.share-selected();
-                                        }
+                                }
+                                if root.selected-kind == 6: MenuItem {
+                                    text: T.tr("props.share_theme", T.rev);
+                                    icon: Icons.upload;
+                                    clicked => {
+                                        root.share-selected();
                                     }
-                                    if root.selected-kind == 6: Rectangle {
-                                        height: 1px;
-                                        background: Pal.line;
-                                    }
-                                    MenuItem {
-                                        text: T.tr("props.delete", T.rev);
-                                        icon: Icons.trash;
-                                        clicked => {
-                                            root.remove-selected();
-                                        }
+                                }
+                                if root.selected-kind == 6: MenuSeparator { }
+                                MenuItem {
+                                    text: T.tr("props.delete", T.rev);
+                                    icon: Icons.trash;
+                                    clicked => {
+                                        root.remove-selected();
                                     }
                                 }
                             }
@@ -1730,9 +1731,9 @@ export component AppWindow inherits Window {
                 }
                 // Theme: eigene Zeile zum Bearbeiten
                 if root.selected-id >= 0 && root.selected-kind == 6: HorizontalLayout {
-                    height: 38px;
+                    height: 32px;
                     PrimaryButton {
-                        height: 38px;
+                        height: 32px;
                         horizontal-stretch: 1;
                         text: T.tr("props.edit_theme", T.rev);
                         icon: Icons.edit;
@@ -2044,19 +2045,12 @@ export component AppWindow inherits Window {
                                     x: 0;
                                     y: parent.height + 2px;
                                     width: parent.width;
-                                    Rectangle {
-                                        background: Pal.popup;
-                                        border-radius: 4px;
-                                        border-width: 1px;
-                                        border-color: Pal.line;
-                                        VerticalLayout {
-                                            padding: 4px;
-                                            for n[i] in root.filter-names: MenuItem {
-                                                text: n;
-                                                clicked => {
-                                                    root.filter-index = i;
-                                                    root.look-changed();
-                                                }
+                                    MenuPanel {
+                                        for n[i] in root.filter-names: MenuItem {
+                                            text: n;
+                                            clicked => {
+                                                root.filter-index = i;
+                                                root.look-changed();
                                             }
                                         }
                                     }
@@ -2451,6 +2445,23 @@ export component AppWindow inherits Window {
             if Cc.open: ColorDialog { }
             if Sh.open: ShareDialog { }
             if Dc.filters-open && root.tab == 1: FilterDialog { }
+            if root.filters-open && root.tab == 0: LibFilter {
+                cats: root.lib-cats;
+                category <=> root.cat-filter;
+                orient <=> root.orient-filter;
+                kind <=> root.kind-filter;
+                fav-only <=> root.fav-only;
+                found: root.tiles.length;
+                changed => {
+                    root.filter-changed();
+                }
+                reset => {
+                    root.reset-filter();
+                }
+                close => {
+                    root.filters-open = false;
+                }
+            }
             if Dc.report-open: ReportDialog { }
 
 
@@ -2566,15 +2577,14 @@ export component AppWindow inherits Window {
             }
             pick := Rectangle {
                 width: root.width < 1180px ? 130px : 200px;
-                height: 40px;
-                y: 8px;
+                height: 34px;
+                y: 11px;
                 Rectangle {
-                    height: 40px;
+                    height: 34px;
                     border-radius: 4px;
-                    background: pta.has-hover ? Pal.btn-hover : Pal.card;
-                    drop-shadow-blur: 12px;
-                    drop-shadow-offset-y: 3px;
-                    drop-shadow-color: Pal.light ? #12141818 : #00000040;
+                    background: pta.has-hover ? Pal.btn : Pal.input;
+                    border-width: 1px;
+                    border-color: Pal.line;
                     HorizontalLayout {
                         padding-left: 14px;
                         padding-right: 10px;
@@ -2586,8 +2596,7 @@ export component AppWindow inherits Window {
                         Text {
                             text: root.current.label;
                             color: Pal.text;
-                            font-size: 14px;
-                            font-weight: 500;
+                            font-size: 13px;
                             vertical-alignment: center;
                             overflow: elide;
                             horizontal-stretch: 1;
@@ -2613,21 +2622,23 @@ export component AppWindow inherits Window {
                     width: 300px;
                     Rectangle {
                         background: Pal.popup;
-                        border-radius: 4px;
+                        border-radius: 6px;
                         border-width: 1px;
                         border-color: Pal.line;
                         drop-shadow-blur: 22px;
                         drop-shadow-color: #00000080;
                         VerticalLayout {
-                            padding: 5px;
+                            padding-top: 6px;
+                            padding-bottom: 6px;
+                            padding-left: 1px;
+                            padding-right: 1px;
                             spacing: 2px;
                             for d[i] in root.displays: Rectangle {
-                                height: 44px;
-                                border-radius: 4px;
+                                height: 48px;
                                 background: dta.has-hover ? Pal.hover : i == root.display-index ? Pal.accent-soft : transparent;
                                 HorizontalLayout {
-                                    padding-left: 10px;
-                                    spacing: 10px;
+                                    padding-left: 14px;
+                                    spacing: 12px;
                                     StateDot {
                                         y: (parent.height - 8px) / 2;
                                         state: d.state;
@@ -2658,9 +2669,7 @@ export component AppWindow inherits Window {
                 }
             }
             tdev := RoundTool {
-                y: 10px;
-                width: 36px;
-                height: 36px;
+                y: 11px;
                 icon: Icons.monitor;
                 active: root.tab == 3;
                 clicked => {
@@ -2669,9 +2678,7 @@ export component AppWindow inherits Window {
                 }
             }
             thelp := RoundTool {
-                y: 10px;
-                width: 36px;
-                height: 36px;
+                y: 11px;
                 icon: Icons.help;
                 active: Hp.help-open;
                 clicked => {
@@ -2679,30 +2686,45 @@ export component AppWindow inherits Window {
                 }
             }
             tset := RoundTool {
-                y: 10px;
-                width: 36px;
-                height: 36px;
+                y: 11px;
                 icon: Icons.gear;
                 active: root.settings-open;
                 clicked => {
                     root.settings-open = !root.settings-open;
                 }
             }
-        }
-        winbtns := HorizontalLayout {
-            property <bool> has-side: root.tab == 0 || root.tab == 1;
-            x: parent.width - self.width;
-            width: self.has-side ? 184px : 138px;
-            y: 10px;
-            height: 36px;
             // Rechte Spalte (Bibliothek, „Entdecken“) ein- und ausklappen
-            if self.has-side: WinButton {
-                icon: Vw.right-collapsed ? Icons.chevron-left : Icons.chevron-right;
+            if root.tab == 0 || root.tab == 1: RoundTool {
+                y: 11px;
+                icon: Vw.right-collapsed ? Icons.panel-open : Icons.panel-close;
                 clicked => {
                     Vw.right-collapsed = !Vw.right-collapsed;
                     Vw.panes-done();
                 }
             }
+        }
+        // Offene Fenster dunkeln auch die Kopfzeile ab; die Fensterknöpfe bleiben bedienbar
+        if root.settings-open || Ta.open || Hp.help-open || Cc.open || Sh.open || Dc.report-open
+            || (Dc.filters-open && root.tab == 1) || (root.filters-open && root.tab == 0) || root.dialog != 0 || root.setup-open: Rectangle {
+            x: 0;
+            width: parent.width - winbtns.width;
+            background: root.setup-open ? Pal.bg : #000000aa;
+            TouchArea {
+                clicked => {
+                    root.settings-open = false;
+                }
+                pointer-event(e) => {
+                    if e.kind == PointerEventKind.down && e.button == PointerEventButton.left && !root.settings-open {
+                        root.win-drag();
+                    }
+                }
+            }
+        }
+        winbtns := HorizontalLayout {
+            x: parent.width - self.width;
+            y: 0;
+            width: 132px;
+            height: 56px;
             WinButton {
                 icon: "M6 12 L18 12";
                 clicked => {
@@ -2790,6 +2812,8 @@ export component AppWindow inherits Window {
         }
     }
     if root.setup-open: SetupDialog {
+        y: 56px;
+        height: root.height - 56px;
         step <=> root.setup-step;
         language <=> root.language;
         language-options: root.language-options;
@@ -2816,6 +2840,7 @@ export component AppWindow inherits Window {
         }
     }
     if Hp.tour-open: TourCard { }
+    if Ask.open: AskDialog { }
     // Ränder zum Größe ändern (nicht im maximierten Fenster)
     if !root.win-maximized: Rectangle {
         width: root.width;
@@ -2823,16 +2848,14 @@ export component AppWindow inherits Window {
         property <length> e: 5px;
         TouchArea { x: 0; y: e; width: e; height: parent.height - 2 * e; mouse-cursor: ew-resize;
             pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(7); } } }
-        TouchArea { x: parent.width - e; y: e; width: e; height: parent.height - 2 * e; mouse-cursor: ew-resize;
+        TouchArea { x: parent.width - e; y: 56px; width: e; height: parent.height - 56px - 2 * e; mouse-cursor: ew-resize;
             pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(0); } } }
-        TouchArea { x: e; y: 0; width: parent.width - 2 * e; height: e; mouse-cursor: ns-resize;
+        TouchArea { x: e; y: 0; width: parent.width - e - 132px; height: e; mouse-cursor: ns-resize;
             pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(1); } } }
         TouchArea { x: e; y: parent.height - e; width: parent.width - 2 * e; height: e; mouse-cursor: ns-resize;
             pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(4); } } }
         TouchArea { x: 0; y: 0; width: 2 * e; height: 2 * e; mouse-cursor: nwse-resize;
             pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(3); } } }
-        TouchArea { x: parent.width - 2 * e; y: 0; width: 2 * e; height: 2 * e; mouse-cursor: nesw-resize;
-            pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(2); } } }
         TouchArea { x: 0; y: parent.height - 2 * e; width: 2 * e; height: 2 * e; mouse-cursor: nesw-resize;
             pointer-event(ev) => { if ev.kind == PointerEventKind.down { root.win-resize(6); } } }
         TouchArea { x: parent.width - 2 * e; y: parent.height - 2 * e; width: 2 * e; height: 2 * e; mouse-cursor: nwse-resize;

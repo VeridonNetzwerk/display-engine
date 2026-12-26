@@ -35,10 +35,7 @@ export global Pal {
     out property <color> ink: Pal.accent;
     out property <color> ink-hover: Pal.accent.brighter(0.15);
     out property <color> ink-text: Pal.accent-text;
-    out property <color> gold: #c8a35a;
     out property <color> accent-hover: Pal.accent.brighter(0.12);
-    out property <color> accent-pressed: Pal.accent.darker(0.18);
-    out property <color> accent-b: Pal.accent;
     // zarte Fläche in der Akzentfarbe (aktiver Reiter, Auswahl)
     out property <color> accent-soft: Pal.accent.with-alpha(Pal.light ? 0.18 : 0.22);
     // Akzent als Schrift auf dem Hintergrund (gut lesbar in beiden Schemata)
@@ -114,6 +111,11 @@ export global T {
 
 // Einfache Strich-Symbole, 24×24.
 export global Icons {
+    out property <string> cut: "M7 4 L15.5 16.5 M17 4 L8.5 16.5 M7 16.5 A2 2 0 1 0 7.01 16.5 M17 16.5 A2 2 0 1 0 17.01 16.5";
+    out property <string> paste: "M9 4 L15 4 L15 7 L9 7 Z M9 5.5 L5 5.5 L5 21 L19 21 L19 5.5 L15 5.5";
+    out property <string> select-all: "M4 8 L4 4 L8 4 M16 4 L20 4 L20 8 M20 16 L20 20 L16 20 M8 20 L4 20 L4 16 M9 9 L15 9 L15 15 L9 15 Z";
+    out property <string> step-up: "M7 14 L12 9 L17 14";
+    out property <string> step-down: "M7 10 L12 15 L17 10";
     out property <string> plus: "M12 5 L12 19 M5 12 L19 12";
     out property <string> folder: "M3 7 L3 18 L21 18 L21 9 L11 9 L9 6 L3 6 Z";
     out property <string> gear: "M4 6 L20 6 M4 12 L20 12 M4 18 L20 18 M9 3.5 L9 8.5 M15 9.5 L15 14.5 M7 15.5 L7 20.5";
@@ -121,17 +123,14 @@ export global Icons {
     out property <string> trash: "M4 7 L20 7 M9 7 L9 4 L15 4 L15 7 M6 7 L7 20 L17 20 L18 7";
     out property <string> monitor: "M3 8 L21 8 L21 16 L3 16 Z M8 20 L16 20";
     out property <string> search: "M10.5 4 A6.5 6.5 0 1 0 10.51 4 M15.5 15.5 L20 20";
-    out property <string> sun: "M12 8 A4 4 0 1 0 12.01 8 M12 2 L12 4.5 M12 19.5 L12 22 M2 12 L4.5 12 M19.5 12 L22 12 M4.9 4.9 L6.7 6.7 M17.3 17.3 L19.1 19.1 M4.9 19.1 L6.7 17.3 M17.3 6.7 L19.1 4.9";
     out property <string> brightness: "M12 8 A4 4 0 1 0 12.01 8 M12 2 L12 4.5 M12 19.5 L12 22 M2 12 L4.5 12 M19.5 12 L22 12 M4.9 4.9 L6.7 6.7 M17.3 17.3 L19.1 19.1 M4.9 19.1 L6.7 17.3 M17.3 6.7 L19.1 4.9";
     out property <string> palette: "M12 3 A9 9 0 1 0 12 21 C14 21 14 19.5 13.5 18.5 C13 17 14 16 15.5 16 L18 16 C20 16 21 14.5 21 12 C21 7 17 3 12 3 Z M6.8 11.5 L8.2 11.5 M9.8 7.6 L11.2 7.6 M14.6 7.9 L16 8.4";
     out property <string> wand: "M4 20 L14 10 M13 7 L17 11 M18 3 L18 7 M16 5 L20 5 M7 4 L7 8 M5 6 L9 6 M19 14 L19 18 M17 16 L21 16";
-    out property <string> convert: "M4 8 L19 8 M15 4 L19 8 L15 12 M20 16 L5 16 M9 12 L5 16 L9 20";
     out property <string> speaker: "M4 9 L8 9 L13 5 L13 19 L8 15 L4 15 Z M16 9 C18 11 18 13 16 15 M18.5 6.5 C22 10 22 14 18.5 17.5";
     out property <string> wrench: "M14.5 4 A5 5 0 0 0 10 11 L4 17 L7 20 L13 14 A5 5 0 0 0 20 9.5 L17 12.5 L12 12 L11.5 7 Z";
     out property <string> chip: "M7 7 L17 7 L17 17 L7 17 Z M10 3 L10 7 M14 3 L14 7 M10 17 L10 21 M14 17 L14 21 M3 10 L7 10 M3 14 L7 14 M17 10 L21 10 M17 14 L21 14";
     out property <string> bolt: "M13 3 L5 13 L11 13 L10 21 L19 10 L13 10 Z";
     out property <string> edge: "M20 4 L20 20 M4 12 L15 12 M11 8 L15 12 L11 16";
-    out property <string> moon: "M20 14.5 A8 8 0 1 1 9.5 4 A6.5 6.5 0 0 0 20 14.5 Z";
     out property <string> check: "M5 12 L10 17 L19 7";
     out property <string> warn: "M12 3 L22 20 L2 20 Z M12 9 L12 14 M12 17 L12 17.5";
     out property <string> chevron: "M7 10 L12 15 L17 10";
@@ -177,6 +176,8 @@ export global Icons {
     out property <string> tree-closed: "M10 8 L14 12 L10 16";
     out property <string> arrow-left: "M19 12 L5 12 M11 6 L5 12 L11 18";
     out property <string> arrow-right: "M5 12 L19 12 M13 6 L19 12 L13 18";
+    out property <string> panel-close: "M4 5 L20 5 L20 19 L4 19 Z M15 5 L15 19 M8 9 L11 12 L8 15";
+    out property <string> panel-open: "M4 5 L20 5 L20 19 L4 19 Z M15 5 L15 19 M11 9 L8 12 L11 15";
     out property <string> columns: "M4 4 L8 4 L8 20 L4 20 Z M16 4 L20 4 L20 20 L16 20 Z M12 8 L12 16";
     out property <string> eye: "M2 12 C6 5 18 5 22 12 C18 19 6 19 2 12 Z M9 12 C9 8 15 8 15 12 C15 16 9 16 9 12 Z";
     out property <string> grid: "M4 4 L10 4 L10 10 L4 10 Z M14 4 L20 4 L20 10 L14 10 Z M4 14 L10 14 L10 20 L4 20 Z M14 14 L20 14 L20 20 L14 20 Z";
@@ -205,11 +206,14 @@ export component PrimaryButton inherits Rectangle {
     in property <string> text;
     in property <string> icon;
     in property <bool> enabled: true;
+    // Zweite Wahl neben einem anderen Hauptknopf: grau statt Akzent
+    in property <bool> secondary;
+    property <color> fg: !root.enabled ? Pal.dim : root.secondary ? Pal.text : Pal.ink-text;
     callback clicked;
     height: 40px;
     min-width: pl.preferred-width;
     border-radius: 4px;
-    background: !enabled ? Pal.card2 : ta.pressed ? Pal.ink.mix(Pal.accent, 0.8) : ta.has-hover ? Pal.ink-hover : Pal.ink;
+    background: !enabled ? Pal.card2 : root.secondary ? (ta.pressed ? Pal.btn-pressed : ta.has-hover ? Pal.btn-hover : Pal.btn) : ta.pressed ? Pal.ink.mix(Pal.accent, 0.8) : ta.has-hover ? Pal.ink-hover : Pal.ink;
     drop-shadow-blur: enabled ? 16px : 0px;
     drop-shadow-offset-y: enabled ? 5px : 0px;
     drop-shadow-color: Pal.light ? #12141838 : #00000050;
@@ -221,14 +225,14 @@ export component PrimaryButton inherits Rectangle {
         alignment: center;
         if root.icon != "": Icon {
             d: root.icon;
-            color: root.enabled ? Pal.ink-text : Pal.dim;
+            color: root.fg;
             y: (parent.height - self.height) / 2;
             width: 16px;
             height: 16px;
         }
         Text {
             text: root.text;
-            color: root.enabled ? Pal.ink-text : Pal.dim;
+            color: root.fg;
             font-weight: 500;
             font-size: 14px;
             vertical-alignment: center;
@@ -351,6 +355,72 @@ export component Segmented inherits Rectangle {
     }
 }
 
+// Menüs wie ein aufgeräumtes Kontextmenü: Symbolspalte, Text, Zeile über die ganze Breite.
+export component MenuPanel inherits Rectangle {
+    background: Pal.popup;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Pal.line;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: Pal.light ? #12141830 : #00000080;
+    VerticalLayout {
+        padding-top: 6px;
+        padding-bottom: 6px;
+        padding-left: 1px;
+        padding-right: 1px;
+        @children
+    }
+}
+
+export component MenuItem inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    // Gewählter Eintrag einer Auswahl: Haken in der Symbolspalte
+    in property <bool> current;
+    in property <bool> icon-column: true;
+    callback clicked;
+    height: 36px;
+    background: mta.has-hover ? Pal.hover : transparent;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        if root.icon-column: Rectangle {
+            width: 16px;
+            if root.current || root.icon != "": Icon {
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                d: root.current ? Icons.check : root.icon;
+                color: root.current ? Pal.accent : Pal.text2;
+            }
+        }
+        Text {
+            text: root.text;
+            color: Pal.text;
+            font-size: 13px;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+    mta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component MenuSeparator inherits Rectangle {
+    height: 13px;
+    Rectangle {
+        height: 1px;
+        background: Pal.line;
+    }
+}
+
 // Auswahlliste (wie in SpeedScan Manager): Feld mit Pfeil, darunter eine aufklappende Liste.
 export component Dropdown inherits Rectangle {
     in property <[string]> options;
@@ -389,38 +459,16 @@ export component Dropdown inherits Rectangle {
     }
     menu := PopupWindow {
         x: 0;
-        y: root.height + 2px;
-        width: root.width;
-        height: root.options.length * 30px + 8px;
-        Rectangle {
-            background: Pal.popup;
-            border-radius: 4px;
-            border-width: 1px;
-            border-color: Pal.line;
-            drop-shadow-blur: 24px;
-            drop-shadow-offset-y: 8px;
-            drop-shadow-color: Pal.light ? #12141830 : #00000080;
-            VerticalLayout {
-                padding: 4px;
-                for o[i] in root.options: Rectangle {
-                    height: 30px;
-                    border-radius: 4px;
-                    background: i == root.index ? Pal.accent-soft : (ota.has-hover ? Pal.hover : transparent);
-                    Text {
-                        x: 10px;
-                        text: o;
-                        color: Pal.text;
-                        font-size: 13px;
-                        vertical-alignment: center;
-                        height: parent.height;
-                    }
-                    ota := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            root.index = i;
-                            root.changed(i);
-                        }
-                    }
+        y: root.height + 4px;
+        width: max(root.width, 180px);
+        height: root.options.length * 36px + 12px;
+        MenuPanel {
+            for o[i] in root.options: MenuItem {
+                text: o;
+                current: i == root.index;
+                clicked => {
+                    root.index = i;
+                    root.changed(i);
                 }
             }
         }
@@ -607,14 +655,6 @@ export component Badge inherits Rectangle {
 export component Label inherits Text {
     color: Pal.muted;
     font-size: 12px;
-}
-
-// Abschnittsüberschrift in Seitenleisten (Großbuchstaben).
-export component SectionTitle inherits Text {
-    color: Pal.dim;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 1.2px;
 }
 
 // Kachelgröße in Bibliothek und „Entdecken“ (kleinste Kantenlänge in px, gespeichert),
@@ -974,5 +1014,106 @@ export component ScrollView inherits Rectangle {
         content: flick.content-width;
         page: flick.width;
         value <=> flick.content-x;
+    }
+}
+
+// Rückfragen und Meldungen im eigenen Aussehen (statt der Windows-Fenster).
+export global Ask {
+    in-out property <bool> open;
+    in property <string> title;
+    in property <string> text;
+    in property <[string]> buttons;
+    // Der erste Knopf löscht etwas: rot statt Akzent
+    in property <bool> danger;
+    // -1 = abgebrochen (Esc oder Klick daneben)
+    callback answer(int);
+}
+
+export component AskDialog inherits Rectangle {
+    background: #000000b0;
+    TouchArea {
+        clicked => {
+            Ask.answer(-1);
+        }
+    }
+    Rectangle {
+        width: min(440px, root.width - 40px);
+        height: inner.preferred-height;
+        background: Pal.popup;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Pal.line;
+        drop-shadow-blur: 30px;
+        drop-shadow-color: #000000aa;
+        TouchArea { }
+        inner := VerticalLayout {
+            padding: 22px;
+            spacing: 12px;
+            Text {
+                text: Ask.title;
+                color: Pal.text;
+                font-size: 17px;
+                font-weight: 650;
+                wrap: word-wrap;
+            }
+            // Lange Berichte (Export) lassen sich scrollen
+            Flickable {
+                height: Math.min(body.preferred-height, root.height - 190px);
+                viewport-height: body.preferred-height;
+                body := Text {
+                    width: parent.width;
+                    text: Ask.text;
+                    color: Pal.text2;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+            }
+            HorizontalLayout {
+                padding-top: 6px;
+                spacing: 8px;
+                alignment: end;
+                for b[i] in Ask.buttons: Rectangle {
+                    // Der wichtigste Knopf steht rechts
+                    property <int> n: Ask.buttons.length - 1 - i;
+                    property <bool> main: self.n == 0;
+                    height: 34px;
+                    min-width: Math.max(104px, label.preferred-width + 28px);
+                    border-radius: 4px;
+                    background: self.main ? (Ask.danger ? (bta.has-hover ? Pal.bad.brighter(0.15) : Pal.bad) : (bta.has-hover ? Pal.accent-hover : Pal.accent))
+                        : (bta.has-hover ? Pal.btn-hover : Pal.btn);
+                    label := Text {
+                        width: parent.width;
+                        height: parent.height;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        text: Ask.buttons[parent.n];
+                        color: parent.main ? (Ask.danger ? #ffffff : Pal.accent-text) : Pal.text;
+                        font-size: 13px;
+                        font-weight: parent.main ? 600 : 400;
+                    }
+                    bta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            Ask.answer(parent.n);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    FocusScope {
+        width: 0;
+        height: 0;
+        init => {
+            self.focus();
+        }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                Ask.answer(-1);
+            } else if e.text == Key.Return && !Ask.danger {
+                Ask.answer(0);
+            }
+            accept
+        }
     }
 }

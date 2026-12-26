@@ -89,6 +89,8 @@ export global Hp {
     in property <string> topic-title;
     in property <string> topic-text;
     in property <bool> tour-open;
+    // Aufgabe zum Mitmachen: die Oberfläche bleibt bedienbar
+    in property <bool> tour-task;
     in property <int> tour-step;
     in property <int> tour-total: 5;
     in property <string> tour-title;
@@ -461,9 +463,9 @@ export component TourCard inherits Rectangle {
     property <length> sy: Hp.spot-y - self.absolute-position.y - pad;
     property <length> sw: Hp.spot-w + 2 * pad;
     property <length> sh: Hp.spot-h + 2 * pad;
-    property <brush> dim: Hp.tour-corner ? #00000050 : #000000b0;
+    property <brush> dim: Hp.tour-task ? transparent : Hp.tour-corner ? #00000050 : #000000b0;
     property <bool> last: Hp.tour-step + 1 == Hp.tour-total;
-    TouchArea { }
+    if !Hp.tour-task: TouchArea { }
     if !root.has: Rectangle {
         background: root.dim;
     }
@@ -525,12 +527,12 @@ export component TourCard inherits Rectangle {
         property <bool> left-side: root.has && !self.below && !self.above && root.sx > self.width + 24px;
         width: 400px;
         height: bl.preferred-height;
-        x: Hp.tour-corner ? root.width - self.width - 16px
+        x: Hp.tour-task ? 16px : Hp.tour-corner ? root.width - self.width - 16px
             : !root.has ? (root.width - self.width) / 2
             : self.left-side ? root.sx - self.width - 16px
             : (self.below || self.above) ? Math.clamp(root.sx + root.sw / 2 - self.width / 2, 12px, root.width - self.width - 12px)
             : Math.min(root.sx + root.sw + 16px, root.width - self.width - 12px);
-        y: Hp.tour-corner ? root.height - self.height - 16px
+        y: Hp.tour-task || Hp.tour-corner ? root.height - self.height - 16px
             : !root.has ? (root.height - self.height) / 2
             : self.below ? root.sy + root.sh + 14px
             : self.above ? root.sy - self.height - 14px
@@ -561,6 +563,8 @@ export component TourCard inherits Rectangle {
             height: 7px;
             background: Pal.panel;
         }
+        // Klicks auf die Karte gehen nicht durch
+        TouchArea { }
         bl := VerticalLayout {
             padding: 18px;
             spacing: 10px;
@@ -653,17 +657,17 @@ export component TourCard inherits Rectangle {
             }
             ChoiceRow {
                 primary: true;
+                title: T.tr("tut.long", T.rev) + " " + T.tr("tut.recommended", T.rev);
+                hint: Hp.tour-choice == 2 ? T.tr("tut.editor_long_hint", T.rev) : T.tr("tut.long_hint", T.rev);
+                clicked => {
+                    Hp.tour-choose(2);
+                }
+            }
+            ChoiceRow {
                 title: T.tr("tut.short", T.rev);
                 hint: Hp.tour-choice == 2 ? T.tr("tut.editor_short_hint", T.rev) : T.tr("tut.short_hint", T.rev);
                 clicked => {
                     Hp.tour-choose(1);
-                }
-            }
-            ChoiceRow {
-                title: T.tr("tut.long", T.rev);
-                hint: Hp.tour-choice == 2 ? T.tr("tut.editor_long_hint", T.rev) : T.tr("tut.long_hint", T.rev);
-                clicked => {
-                    Hp.tour-choose(2);
                 }
             }
             ChoiceRow {
@@ -697,6 +701,10 @@ export component TourCard inherits Rectangle {
             }
             if Hp.tour-choice != 0 {
                 return accept;
+            }
+            // Beim Mitmachen gehören die Tasten dem Editor
+            if Hp.tour-task {
+                return reject;
             }
             if e.text == Key.Return || e.text == Key.RightArrow || e.text == " " {
                 Hp.tour-next();

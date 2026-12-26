@@ -429,6 +429,12 @@ impl App {
             .map_or_else(|| i.title(), |e| e.title.clone())
     }
 
+    /// Eintrag der Liste zu einem Bibliothekseintrag aus „Entdecken“.
+    pub(super) fn discover_entry_of(&self, lib: u64) -> Option<&Entry> {
+        let id = self.discover_id_of(lib)?;
+        self.discover.entries.iter().find(|e| e.id == id)
+    }
+
     /// Autor eines Bibliothekseintrags aus „Entdecken“ (sonst leer).
     pub(super) fn discover_author(&self, lib: u64) -> String {
         self.discover_id_of(lib)
@@ -545,6 +551,9 @@ impl App {
         if jobs.is_empty() {
             return;
         }
+        // Von hinten abgeholt: umdrehen, damit die Seite von oben nach unten lädt.
+        let mut jobs = jobs;
+        jobs.reverse();
         let queue = Arc::new(Mutex::new(jobs));
         for _ in 0..IMAGE_THREADS {
             let (queue, inflight, current) = (
@@ -1849,9 +1858,9 @@ pub fn wire(w: &AppWindow) {
         with_app(|a| a.discover_remove(id.to_string()));
     });
     g.on_fork(|id| {
-        if crate::editor::confirm_discard() {
+        crate::editor::confirm_discard(move || {
             with_app(|a| a.discover_fork(id.to_string()));
-        }
+        });
     });
     g.on_show_in_library(|id| {
         with_app(|a| a.discover_show(id.to_string()));

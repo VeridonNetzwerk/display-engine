@@ -74,6 +74,11 @@ pub struct Editor {
     asset_sel: Option<String>,
     hist: History,
     drag: Drag,
+    /// Display zeigt den Editor live: hierhin geht jeder neue Stand.
+    feed: Option<std::sync::Arc<de_ui::theme_src::Feed>>,
+    /// Letztes Bild beim Ziehen und ob seitdem eines ausgelassen wurde.
+    drag_drawn: Instant,
+    drag_pending: bool,
     drag_base: Vec<Base>,
     drag_recorded: bool,
     hub: Option<de_sensors::Hub>,
@@ -110,6 +115,9 @@ impl Default for Editor {
             asset_sel: None,
             hist: History::default(),
             drag: Drag::None,
+            feed: None,
+            drag_drawn: Instant::now(),
+            drag_pending: false,
             drag_base: Vec::new(),
             drag_recorded: false,
             hub: None,
@@ -134,6 +142,17 @@ fn german() -> bool {
 
 /// Der Editor zeigt die Leinwand meist größer als ihre Pixel: doppelt so groß zeichnen, damit
 /// Schrift und Kanten scharf bleiben (höchstens 2560 Pixel an der längeren Seite).
+/// Kurzer Blick auf den Stand, für die Aufgaben im Tutorial.
+#[derive(Clone, Copy)]
+pub(crate) struct Probe {
+    pub layers: usize,
+    pub sel: Option<usize>,
+    /// Lage und Größe der gewählten Ebene (x, y, Breite, Höhe).
+    pub rect: (f32, f32, f32, f32),
+    /// Gerade wird gezogen.
+    pub busy: bool,
+}
+
 fn sharp_scale((w, h): (u32, u32)) -> f32 {
     (2560.0 / w.max(h).max(1) as f32).clamp(1.0, 2.0)
 }
@@ -267,6 +286,19 @@ pub fn file_stem_for(name: &str) -> String {
 }
 
 impl Editor {
+    pub(crate) fn probe(&self) -> Probe {
+        let rect = self
+            .sel
+            .and_then(|i| self.pkg()?.theme.layers.get(i))
+            .map(|l| edit::rect_of(l));
+        Probe {
+            layers: self.pkg().map_or(0, |p| p.theme.layers.len()),
+            sel: self.sel.filter(|_| rect.is_some()),
+            rect: rect.map_or_else(Default::default, |r| (r.x, r.y, r.w, r.h)),
+            busy: self.drag != Drag::None,
+        }
+    }
+
     pub fn has_theme(&self) -> bool {
         self.renderer.is_some()
     }
@@ -420,21 +452,6 @@ impl Editor {
         Ok(())
     }
 
-    /// Freier Dateiname im Theme-Ordner für „Auf Display zeigen“ ohne vorheriges Speichern.
-    pub fn auto_path(&self) -> Option<PathBuf> {
-        let dir = themes_dir()?;
-        let stem = file_stem_for(&self.name());
-        (1..1000)
-            .map(|n| {
-                if n == 1 {
-                    dir.join(format!("{stem}.detheme"))
-                } else {
-                    dir.join(format!("{stem} ({n}).detheme"))
-                }
-            })
-            .find(|p| !p.exists())
-    }
-
     // ------------------------------------------------------------ Sensoren & Zeichnen
 
     fn read_sensors(&mut self) {
@@ -451,7 +468,14 @@ impl Editor {
         if w.get_tab() != 4 || self.renderer.is_none() || !w.window().is_visible() {
             return;
         }
-        if self.drag != Drag::None || self.tl_step(w) {
+        if self.drag != Drag::None {
+            // Beim Ziehen ausgelassenes Bild nachholen.
+            if self.drag_pending {
+                self.redraw(w);
+            }
+            return;
+        }
+        if self.tl_step(w) {
             return;
         }
         let due = self
@@ -501,14 +525,41 @@ impl Editor {
     fn redraw(&mut self, w: &AppWindow) {
         let values = self.values.clone();
         let secs = self.preview_secs();
+        let dragging = self.drag != Drag::None;
         if let Some(r) = self.renderer.as_mut() {
             r.set_german(german());
-            r.set_scale(sharp_scale(r.size()));
+            // Beim Ziehen ohne Überabtastung: das Bild soll der Maus folgen.
+            let scale = if dragging { 1.0 } else { sharp_scale(r.size()) };
+            r.set_scale(scale);
             r.set_anim_time(secs);
             self.videos.sync(r);
             let img = r.redraw(&values, &de_theme::clock::now());
             w.global::<Ed>().set_canvas(to_image(&img));
+            if let Some(feed) = &self.feed {
+                feed.push(r.package());
+            }
         }
+        self.drag_drawn = Instant::now();
+        self.drag_pending = false;
+    }
+
+    /// Neu zeichnen beim Ziehen, höchstens 30-mal pro Sekunde: sonst stauen sich die
+    /// Mausbewegungen und das Bild hängt hinterher.
+    fn redraw_dragging(&mut self, w: &AppWindow) {
+        if self.drag_drawn.elapsed() < Duration::from_millis(33) {
+            self.drag_pending = true;
+        } else {
+            self.redraw(w);
+        }
+    }
+
+    /// Display live mitführen (`None` beendet das); liefert die Quelle fürs Display.
+    pub fn set_live(&mut self, on: bool) -> Option<std::sync::Arc<de_ui::theme_src::Feed>> {
+        self.feed = on
+            .then(|| self.pkg())
+            .flatten()
+            .map(|p| std::sync::Arc::new(de_ui::theme_src::Feed::new(p)));
+        self.feed.clone()
     }
 
     // ------------------------------------------------------------ Übertragen ins Fenster
@@ -1372,7 +1423,7 @@ impl Editor {
         let ed = w.global::<Ed>();
         ed.set_guide_x(guides.guide_x.unwrap_or(-1.0));
         ed.set_guide_y(guides.guide_y.unwrap_or(-1.0));
-        self.redraw(w);
+        self.redraw_dragging(w);
         self.push_sel(w);
     }
 
@@ -2339,11 +2390,9 @@ fn save(force_dialog: bool) -> bool {
             }
             Err(e) => {
                 let msg = tf("ed.err.save", &[("err", &e)]);
-                rfd::MessageDialog::new()
-                    .set_title("Display Engine")
-                    .set_description(msg)
-                    .set_level(rfd::MessageLevel::Error)
-                    .show();
+                if let Some(w) = &w {
+                    crate::ask::notify(w, "Display Engine", &msg);
+                }
                 false
             }
         }
@@ -2351,35 +2400,41 @@ fn save(force_dialog: bool) -> bool {
     .unwrap_or(false)
 }
 
-/// Vor Neu/Öffnen/Beenden: bei ungespeicherten Änderungen fragen.
-/// `false` heißt: abbrechen.
-pub fn confirm_discard() -> bool {
-    let Some((dirty, name)) = crate::app::with_app(|a| (a.editor.dirty(), a.editor.name())) else {
-        return true;
+/// Vor Neu/Öffnen/Beenden: bei ungespeicherten Änderungen fragen und erst dann weitermachen.
+/// „Abbrechen“ tut nichts.
+pub fn confirm_discard(then: impl FnOnce() + 'static) {
+    let dirty = crate::app::with_app(|a| a.editor.dirty().then(|| a.editor.name())).flatten();
+    let Some(name) = dirty else {
+        return then();
     };
-    if !dirty {
-        return true;
-    }
-    let r = rfd::MessageDialog::new()
-        .set_title(t("ed.ask_save_title"))
-        .set_description(tf("ed.ask_save_text", &[("name", &name)]))
-        .set_level(rfd::MessageLevel::Warning)
-        .set_buttons(rfd::MessageButtons::YesNoCancel)
-        .show();
-    match r {
-        rfd::MessageDialogResult::Yes => save(false),
-        rfd::MessageDialogResult::No => {
-            // Wie bei Word: „Nicht speichern“ wirft die Änderungen wirklich weg.
-            crate::app::with_app(|a| {
-                a.editor.discard();
-                if let Some(w) = a.window.as_ref() {
-                    a.editor.push_all(w);
-                }
-            });
-            true
-        }
-        _ => false,
-    }
+    let w = crate::app::with_app(|a| {
+        a.open_window();
+        a.window.as_ref().map(|w| w.clone_strong())
+    })
+    .flatten();
+    let Some(w) = w else { return };
+    let buttons = [t("ed.ask_save"), t("ed.ask_discard"), t("ed.ask_cancel")];
+    crate::ask::ask(
+        &w,
+        &t("ed.ask_save_title"),
+        &tf("ed.ask_save_text", &[("name", &name)]),
+        &buttons,
+        false,
+        |i| match i {
+            0 if save(false) => then(),
+            1 => {
+                // Wie bei Word: „Nicht speichern“ wirft die Änderungen wirklich weg.
+                crate::app::with_app(|a| {
+                    a.editor.discard();
+                    if let Some(w) = a.window.as_ref() {
+                        a.editor.push_all(w);
+                    }
+                });
+                then();
+            }
+            _ => {}
+        },
+    );
 }
 
 fn pick_file(title: &str, filter: &str, ext: &[&str]) -> Option<(String, Vec<u8>)> {
@@ -2435,39 +2490,35 @@ fn pick_font() -> Option<(String, Vec<u8>)> {
 pub fn wire(w: &AppWindow) {
     let ed = w.global::<Ed>();
     ed.on_new_theme(|| {
-        if confirm_discard() {
+        confirm_discard(|| {
             crate::app::with_app(|a| {
                 let (cw, ch) = a.editor_canvas_size();
                 let id = a.editor_display_id();
                 let w = a.window.as_ref().map(|w| w.clone_strong());
                 a.editor.new_blank(cw, ch, &id, w.as_ref());
             });
-        }
+        });
     });
     ed.on_template(|| {
-        if confirm_discard() {
+        confirm_discard(|| {
             with_ed(|e, w| e.template(Some(w)));
-        }
+        });
     });
     ed.on_open(|| {
-        if !confirm_discard() {
-            return;
-        }
-        let Some(p) = rfd::FileDialog::new()
-            .set_title(t("dialog.open_theme"))
-            .add_filter(t("dialog.themes"), &["detheme", "json"])
-            .set_directory(themes_dir().filter(|d| d.exists()).unwrap_or_default())
-            .pick_file()
-        else {
-            return;
-        };
-        if let Some(Err(e)) = with_ed(|e, w| e.open(&p, Some(w))) {
-            rfd::MessageDialog::new()
-                .set_title("Display Engine")
-                .set_description(tf("ed.err.open", &[("err", &e)]))
-                .set_level(rfd::MessageLevel::Error)
-                .show();
-        }
+        confirm_discard(|| {
+            let Some(p) = rfd::FileDialog::new()
+                .set_title(t("dialog.open_theme"))
+                .add_filter(t("dialog.themes"), &["detheme", "json"])
+                .set_directory(themes_dir().filter(|d| d.exists()).unwrap_or_default())
+                .pick_file()
+            else {
+                return;
+            };
+            if let Some(Err(e)) = with_ed(|e, w| e.open(&p, Some(w))) {
+                let msg = tf("ed.err.open", &[("err", &e)]);
+                with_ed(|_, w| crate::ask::notify(w, "Display Engine", &msg));
+            }
+        });
     });
     ed.on_save(|| {
         save(false);

@@ -6,6 +6,7 @@ use slint::ComponentHandle;
 
 use super::App;
 use super::with_app;
+use crate::editor::Probe;
 use crate::i18n::t;
 use crate::{AppWindow, Ed, Hp, St, Vw};
 
@@ -59,6 +60,7 @@ const EDITOR_SHORT: &[&str] = &[
     "e_file",
     "e_insert",
     "e_canvas",
+    "e_controls",
     "e_explorer",
     "e_props",
     "e_timeline",
@@ -74,6 +76,14 @@ const EDITOR_LONG: &[&str] = &[
     "e_blocks",
     "e_music",
     "e_canvas",
+    "e_controls",
+    // Zum Mitmachen: weiter geht es, sobald es getan ist
+    "e_add_task",
+    "e_move_task",
+    "e_size_task",
+    "e_nudge_task",
+    "e_delete_task",
+    "e_undo_task",
     "e_handles",
     "e_arrange",
     "e_explorer",
@@ -130,6 +140,26 @@ const SPOTS: &[&str] = &[
     "e_show",
 ];
 
+/// Schritte, in denen man selbst etwas tut: nichts ist abgedunkelt oder gesperrt.
+fn is_task(key: &str) -> bool {
+    key.ends_with("_task")
+}
+
+/// Ist die Aufgabe erledigt? `base` ist der Stand beim Öffnen des Schritts.
+fn task_done(key: &str, base: &Probe, now: &Probe) -> bool {
+    // Verschoben oder vergrößert zählt nur, wenn dieselbe Ebene gewählt blieb.
+    let same = base.sel.is_some() && base.sel == now.sel && base.layers == now.layers;
+    match key {
+        "e_add_task" | "e_undo_task" => now.layers > base.layers,
+        "e_delete_task" => now.layers < base.layers,
+        "e_move_task" | "e_nudge_task" => {
+            same && (base.rect.0, base.rect.1) != (now.rect.0, now.rect.1)
+        }
+        "e_size_task" => same && (base.rect.2, base.rect.3) != (now.rect.2, now.rect.3),
+        _ => false,
+    }
+}
+
 /// Schritte ohne Ziel, die in der Mitte stehen.
 const CENTERED: &[&str] = &["welcome", "tray", "e_welcome"];
 
@@ -137,6 +167,8 @@ const EDITOR_TAB: i32 = 4;
 
 #[derive(Default)]
 pub struct Tour {
+    /// Stand des Editors beim Öffnen einer Aufgabe.
+    base: Option<Probe>,
     /// Offene Auswahlkarte: 1 Programm, 2 Editor.
     choice: i32,
     steps: &'static [&'static str],
@@ -192,6 +224,7 @@ impl App {
         g.set_tour_key(key.into());
         g.set_tour_spot(SPOTS.contains(&key));
         g.set_tour_corner(!SPOTS.contains(&key) && !CENTERED.contains(&key));
+        g.set_tour_task(is_task(key));
     }
 
     /// Seite, Dialoge und Editor so herrichten, wie der Schritt sie braucht.
@@ -220,9 +253,31 @@ impl App {
                 self.editor.template(Some(&w));
             }
             let timeline = matches!(key, "e_timeline" | "e_record" | "e_keys" | "e_3dprops");
+            // Diese Schritte erklären Dinge, die es in der einfachen Ansicht nicht gibt.
+            if timeline || matches!(key, "e_fx" | "e_user") {
+                w.global::<Ed>().set_advanced(true);
+            }
             if w.global::<Ed>().get_tl_open() != timeline {
                 self.editor.tl_toggle(&w);
             }
+        }
+        self.tour.base = is_task(key).then(|| self.editor.probe());
+    }
+
+    /// Läuft im Takt des Editors: eine erledigte Aufgabe blättert von selbst weiter.
+    pub(super) fn tour_check(&mut self) {
+        let (Some(key), Some(base)) = (self.tour.steps.get(self.tour.step), self.tour.base) else {
+            return;
+        };
+        let now = self.editor.probe();
+        if now.busy {
+            return;
+        }
+        if task_done(key, &base, &now) {
+            self.tour_go(1);
+        } else if base.sel != now.sel {
+            // Andere Ebene gewählt: ab jetzt zählt die.
+            self.tour.base = Some(now);
         }
     }
 
@@ -345,6 +400,7 @@ impl App {
         let last = self.tour.steps;
         self.tour.steps = &[];
         self.tour.step = 0;
+        self.tour.base = None;
         if let Some(w) = self.window.clone_strong_opt() {
             w.set_settings_open(false);
             // Nach dem Programm-Tutorial zurück zur Bibliothek; im Editor bleibt man dort.

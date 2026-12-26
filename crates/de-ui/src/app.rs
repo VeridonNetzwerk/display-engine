@@ -15,6 +15,7 @@ use de_devices::catalog::{Model, Status};
 use de_render::{
     Fit, Placement, Rotation, design_size, design_to_framebuffer, patterns, visible_in_design,
 };
+use de_ui::anim::{Layers, MediaAnimation, Source};
 use de_ui::engine::{Cmd, DeviceState, Event, FailKind};
 use de_ui::i18n::{self, Lang, t, tf};
 use de_ui::media::LoadError;
@@ -129,6 +130,9 @@ pub struct App {
     orient: i32,
     kind_filter: i32,
     fav_only: bool,
+    cat_filter: String,
+    /// Display, das gerade live den Editor zeigt.
+    editor_live: Option<String>,
     /// 0 Name, 1 Hinzugefügt; `sort_desc` dreht die Reihenfolge um.
     sort: i32,
     sort_desc: bool,
@@ -262,6 +266,8 @@ impl App {
             orient: 0,
             kind_filter: 0,
             fav_only: false,
+            cat_filter: String::new(),
+            editor_live: None,
             sort: 0,
             sort_desc: false,
             windows: Vec::new(),
@@ -342,6 +348,7 @@ impl App {
         crate::scene::apply(&w);
         w.set_version(env!("CARGO_PKG_VERSION").into());
         w.set_tiles(ModelRc::from(self.tiles.clone()));
+        w.global::<crate::Ed>().set_live(self.editor_live.is_some());
         w.set_displays(ModelRc::from(self.displays.clone()));
         w.set_devices(ModelRc::from(self.device_cards.clone()));
         w.set_language_options(lang_options());
@@ -375,7 +382,6 @@ impl App {
         update::wire(&w);
         lists::wire(&w);
         stats::wire(&w);
-        live::wire(&w);
         hover::wire(&w);
         routines::wire(&w);
         self.editor.push_all(&w);
@@ -408,16 +414,15 @@ impl App {
         // gehaltenen Zustand (der Dialog hat eine eigene Schleife).
         if self.editor.dirty() {
             Timer::single_shot(Duration::from_millis(10), || {
-                if !crate::editor::confirm_discard() {
-                    return;
-                }
-                let r = with_app(|a| a.close_window());
-                if matches!(r, Some(slint::CloseRequestResponse::HideWindow))
-                    && let Some(w) =
-                        with_app(|a| a.window.as_ref().map(|w| w.clone_strong())).flatten()
-                {
-                    let _ = w.hide();
-                }
+                crate::editor::confirm_discard(|| {
+                    let r = with_app(|a| a.close_window());
+                    if matches!(r, Some(slint::CloseRequestResponse::HideWindow))
+                        && let Some(w) =
+                            with_app(|a| a.window.as_ref().map(|w| w.clone_strong())).flatten()
+                    {
+                        let _ = w.hide();
+                    }
+                });
             });
             return slint::CloseRequestResponse::KeepWindowShown;
         }
@@ -742,7 +747,14 @@ impl App {
         if (self.kind_filter == 1 && animated) || (self.kind_filter == 2 && !animated) {
             return false;
         }
-        if !self.search.is_empty() && !title.to_lowercase().contains(&self.search.to_lowercase()) {
+        if !self.cat_filter.is_empty()
+            && !self
+                .discover_entry_of(id)
+                .is_some_and(|e| e.in_category(&self.cat_filter))
+        {
+            return false;
+        }
+        if !self.search.is_empty() && !self.matches_search(id, title) {
             return false;
         }
         match (self.orient, self.thumbs.get(&id)) {
@@ -750,6 +762,53 @@ impl App {
             (2, Some(t)) => t.dims.0 < t.dims.1,
             _ => true,
         }
+    }
+
+    /// Suche der Bibliothek: Name, bei Themes aus „Entdecken“ auch Autor, Stichwörter und
+    /// Kategorien.
+    fn matches_search(&self, id: u64, title: &str) -> bool {
+        let mut hay = title.to_lowercase();
+        if let Some(e) = self.discover_entry_of(id) {
+            let tags = e
+                .tags
+                .iter()
+                .flat_map(|x| [x.clone(), de_ui::terms::label(x)]);
+            let cats = e.categories.iter().map(|c| t(&format!("dc.cat.{c}")));
+            for part in tags.chain(cats).chain([e.author.clone()]) {
+                hay.push('\n');
+                hay.push_str(&part.to_lowercase());
+            }
+        }
+        hay.contains(&self.search.to_lowercase())
+    }
+
+    /// Kategorien, die es unter den Themes der Bibliothek gibt, mit Anzahl.
+    fn push_library_categories(&self) {
+        let Some(w) = &self.window else { return };
+        let entries: Vec<_> = self
+            .library
+            .items
+            .iter()
+            .filter_map(|i| self.discover_entry_of(i.id))
+            .collect();
+        let mut cats = vec![crate::DcCat {
+            key: "".into(),
+            label: t("dc.cat.all").into(),
+            count: self.library.items.len() as i32,
+            ..Default::default()
+        }];
+        for (k, _) in de_ui::store::CATEGORIES {
+            let n = entries.iter().filter(|e| e.in_category(k)).count();
+            if n > 0 || self.cat_filter == *k {
+                cats.push(crate::DcCat {
+                    key: (*k).into(),
+                    label: t(&format!("dc.cat.{k}")).into(),
+                    count: n as i32,
+                    ..Default::default()
+                });
+            }
+        }
+        w.set_lib_cats(ModelRc::new(VecModel::from(cats)));
     }
 
     /// Enthält die Bibliothek mehr als eine Art (z. B. Themes und Videos)?
@@ -802,6 +861,7 @@ impl App {
 
     fn rebuild_tiles(&mut self) {
         self.theme_meta.borrow_mut().clear();
+        self.push_library_categories();
         let mut items: Vec<(String, u64)> = self
             .library
             .items
@@ -990,6 +1050,7 @@ impl App {
             self.fav_only = w.get_fav_only();
             self.sort = w.get_sort();
             self.sort_desc = w.get_sort_desc();
+            self.cat_filter = w.get_cat_filter().to_string();
         }
         self.rebuild_tiles();
     }
@@ -999,7 +1060,9 @@ impl App {
         self.orient = 0;
         self.kind_filter = 0;
         self.fav_only = false;
+        self.cat_filter.clear();
         if let Some(w) = &self.window {
+            w.set_cat_filter("".into());
             w.set_search("".into());
             w.set_orient_filter(0);
             w.set_kind_filter(0);
@@ -1493,6 +1556,9 @@ impl App {
                 play,
                 send_to,
             } => {
+                if send_to.is_some() && send_to == self.editor_live {
+                    self.editor_live_off();
+                }
                 if let Some(key) = send_to {
                     if let Some(frame) = frame {
                         self.pending_show.insert(key.clone(), item);
@@ -1583,6 +1649,9 @@ impl App {
     pub fn test_pattern(&mut self, key: &str, pattern: i32) -> Option<image::RgbaImage> {
         let img = self.pattern_image(key, pattern)?;
         let rot = self.display_rotation(key);
+        if self.editor_live.as_deref() == Some(key) {
+            self.editor_live_off();
+        }
         self.stop_playlist_for_single(key);
         self.pending_show.remove(key);
         let _ = self.engine.send(Cmd::Show {
@@ -1910,6 +1979,7 @@ impl App {
         if let Some(w) = &self.window {
             self.editor.tick(w);
         }
+        self.tour_check();
     }
 
     /// Größe für ein neues Theme: sichtbare Fläche des gewählten Displays in seiner Drehung.
@@ -1983,36 +2053,60 @@ impl App {
         ));
     }
 
-    /// „Auf Display zeigen“: speichern (ohne Dialog in `Dokumente\Display Engine\Themes`,
-    /// wenn noch keine Datei da ist), in die Bibliothek aufnehmen und anzeigen.
+    /// „Auf Display zeigen“ im Editor: an zeigt das Display den Editor live, jede Änderung
+    /// sofort; aus kommt zurück, was vorher dort war.
     pub fn editor_show(&mut self) {
-        if !self.editor.has_theme() {
-            return;
-        }
-        let w = self.window.as_ref().map(|w| w.clone_strong());
-        let path = match self.editor.path() {
-            Some(p) => p.to_path_buf(),
-            None => match self.editor.auto_path() {
-                Some(p) => p,
-                None => return,
-            },
-        };
-        if (self.editor.dirty() || !path.exists())
-            && let Err(e) = self.editor.save_to(&path, w.as_ref())
-        {
-            self.show_toast(tf("ed.err.save", &[("err", &e)]));
-            return;
-        }
-        let Some(id) = self.library.add(&path) else {
+        let Some(key) = self.current_key() else {
             return;
         };
-        if let Some(i) = self.library.get(id) {
-            let _ = self.thumbs_tx.send(self.thumb_job(i));
+        if let Some(old) = self.editor_live.clone() {
+            self.editor_live_off();
+            // Das bisher live gezeigte Display bekommt seinen Inhalt zurück.
+            if let (Some(id), Some(model)) = (
+                self.on_display.get(&old).copied(),
+                self.device(&old).and_then(|d| d.info.model.clone()),
+            ) {
+                self.request_render(id, model, Some(old.clone()));
+            }
+            if old == key {
+                return;
+            }
         }
-        self.save_now();
-        self.rebuild_tiles();
-        self.select_tile(id);
-        self.show_now();
+        let Some(model) = self.current_model() else {
+            self.fail(&key, FailKind::Unsupported, String::new());
+            return;
+        };
+        let Some(feed) = self.editor.set_live(true) else {
+            return;
+        };
+        self.stop_playlist_for_single(&key);
+        self.pending_show.remove(&key);
+        let placement = Placement {
+            fit: Fit::Contain,
+            zoom: 1.0,
+            offset: (0, 0),
+            rotation: self.current_rotation(),
+            vendor_canvas: false,
+        };
+        let anim = MediaAnimation::new(Source::Editor(feed), Layers::new(model, placement, None));
+        let _ = self.engine.send(Cmd::Play {
+            key: key.clone(),
+            anim: Box::new(anim),
+        });
+        self.editor_live = Some(key);
+        if let Some(w) = &self.window {
+            w.global::<crate::Ed>().set_live(true);
+        }
+    }
+
+    /// Das Display folgt dem Editor nicht mehr (etwas anderes wird gezeigt).
+    pub(super) fn editor_live_off(&mut self) {
+        if self.editor_live.take().is_some() {
+            self.editor.set_live(false);
+            if let Some(w) = &self.window {
+                w.global::<crate::Ed>().set_live(false);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ Konverter
@@ -2266,35 +2360,30 @@ fn pairs(v: &[(String, String)]) -> Vec<(&str, &str)> {
     v.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect()
 }
 
-/// „Wirklich löschen?“ Die Dateien kommen in den Papierkorb.
-fn confirm_delete(ids: &[u64]) -> bool {
-    let title = match ids {
-        [] => return false,
+/// „Wirklich löschen?“ und danach löschen.
+fn confirm_delete(ids: Vec<u64>) {
+    let title = match ids.as_slice() {
+        [] => return,
         [one] => {
             let name = with_app(|a| a.item_title(*one)).unwrap_or_default();
             tf("lib.del.one", &[("0", &name)])
         }
         _ => tf("lib.del.many", &[("0", &ids.len().to_string())]),
     };
-    let yes = t("lib.del.yes");
-    let r = rfd::MessageDialog::new()
-        .set_title(title)
-        .set_description(t("lib.del.text"))
-        .set_level(rfd::MessageLevel::Warning)
-        .set_buttons(rfd::MessageButtons::OkCancelCustom(
-            yes.clone(),
-            t("lib.del.no"),
-        ))
-        .show();
-    match r {
-        rfd::MessageDialogResult::Ok | rfd::MessageDialogResult::Yes => true,
-        rfd::MessageDialogResult::Custom(s) => s == yes,
-        _ => false,
-    }
+    let Some(w) = with_app(|a| a.window.as_ref().map(|w| w.clone_strong())).flatten() else {
+        return;
+    };
+    let buttons = [t("lib.del.yes"), t("lib.del.no")];
+    crate::ask::ask(&w, &title, &t("lib.del.text"), &buttons, true, |i| {
+        if i == 0 {
+            with_app(|a| a.delete_items(ids));
+        }
+    });
 }
 
 /// Verbindet die Rückrufe des Fensters mit dem Zustand.
 fn wire(w: &AppWindow) {
+    crate::ask::wire(w);
     w.on_select_display(|i| {
         with_app(|a| a.select_display(i));
     });
@@ -2384,10 +2473,7 @@ fn wire(w: &AppWindow) {
         let Some(ids) = with_app(|a| a.delete_targets()) else {
             return;
         };
-        // Rückfrage ohne gehaltenen Zustand (der Dialog hat eine eigene Nachrichtenschleife).
-        if confirm_delete(&ids) {
-            with_app(|a| a.delete_items(ids));
-        }
+        confirm_delete(ids);
     });
     w.on_toggle_check(|id| {
         with_app(|a| a.toggle_check(id));
@@ -2402,9 +2488,7 @@ fn wire(w: &AppWindow) {
         let Some(ids) = with_app(|a| a.checked.iter().copied().collect::<Vec<u64>>()) else {
             return;
         };
-        if confirm_delete(&ids) {
-            with_app(|a| a.delete_items(ids));
-        }
+        confirm_delete(ids);
     });
     w.on_toggle_fav(|id| {
         with_app(|a| a.toggle_fav(id));
@@ -2502,14 +2586,14 @@ fn wire(w: &AppWindow) {
         with_app(|a| a.share_selected());
     });
     w.on_edit_selected(|| {
-        if crate::editor::confirm_discard() {
+        crate::editor::confirm_discard(|| {
             with_app(|a| a.edit_selected());
-        }
+        });
     });
     w.on_fork_selected(|| {
-        if crate::editor::confirm_discard() {
+        crate::editor::confirm_discard(|| {
             with_app(|a| a.fork_selected());
-        }
+        });
     });
     let weak = w.as_weak();
     w.on_close_clicked(move || {

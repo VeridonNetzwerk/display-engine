@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Kachel unter der Maus (Bibliothek und „Entdecken“): Das Theme läuft sofort mit den echten
-//! Messwerten dieses PCs statt als Standbild. Nur Themes; Bilder, GIFs und Videos bleiben, wie
+//! Kachel unter der Maus (Bibliothek und „Entdecken“): Das Theme läuft sofort mit
+//! Beispielwerten, die hin und her gehen, statt als Standbild. Nur Themes; Bilder, GIFs und Videos bleiben, wie
 //! sie sind. Nicht installierte Themes aus „Entdecken“ werden dafür wie bei der Live-Vorschau in
 //! den Zwischenordner geladen (mit Prüfsumme). Es läuft immer nur eine Kachel.
 
@@ -18,8 +18,6 @@ use std::time::{Duration, Instant};
 static HOVER_GEN: AtomicU64 = AtomicU64::new(0);
 /// Höchstens so viele Bilder pro Sekunde.
 const MIN_FRAME: Duration = Duration::from_millis(100);
-/// Lange Seite des Kachelbilds in Pixeln (wie die Kachelbilder der Bibliothek).
-const MAX_SIDE: u32 = 360;
 /// Sicherheitsgrenze, falls das Verlassen der Kachel nicht ankommt.
 const MAX_RUN: Duration = Duration::from_secs(600);
 
@@ -128,10 +126,12 @@ impl App {
     }
 }
 
-/// Bild verkleinern (lange Seite höchstens `MAX_SIDE`).
+/// Bild verkleinern wie die Kachelbilder der Bibliothek: nach der kurzen Seite. Nach der langen
+/// bliebe von einem breiten Theme zu wenig Höhe, und die Kachel würde sie grob hochziehen.
 fn shrink(img: &image::RgbaImage) -> image::RgbaImage {
     let (w, h) = img.dimensions();
-    let scale = MAX_SIDE as f32 / w.max(h).max(1) as f32;
+    let scale = (de_ui::media::THUMB_SHORT as f32 / w.min(h).max(1) as f32)
+        .min(de_ui::media::THUMB_LONG_MAX as f32 / w.max(h).max(1) as f32);
     if scale >= 1.0 {
         return img.clone();
     }
@@ -155,9 +155,10 @@ fn run(run_id: u64, key: String, job: Job) {
     if !alive() {
         return;
     }
-    let Ok(mut src) = ThemeSource::open(&path, &job.props) else {
+    let Ok(src) = ThemeSource::open(&path, &job.props) else {
         return;
     };
+    let mut src = src.with_demo();
     // Spiegeln und Filter der Bibliothek wie auf dem Kachelbild.
     let look = job.item.as_ref().map(|i| de_ui::anim::look_of(i).0);
     let started = Instant::now();

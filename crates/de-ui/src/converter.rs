@@ -581,9 +581,10 @@ fn show() {
 }
 
 fn edit() {
-    if !crate::editor::confirm_discard() {
-        return;
-    }
+    crate::editor::confirm_discard(edit_saved);
+}
+
+fn edit_saved() {
     if store().is_none() {
         return;
     }
@@ -678,45 +679,33 @@ fn export() {
         .iter()
         .find(|f| f.0 == key)
         .map_or(String::new(), |f| t(f.1));
-    let (text, failed) = match export_to(key, &pkg, &path) {
-        Ok((out, _)) if key == "detheme" => (
-            tf("cv.export_saved", &[("path", &out.display().to_string())]),
-            false,
-        ),
+    let text = match export_to(key, &pkg, &path) {
+        Ok((out, _)) if key == "detheme" => {
+            tf("cv.export_saved", &[("path", &out.display().to_string())])
+        }
         Ok((out, r)) => {
             let (a, b, c) = r.counts();
-            (
-                tf(
-                    "cv.export_done",
-                    &[
-                        ("target", &label),
-                        ("path", &out.display().to_string()),
-                        ("taken", &a.to_string()),
-                        ("approx", &b.to_string()),
-                        ("lost", &c.to_string()),
-                        ("report", &r.to_text(german())),
-                    ],
-                ),
-                false,
+            tf(
+                "cv.export_done",
+                &[
+                    ("target", &label),
+                    ("path", &out.display().to_string()),
+                    ("taken", &a.to_string()),
+                    ("approx", &b.to_string()),
+                    ("lost", &c.to_string()),
+                    ("report", &r.to_text(german())),
+                ],
             )
         }
-        Err(e) => (
-            tf(
-                "cv.err.export",
-                &[("target", &label), ("err", &e.message(german()))],
-            ),
-            true,
+        Err(e) => tf(
+            "cv.err.export",
+            &[("target", &label), ("err", &e.message(german()))],
         ),
     };
-    rfd::MessageDialog::new()
-        .set_title("Display Engine")
-        .set_description(text)
-        .set_level(if failed {
-            rfd::MessageLevel::Warning
-        } else {
-            rfd::MessageLevel::Info
-        })
-        .show();
+    let w = crate::app::with_app(|a| a.window.as_ref().map(|w| w.clone_strong())).flatten();
+    if let Some(w) = w {
+        crate::ask::notify(&w, "Display Engine", &text);
+    }
 }
 
 fn choose(i: i32) {

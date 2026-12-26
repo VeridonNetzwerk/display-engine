@@ -137,6 +137,8 @@ pub enum Source {
     },
     /// `.detheme` mit Live-Werten und Werten eigener Eigenschaften.
     Theme(PathBuf, std::collections::BTreeMap<String, String>),
+    /// Theme aus dem Editor, live.
+    Editor(Arc<crate::theme_src::Feed>),
 }
 
 impl Source {
@@ -259,6 +261,12 @@ impl MediaAnimation {
                             Box::new(s.with_audio()) as Box<dyn FrameSource>
                         })
                         .map_err(|e| e.to_string()),
+                    Source::Editor(feed) => {
+                        // Nichts im Voraus rendern: Änderungen sollen sofort erscheinen.
+                        live.store(true, Ordering::Release);
+                        Ok(Box::new(crate::theme_src::FeedSource::new(feed.clone()))
+                            as Box<dyn FrameSource>)
+                    }
                 };
                 let mut src = match opened {
                     Ok(s) => s,

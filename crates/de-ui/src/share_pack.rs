@@ -51,7 +51,10 @@ pub fn warm(r: &mut de_theme::Renderer, sensors: &[String]) {
     }
 }
 
-fn demo_values<'a>(ids: impl IntoIterator<Item = &'a String>, t: f64) -> de_sensors::Readings {
+pub(crate) fn demo_values<'a>(
+    ids: impl IntoIterator<Item = &'a String>,
+    t: f64,
+) -> de_sensors::Readings {
     ids.into_iter()
         .map(|id| (id.clone(), demo_value(id, t)))
         .collect()

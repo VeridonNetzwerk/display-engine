@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Einrichtung beim ersten Start: fragt das Wichtigste ab und sagt, wo es später zu finden ist.
-import { Pal, T, Button2, PrimaryButton, Toggle, Label, Dropdown, DSlider } from "theme.slint";
+import { Pal, T, Button2, PrimaryButton, Toggle, Label, Dropdown, DSlider, Mark } from "theme.slint";
 import { St, SetRow } from "settings.slint";
 import { StartupCard } from "multi.slint";
 
@@ -54,6 +54,56 @@ component Choice inherits Rectangle {
     }
 }
 
+// Kleine Vorschau eines Aussehens: 0 dunkel, 1 hell, 2 wie Windows (halb und halb)
+component ThemeCard inherits Rectangle {
+    in property <string> text;
+    in property <int> look;
+    in property <bool> active;
+    callback clicked;
+    width: 150px;
+    height: 122px;
+    border-radius: 6px;
+    border-width: root.active ? 2px : 1px;
+    border-color: root.active ? Pal.accent : Pal.line;
+    background: ta.has-hover ? Pal.hover : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => {
+        root.clicked();
+    }
+    Rectangle {
+        x: 10px;
+        y: 10px;
+        width: 130px;
+        height: 80px;
+        border-radius: 4px;
+        clip: true;
+        background: root.look == 1 ? #f4f5f7 : #17181c;
+        if root.look == 2: Rectangle {
+            x: 0;
+            width: parent.width / 2;
+            background: #f4f5f7;
+        }
+        Rectangle { x: 10px; y: 12px; width: 44px; height: 6px; border-radius: 3px; background: Pal.accent; }
+        Rectangle { x: 10px; y: 30px; width: 110px; height: 6px; border-radius: 3px; background: #80858f; }
+        Rectangle { x: 10px; y: 46px; width: 80px; height: 6px; border-radius: 3px; background: #80858f; }
+    }
+    Text {
+        y: 96px;
+        width: parent.width;
+        horizontal-alignment: center;
+        text: root.text;
+        color: Pal.text;
+        font-size: 13px;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
 export component SetupDialog inherits Rectangle {
     in-out property <int> step: 0;
     in-out property <int> language;
@@ -90,34 +140,56 @@ export component SetupDialog inherits Rectangle {
             St.sensors-opened();
         }
     }
-    background: Pal.bg.with-alpha(0.96);
+    // Das Logo gleitet beim Start herein
+    property <bool> shown: false;
+    Timer {
+        interval: 60ms;
+        running: !root.shown;
+        triggered => {
+            root.shown = true;
+        }
+    }
+    background: Pal.bg;
     TouchArea { }
     Rectangle {
-        width: Math.min(parent.width - 40px, 680px);
-        height: Math.min(parent.height - 40px, 580px);
-        background: Pal.panel;
-        border-radius: 4px;
-        border-width: 1px;
-        border-color: Pal.line;
+        width: Math.min(parent.width - 40px, 600px);
+        height: parent.height;
         VerticalLayout {
-            padding: 28px;
+            padding-top: 16px;
+            padding-bottom: 28px;
             spacing: 14px;
             // Fortschritt
             HorizontalLayout {
                 alignment: center;
                 spacing: 6px;
-                height: 6px;
+                height: 3px;
                 for d[i] in root.count: Rectangle {
-                    width: i == root.step ? 22px : 8px;
-                    height: 6px;
-                    border-radius: 3px;
+                    width: 30px;
+                    height: 3px;
+                    border-radius: 2px;
                     background: i <= root.step ? Pal.accent : Pal.btn;
+                }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+            }
+            if root.step == 0 || root.step == root.count - 1: Rectangle {
+                height: 96px;
+                Mark {
+                    width: 80px;
+                    height: 80px;
+                    x: (parent.width - self.width) / 2;
+                    y: root.shown ? 8px : 28px;
+                    stroke: 5px;
+                    tint: Pal.accent;
+                    opacity: root.shown ? 1 : 0;
+                    animate y, opacity { duration: 700ms; easing: ease-out; }
                 }
             }
             Text {
                 text: root.titles[root.step];
                 color: Pal.text;
-                font-size: 22px;
+                font-size: 30px;
                 font-weight: 650;
                 horizontal-alignment: center;
                 wrap: word-wrap;
@@ -130,8 +202,7 @@ export component SetupDialog inherits Rectangle {
                 wrap: word-wrap;
             }
             VerticalLayout {
-                vertical-stretch: 1;
-                alignment: center;
+                padding-top: 10px;
                 spacing: 12px;
                 if root.step == 0: SetRow {
                     title: T.tr("set.language", T.rev);
@@ -144,26 +215,34 @@ export component SetupDialog inherits Rectangle {
                         }
                     }
                 }
-                if root.step == 0 || root.step == 1: SetRow {
-                    title: T.tr("set.size", T.rev);
-                    hint: T.tr("set.size_hint", T.rev);
-                    Dropdown {
-                        width: 220px;
-                        options: [T.tr("set.size.normal", T.rev), T.tr("set.size.large", T.rev), T.tr("set.size.huge", T.rev)];
-                        index <=> St.ui-size;
-                        changed(i) => {
-                            St.ui-size-changed(i);
+                if root.step == 1: HorizontalLayout {
+                    alignment: center;
+                    spacing: 12px;
+                    ThemeCard {
+                        text: T.tr("set.appearance.system", T.rev);
+                        look: 2;
+                        active: St.appearance == 2;
+                        clicked => {
+                            St.appearance = 2;
+                            St.appearance-changed(2);
                         }
                     }
-                }
-                if root.step == 1: SetRow {
-                    title: T.tr("set.appearance", T.rev);
-                    Dropdown {
-                        width: 220px;
-                        options: [T.tr("set.appearance.dark", T.rev), T.tr("set.appearance.light", T.rev), T.tr("set.appearance.system", T.rev)];
-                        index <=> St.appearance;
-                        changed(i) => {
-                            St.appearance-changed(i);
+                    ThemeCard {
+                        text: T.tr("set.appearance.light", T.rev);
+                        look: 1;
+                        active: St.appearance == 1;
+                        clicked => {
+                            St.appearance = 1;
+                            St.appearance-changed(1);
+                        }
+                    }
+                    ThemeCard {
+                        text: T.tr("set.appearance.dark", T.rev);
+                        look: 0;
+                        active: St.appearance == 0;
+                        clicked => {
+                            St.appearance = 0;
+                            St.appearance-changed(0);
                         }
                     }
                 }
@@ -315,6 +394,9 @@ export component SetupDialog inherits Rectangle {
                         }
                     }
                 }
+            }
+            Rectangle {
+                vertical-stretch: 1;
             }
             if root.places[root.step] != "": Label {
                 text: T.tr("setup.later", T.rev) + " " + root.places[root.step];

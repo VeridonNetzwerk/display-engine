@@ -13,9 +13,9 @@
 #![windows_subsystem = "windows"]
 
 mod app;
+mod ask;
 mod converter;
 mod editor;
-mod scale;
 mod scene;
 mod single;
 #[cfg(test)]
@@ -104,7 +104,6 @@ fn main() {
     }
 
     // Vor dem ersten Fenster: Größe der Oberfläche festlegen.
-    scale::init(settings.ui_size);
 
     let (engine_tx, engine_rx) = std::sync::mpsc::channel();
     let render = workers::spawn_render(|d| app::post(move |a| a.render_done(d)));

@@ -2,7 +2,7 @@
 // Theme-Editor: Ebenenliste, Leinwand mit Live-Werten, Eigenschaften.
 
 import { LineEdit, ComboBox } from "std-widgets.slint";
-import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, Card, Badge, Label } from "theme.slint";
+import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, Card, Badge, Label, MenuPanel, MenuItem, MenuSeparator } from "theme.slint";
 import { Hp } from "help.slint";
 
 export struct EdLayer {
@@ -91,6 +91,8 @@ export struct PickItem {
 
 export global Ed {
     in property <bool> has-theme;
+    // Das Display zeigt gerade live, was im Editor steht
+    in property <bool> live;
     in property <image> canvas;
     in property <float> aspect: 4.0;
     in property <string> name;
@@ -111,7 +113,7 @@ export global Ed {
     in property <bool> asset-has-image;
     in property <bool> asset-unused;
     in property <[EdInfo]> asset-rows;
-    in-out property <bool> advanced: true;
+    in-out property <bool> advanced: false;
     in property <string> error;
     in property <float> sel-x;
     in property <float> sel-y;
@@ -265,7 +267,7 @@ component ExplorerRow inherits Rectangle {
     callback dragged(int);
     callback context(length, length);
     property <int> drop: ta.dragging ? Math.round((ta.mouse-y - ta.pressed-y) / self.height) : 0;
-    height: 22px;
+    height: 28px;
     background: selected ? Pal.accent.with-alpha(0.32) : (ta.has-hover || eye.has-hover ? Pal.hover : transparent);
     // Führungslinien zu den übergeordneten Ordnern
     for d in root.depth: Rectangle {
@@ -331,7 +333,7 @@ component ExplorerRow inherits Rectangle {
         if !root.renaming: Text {
             text: root.sub;
             color: Pal.dim;
-            font-size: 11px;
+            font-size: 12px;
             vertical-alignment: center;
             horizontal-alignment: right;
         }
@@ -411,16 +413,26 @@ component ExplorerRow inherits Rectangle {
 component MenuRow inherits Rectangle {
     in property <string> text;
     in property <string> keys;
+    in property <string> icon;
     in property <bool> enabled: true;
     callback clicked;
-    height: 26px;
-    border-radius: 4px;
+    height: 30px;
     background: ma.has-hover && root.enabled ? Pal.hover : transparent;
     opacity: root.enabled ? 1.0 : 0.4;
     HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 16px;
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
+        Rectangle {
+            width: 16px;
+            if root.icon != "": Icon {
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                d: root.icon;
+                color: Pal.text2;
+            }
+        }
         Text {
             text: root.text;
             color: Pal.text;
@@ -431,7 +443,7 @@ component MenuRow inherits Rectangle {
         Text {
             text: root.keys;
             color: Pal.dim;
-            font-size: 11px;
+            font-size: 12px;
             vertical-alignment: center;
         }
     }
@@ -508,7 +520,7 @@ component RibbonButton inherits Rectangle {
         rbt := Text {
             text: root.text;
             color: root.primary ? Pal.accent-text : Pal.text2;
-            font-size: 11px;
+            font-size: 12px;
             horizontal-alignment: center;
         }
     }
@@ -529,7 +541,7 @@ component RibbonSmall inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> active;
     callback clicked;
-    height: 22px;
+    height: 26px;
     width: rsl.preferred-width;
     border-radius: 4px;
     background: root.active ? Pal.selected : (ta.has-hover && root.enabled ? Pal.hover : transparent);
@@ -548,7 +560,7 @@ component RibbonSmall inherits Rectangle {
         Text {
             text: root.text;
             color: Pal.text2;
-            font-size: 11px;
+            font-size: 12px;
             vertical-alignment: center;
         }
     }
@@ -602,7 +614,7 @@ component RibbonGroup inherits Rectangle {
             height: 13px;
             text: root.title;
             color: Pal.dim;
-            font-size: 10px;
+            font-size: 11px;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
@@ -648,7 +660,7 @@ component RibbonTab inherits Rectangle {
 // Kopfzeile eines Fensters (Explorer, Eigenschaften).
 component PanelHeader inherits Rectangle {
     in property <string> text;
-    height: 22px;
+    height: 30px;
     background: Pal.bg;
     HorizontalLayout {
         padding-left: 8px;
@@ -657,7 +669,7 @@ component PanelHeader inherits Rectangle {
         Text {
             text: root.text;
             color: Pal.text;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 600;
             vertical-alignment: center;
             overflow: elide;
@@ -671,7 +683,7 @@ component PanelHeader inherits Rectangle {
 component PropSection inherits Rectangle {
     in property <string> text;
     in-out property <bool> open: true;
-    height: 20px;
+    height: 26px;
     background: ta.has-hover ? Pal.selected : Pal.card2;
     HorizontalLayout {
         padding-left: 3px;
@@ -686,7 +698,7 @@ component PropSection inherits Rectangle {
         Text {
             text: root.text;
             color: Pal.text;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 600;
             vertical-alignment: center;
         }
@@ -706,7 +718,7 @@ component CellEdit inherits Rectangle {
     // Mit Feld-Hintergrund (für Karten), sonst nur beim Bearbeiten sichtbar
     in property <bool> boxed;
     callback edited(string);
-    height: 20px;
+    height: 25px;
     clip: true;
     border-radius: 4px;
     background: ti.has-focus || root.boxed ? Pal.input : transparent;
@@ -745,7 +757,7 @@ component KeyMark inherits Rectangle {
     in property <bool> selected;
     property <length> pulled;
     width: 12px;
-    height: 20px;
+    height: 25px;
     x: Math.clamp(root.at / root.duration, 0, 1) * root.track - 6px + root.pulled;
     Path {
         width: 12px;
@@ -814,7 +826,7 @@ component TimelinePanel inherits Rectangle {
                 width: 92px;
                 text: root.clock(Ed.tl-time) + " / " + root.clock(Ed.tl-duration);
                 color: Pal.text;
-                font-size: 11px;
+                font-size: 12px;
                 vertical-alignment: center;
                 horizontal-alignment: center;
             }
@@ -839,7 +851,7 @@ component TimelinePanel inherits Rectangle {
                     Text {
                         text: T.tr("ed.tl.record", T.rev);
                         color: Ed.tl-record ? #ffffff : Pal.text;
-                        font-size: 11px;
+                        font-size: 12px;
                         vertical-alignment: center;
                     }
                 }
@@ -880,14 +892,14 @@ component TimelinePanel inherits Rectangle {
                 horizontal-stretch: 1;
                 text: Ed.tl-record ? T.tr("ed.tl.hint", T.rev) : T.tr("ed.tl.hint_off", T.rev);
                 color: Pal.dim;
-                font-size: 11px;
+                font-size: 12px;
                 overflow: elide;
                 vertical-alignment: center;
             }
             Text {
                 text: T.tr("ed.tl.length", T.rev);
                 color: Pal.muted;
-                font-size: 11px;
+                font-size: 12px;
                 vertical-alignment: center;
             }
             CellEdit {
@@ -927,7 +939,7 @@ component TimelinePanel inherits Rectangle {
                 width: 40px;
                 text: Math.floor(i / 10 * Ed.tl-duration * 10 + 0.5) / 10;
                 color: Pal.dim;
-                font-size: 10px;
+                font-size: 11px;
                 horizontal-alignment: center;
                 vertical-alignment: center;
                 height: parent.height;
@@ -980,7 +992,7 @@ component TimelinePanel inherits Rectangle {
                         height: parent.height;
                         text: tr.name;
                         color: tr.selected ? Pal.text : Pal.text2;
-                        font-size: 11px;
+                        font-size: 12px;
                         overflow: elide;
                         vertical-alignment: center;
                     }
@@ -1015,7 +1027,7 @@ component TimelinePanel inherits Rectangle {
             if Ed.tl-tracks.length == 0: Text {
                 text: T.tr("ed.tl.empty", T.rev);
                 color: Pal.dim;
-                font-size: 11px;
+                font-size: 12px;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -1053,7 +1065,7 @@ component DropCell inherits Rectangle {
     in property <[string]> options;
     in property <int> index;
     callback changed(int);
-    height: 20px;
+    height: 25px;
     border-radius: 4px;
     background: dta.has-hover ? Pal.hover : transparent;
     HorizontalLayout {
@@ -1084,34 +1096,15 @@ component DropCell inherits Rectangle {
     }
     menu := PopupWindow {
         x: 0;
-        y: root.height;
-        width: max(root.width, 120px);
-        height: root.options.length * 22px + 6px;
-        Rectangle {
-            background: Pal.popup;
-            border-radius: 4px;
-            border-width: 1px;
-            border-color: Pal.line;
-            VerticalLayout {
-                padding: 3px;
-                for o[i] in root.options: Rectangle {
-                    height: 22px;
-                    border-radius: 4px;
-                    background: i == root.index ? Pal.selected : (ota.has-hover ? Pal.hover : transparent);
-                    Text {
-                        x: 6px;
-                        text: o;
-                        color: Pal.text;
-                        font-size: 12px;
-                        vertical-alignment: center;
-                        height: parent.height;
-                    }
-                    ota := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            root.changed(i);
-                        }
-                    }
+        y: root.height + 2px;
+        width: max(root.width, 180px);
+        height: root.options.length * 36px + 12px;
+        MenuPanel {
+            for o[i] in root.options: MenuItem {
+                text: o;
+                current: i == root.index;
+                clicked => {
+                    root.changed(i);
                 }
             }
         }
@@ -1122,7 +1115,7 @@ component DropCell inherits Rectangle {
 component FieldRow inherits VerticalLayout {
     in property <EdField> f;
     HorizontalLayout {
-        height: 22px;
+        height: 27px;
         Rectangle {
             width: 104px;
             Text {
@@ -1172,7 +1165,7 @@ component FieldRow inherits VerticalLayout {
             if (root.f.kind == 0 || root.f.kind == 1) && root.f.unit != "": Text {
                 text: root.f.unit;
                 color: Pal.dim;
-                font-size: 11px;
+                font-size: 12px;
                 vertical-alignment: center;
             }
             if root.f.kind == 2: HorizontalLayout {
@@ -1286,7 +1279,7 @@ component PropCard inherits Rectangle {
             Text {
                 text: root.p.kind-name;
                 color: Pal.accent2;
-                font-size: 10px;
+                font-size: 11px;
                 vertical-alignment: center;
             }
             MiniButton {
@@ -1302,7 +1295,7 @@ component PropCard inherits Rectangle {
                 text: T.tr("ed.prop.default", T.rev);
                 width: 64px;
                 color: Pal.text2;
-                font-size: 11px;
+                font-size: 12px;
                 vertical-alignment: center;
             }
             if root.p.kind == 0: Rectangle {
@@ -1341,7 +1334,7 @@ component PropCard inherits Rectangle {
                 text: T.tr("ed.prop.range", T.rev);
                 width: 64px;
                 color: Pal.text2;
-                font-size: 11px;
+                font-size: 12px;
                 vertical-alignment: center;
             }
             CellEdit {
@@ -1450,7 +1443,7 @@ export component EditorPage inherits Rectangle {
             }
         }
         Rectangle {
-            height: 64px;
+            height: 76px;
             background: Pal.panel;
             Rectangle {
                 y: parent.height - 1px;
@@ -1690,7 +1683,7 @@ export component EditorPage inherits Rectangle {
                                 icon: Icons.monitor;
                                 text: T.tr("ed.show", T.rev);
                                 enabled: Ed.has-theme;
-                                primary: Ed.has-theme;
+                                primary: Ed.live;
                                 clicked => {
                                     Ed.show();
                                 }
@@ -2149,7 +2142,7 @@ export component EditorPage inherits Rectangle {
                 VerticalLayout {
                     // Reiter des offenen Themes (Name, ungespeichert, Datei)
                     if Ed.has-theme: Rectangle {
-                        height: 22px;
+                        height: 27px;
                         background: Pal.bg;
                         HorizontalLayout {
                             alignment: start;
@@ -2185,7 +2178,7 @@ export component EditorPage inherits Rectangle {
                             Text {
                                 text: "  " + (Ed.file != "" ? Ed.file : T.tr("ed.not_saved", T.rev));
                                 color: Pal.dim;
-                                font-size: 11px;
+                                font-size: 12px;
                                 vertical-alignment: center;
                                 overflow: elide;
                             }
@@ -2489,7 +2482,7 @@ export component EditorPage inherits Rectangle {
                             spacing: 12px;
                             Text {
                                 text: T.tr("ed.hint", T.rev);
-                                font-size: 11px;
+                                font-size: 12px;
                                 color: Pal.dim;
                                 overflow: elide;
                                 horizontal-stretch: 1;
@@ -2498,7 +2491,7 @@ export component EditorPage inherits Rectangle {
                             Text {
                                 text: Ed.size-text;
                                 color: Pal.muted;
-                                font-size: 11px;
+                                font-size: 12px;
                                 vertical-alignment: center;
                             }
                             RibbonSmall {
@@ -2543,7 +2536,7 @@ export component EditorPage inherits Rectangle {
 
             // ---------- rechts: Explorer über Eigenschaften (wie in Roblox Studio) ----------
             Rectangle {
-                width: 272px;
+                width: 340px;
                 background: Pal.panel;
                 if Hp.tour-key == "e_explorer" || Hp.tour-key == "e_props" || Hp.tour-key == "e_user" || Hp.tour-key == "e_fx" || Hp.tour-key == "e_3dprops": TourSpot { }
                 Rectangle {
@@ -2665,7 +2658,7 @@ export component EditorPage inherits Rectangle {
                                     Text {
                                         text: T.tr("ed.no_layers", T.rev);
                                         color: Pal.dim;
-                                        font-size: 11px;
+                                        font-size: 12px;
                                         wrap: word-wrap;
                                     }
                                 }
@@ -2699,7 +2692,7 @@ export component EditorPage inherits Rectangle {
                                         Text {
                                             text: T.tr("ed.assets_empty", T.rev);
                                             color: Pal.dim;
-                                            font-size: 11px;
+                                            font-size: 12px;
                                             wrap: word-wrap;
                                         }
                                     }
@@ -2750,7 +2743,7 @@ export component EditorPage inherits Rectangle {
                                 }
                                 for r in Ed.asset-rows: VerticalLayout {
                                     HorizontalLayout {
-                                        height: 22px;
+                                        height: 27px;
                                         Rectangle {
                                             width: 104px;
                                             Text {
@@ -2788,7 +2781,7 @@ export component EditorPage inherits Rectangle {
                                     Text {
                                         text: Ed.asset-unused ? T.tr("ed.asset.unused_hint", T.rev) : T.tr("ed.asset.hint", T.rev);
                                         color: Ed.asset-unused ? Pal.warn : Pal.dim;
-                                        font-size: 11px;
+                                        font-size: 12px;
                                         wrap: word-wrap;
                                     }
                                 }
@@ -2829,7 +2822,7 @@ export component EditorPage inherits Rectangle {
                                     Text {
                                         text: T.tr("ed.fx.hint", T.rev);
                                         color: Pal.dim;
-                                        font-size: 10px;
+                                        font-size: 11px;
                                         wrap: word-wrap;
                                     }
                                 }
@@ -2847,7 +2840,7 @@ export component EditorPage inherits Rectangle {
                                 Text {
                                     text: T.tr("ed.prop.hint", T.rev);
                                     color: Pal.dim;
-                                    font-size: 10px;
+                                    font-size: 11px;
                                     wrap: word-wrap;
                                 }
                                 for p in Ed.props: PropCard {
@@ -2910,19 +2903,23 @@ export component EditorPage inherits Rectangle {
     if root.menu-open: Rectangle {
         x: Math.min(root.menu-x, root.width - self.width - 6px);
         y: Math.min(root.menu-y, root.height - self.height - 6px);
-        width: 250px;
+        width: 270px;
         height: mv.preferred-height;
         background: Pal.popup;
-        border-radius: 4px;
+        border-radius: 6px;
         border-width: 1px;
         border-color: Pal.line;
         drop-shadow-blur: 24px;
         drop-shadow-color: #000000aa;
         TouchArea { }
         mv := VerticalLayout {
-            padding: 4px;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            padding-left: 1px;
+            padding-right: 1px;
             MenuRow {
                 text: T.tr("ed.cmd.cut", T.rev);
+                icon: Icons.cut;
                 keys: "Ctrl+X";
                 enabled: Ed.sel >= 0;
                 clicked => {
@@ -2931,6 +2928,7 @@ export component EditorPage inherits Rectangle {
             }
             MenuRow {
                 text: T.tr("ed.cmd.copy", T.rev);
+                icon: Icons.copy;
                 keys: "Ctrl+C";
                 enabled: Ed.sel >= 0;
                 clicked => {
@@ -2939,6 +2937,7 @@ export component EditorPage inherits Rectangle {
             }
             MenuRow {
                 text: T.tr("ed.cmd.paste", T.rev);
+                icon: Icons.paste;
                 keys: "Ctrl+V";
                 enabled: Ed.can-paste;
                 clicked => {
@@ -2947,6 +2946,7 @@ export component EditorPage inherits Rectangle {
             }
             MenuRow {
                 text: T.tr("ed.cmd.duplicate", T.rev);
+                icon: Icons.layers;
                 keys: "Ctrl+D";
                 enabled: Ed.sel >= 0;
                 clicked => {
@@ -2955,18 +2955,17 @@ export component EditorPage inherits Rectangle {
             }
             MenuRow {
                 text: T.tr("ed.delete", T.rev);
+                icon: Icons.trash;
                 keys: "Del";
                 enabled: Ed.sel >= 0;
                 clicked => {
                     root.run("delete");
                 }
             }
-            Rectangle {
-                height: 1px;
-                background: Pal.line;
-            }
+            MenuSeparator { }
             MenuRow {
                 text: T.tr("ed.cmd.front", T.rev);
+                icon: Icons.arrow-up;
                 keys: "Ctrl+PgUp";
                 enabled: Ed.sel >= 0;
                 clicked => {
@@ -2975,6 +2974,7 @@ export component EditorPage inherits Rectangle {
             }
             MenuRow {
                 text: T.tr("ed.forward", T.rev);
+                icon: Icons.step-up;
                 keys: "PgUp";
                 enabled: Ed.sel >= 0;
                 clicked => {
@@ -2983,6 +2983,7 @@ export component EditorPage inherits Rectangle {
             }
             MenuRow {
                 text: T.tr("ed.backward", T.rev);
+                icon: Icons.step-down;
                 keys: "PgDn";
                 enabled: Ed.sel >= 0;
                 clicked => {
@@ -2991,18 +2992,17 @@ export component EditorPage inherits Rectangle {
             }
             MenuRow {
                 text: T.tr("ed.cmd.back", T.rev);
+                icon: Icons.arrow-down;
                 keys: "Ctrl+PgDn";
                 enabled: Ed.sel >= 0;
                 clicked => {
                     root.run("back");
                 }
             }
-            Rectangle {
-                height: 1px;
-                background: Pal.line;
-            }
+            MenuSeparator { }
             MenuRow {
                 text: T.tr("ed.cmd.hide", T.rev);
+                icon: Icons.eye;
                 keys: "Ctrl+H";
                 enabled: Ed.sel >= 0;
                 clicked => {
@@ -3011,6 +3011,7 @@ export component EditorPage inherits Rectangle {
             }
             MenuRow {
                 text: T.tr("ed.cmd.fill", T.rev);
+                icon: Icons.k-rect;
                 keys: "";
                 enabled: Ed.sel >= 0;
                 clicked => {
@@ -3019,6 +3020,7 @@ export component EditorPage inherits Rectangle {
             }
             MenuRow {
                 text: T.tr("ed.cmd.select_all", T.rev);
+                icon: Icons.select-all;
                 keys: "Ctrl+A";
                 enabled: true;
                 clicked => {
@@ -3027,6 +3029,7 @@ export component EditorPage inherits Rectangle {
             }
             MenuRow {
                 text: T.tr("ed.cmd.rename", T.rev);
+                icon: Icons.edit;
                 keys: "F2";
                 enabled: Ed.sel >= 0;
                 clicked => {
@@ -3186,14 +3189,14 @@ export component EditorPage inherits Rectangle {
                 Text {
                     text: Math.round(Ed.cp-a * 100) + " %";
                     color: Pal.dim;
-                    font-size: 11px;
+                    font-size: 12px;
                     vertical-alignment: center;
                 }
             }
             if Ed.cp-used.length > 0: Text {
                 text: T.tr("ed.color.used", T.rev);
                 color: Pal.muted;
-                font-size: 11px;
+                font-size: 12px;
             }
             for row in 3: HorizontalLayout {
                 height: row == 1 && Ed.cp-used.length <= 10 ? 0px : 20px;
@@ -3317,7 +3320,7 @@ export component EditorPage inherits Rectangle {
                                     Text {
                                         text: g.sub;
                                         color: Pal.dim;
-                                        font-size: 11px;
+                                        font-size: 12px;
                                         vertical-alignment: center;
                                     }
                                 }
@@ -3345,7 +3348,7 @@ export component EditorPage inherits Rectangle {
                                     height: 18px;
                                     text: it.label;
                                     color: Pal.accent2;
-                                    font-size: 11px;
+                                    font-size: 12px;
                                     font-weight: 700;
                                     vertical-alignment: center;
                                 }

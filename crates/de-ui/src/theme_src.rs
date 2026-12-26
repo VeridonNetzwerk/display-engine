@@ -4,6 +4,7 @@
 //! nur im Takt des Themes.
 
 use de_media::{Frame, FrameSource, MediaError};
+use de_theme::model::Theme;
 use de_theme::{Package, Renderer};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
@@ -47,6 +48,8 @@ pub struct ThemeSource {
     videos: crate::theme_video::VideoLayers,
     /// Ton des Themes (nur auf einem Display, nicht für Vorschaubilder).
     audio: Option<de_media::audio::AudioPlayer>,
+    /// Vorschau in der App: Beispielwerte, die hin und her gehen, statt Messwerten dieses PCs.
+    demo: bool,
 }
 
 impl ThemeSource {
@@ -56,6 +59,11 @@ impl ThemeSource {
             de_theme::ThemeError::Missing => MediaError::Missing(path.to_path_buf()),
             other => MediaError::Unreadable(other.to_string()),
         })?;
+        Ok(Self::from_package(pkg, props))
+    }
+
+    /// Wie [`Self::open`] für ein Theme, das schon im Speicher liegt (Editor).
+    pub fn from_package(pkg: Package, props: &BTreeMap<String, String>) -> Self {
         let german = crate::i18n::current() == crate::i18n::Lang::De;
         let mut renderer = Renderer::new(pkg, german);
         renderer.set_prop_values(
@@ -66,7 +74,7 @@ impl ThemeSource {
         );
         let ids = renderer.sensors();
         let videos = crate::theme_video::VideoLayers::open(&renderer);
-        Ok(Self {
+        Self {
             renderer,
             ids,
             started: None,
@@ -74,17 +82,8 @@ impl ThemeSource {
             values: de_sensors::Readings::new(),
             videos,
             audio: None,
-        })
-    }
-
-    /// Sensoren, die das Theme braucht und die bei der letzten Messung keinen Wert hatten
-    /// (gibt es auf diesem PC nicht oder gerade nicht, z. B. FPS ohne laufendes Spiel).
-    pub fn missing_sensors(&self) -> Vec<String> {
-        self.ids
-            .iter()
-            .filter(|i| !self.values.contains_key(*i))
-            .cloned()
-            .collect()
+            demo: false,
+        }
     }
 
     /// Hat das Theme Balken, die zum Ton ausschlagen?
@@ -93,6 +92,15 @@ impl ThemeSource {
         layers
             .iter()
             .any(|l| matches!(&**l, de_theme::model::Layer::Visualizer { .. }))
+    }
+
+    /// Vorschau mit Beispielwerten (Balken, Ringe und Kurven bewegen sich) statt echter Werte.
+    pub fn with_demo(mut self) -> Self {
+        self.demo = true;
+        self.renderer
+            .set_media(Some(de_sensors::media::NowPlaying::demo()));
+        crate::share_pack::warm(&mut self.renderer, &self.ids);
+        self
     }
 
     /// Ton des Themes abspielen, solange diese Quelle lebt.
@@ -108,22 +116,154 @@ impl ThemeSource {
     }
 }
 
-impl FrameSource for ThemeSource {
+/// Die Dateien eines Themes, wie in [`Package`].
+type Assets = BTreeMap<String, Vec<u8>>;
+
+/// Stand aus dem Editor, den das Display zeigen soll.
+#[derive(Default)]
+pub struct Feed {
+    state: Mutex<FeedState>,
+}
+
+#[derive(Default)]
+struct FeedState {
+    /// Noch nicht abgeholtes Theme.
+    theme: Option<Theme>,
+    /// Dateien nur, wenn sie sich geändert haben (Videos sind groß).
+    assets: Option<BTreeMap<String, Vec<u8>>>,
+    /// Namen und Größen der zuletzt übergebenen Dateien.
+    sent: Vec<(String, usize)>,
+}
+
+impl Feed {
+    pub fn new(pkg: &Package) -> Self {
+        let feed = Self {
+            state: Mutex::default(),
+        };
+        feed.push(pkg);
+        feed
+    }
+
+    /// Neuen Stand übergeben; ein noch nicht abgeholter älterer entfällt.
+    pub fn push(&self, pkg: &Package) {
+        let Ok(mut s) = self.state.lock() else { return };
+        let same = s.sent.len() == pkg.assets.len()
+            && s.sent
+                .iter()
+                .zip(&pkg.assets)
+                .all(|((name, len), (n, data))| name == n && *len == data.len());
+        if !same {
+            s.sent = pkg
+                .assets
+                .iter()
+                .map(|(n, d)| (n.clone(), d.len()))
+                .collect();
+            s.assets = Some(pkg.assets.clone());
+        }
+        s.theme = Some(pkg.theme.clone());
+    }
+
+    fn take(&self) -> Option<(Theme, Option<Assets>)> {
+        let mut s = self.state.lock().ok()?;
+        let theme = s.theme.take()?;
+        Some((theme, s.assets.take()))
+    }
+}
+
+/// So oft schaut das Display nach Änderungen aus dem Editor.
+const FEED_STEP: Duration = Duration::from_millis(50);
+
+/// Das Theme aus dem Editor mit echten Messwerten: Änderungen erscheinen sofort.
+pub struct FeedSource {
+    feed: std::sync::Arc<Feed>,
+    inner: Option<ThemeSource>,
+    last: Option<image::RgbaImage>,
+}
+
+impl FeedSource {
+    pub fn new(feed: std::sync::Arc<Feed>) -> Self {
+        Self {
+            feed,
+            inner: None,
+            last: None,
+        }
+    }
+}
+
+impl FrameSource for FeedSource {
     fn next_frame(&mut self) -> Result<Frame, MediaError> {
-        let start = *self.started.get_or_insert_with(Instant::now);
-        let sensor_ms = self
-            .renderer
+        let changed = match self.feed.take() {
+            Some((theme, assets)) => {
+                match &mut self.inner {
+                    Some(src) => src.replace(theme, assets),
+                    None => {
+                        let assets = assets.unwrap_or_default();
+                        let pkg = Package { theme, assets };
+                        self.inner = Some(ThemeSource::from_package(pkg, &BTreeMap::new()));
+                    }
+                }
+                true
+            }
+            None => false,
+        };
+        let Some(src) = &mut self.inner else {
+            return Err(MediaError::Unreadable("kein Theme im Editor".into()));
+        };
+        // Steht alles still, wird nicht neu gezeichnet; die Engine sendet Gleiches nicht.
+        if changed || src.due() || src.moving() || self.last.is_none() {
+            self.last = Some(src.next_frame()?.image);
+        }
+        Ok(Frame {
+            image: self.last.clone().unwrap_or_default(),
+            delay: FEED_STEP,
+        })
+    }
+}
+
+impl ThemeSource {
+    fn replace(&mut self, theme: Theme, assets: Option<BTreeMap<String, Vec<u8>>>) {
+        let pkg = self.renderer.package_mut();
+        pkg.theme = theme;
+        if let Some(assets) = assets {
+            pkg.assets = assets;
+        }
+        self.ids = self.renderer.sensors();
+        self.videos.sync(&mut self.renderer);
+        // Neue Sensoren gleich lesen.
+        self.last_read = None;
+    }
+
+    fn sensor_interval(&self) -> u128 {
+        self.renderer
             .package()
             .theme
             .canvas
             .refresh_ms
-            .clamp(100, 60_000) as u128;
-        let due = self
-            .last_read
-            .is_none_or(|t| t.elapsed().as_millis() >= sensor_ms);
+            .clamp(100, 60_000) as u128
+    }
+
+    fn due(&self) -> bool {
+        self.last_read
+            .is_none_or(|t| t.elapsed().as_millis() >= self.sensor_interval())
+    }
+
+    /// Bewegt sich auch ohne neue Messwerte etwas?
+    fn moving(&self) -> bool {
+        self.renderer.animated() || !self.renderer.videos().is_empty() || self.has_visualizer()
+    }
+}
+
+impl FrameSource for ThemeSource {
+    fn next_frame(&mut self) -> Result<Frame, MediaError> {
+        let start = *self.started.get_or_insert_with(Instant::now);
+        let due = self.due();
         self.renderer.set_anim_time(start.elapsed().as_secs_f64());
         self.videos.update(&mut self.renderer, start.elapsed());
-        let image = if due {
+        let image = if self.demo {
+            let t = start.elapsed().as_secs_f64();
+            self.values = crate::share_pack::demo_values(&self.ids, t);
+            self.renderer.render(&self.values, &de_theme::clock::now())
+        } else if due {
             self.values = read_shared(&self.ids);
             self.last_read = Some(Instant::now());
             self.renderer.render(&self.values, &de_theme::clock::now())

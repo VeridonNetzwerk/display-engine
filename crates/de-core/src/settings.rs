@@ -110,10 +110,10 @@ mod language_tests {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Appearance {
-    #[default]
     Dark,
     Light,
     /// Wie in Windows eingestellt (hell oder dunkel für Apps).
+    #[default]
     System,
 }
 
@@ -218,8 +218,6 @@ pub struct Settings {
     pub model_colors: BTreeMap<String, ColorCorrection>,
     /// Die Einrichtung beim ersten Start ist erledigt.
     pub setup_done: bool,
-    /// Größe der Oberfläche in Prozent (100, 125 oder 150).
-    pub ui_size: u16,
     /// Das Tutorial wurde gezeigt oder übersprungen.
     pub tutorial_done: bool,
     /// Dasselbe für das Tutorial des Theme-Editors.
@@ -283,7 +281,6 @@ impl Default for Settings {
             displays: BTreeMap::new(),
             model_colors: BTreeMap::new(),
             setup_done: false,
-            ui_size: 125,
             tutorial_done: false,
             editor_tutorial_done: false,
             appearance: Appearance::Dark,

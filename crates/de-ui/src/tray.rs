@@ -93,9 +93,9 @@ impl Tray {
             } else if e.id == ids.1 {
                 let _ = slint::invoke_from_event_loop(|| {
                     // Ungespeichertes Theme im Editor: erst fragen.
-                    if crate::editor::confirm_discard() {
+                    crate::editor::confirm_discard(|| {
                         let _ = slint::quit_event_loop();
-                    }
+                    });
                 });
             } else if let Some(i) = ids.2.iter().position(|id| *id == e.id) {
                 let level = LEVELS[i];

@@ -414,12 +414,13 @@ export component StartupCard inherits VerticalLayout {
             spacing: 3px;
             Text {
                 text: T.tr("set.autostart", T.rev);
-                color: Pal.text2;
+                color: Pal.text;
+                font-size: 14px;
             }
             Label {
                 text: T.tr("set.autostart_hint", T.rev);
                 wrap: word-wrap;
-                font-size: 11px;
+                font-size: 12px;
             }
         }
         Toggle {

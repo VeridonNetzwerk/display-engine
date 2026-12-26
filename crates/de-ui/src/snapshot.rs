@@ -4,6 +4,7 @@
 //! `DE_SNAPSHOT_DIR=… cargo test -p de-ui --bin display-engine snapshot -- --ignored --test-threads=1`
 //! schreibt `share-form.png`, `share-terms.png` usw. dorthin.
 
+use crate::i18n::{t, tf};
 use crate::{AppWindow, Dc, DcCat, DcItem, Ed, EdField, EdLayer, Sh, ShOpt, ShQ, T, TileData};
 use de_ui::i18n;
 use slint::Rgb8Pixel;
@@ -268,14 +269,11 @@ fn snapshot_share_dialog() {
     // Live-Vorschau mit einem Hinweis (Messwert ohne Wert auf diesem PC).
     d.set_live_id(items[0].id.clone());
     d.set_live_state(2);
-    d.set_live_checked(true);
-    d.set_live_issues(strings(&["FPS (Spiel): auf deinem PC gerade kein Wert"]));
     grab(&win, size, &dir.join("discover-tiles.png"));
     w.global::<crate::Vw>().set_right_collapsed(true);
     grab(&win, size, &dir.join("discover-collapsed.png"));
     w.global::<crate::Vw>().set_right_collapsed(false);
     d.set_live_id("".into());
-    d.set_live_checked(false);
     d.set_full_view(true);
     grab(&win, size, &dir.join("discover-full.png"));
 
@@ -670,6 +668,11 @@ fn snapshot_share_dialog() {
     w.set_tab(0);
 
     w.set_setup_open(true);
+    // Das Logo gleitet herein: Zeitgeber und Übergang ablaufen lassen.
+    for pause in [0, 100, 900] {
+        std::thread::sleep(std::time::Duration::from_millis(pause));
+        grab(&win, size, &dir.join("setup-0.png"));
+    }
     for step in 0..7 {
         w.set_setup_step(step);
         grab(&win, size, &dir.join(format!("setup-{step}.png")));
@@ -683,6 +686,17 @@ fn snapshot_share_dialog() {
         grab(&win, size, &dir.join(format!("{name}.png")));
     }
     hp.set_tour_choice(0);
+    hp.set_tour_open(false);
+    let ask = w.global::<crate::Ask>();
+    let buttons: Vec<slint::SharedString> = vec![t("lib.del.yes").into(), t("lib.del.no").into()];
+    ask.set_title(tf("lib.del.one", &[("0", "Neon Anime")]).into());
+    ask.set_text(t("lib.del.text").into());
+    ask.set_buttons(slint::ModelRc::new(slint::VecModel::from(buttons)));
+    ask.set_danger(true);
+    ask.set_open(true);
+    grab(&win, size, &dir.join("ask-delete.png"));
+    ask.set_open(false);
+    hp.set_tour_open(true);
     let editor = w.global::<crate::Ed>();
     // Name, Reiter, Schritt, mit Markierung, Karte unten rechts
     for (key, tab, spot, corner) in [
