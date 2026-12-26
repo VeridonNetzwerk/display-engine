@@ -120,7 +120,7 @@ component Choice inherits Rectangle {
     in property <bool> selected;
     callback clicked;
     height: cl.preferred-height;
-    border-radius: 16px;
+    border-radius: 4px;
     background: selected ? Pal.accent.with-alpha(0.18) : (ta.has-hover ? Pal.hover : Pal.card2);
     border-width: 1px;
     border-color: selected ? Pal.accent : Pal.line;
@@ -172,7 +172,7 @@ component Overlay inherits Rectangle {
         width: root.card-width;
         height: min(inner.preferred-height, root.height - 40px);
         background: Pal.panel;
-        border-radius: 12px;
+        border-radius: 4px;
         border-width: 1px;
         border-color: Pal.line;
         drop-shadow-blur: 30px;
@@ -247,7 +247,7 @@ export component AssistDialog inherits Overlay {
         if Ta.has-preview: Rectangle {
             height: 110px;
             background: Pal.black;
-            border-radius: 12px;
+            border-radius: 4px;
             clip: true;
             Image {
                 width: parent.width;
@@ -418,7 +418,7 @@ component ChoiceRow inherits Rectangle {
     in property <string> hint;
     in property <bool> primary;
     callback clicked;
-    border-radius: 12px;
+    border-radius: 4px;
     border-width: 1px;
     border-color: root.primary ? Pal.accent : transparent;
     background: ta.has-hover ? Pal.hover : Pal.btn;
@@ -503,7 +503,7 @@ export component TourCard inherits Rectangle {
             y: root.sy - 4px;
             width: root.sw + 8px;
             height: root.sh + 8px;
-            border-radius: 20px;
+            border-radius: 4px;
             border-width: 6px;
             border-color: Pal.accent.with-alpha(0.25);
         }
@@ -512,7 +512,7 @@ export component TourCard inherits Rectangle {
             y: root.sy;
             width: root.sw;
             height: root.sh;
-            border-radius: 12px;
+            border-radius: 4px;
             border-width: 2.5px;
             border-color: Pal.accent;
         }
@@ -537,7 +537,7 @@ export component TourCard inherits Rectangle {
             : Math.clamp(root.sy + root.sh / 2 - self.height / 2, 12px, root.height - self.height - 12px);
         animate x, y { duration: 180ms; easing: ease-out; }
         background: Pal.panel;
-        border-radius: 12px;
+        border-radius: 4px;
         border-width: 1px;
         border-color: Pal.accent;
         drop-shadow-blur: 30px;
@@ -630,7 +630,7 @@ export component TourCard inherits Rectangle {
         width: 440px;
         height: ch.preferred-height;
         background: Pal.panel;
-        border-radius: 16px;
+        border-radius: 4px;
         border-width: 1px;
         border-color: Pal.accent;
         drop-shadow-blur: 30px;
@@ -756,7 +756,7 @@ export component HelpDialog inherits Overlay {
             alignment: start;
             for t[i] in Hp.topics: Rectangle {
                 height: 32px;
-                border-radius: 12px;
+                border-radius: 4px;
                 background: Hp.topic == i ? Pal.accent.with-alpha(0.18) : (tta.has-hover ? Pal.hover : transparent);
                 Text {
                     x: 10px;

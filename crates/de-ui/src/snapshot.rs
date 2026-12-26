@@ -634,7 +634,7 @@ fn snapshot_share_dialog() {
     win.set_size(slint::PhysicalSize::new(size.0, size.1));
 
     st.set_accents(ModelRc::new(VecModel::from(vec![
-        slint::Color::from_rgb_u8(0xc8, 0xa3, 0x5a),
+        slint::Color::default(),
         slint::Color::from_rgb_u8(0x7c, 0x3a, 0xed),
         slint::Color::from_rgb_u8(0x25, 0x63, 0xeb),
         slint::Color::from_rgb_u8(0x0e, 0x8a, 0x9a),

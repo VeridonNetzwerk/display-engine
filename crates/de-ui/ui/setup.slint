@@ -18,7 +18,7 @@ component Choice inherits Rectangle {
     in property <bool> active;
     callback clicked;
     min-height: 44px;
-    border-radius: 12px;
+    border-radius: 4px;
     border-width: 1px;
     border-color: root.active ? Pal.accent : transparent;
     background: root.active ? Pal.accent-soft : ta.has-hover ? Pal.hover : Pal.btn;
@@ -96,7 +96,7 @@ export component SetupDialog inherits Rectangle {
         width: Math.min(parent.width - 40px, 680px);
         height: Math.min(parent.height - 40px, 580px);
         background: Pal.panel;
-        border-radius: 20px;
+        border-radius: 4px;
         border-width: 1px;
         border-color: Pal.line;
         VerticalLayout {
@@ -184,7 +184,7 @@ export component SetupDialog inherits Rectangle {
                                 width: i == St.accent ? 18px : 22px;
                                 height: self.width;
                                 border-radius: self.width / 2;
-                                background: c.alpha == 0 ? Pal.ink : c;
+                                background: c.alpha == 0 ? Pal.default-accent : c;
                             }
                             TouchArea {
                                 mouse-cursor: pointer;

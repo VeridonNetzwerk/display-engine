@@ -86,7 +86,7 @@ component NavItem inherits Rectangle {
     in property <string> icon;
     in property <int> page;
     height: 36px;
-    border-radius: 12px;
+    border-radius: 4px;
     background: St.page == root.page ? Pal.selected : (nta.has-hover ? Pal.hover : transparent);
     HorizontalLayout {
         padding-left: 10px;
@@ -156,7 +156,7 @@ component Sep inherits Rectangle {
 // Karte zum Wählen des Wetter-Orts: ziehen verschiebt, Mausrad und +/− zoomen, Klick wählt.
 component WeatherMap inherits Rectangle {
     height: 320px;
-    border-radius: 6px;
+    border-radius: 4px;
     clip: true;
     background: #aad3df;
     init => {
@@ -210,7 +210,7 @@ component WeatherMap inherits Rectangle {
         y: 8px;
         width: mhl.preferred-width + 16px;
         height: 24px;
-        border-radius: 20px;
+        border-radius: 4px;
         background: #1e1f22d0;
         mhl := Text {
             text: T.tr("set.map_hint", T.rev);
@@ -226,7 +226,7 @@ component WeatherMap inherits Rectangle {
         spacing: 2px;
         for z[zi] in [1, -1]: Rectangle {
             height: 30px;
-            border-radius: 12px;
+            border-radius: 4px;
             background: zta.has-hover ? #ffffff : #ffffffe0;
             drop-shadow-blur: 4px;
             drop-shadow-color: #00000050;
@@ -283,7 +283,7 @@ export component SettingsDialog inherits Rectangle {
         width: min(860px, root.width - 40px);
         height: min(600px, root.height - 40px);
         background: Pal.panel;
-        border-radius: 12px;
+        border-radius: 4px;
         border-width: 1px;
         border-color: Pal.line;
         drop-shadow-blur: 30px;
@@ -437,7 +437,7 @@ export component SettingsDialog inherits Rectangle {
                                                 width: i == St.accent ? 18px : (sw.has-hover ? 24px : 22px);
                                                 height: self.width;
                                                 border-radius: self.width / 2;
-                                                background: c.alpha == 0 ? Pal.ink : c;
+                                                background: c.alpha == 0 ? Pal.default-accent : c;
                                                 animate width { duration: 100ms; }
                                             }
                                             sw := TouchArea {
@@ -711,7 +711,7 @@ export component SettingsDialog inherits Rectangle {
                                 }
                                 for r[i] in St.weather-results: Rectangle {
                                     height: 30px;
-                                    border-radius: 12px;
+                                    border-radius: 4px;
                                     background: wra.has-hover ? Pal.hover : transparent;
                                     wra := TouchArea {
                                         clicked => {

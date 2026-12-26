@@ -2,54 +2,53 @@
 // Farben, Übersetzung und kleine Bedienelemente (eigene Gestaltung).
 
 export global Pal {
-    // Zwei Farben aus dem Logo: Nachtblau #141a2e und Weiß #eef3fb. Nachts Weiß auf sehr
-    // dunklem Blau (Flächen höchstens so hell wie das Logo),
-    // tags umgekehrt. Flächen sind Abstufungen dazwischen, getrennt durch sichtbare Linien.
-    // `light` schaltet zwischen Tag und Nacht; den Akzent wählt man in den Einstellungen.
+    // Design „Nachtpult“: dunkles Werkzeug-Grau mit Orange, kaum Rundung, sichtbare Linien.
+    // `light` schaltet auf die helle Fassung; den Akzent wählt man in den Einstellungen.
     in-out property <bool> light: false;
-    // Gewählter Akzent; durchsichtig heißt „Logo“ (dann gilt die Tinte)
+    // Gewählter Akzent; durchsichtig heißt „Standard“ (Orange)
     in-out property <color> accent-pick: transparent;
-    out property <color> accent: Pal.accent-pick.alpha == 0 ? Pal.ink : Pal.accent-pick;
-    out property <color> accent-text: Pal.accent-pick.alpha == 0 ? Pal.ink-text : #ffffff;
-    out property <color> header: Pal.bg;
-    out property <color> bg: Pal.light ? #d3dbeb : #04060b;
-    out property <color> glass: Pal.light ? #f7f9fe : #111830;
-    out property <color> glass-line: Pal.light ? #141a2e40 : #eef3fb30;
+    out property <color> default-accent: Pal.light ? #a85400 : #ff9f45;
+    out property <color> accent: Pal.accent-pick.alpha == 0 ? Pal.default-accent : Pal.accent-pick;
+    out property <color> accent-text: Pal.accent-pick.alpha != 0 || Pal.light ? #ffffff : #251200;
+    out property <color> header: Pal.glass;
+    out property <color> bg: Pal.light ? #c9ced6 : #14171c;
+    out property <color> glass: Pal.light ? #f4f5f7 : #1d2127;
+    out property <color> glass-line: Pal.light ? #b9c0ca : #39404b;
     out property <color> panel: Pal.glass;
-    out property <color> card: Pal.light ? #e3e9f6 : #1c2647;
-    out property <color> card2: Pal.light ? #d4dcee : #27335c;
-    out property <color> input: Pal.card;
-    out property <color> hover: Pal.light ? #141a2e14 : #eef3fb14;
-    out property <color> selected: Pal.light ? #141a2e24 : #eef3fb24;
-    out property <color> line: Pal.light ? #141a2e33 : #eef3fb26;
-    out property <color> card-line: Pal.light ? #141a2e1f : #eef3fb17;
-    out property <color> btn: Pal.card;
-    out property <color> btn-hover: Pal.light ? #d4dcee : #27335c;
-    out property <color> btn-pressed: Pal.light ? #c6cee0 : #323f6e;
+    out property <color> card: Pal.light ? #e7e9ed : #262b33;
+    out property <color> card2: Pal.light ? #d3d8df : #39404b;
+    out property <color> input: Pal.light ? #ffffff : #14171c;
+    out property <color> hover: Pal.light ? #1d212714 : #dfe4ea14;
+    out property <color> selected: Pal.light ? #1d212726 : #dfe4ea26;
+    out property <color> line: Pal.light ? #c2c8d1 : #39404b;
+    out property <color> card-line: Pal.light ? #d0d5dc : #323843;
+    out property <color> btn: Pal.light ? #e2e5ea : #323843;
+    out property <color> btn-hover: Pal.light ? #d3d8df : #424a57;
+    out property <color> btn-pressed: Pal.light ? #c3c9d3 : #4b5461;
     out property <color> btn-text: Pal.text;
-    out property <color> popup: Pal.light ? #f7f9fe : #161e3a;
-    out property <color> text: Pal.light ? #141a2e : #eef3fb;
+    out property <color> popup: Pal.light ? #ffffff : #2d333c;
+    out property <color> text: Pal.light ? #171a1f : #dfe4ea;
     out property <color> text2: Pal.text;
-    out property <color> muted: Pal.light ? #384059 : #cdd5e6;
-    out property <color> dim: Pal.light ? #4f5872 : #aab3c9;
-    // Tinte: Hauptknöpfe, gewählte Segmente, Schalter
-    out property <color> ink: Pal.text;
-    out property <color> ink-hover: Pal.light ? #2a3252 : #ffffff;
-    out property <color> ink-text: Pal.light ? #eef3fb : #141a2e;
+    out property <color> muted: Pal.light ? #414a57 : #b4bdc9;
+    out property <color> dim: Pal.light ? #56606e : #9aa5b3;
+    // Tinte: Hauptknöpfe, Schalter, Regler
+    out property <color> ink: Pal.accent;
+    out property <color> ink-hover: Pal.accent.brighter(0.15);
+    out property <color> ink-text: Pal.accent-text;
     out property <color> gold: #c8a35a;
     out property <color> accent-hover: Pal.accent.brighter(0.12);
     out property <color> accent-pressed: Pal.accent.darker(0.18);
     out property <color> accent-b: Pal.accent;
     // zarte Fläche in der Akzentfarbe (aktiver Reiter, Auswahl)
-    out property <color> accent-soft: Pal.accent.with-alpha(Pal.light ? 0.16 : 0.22);
+    out property <color> accent-soft: Pal.accent.with-alpha(Pal.light ? 0.18 : 0.22);
     // Akzent als Schrift auf dem Hintergrund (gut lesbar in beiden Schemata)
-    out property <color> accent2: Pal.accent-pick.alpha == 0 ? Pal.text : Pal.light ? Pal.accent.darker(0.35) : Pal.accent.mix(#ffffff, 0.6);
-    out property <color> ok: Pal.light ? #15803d : #4ade80;
+    out property <color> accent2: Pal.accent-pick.alpha == 0 ? Pal.default-accent : Pal.light ? Pal.accent.darker(0.35) : Pal.accent.mix(#ffffff, 0.6);
+    out property <color> ok: Pal.light ? #15703a : #6fd39a;
     out property <color> info: Pal.light ? #0369a1 : #7dd3fc;
-    out property <color> warn: Pal.light ? #8a5200 : #f5c56b;
-    out property <color> bad: Pal.light ? #b02e46 : #f07a8c;
+    out property <color> warn: Pal.light ? #7a5c00 : #f0cf6a;
+    out property <color> bad: Pal.light ? #b3261e : #ff7a6b;
     // Hintergrund von Vorschauen: in beiden Schemata dunkel, wie ein Display.
-    out property <color> black: #04060c;
+    out property <color> black: #0d0f13;
 }
 
 // Gemalte Landschaft hinter dem Fenster (lädt Rust zur Laufzeit).
@@ -99,7 +98,7 @@ export component Wordmark inherits Text {
 // Glasfläche über der Landschaft.
 export component Glass inherits Rectangle {
     background: Pal.glass;
-    border-radius: 26px;
+    border-radius: 4px;
     border-width: 1px;
     border-color: Pal.glass-line;
     drop-shadow-blur: 30px;
@@ -209,7 +208,7 @@ export component PrimaryButton inherits Rectangle {
     callback clicked;
     height: 40px;
     min-width: pl.preferred-width;
-    border-radius: self.height / 2;
+    border-radius: 4px;
     background: !enabled ? Pal.card2 : ta.pressed ? Pal.ink.mix(Pal.accent, 0.8) : ta.has-hover ? Pal.ink-hover : Pal.ink;
     drop-shadow-blur: enabled ? 16px : 0px;
     drop-shadow-offset-y: enabled ? 5px : 0px;
@@ -253,7 +252,7 @@ export component Button2 inherits Rectangle {
     in property <bool> compact: false;
     callback clicked;
     height: compact ? 30px : 36px;
-    border-radius: self.height / 2;
+    border-radius: 4px;
     background: !enabled ? Pal.btn : ta.pressed ? Pal.btn-pressed : ta.has-hover ? Pal.btn-hover : Pal.btn;
     border-width: 1.5px;
     border-color: ta.has-hover && enabled ? Pal.text : Pal.line;
@@ -300,7 +299,7 @@ export component IconButton inherits Rectangle {
     width: 32px;
     height: 32px;
     horizontal-stretch: 0;
-    border-radius: self.width / 2;
+    border-radius: 4px;
     background: active ? Pal.accent-soft : ta.has-hover ? Pal.hover : transparent;
     animate background { duration: 120ms; }
     Icon {
@@ -321,7 +320,7 @@ export component Segmented inherits Rectangle {
     in-out property <int> index;
     callback changed(int);
     height: 34px;
-    border-radius: self.height / 2;
+    border-radius: 4px;
     background: Pal.input;
     border-width: 1px;
     border-color: Pal.line;
@@ -329,14 +328,14 @@ export component Segmented inherits Rectangle {
         padding: 3px;
         spacing: 2px;
         for o[i] in root.options: Rectangle {
-            border-radius: self.height / 2;
-            background: i == root.index ? Pal.ink : (sta.has-hover ? Pal.hover : transparent);
+            border-radius: 4px;
+            background: i == root.index ? Pal.card2 : (sta.has-hover ? Pal.hover : transparent);
             animate background { duration: 140ms; }
             Text {
                 text: o;
                 font-size: 12px;
                 font-weight: i == root.index ? 600 : 400;
-                color: i == root.index ? Pal.ink-text : Pal.muted;
+                color: i == root.index ? Pal.accent2 : Pal.muted;
                 horizontal-alignment: center;
                 vertical-alignment: center;
                 overflow: elide;
@@ -358,7 +357,7 @@ export component Dropdown inherits Rectangle {
     in-out property <int> index;
     callback changed(int);
     height: 34px;
-    border-radius: self.height / 2;
+    border-radius: 4px;
     background: dta.has-hover ? Pal.btn-hover : Pal.input;
     border-width: 1px;
     border-color: Pal.line;
@@ -395,7 +394,7 @@ export component Dropdown inherits Rectangle {
         height: root.options.length * 30px + 8px;
         Rectangle {
             background: Pal.popup;
-            border-radius: 16px;
+            border-radius: 4px;
             border-width: 1px;
             border-color: Pal.line;
             drop-shadow-blur: 24px;
@@ -405,7 +404,7 @@ export component Dropdown inherits Rectangle {
                 padding: 4px;
                 for o[i] in root.options: Rectangle {
                     height: 30px;
-                    border-radius: 11px;
+                    border-radius: 4px;
                     background: i == root.index ? Pal.accent-soft : (ota.has-hover ? Pal.hover : transparent);
                     Text {
                         x: 10px;
@@ -532,7 +531,7 @@ export component Card inherits Rectangle {
     in property <bool> collapsible: false;
     in-out property <bool> collapsed: false;
     background: Pal.card;
-    border-radius: 20px;
+    border-radius: 4px;
     border-width: 1px;
     border-color: Pal.card-line;
     drop-shadow-blur: 14px;
@@ -593,7 +592,7 @@ export component Badge inherits Rectangle {
     in property <color> tint: Pal.info;
     height: 20px;
     width: t.preferred-width + 16px;
-    border-radius: 10px;
+    border-radius: 4px;
     background: tint.with-alpha(0.16);
     t := Text {
         text: root.text;
@@ -691,7 +690,7 @@ export component CardShell inherits Rectangle {
     changed hovered => {
         root.hover-changed(self.hovered);
     }
-    border-radius: 20px;
+    border-radius: 4px;
     background: root.hovered && !root.selected ? Pal.btn-hover : Pal.card;
     border-width: root.selected ? 2.5px : 1px;
     border-color: root.selected ? Pal.accent : root.hovered ? Pal.line : Pal.card-line;
@@ -705,7 +704,7 @@ export component CardShell inherits Rectangle {
         y: root.img-y;
         width: root.img-w;
         height: root.img-h;
-        border-radius: 14px;
+        border-radius: 4px;
         background: Pal.black;
         clip: true;
         if root.has-source: Image {
@@ -795,7 +794,7 @@ export component CardPill inherits Rectangle {
     callback clicked;
     height: 26px;
     width: pll.preferred-width + 22px;
-    border-radius: 13px;
+    border-radius: 4px;
     background: root.hov && !root.busy ? root.tint-hover : root.tint;
     drop-shadow-blur: 6px;
     drop-shadow-color: #00000066;

@@ -171,7 +171,7 @@ component InstallPill inherits Rectangle {
     out property <bool> hov: pta.has-hover;
     height: 26px;
     width: pll.preferred-width + 22px;
-    border-radius: 13px;
+    border-radius: 4px;
     background: root.state == 2 ? (root.hov ? Pal.bad : #1f7a4d) : root.state == 1 ? Pal.btn : (root.hov ? #2a2e36 : #121418e0);
     drop-shadow-blur: 6px;
     drop-shadow-color: #00000066;
@@ -274,7 +274,7 @@ component DcCard inherits Rectangle {
             y: card.img-y + card.img-h - self.height - 8px;
             width: at.preferred-width + 16px;
             height: 22px;
-            border-radius: 11px;
+            border-radius: 4px;
             background: #000000b3;
             at := Text {
                 text: root.item.album;
@@ -339,7 +339,7 @@ export component VoteButton inherits Rectangle {
     callback clicked;
     height: 30px;
     width: vl.preferred-width + 20px;
-    border-radius: 15px;
+    border-radius: 4px;
     background: root.on ? Pal.accent.with-alpha(0.25) : (vta.has-hover ? Pal.btn-hover : Pal.card2);
     border-width: 1px;
     border-color: root.on ? Pal.accent : Pal.card-line;
@@ -377,7 +377,7 @@ component DcFull inherits Rectangle {
     callback activate;
     property <length> img-h: min(root.max-image-height, (root.width - 14px) / max(0.05, root.item.aspect));
     height: self.img-h + 58px;
-    border-radius: 20px;
+    border-radius: 4px;
     background: Pal.card;
     border-width: root.active ? 2.5px : 1px;
     border-color: root.active ? Pal.accent : Pal.card-line;
@@ -390,7 +390,7 @@ component DcFull inherits Rectangle {
         Rectangle {
             height: root.img-h;
             background: Pal.black;
-            border-radius: 14px;
+            border-radius: 4px;
             clip: true;
             if root.item.has-preview: Image {
                 width: parent.width;
@@ -489,7 +489,7 @@ component DcCatRow inherits Rectangle {
     in property <bool> active;
     callback clicked;
     height: root.cat.sub != "" ? 42px : 32px;
-    border-radius: 12px;
+    border-radius: 4px;
     background: root.active ? Pal.accent.with-alpha(0.18) : (ta.has-hover ? Pal.hover : transparent);
     HorizontalLayout {
         padding-left: 10px;
@@ -551,7 +551,7 @@ component FilterGroup inherits Rectangle {
     in property <bool> active;
     callback clicked;
     height: 46px;
-    border-radius: 12px;
+    border-radius: 4px;
     background: root.active ? Pal.accent.with-alpha(0.18) : ta.has-hover ? Pal.hover : transparent;
     accessible-role: button;
     accessible-label: root.text;
@@ -597,7 +597,7 @@ export component FilterDialog inherits Rectangle {
         width: Math.min(parent.width - 40px, 720px);
         height: Math.min(parent.height - 40px, 560px);
         background: Pal.panel;
-        border-radius: 20px;
+        border-radius: 4px;
         border-width: 1px;
         border-color: Pal.line;
         TouchArea { }
@@ -835,7 +835,7 @@ export component DiscoverPage inherits HorizontalLayout {
                 min-width: 180px;
                 max-width: 300px;
                 horizontal-stretch: 4;
-                border-radius: self.height / 2;
+                border-radius: 4px;
                 background: Pal.card;
                 if Dc.query == "": Text {
                     x: 16px;
@@ -938,7 +938,7 @@ export component DiscoverPage inherits HorizontalLayout {
             for c in Dc.chips: Rectangle {
                 height: 26px;
                 width: chl.preferred-width;
-                border-radius: 13px;
+                border-radius: 4px;
                 background: cta2.has-hover ? Pal.accent.with-alpha(0.32) : Pal.accent.with-alpha(0.2);
                 border-width: 1px;
                 border-color: Pal.accent.with-alpha(0.6);
@@ -989,7 +989,7 @@ export component DiscoverPage inherits HorizontalLayout {
         if Dc.head-kind > 0: Rectangle {
             height: 68px;
             background: Pal.card.with-alpha(Pal.light ? 0.55 : 0.35);
-            border-radius: 20px;
+            border-radius: 4px;
             HorizontalLayout {
                 padding: 12px;
                 spacing: 12px;
@@ -997,7 +997,7 @@ export component DiscoverPage inherits HorizontalLayout {
                     width: 44px;
                     height: 44px;
                     y: (parent.height - self.height) / 2;
-                    border-radius: 22px;
+                    border-radius: 4px;
                     background: Pal.accent;
                     if Dc.head-kind == 1: Text {
                         text: Dc.head-initial;
@@ -1056,7 +1056,7 @@ export component DiscoverPage inherits HorizontalLayout {
         Rectangle {
             vertical-stretch: 1;
             background: Pal.card.with-alpha(Pal.light ? 0.55 : 0.35);
-            border-radius: 20px;
+            border-radius: 4px;
             if Dc.state == 1 || Dc.state == 3 || Dc.state == 0 || (Dc.state == 2 && Dc.items.length == 0): VerticalLayout {
                 alignment: center;
                 spacing: 10px;
@@ -1183,7 +1183,7 @@ export component DiscoverPage inherits HorizontalLayout {
         max-width: Vw.dc-right * 1px;
         horizontal-stretch: 0;
         background: Pal.card.with-alpha(Pal.light ? 0.55 : 0.35);
-        border-radius: 20px;
+        border-radius: 4px;
         // Inhalt scrollt, die Knöpfe bleiben unten stehen.
         if Dc.has-current: VerticalLayout {
           dsv := ScrollView {
@@ -1195,7 +1195,7 @@ export component DiscoverPage inherits HorizontalLayout {
             Rectangle {
                 height: 160px;
                 background: Pal.black;
-                border-radius: 12px;
+                border-radius: 4px;
                 clip: true;
                 if Dc.current.has-preview: Image {
                     width: parent.width;
@@ -1242,7 +1242,7 @@ export component DiscoverPage inherits HorizontalLayout {
                     close-policy: close-on-click-outside;
                     Rectangle {
                         background: Pal.popup;
-                        border-radius: 16px;
+                        border-radius: 4px;
                         border-width: 1px;
                         border-color: Pal.line;
                         drop-shadow-blur: 16px;
@@ -1266,7 +1266,7 @@ export component DiscoverPage inherits HorizontalLayout {
                             }
                             for c[i] in Dc.current-lists: Rectangle {
                                 height: 30px;
-                                border-radius: 12px;
+                                border-radius: 4px;
                                 background: cla.has-hover ? Pal.hover : transparent;
                                 HorizontalLayout {
                                     padding-left: 8px;
@@ -1435,7 +1435,7 @@ export component DiscoverPage inherits HorizontalLayout {
             }
             for v in Dc.variants: Rectangle {
                 height: 30px;
-                border-radius: 12px;
+                border-radius: 4px;
                 border-width: v.mine ? 1px : 0px;
                 border-color: Pal.accent2;
                 background: vta.has-hover ? Pal.hover : transparent;
@@ -1561,7 +1561,7 @@ export component ReportDialog inherits Rectangle {
         width: 480px;
         height: rl.preferred-height;
         background: Pal.panel;
-        border-radius: 12px;
+        border-radius: 4px;
         border-width: 1px;
         border-color: Pal.line;
         drop-shadow-blur: 30px;
@@ -1602,7 +1602,7 @@ export component ReportDialog inherits Rectangle {
                 spacing: 4px;
                 for k[i] in root.keys: Rectangle {
                     height: 36px;
-                    border-radius: 16px;
+                    border-radius: 4px;
                     background: Dc.report-reason == i ? Pal.selected : rta.has-hover ? Pal.hover : Pal.input;
                     border-width: 1px;
                     border-color: Dc.report-reason == i ? Pal.accent : transparent;

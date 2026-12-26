@@ -116,7 +116,7 @@ component MenuItem inherits Rectangle {
     in property <string> icon;
     callback clicked;
     height: 34px;
-    border-radius: 20px;
+    border-radius: 4px;
     background: mta.has-hover ? Pal.hover : transparent;
     HorizontalLayout {
         padding-left: 10px;
@@ -151,7 +151,7 @@ component NoticeBar inherits Rectangle {
     callback dismiss;
     property <color> c: n.kind == 0 ? Pal.info : n.kind == 1 ? Pal.warn : n.kind == 2 ? Pal.bad : Pal.ok;
     background: c.with-alpha(0.09);
-    border-radius: 16px;
+    border-radius: 4px;
     border-width: 1px;
     border-color: c.with-alpha(0.45);
     height: lay.preferred-height;
@@ -239,7 +239,7 @@ component FullTile inherits Rectangle {
     property <length> img-h: min(root.max-image-height, (root.width - 14px) / max(0.05, root.data.aspect));
     height: self.img-h + 58px;
     background: Pal.card;
-    border-radius: 20px;
+    border-radius: 4px;
     border-width: root.selected || root.data.checked ? 2.5px : 1px;
     border-color: root.selected || root.data.checked ? Pal.accent : Pal.card-line;
     drop-shadow-blur: 12px;
@@ -257,7 +257,7 @@ component FullTile inherits Rectangle {
             width: self.w;
             height: root.img-h;
             background: root.data.has-thumb ? transparent : Pal.black;
-            border-radius: 14px;
+            border-radius: 4px;
             clip: true;
             if root.data.has-thumb: Image {
                 width: parent.width;
@@ -289,7 +289,7 @@ component FullTile inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 height: 18px;
                 width: fkt.preferred-width + 14px;
-                border-radius: 14px;
+                border-radius: 4px;
                 border-width: 1px;
                 border-color: Pal.line;
                 fkt := Text {
@@ -344,7 +344,7 @@ component FullTile inherits Rectangle {
                 y: (parent.height - self.height) / 2;
                 height: 18px;
                 width: flt.preferred-width + 12px;
-                border-radius: 14px;
+                border-radius: 4px;
                 background: Pal.ok;
                 flt := Text {
                     text: T.tr("lib.on_display", T.rev);
@@ -440,7 +440,7 @@ component Tile inherits Rectangle {
             y: card.img-y + 8px;
             height: 22px;
             width: odl.preferred-width + 20px;
-            border-radius: 11px;
+            border-radius: 4px;
             background: #121418d8;
             odl := HorizontalLayout {
                 padding-left: 8px;
@@ -527,14 +527,14 @@ component TabBox inherits Rectangle {
     callback clicked;
     width: tl.preferred-width + 30px;
     height: 36px;
-    border-radius: 18px;
-    background: active ? Pal.ink : ta.has-hover ? Pal.card : transparent;
+    border-radius: 4px;
+    background: active ? Pal.card2 : ta.has-hover ? Pal.card : transparent;
     
     tl := Text {
         width: parent.width;
         height: parent.height;
         text: root.text;
-        color: root.active ? Pal.ink-text : Pal.text;
+        color: root.active ? Pal.accent2 : Pal.text;
         font-size: 14px;
         font-weight: root.active ? 600 : 400;
         horizontal-alignment: center;
@@ -555,8 +555,8 @@ component RoundTool inherits Rectangle {
     callback clicked;
     width: 40px;
     height: 40px;
-    border-radius: 20px;
-    background: active ? Pal.ink : ta.has-hover ? Pal.card : Pal.glass;
+    border-radius: 4px;
+    background: active ? Pal.card2 : ta.has-hover ? Pal.card : Pal.glass;
     border-width: 1px;
     border-color: active ? transparent : Pal.glass-line;
     animate background { duration: 160ms; }
@@ -564,7 +564,7 @@ component RoundTool inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         d: root.icon;
-        color: root.active ? Pal.ink-text : Pal.text;
+        color: root.active ? Pal.accent2 : Pal.text;
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -580,7 +580,7 @@ component Chip inherits Rectangle {
     in property <color> tint: Pal.text2;
     height: 24px;
     width: ct.preferred-width + 16px;
-    border-radius: 20px;
+    border-radius: 4px;
     background: Pal.card2;
     ct := Text {
         text: root.text;
@@ -596,7 +596,7 @@ component PropRow inherits Rectangle {
     in property <string> icon;
     in property <string> label;
     background: Pal.card;
-    border-radius: 16px;
+    border-radius: 4px;
     min-height: 48px;
     HorizontalLayout {
         padding: 6px;
@@ -825,7 +825,7 @@ export component AppWindow inherits Window {
                     spacing: 6px;
                     Rectangle {
                         horizontal-stretch: 1;
-                        border-radius: 20px;
+                        border-radius: 4px;
                         background: Pal.card;
                         drop-shadow-blur: 10px;
                         drop-shadow-offset-y: 2px;
@@ -865,7 +865,7 @@ export component AppWindow inherits Window {
                             y: 4px;
                             width: 32px;
                             height: 32px;
-                            border-radius: 16px;
+                            border-radius: 4px;
                             background: Pal.ink;
                             Icon {
                                 x: (parent.width - self.width) / 2;
@@ -882,7 +882,7 @@ export component AppWindow inherits Window {
                         y: (parent.height - self.height) / 2;
                         height: 40px;
                         width: vl.preferred-width;
-                        border-radius: 20px;
+                        border-radius: 4px;
                         background: self.on ? Pal.ink : vta.has-hover ? Pal.btn-hover : Pal.card;
                         vl := HorizontalLayout {
                             padding-left: 16px;
@@ -915,7 +915,7 @@ export component AppWindow inherits Window {
                             close-policy: close-on-click-outside;
                             Rectangle {
                                 background: Pal.popup;
-                                border-radius: 16px;
+                                border-radius: 4px;
                                 border-width: 1px;
                                 border-color: Pal.line;
                                 drop-shadow-blur: 24px;
@@ -1006,7 +1006,7 @@ export component AppWindow inherits Window {
                             width: 250px;
                             Rectangle {
                                 background: Pal.popup;
-                                border-radius: 16px;
+                                border-radius: 4px;
                                 border-width: 1px;
                                 border-color: Pal.line;
                                 drop-shadow-blur: 24px;
@@ -1080,7 +1080,7 @@ export component AppWindow inherits Window {
                 }
                 if root.no-real-display && root.current.state == 1: Rectangle {
                     background: Pal.card;
-                    border-radius: 12px;
+                    border-radius: 4px;
                     border-width: 1px;
                     border-color: Pal.card-line;
                     height: 40px;
@@ -1115,7 +1115,7 @@ export component AppWindow inherits Window {
                 // Mehrfachauswahl: Anzahl und was damit geht
                 if root.checked-count > 0: Rectangle {
                     height: 44px;
-                    border-radius: 22px;
+                    border-radius: 4px;
                     background: Pal.accent-soft;
                     border-width: 1px;
                     border-color: Pal.accent.with-alpha(0.5);
@@ -1169,7 +1169,7 @@ export component AppWindow inherits Window {
                         preferred-width: Vw.lib-filter * 1px;
                         max-width: Vw.lib-filter * 1px;
                         background: Pal.panel;
-                        border-radius: 10px;
+                        border-radius: 4px;
                         Splitter {
                             x: parent.width - self.width;
                             height: parent.height;
@@ -1396,7 +1396,7 @@ export component AppWindow inherits Window {
                     }
                     for d in root.devices: Rectangle {
                         background: Pal.card;
-                        border-radius: 12px;
+                        border-radius: 4px;
                         border-width: 1px;
                         border-color: Pal.line;
                         height: dl.preferred-height;
@@ -1452,7 +1452,7 @@ export component AppWindow inherits Window {
                             }
                             if d.status == 2 && !d.has-consent && !d.is-virtual: Rectangle {
                                 background: Pal.warn.with-alpha(0.08);
-                                border-radius: 16px;
+                                border-radius: 4px;
                                 border-width: 1px;
                                 border-color: Pal.warn.with-alpha(0.4);
                                 height: cl.preferred-height;
@@ -1574,7 +1574,7 @@ export component AppWindow inherits Window {
                         ? Math.max(60px, Math.min((Math.min(Vw.lib-right * 1px, 620px) - 24px) * Math.max(1, root.preview.height) / Math.max(1, root.preview.width), 420px))
                         : 230px;
                     background: Pal.black;
-                    border-radius: 18px;
+                    border-radius: 4px;
                     clip: true;
                     if root.has-preview: Image {
                         width: parent.width;
@@ -1667,7 +1667,7 @@ export component AppWindow inherits Window {
                     if root.selected-id >= 0: Rectangle {
                         width: 46px;
                         height: 46px;
-                        border-radius: 23px;
+                        border-radius: 4px;
                         background: mta2.has-hover ? Pal.btn-hover : Pal.card;
                         border-width: 1px;
                         border-color: Pal.line;
@@ -1689,7 +1689,7 @@ export component AppWindow inherits Window {
                             width: 240px;
                             Rectangle {
                                 background: Pal.popup;
-                                border-radius: 16px;
+                                border-radius: 4px;
                                 border-width: 1px;
                                 border-color: Pal.line;
                                 drop-shadow-blur: 24px;
@@ -1752,7 +1752,7 @@ export component AppWindow inherits Window {
                             spacing: 12px;
                             Rectangle {
                                 height: fl.preferred-height;
-                                border-radius: 12px;
+                                border-radius: 4px;
                                 background: Pal.warn.with-alpha(0.12);
                                 fl := VerticalLayout {
                                     padding: 8px;
@@ -1958,7 +1958,7 @@ export component AppWindow inherits Window {
                                 y: (parent.height - 22px) / 2;
                                 width: 22px;
                                 height: 22px;
-                                border-radius: 10px;
+                                border-radius: 4px;
                                 background: tp.swatch;
                                 border-width: 1px;
                                 border-color: Pal.line;
@@ -2015,7 +2015,7 @@ export component AppWindow inherits Window {
                             fbox := Rectangle {
                                 horizontal-stretch: 1;
                                 height: 28px;
-                                border-radius: 10px;
+                                border-radius: 4px;
                                 background: fbta.has-hover ? Pal.hover : Pal.input;
                                 HorizontalLayout {
                                     padding-left: 10px;
@@ -2046,7 +2046,7 @@ export component AppWindow inherits Window {
                                     width: parent.width;
                                     Rectangle {
                                         background: Pal.popup;
-                                        border-radius: 10px;
+                                        border-radius: 4px;
                                         border-width: 1px;
                                         border-color: Pal.line;
                                         VerticalLayout {
@@ -2156,7 +2156,7 @@ export component AppWindow inherits Window {
                     width: 520px;
                     height: wl.preferred-height;
                     background: Pal.panel;
-                    border-radius: 12px;
+                    border-radius: 4px;
                     border-width: 1px;
                     border-color: Pal.line;
                     drop-shadow-blur: 30px;
@@ -2240,7 +2240,7 @@ export component AppWindow inherits Window {
                     width: 560px;
                     height: wnl.preferred-height;
                     background: Pal.panel;
-                    border-radius: 12px;
+                    border-radius: 4px;
                     border-width: 1px;
                     border-color: Pal.line;
                     drop-shadow-blur: 30px;
@@ -2282,7 +2282,7 @@ export component AppWindow inherits Window {
                                 spacing: 4px;
                                 for wnd[i] in root.window-list: Rectangle {
                                     height: 46px;
-                                    border-radius: 16px;
+                                    border-radius: 4px;
                                     background: wta.has-hover ? Pal.hover : Pal.card;
                                     HorizontalLayout {
                                         padding-left: 12px;
@@ -2349,7 +2349,7 @@ export component AppWindow inherits Window {
                     width: 520px;
                     height: ul.preferred-height;
                     background: Pal.panel;
-                    border-radius: 12px;
+                    border-radius: 4px;
                     border-width: 1px;
                     border-color: Pal.line;
                     drop-shadow-blur: 30px;
@@ -2379,7 +2379,7 @@ export component AppWindow inherits Window {
                         }
                         if root.update-notes != "": Rectangle {
                             background: Pal.input;
-                            border-radius: 16px;
+                            border-radius: 4px;
                             height: Math.min(260px, nl.preferred-height);
                             ScrollView {
                                 nl := VerticalLayout {
@@ -2536,7 +2536,7 @@ export component AppWindow inherits Window {
                 y: 12px;
                 height: 32px;
                 width: upl.preferred-width;
-                border-radius: 16px;
+                border-radius: 4px;
                 background: uta.has-hover ? Pal.accent-hover : Pal.accent;
                 upl := HorizontalLayout {
                     padding-left: 10px;
@@ -2570,7 +2570,7 @@ export component AppWindow inherits Window {
                 y: 8px;
                 Rectangle {
                     height: 40px;
-                    border-radius: 20px;
+                    border-radius: 4px;
                     background: pta.has-hover ? Pal.btn-hover : Pal.card;
                     drop-shadow-blur: 12px;
                     drop-shadow-offset-y: 3px;
@@ -2613,7 +2613,7 @@ export component AppWindow inherits Window {
                     width: 300px;
                     Rectangle {
                         background: Pal.popup;
-                        border-radius: 20px;
+                        border-radius: 4px;
                         border-width: 1px;
                         border-color: Pal.line;
                         drop-shadow-blur: 22px;
@@ -2623,7 +2623,7 @@ export component AppWindow inherits Window {
                             spacing: 2px;
                             for d[i] in root.displays: Rectangle {
                                 height: 44px;
-                                border-radius: 12px;
+                                border-radius: 4px;
                                 background: dta.has-hover ? Pal.hover : i == root.display-index ? Pal.accent-soft : transparent;
                                 HorizontalLayout {
                                     padding-left: 10px;
@@ -2729,7 +2729,7 @@ export component AppWindow inherits Window {
         y: root.height - self.height - 24px;
         width: tt.preferred-width + 36px;
         height: 36px;
-        border-radius: 18px;
+        border-radius: 4px;
         background: Pal.popup;
         border-width: 1px;
         border-color: Pal.line;
