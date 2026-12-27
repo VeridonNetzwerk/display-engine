@@ -1,0 +1,15 @@
+id = "lianli-galahad2-lcd"
+vendor = "Lian Li"
+name = "Galahad II LCD (AIO)"
+family = "lian_li_aio"
+status = "ungeprueft"
+sources = ["https://github.com/sgtaziz/lian-li-linux"]
+notes = "Mit Display Engine noch nie an einem Gerät gelaufen. L-Connect vorher beenden."
+
+[usb]
+vid = 0x0416
+pid = 0x7391
+
+[framebuffer]
+width = 480
+height = 480

@@ -50,6 +50,11 @@ pub fn jpeg_width(catalog_width: Option<u32>, framebuffer_width: u32) -> u32 {
 /// JPEG der ersten `width` Spalten (fehlende Spalten schwarz), 4:4:4, Qualität absteigend,
 /// bis es unter `MAX_PAYLOAD` passt.
 pub fn jpeg(img: &RgbaImage, width: u32) -> Result<Vec<u8>, EncodeError> {
+    jpeg_max(img, width, MAX_PAYLOAD)
+}
+
+/// Wie `jpeg`, mit eigener Obergrenze in Byte.
+pub fn jpeg_max(img: &RgbaImage, width: u32, max: usize) -> Result<Vec<u8>, EncodeError> {
     let h = img.height();
     let mut rgb = vec![0u8; (width * h * 3) as usize];
     let (iw, cols) = (img.width() as usize, width.min(img.width()) as usize);
@@ -75,7 +80,7 @@ pub fn jpeg(img: &RgbaImage, width: u32) -> Result<Vec<u8>, EncodeError> {
         enc.set_sampling_factor(jpeg_encoder::SamplingFactor::R_4_4_4);
         enc.encode(&rgb, w16, h16, jpeg_encoder::ColorType::Rgb)
             .map_err(|e| EncodeError::Jpeg(e.to_string()))?;
-        if out.len() <= MAX_PAYLOAD {
+        if out.len() <= max {
             return Ok(out);
         }
         last = out.len();

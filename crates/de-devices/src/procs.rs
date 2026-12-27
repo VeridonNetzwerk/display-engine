@@ -9,11 +9,13 @@ pub fn vendor_apps_running() -> Vec<String> {
         .collect()
 }
 
-/// TURZX-App sowie die Thermalright-Programme `TRCC.exe` und `USBLCDNEW.exe`
+/// TURZX-App, L-Connect (Lian Li), iCUE (Corsair) sowie `TRCC.exe` und `USBLCDNEW.exe`
 /// (Namen laut thermalright-trcc-linux).
 fn is_vendor_app(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
-    n.contains("turzx") || n == "trcc.exe" || n == "usblcdnew.exe"
+    n.contains("turzx")
+        || n.starts_with("l-connect")
+        || matches!(n.as_str(), "trcc.exe" | "usblcdnew.exe" | "icue.exe")
 }
 
 #[cfg(windows)]

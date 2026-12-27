@@ -48,12 +48,23 @@ pub enum Family {
     WeactB,
     /// Thermalright mit eigenem Bulk-Protokoll (USB, WinUSB)
     ThermalrightBulk,
+    LianLiAio,
+    LianLiTl,
+    CorsairLcd,
 }
 
 impl Family {
     /// Hängt das Display an einem COM-Port statt direkt am USB?
     pub fn is_serial(self) -> bool {
-        !matches!(self, Family::TurzxUsb | Family::ThermalrightBulk)
+        !matches!(self, Family::TurzxUsb | Family::ThermalrightBulk) && !self.is_hid()
+    }
+
+    /// Meldet sich das Display als HID-Gerät?
+    pub fn is_hid(self) -> bool {
+        matches!(
+            self,
+            Family::LianLiAio | Family::LianLiTl | Family::CorsairLcd
+        )
     }
 }
 

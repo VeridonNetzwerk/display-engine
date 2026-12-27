@@ -1,0 +1,15 @@
+id = "lianli-hydroshift-739a"
+vendor = "Lian Li"
+name = "HydroShift LCD (AIO, 739A)"
+family = "lian_li_aio"
+status = "ungeprueft"
+sources = ["https://github.com/sgtaziz/lian-li-linux"]
+notes = "Mit Display Engine noch nie an einem Gerät gelaufen. L-Connect vorher beenden."
+
+[usb]
+vid = 0x0416
+pid = 0x739A
+
+[framebuffer]
+width = 480
+height = 480

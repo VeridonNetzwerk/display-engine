@@ -385,7 +385,11 @@ impl<L: SerialLink> SerialDisplay<L> {
                 link.write(&weact::orientation_portrait())?;
                 Proto::WeAct
             }
-            Family::TurzxUsb | Family::ThermalrightBulk => {
+            Family::TurzxUsb
+            | Family::ThermalrightBulk
+            | Family::LianLiAio
+            | Family::LianLiTl
+            | Family::CorsairLcd => {
                 return Err(proto_err("kein serielles Display"));
             }
         };

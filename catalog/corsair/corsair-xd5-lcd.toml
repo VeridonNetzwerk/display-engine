@@ -1,0 +1,15 @@
+id = "corsair-xd5-lcd"
+vendor = "Corsair"
+name = "iCUE LINK XD5 LCD"
+family = "corsair_lcd"
+status = "ungeprueft"
+sources = ["https://github.com/jurkovic-nikola/OpenLinkHub"]
+notes = "Mit Display Engine noch nie an einem Gerät gelaufen. iCUE vorher beenden. Helligkeit lässt sich nicht einstellen."
+
+[usb]
+vid = 0x1B1C
+pid = 0x0C43
+
+[framebuffer]
+width = 480
+height = 480

@@ -80,6 +80,9 @@ fn family_name(f: Family) -> &'static str {
         Family::WeactA => "weact_a",
         Family::WeactB => "weact_b",
         Family::ThermalrightBulk => "thermalright_bulk",
+        Family::LianLiAio => "lian_li_aio",
+        Family::LianLiTl => "lian_li_tl",
+        Family::CorsairLcd => "corsair_lcd",
     }
 }
 
@@ -94,8 +97,8 @@ impl App {
         if self.assist.is_some() {
             self.assist_close();
         }
-        // Ohne Helligkeitsbefehl (Thermalright) fällt der letzte Schritt weg.
-        let total = if model.family == Family::ThermalrightBulk {
+        // Ohne Helligkeitsbefehl (Thermalright, Corsair) fällt der letzte Schritt weg.
+        let total = if matches!(model.family, Family::ThermalrightBulk | Family::CorsairLcd) {
             3
         } else {
             4

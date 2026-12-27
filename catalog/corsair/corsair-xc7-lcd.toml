@@ -1,0 +1,15 @@
+id = "corsair-xc7-lcd"
+vendor = "Corsair"
+name = "XC7 Elite LCD"
+family = "corsair_lcd"
+status = "ungeprueft"
+sources = ["https://github.com/jurkovic-nikola/OpenLinkHub"]
+notes = "Mit Display Engine noch nie an einem Gerät gelaufen. iCUE vorher beenden. Helligkeit lässt sich nicht einstellen."
+
+[usb]
+vid = 0x1B1C
+pid = 0x0C42
+
+[framebuffer]
+width = 480
+height = 480

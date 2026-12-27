@@ -39,8 +39,6 @@
 
 <p align="center"><img alt="Ten themes from the collection: Life and Death, Bonsai, Gauges, Headphone Beat, Frost Blade, Silhouette Drift, Zero Two and more" src="docs/assets/screens/themes.webp"></p>
 
-<p align="center"><sub>A small selection from the collection, drawn by Display Engine.</sub></p>
-
 ## Features
 
 <picture>
@@ -103,10 +101,13 @@ your library. Brightness, colour, filters and mirroring are set separately for e
 | Turing Smart Screen Rev. A to D and identical models | untested |
 | WeAct 0.96″ and 3.5″ | untested |
 | Thermalright GrandVision (480×480) | untested |
+| Lian Li HydroShift and Galahad II LCD, Uni Fan TL LCD | untested |
+| Lian Li HydroShift II (round, square), Lancool 207, Universal Screen 8.8″, TL and SL Infinity Flex | untested |
+| Corsair Elite LCD, iCUE LINK AIO LCD and XD5, XC7, Nautilus LCD | untested |
 
-Untested means: the driver is written, but it hasn't run on a real device yet. Displays from
-other manufacturers, for example from Corsair, are currently not supported. Have you tried one
-of the untested ones? Then [write briefly whether it works](https://github.com/VeridonNetzwerk/display-engine/issues).
+Untested means: the driver is written, but it hasn't run on a real device yet. NZXT screens and
+the wireless Lian Li fans are not supported yet. Close L-Connect or iCUE first. Have you tried
+one of the untested ones? Then [write briefly whether it works](https://github.com/VeridonNetzwerk/display-engine/issues).
 
 Display Engine only sends commands whose effect is known: image, brightness, rotation.
 Firmware or memory commands are never sent. Untested devices are only described when you agree.
@@ -303,6 +304,7 @@ A star on GitHub and a shared theme also help.
 | [PawnIO](https://github.com/namazso/PawnIO) by namazso | CPU temperature and power ([shipped unmodified](crates/de-sensors/pawnio)) | GPL-2.0-or-later, modules LGPL-2.1 |
 | [Open-Meteo](https://open-meteo.com/) | weather data | CC BY 4.0 |
 | [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python), libre-panel, Bezel | theme formats the converter reads | |
+| [lian-li-linux](https://github.com/sgtaziz/lian-li-linux), [OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) | how Lian Li and Corsair screens are addressed | |
 | You | sharing themes and reporting bugs | |
 
 ### Built with

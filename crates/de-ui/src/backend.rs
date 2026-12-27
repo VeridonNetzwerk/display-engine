@@ -3,6 +3,7 @@
 
 use crate::engine::{Backend, DeviceInfo, OpenError, Opened};
 use de_devices::catalog::{Catalog, Family, Model};
+use de_devices::hid::{HidDisplay, HidTransport};
 use de_devices::serial_displays::{self, SerialFound};
 use de_devices::thermalright::ThermalrightBulk;
 use de_devices::turzx::TurzxDisplay;
@@ -175,6 +176,15 @@ impl Backend for UsbBackend {
             .iter()
             .find(|f| f.key() == info.key)
             .ok_or_else(|| OpenError::Other("nicht mehr angeschlossen".into()))?;
+        if model.family.is_hid() {
+            let t = HidTransport::open(found.vid, found.pid, found.serial.as_deref())
+                .map_err(|e| OpenError::Busy(e.to_string()))?;
+            let d = HidDisplay::connect(t, model).map_err(|e| OpenError::Other(e.to_string()))?;
+            return Ok(Opened {
+                display: Box::new(d),
+                firmware: None,
+            });
+        }
         let t = UsbTransport::open(found).map_err(|e| match e {
             UsbOpenError::Busy(d) => OpenError::Busy(d),
             other => OpenError::Other(other.to_string()),

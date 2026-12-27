@@ -4,6 +4,7 @@
 use crate::errors::{AppError, AppResult};
 use de_core::consent::Consent;
 use de_core::paths;
+use de_devices::catalog::Family;
 use de_devices::catalog::{Catalog, Status};
 use de_devices::procs;
 use de_devices::turzx::TurzxDisplay;
@@ -78,6 +79,13 @@ pub fn check_consent(f: &Found, allow: bool) -> AppResult<()> {
 
 pub fn connect(f: &Found) -> AppResult<RealDisplay> {
     let model = f.model.clone().expect("von select geprüft");
+    // Nur das TURZX-Protokoll: anderen Geräten darf die Begrüßung nicht geschickt werden.
+    if model.family != Family::TurzxUsb {
+        return Err(AppError::Runtime(format!(
+            "{} {} lässt sich nur in der App benutzen.",
+            model.vendor, model.name
+        )));
+    }
     let t = UsbTransport::open(f).map_err(|e| {
         let apps = procs::vendor_apps_running();
         let hint = if apps.is_empty() {

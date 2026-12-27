@@ -3,6 +3,7 @@
 
 pub mod catalog;
 pub mod display;
+pub mod hid;
 pub mod procs;
 pub mod serial;
 pub mod serial_displays;
