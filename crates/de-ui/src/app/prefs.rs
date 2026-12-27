@@ -85,6 +85,7 @@ impl App {
         de_media::video::set_hardware(s.video_hardware);
         set_priority(s.high_priority);
         let _ = self.engine.send(Cmd::MaxFps(s.max_fps));
+        de_theme::render::set_eq_style(s.equalizer);
         self.apply_audio();
         self.start_weather();
         self.push_prefs();
@@ -123,7 +124,7 @@ impl App {
         g.set_fps_index(idx as i32);
         g.set_video_hw(s.video_hardware as i32);
         g.set_high_priority(s.high_priority);
-        g.set_send_stats(s.send_stats);
+        g.set_equalizer(i32::from(s.equalizer.min(2)));
         g.set_volume(s.audio_volume as f32);
         g.set_muted(s.audio_muted);
         g.set_mute_others(s.audio_mute_others);
@@ -157,6 +158,12 @@ impl App {
         self.settings.max_fps = f;
         self.schedule_save();
         let _ = self.engine.send(Cmd::MaxFps(f));
+    }
+
+    fn equalizer_changed(&mut self, i: i32) {
+        self.settings.equalizer = i.clamp(0, 2) as u8;
+        de_theme::render::set_eq_style(self.settings.equalizer);
+        self.schedule_save();
     }
 
     fn video_hw_changed(&mut self, i: i32) {
@@ -214,6 +221,9 @@ pub fn wire(w: &AppWindow) {
     });
     g.on_fps_changed(|i| {
         with_app(|a| a.fps_changed(i));
+    });
+    g.on_equalizer_changed(|i| {
+        with_app(|a| a.equalizer_changed(i));
     });
     g.on_video_hw_changed(|i| {
         with_app(|a| a.video_hw_changed(i));

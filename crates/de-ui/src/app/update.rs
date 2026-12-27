@@ -95,11 +95,40 @@ impl App {
         }
         std::thread::spawn(|| {
             // Fehler (offline, GitHub-Limit) bleiben still: Es gibt dann einfach keinen Hinweis.
-            if let Ok(Some(r)) = fetch() {
-                *FOUND.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
-                post(|a| a.push_update());
+            if let Ok(found) = fetch() {
+                post(move |a| a.update_result(Ok(found)));
             }
         });
+    }
+
+    /// „Jetzt suchen“ unter „Über“.
+    fn update_check_now(&mut self) {
+        let Some(w) = &self.window else { return };
+        w.global::<St>().set_update_state(1);
+        std::thread::spawn(|| {
+            let r = fetch();
+            post(move |a| a.update_result(r));
+        });
+    }
+
+    fn update_result(&mut self, result: Result<Option<Release>, String>) {
+        let state = match result {
+            Ok(Some(r)) => {
+                *FOUND.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
+                3
+            }
+            Ok(None) => 2,
+            Err(_) => 4,
+        };
+        if let Some(w) = &self.window {
+            let g = w.global::<St>();
+            g.set_update_state(state);
+            if let Some(r) = FOUND.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+                g.set_update_found(r.version.clone().into());
+                g.set_update_news(r.notes.clone().into());
+            }
+        }
+        self.push_update();
     }
 
     /// Hinweis zeigen, wenn eine neue Version bekannt und nicht übersprungen ist.
@@ -155,6 +184,12 @@ pub(super) fn wire(w: &AppWindow) {
     });
     w.on_update_skip(|| {
         with_app(|a| a.update_skip());
+    });
+    w.global::<St>().on_update_check_now(|| {
+        with_app(|a| a.update_check_now());
+    });
+    w.global::<St>().on_update_download(|| {
+        with_app(|a| a.update_open());
     });
     w.global::<St>().on_check_updates_changed(|v| {
         with_app(|a| a.check_updates_changed(v));

@@ -5,7 +5,7 @@
 
 <p align="center">
   Bilder, Videos und Live-Themes mit Sensorwerten für die kleinen USB-Bildschirme im PC.<br>
-  Quelloffen, offline, ohne Telemetrie und ohne Konto.
+  Quelloffen und ohne Konto. Downloads und Favoriten aus „Entdecken“ werden anonym gezählt.
 </p>
 
 <p align="center">

@@ -227,6 +227,8 @@ pub struct Settings {
     pub accent: u8,
     /// Höchstens so viele Bilder pro Sekunde an jedes Display (Videos, GIFs, Animationen).
     pub max_fps: u32,
+    /// Equalizer in Themes ohne eigene Vorgabe: 0 weich, 1 direkt, 2 hart.
+    pub equalizer: u8,
     /// Videos mit Hardware-Dekodierung (Media Foundation mit Hardware-Transformationen).
     pub video_hardware: bool,
     /// Programm mit hoher Priorität laufen lassen.
@@ -253,8 +255,6 @@ pub struct Settings {
     pub discover_filters: Option<DiscoverFilters>,
     /// Beim Start auf GitHub nach einer neuen Version sehen.
     pub check_updates: bool,
-    /// Anonyme Zahlen (Downloads, Favoriten) an den Theme-Server senden.
-    pub send_stats: bool,
     /// Zufällige Kennung dieser Installation für die anonymen Zahlen (kein Konto, kein Name).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub stats_id: String,
@@ -286,6 +286,7 @@ impl Default for Settings {
             appearance: Appearance::Dark,
             accent: 0,
             max_fps: 30,
+            equalizer: 0,
             video_hardware: false,
             high_priority: false,
             audio_volume: 80,
@@ -301,7 +302,6 @@ impl Default for Settings {
             check_updates: true,
             collections: Vec::new(),
             routine_state: None,
-            send_stats: true,
             stats_id: String::new(),
             skipped_update: String::new(),
         }

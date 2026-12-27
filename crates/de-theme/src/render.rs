@@ -48,6 +48,8 @@ pub struct Renderer {
     /// Fertig gerasterter Text je Ebene. Text ändert sich meist nur im Sensortakt, gezeichnet
     /// wird bei Animationen aber 30-mal pro Sekunde; das Rastern ist der teuerste Teil.
     stamps: HashMap<usize, Stamp>,
+    /// Weicher Equalizer: Zeit und Pegel des letzten Bildes je Ebene.
+    eq: HashMap<usize, (std::time::Instant, [f32; de_sensors::spectrum::BANDS])>,
     /// Feste Musik-Angaben statt der echten (Vorschaubilder: nie das eigene Lied zeigen).
     media: Option<NowPlaying>,
     /// Zuletzt zugeschnittenes Cover je Ebene.
@@ -122,6 +124,53 @@ fn painted(pm: &Pixmap) -> Option<tiny_skia::IntRect> {
 /// Takt bei animierten Themes (30 Bilder/s).
 pub const ANIM_MS: u32 = 16;
 
+/// Wie ein Equalizer auf den Ton reagiert.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EqStyle {
+    /// Gleitet weich nach oben und unten (Standard).
+    Soft,
+    /// Springt sofort hoch, fällt kurz nach.
+    Direct,
+    /// Genau das, was gerade klingt, ohne Nachlauf.
+    Hard,
+}
+
+/// Einstellung des Nutzers für Themes ohne eigene Vorgabe (0 weich, 1 direkt, 2 hart).
+static EQ_STYLE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub fn set_eq_style(style: u8) {
+    EQ_STYLE.store(style, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn eq_style(response: &str) -> EqStyle {
+    match response {
+        "soft" => EqStyle::Soft,
+        "direct" => EqStyle::Direct,
+        "hard" => EqStyle::Hard,
+        _ => match EQ_STYLE.load(std::sync::atomic::Ordering::Relaxed) {
+            1 => EqStyle::Direct,
+            2 => EqStyle::Hard,
+            _ => EqStyle::Soft,
+        },
+    }
+}
+
+/// Pegel weich nachführen (`dt` Sekunden seit dem letzten Bild): hoch zügig, runter träge.
+/// Nachbarbänder gleichen sich leicht an, damit die Balken eine ruhige Welle bilden.
+fn smooth(shown: &mut [f32], raw: &[f32], dt: f32) {
+    const RISE: f32 = 0.07;
+    const FALL: f32 = 0.28;
+    let dt = dt.clamp(0.0, 0.25);
+    let n = raw.len();
+    for i in 0..n.min(shown.len()) {
+        let left = raw[i.saturating_sub(1)];
+        let right = raw[(i + 1).min(n - 1)];
+        let target = 0.25 * left + 0.5 * raw[i] + 0.25 * right;
+        let tau = if target > shown[i] { RISE } else { FALL };
+        shown[i] += (target - shown[i]) * (1.0 - (-dt / tau).exp());
+    }
+}
+
 impl Renderer {
     pub fn new(pkg: Package, german: bool) -> Self {
         Self {
@@ -139,6 +188,7 @@ impl Renderer {
             anim_t: 0.0,
             props: HashMap::new(),
             stamps: HashMap::new(),
+            eq: HashMap::new(),
             media: None,
             covers: HashMap::new(),
             show_all: false,
@@ -684,7 +734,14 @@ impl Renderer {
                 rect,
                 color: c,
                 bars,
-            } => self.visualizer(pm, rect, color(c), (*bars).clamp(1, 64) as usize),
+                response,
+            } => self.visualizer(
+                pm,
+                rect,
+                color(c),
+                (*bars).clamp(1, 64) as usize,
+                eq_style(response),
+            ),
             Layer::Particles {
                 rect,
                 effect,
@@ -982,7 +1039,7 @@ impl Renderer {
         }
     }
 
-    fn visualizer(&mut self, pm: &mut Pixmap, rect: &Rect, c: Color, bars: usize) {
+    fn visualizer(&mut self, pm: &mut Pixmap, rect: &Rect, c: Color, bars: usize, style: EqStyle) {
         let (x, y, w, h) = self.px(rect);
         let all: [f32; de_sensors::spectrum::BANDS] = if self.media.is_some() || self.show_all {
             // Beispiel für Vorschaubild und Editor.
@@ -990,8 +1047,22 @@ impl Renderer {
                 let t = i as f64 * 0.35 + self.anim_t * 4.0;
                 (0.45 + 0.35 * t.sin() * (t * 0.37).cos()) as f32
             })
-        } else {
+        } else if style == EqStyle::Direct {
             de_sensors::spectrum::levels()
+        } else {
+            let raw = de_sensors::spectrum::raw_levels();
+            if style == EqStyle::Hard {
+                raw
+            } else {
+                let now = std::time::Instant::now();
+                let (last, shown) = self
+                    .eq
+                    .entry(self.cur_layer)
+                    .or_insert((now, [0.0; de_sensors::spectrum::BANDS]));
+                smooth(shown, &raw, now.duration_since(*last).as_secs_f32());
+                *last = now;
+                *shown
+            }
         };
         let slot = w / bars as f32;
         for i in 0..bars {
@@ -2046,5 +2117,23 @@ mod tests {
             assert_eq!((pm.width(), pm.height()), (3, 5));
             assert_eq!(pm.data(), slow.data(), "Drehung {rot}");
         }
+    }
+}
+
+#[cfg(test)]
+mod eq_tests {
+    use super::smooth;
+
+    #[test]
+    fn soft_equalizer_glides_instead_of_jumping() {
+        let mut shown = [0.0f32; 3];
+        smooth(&mut shown, &[1.0; 3], 0.016);
+        assert!(shown[1] > 0.1 && shown[1] < 0.4, "{}", shown[1]);
+        for _ in 0..60 {
+            smooth(&mut shown, &[1.0; 3], 0.016);
+        }
+        assert!(shown[1] > 0.99);
+        smooth(&mut shown, &[0.0; 3], 0.016);
+        assert!(shown[1] > 0.9, "fällt träge");
     }
 }

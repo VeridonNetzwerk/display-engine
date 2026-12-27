@@ -3,7 +3,7 @@
 // Kostenlos, ohne Konto und ohne Bezahlung.
 
 import { LineEdit, TextEdit } from "std-widgets.slint";
-import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label, Badge, Toggle, Vw, TileSizeSlider, CardShell, Splitter } from "theme.slint";
+import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label, Badge, Toggle, Vw, TileSizeSlider, CardShell, TileMark, Splitter } from "theme.slint";
 
 export struct DcItem {
     id: string,
@@ -210,6 +210,7 @@ component DcCard inherits Rectangle {
     callback clicked;
     callback activate;
     property <string> key: "dc:" + root.item.id;
+    property <bool> mark-hov;
     card := CardShell {
         width: parent.width;
         height: parent.height;
@@ -219,7 +220,7 @@ component DcCard inherits Rectangle {
         title: root.item.title;
         subtitle: root.item.byline;
         footer-right: root.item.up > 0 ? 40px : 0px;
-        hold-hover: pill.hov;
+        hold-hover: pill.hov || root.mark-hov;
         clicked => {
             root.clicked();
         }
@@ -230,18 +231,16 @@ component DcCard inherits Rectangle {
             Dc.hover(root.item.id, on);
         }
         // Passt nicht zur Displaygröße
-        if !root.item.fits: Rectangle {
-            x: card.img-x + 8px;
+        if !root.item.fits: TileMark {
+            changed hov => {
+                root.mark-hov = self.hov;
+            }
             y: card.img-y + 8px;
-            width: 22px;
-            height: 22px;
-            border-radius: 11px;
-            background: Pal.warn;
-            Icon {
-                width: 14px;
-                height: 14px;
-                d: Icons.warn;
-                color: #1e1f22;
+            right: card.img-x + card.img-w - 8px;
+            warn: true;
+            text: T.tr("fit.no_title", T.rev);
+            clicked => {
+                root.activate();
             }
         }
         if root.item.up > 0: HorizontalLayout {

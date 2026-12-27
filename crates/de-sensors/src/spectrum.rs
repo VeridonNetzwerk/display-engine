@@ -16,12 +16,14 @@ const IDLE: Duration = Duration::from_secs(3);
 
 struct State {
     levels: [f32; BANDS],
+    raw: [f32; BANDS],
     wanted: Option<Instant>,
     running: bool,
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
     levels: [0.0; BANDS],
+    raw: [0.0; BANDS],
     wanted: None,
     running: false,
 });
@@ -32,12 +34,24 @@ fn state() -> std::sync::MutexGuard<'static, State> {
 
 /// Pegel 0..1 von tief nach hoch. Startet bei Bedarf die Aufnahme; der erste Aufruf ist still.
 pub fn levels() -> [f32; BANDS] {
+    let s = wake();
+    s.levels
+}
+
+/// Wie [`levels`], aber ohne das sanfte Fallen: genau das, was gerade klingt.
+pub fn raw_levels() -> [f32; BANDS] {
+    let s = wake();
+    s.raw
+}
+
+/// Aufnahme wach halten (und bei Bedarf starten).
+fn wake() -> std::sync::MutexGuard<'static, State> {
     let mut s = state();
     s.wanted = Some(Instant::now());
     if !s.running {
         s.running = start();
     }
-    s.levels
+    s
 }
 
 /// Schnelle Fourier-Transformation (Länge eine Zweierpotenz).
@@ -198,6 +212,7 @@ fn capture() -> windows::core::Result<()> {
             let fall = last.elapsed().as_secs_f32() * 2.5;
             last = Instant::now();
             let mut s = state();
+            s.raw = new;
             for (old, new) in s.levels.iter_mut().zip(new) {
                 *old = new.max(*old - fall);
             }

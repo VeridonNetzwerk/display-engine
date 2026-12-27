@@ -336,6 +336,7 @@ pub fn new_layer(kind: &str, canvas: &Canvas) -> Option<Layer> {
             rect: centered(0.6, 0.25_f32.min(h)),
             color: "#22d3ee".into(),
             bars: 24,
+            response: String::new(),
         },
         _ => return None,
     })
@@ -1025,7 +1026,18 @@ pub fn layer_fields(l: &Layer, canvas: &Canvas, sensors: &[String]) -> Vec<Field
             f.push(field("speed", FieldKind::Number, speed.to_string()));
             f.push(field("size", FieldKind::Number, size.to_string()));
         }
-        Layer::Visualizer { color, bars, .. } => {
+        Layer::Visualizer {
+            color,
+            bars,
+            response,
+            ..
+        } => {
+            let shown = if response.is_empty() {
+                "eq_auto".to_string()
+            } else {
+                format!("eq_{response}")
+            };
+            f.push(choice("response", &shown, &crate::model::RESPONSES));
             f.push(field("color", FieldKind::Color, color.clone()));
             f.push(field("bars", FieldKind::Number, bars.to_string()));
         }
@@ -1384,6 +1396,16 @@ pub fn set_field(
         }
         (Layer::Particles { speed, .. }, "speed") => *speed = num(value)?.clamp(10.0, 400.0) as u32,
         (Layer::Particles { size, .. }, "size") => *size = num(value)?.clamp(25.0, 400.0) as u32,
+        (Layer::Visualizer { response, .. }, "response") => {
+            let v = value.trim();
+            if !crate::model::RESPONSES.contains(&v) {
+                return Err(FieldError::Choice);
+            }
+            *response = match v {
+                "eq_auto" => String::new(),
+                v => v.trim_start_matches("eq_").to_string(),
+            };
+        }
         (Layer::Visualizer { bars, .. }, "bars") => {
             *bars = value
                 .trim()

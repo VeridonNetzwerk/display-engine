@@ -1117,3 +1117,52 @@ export component AskDialog inherits Rectangle {
         }
     }
 }
+
+// Kleines Zeichen oben rechts auf einer Kachel (grüner Punkt bzw. Warnung). Erst unter der
+// Maus klappt es zur Beschriftung auf; `right` ist die rechte Kante, an der es hängt.
+export component TileMark inherits Rectangle {
+    in property <string> text;
+    in property <bool> warn;
+    in property <length> right;
+    out property <bool> hov: mta.has-hover;
+    callback clicked;
+    height: 22px;
+    width: root.hov ? row.preferred-width : 22px;
+    x: root.right - self.width;
+    border-radius: 11px;
+    background: root.warn ? Pal.warn : #121418d8;
+    clip: true;
+    row := HorizontalLayout {
+        x: parent.width - self.preferred-width;
+        width: self.preferred-width;
+        padding-left: root.hov ? 9px : 0px;
+        spacing: 6px;
+        if root.hov: Text {
+            text: root.text;
+            color: root.warn ? #1e1f22 : white;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            width: 22px;
+            if root.warn: Icon {
+                width: 14px;
+                height: 14px;
+                d: Icons.warn;
+                color: #1e1f22;
+            }
+            if !root.warn: Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: #4ade80;
+            }
+        }
+    }
+    mta := TouchArea {
+        clicked => {
+            root.clicked();
+        }
+    }
+}

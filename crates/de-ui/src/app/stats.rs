@@ -5,7 +5,6 @@
 //! Einstellungen; welche Themes man favorisiert hat, bleibt trotzdem nur in der Bibliothek.
 
 use super::*;
-use crate::St;
 use de_ui::store;
 use std::path::Path;
 
@@ -54,7 +53,7 @@ impl App {
 
     /// Ereignis senden, im Hintergrund; Fehler bleiben still (es ist nur eine Zahl).
     pub(super) fn stats_send(&mut self, theme: &str, event: &'static str) {
-        if !self.settings.send_stats || !store::valid_id(theme) {
+        if !store::valid_id(theme) {
             return;
         }
         let Some(client) = self.stats_client() else {
@@ -81,17 +80,6 @@ impl App {
             self.stats_send(&id, if on { "fav" } else { "unfav" });
         }
     }
-
-    fn send_stats_changed(&mut self, on: bool) {
-        self.settings.send_stats = on;
-        self.schedule_save();
-    }
-}
-
-pub(super) fn wire(w: &AppWindow) {
-    w.global::<St>().on_send_stats_changed(|v| {
-        with_app(|a| a.send_stats_changed(v));
-    });
 }
 
 #[cfg(test)]

@@ -680,6 +680,10 @@ pub enum Layer {
         color: String,
         #[serde(default = "bars")]
         bars: u32,
+        /// Wie die Balken reagieren: leer = wie in den Einstellungen, sonst `soft`,
+        /// `direct` oder `hard`.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        response: String,
     },
     /// Fallende Teilchen als fertiger Effekt: Regen, Schnee oder Blätter.
     Particles {
@@ -731,6 +735,9 @@ fn sweep() -> f32 {
 }
 /// Arten von [`Layer::Particles`].
 pub const EFFECTS: [&str; 3] = ["rain", "snow", "leaves"];
+
+/// Auswahl im Editor für die Reaktion des Equalizers; `eq_auto` wird leer gespeichert.
+pub const RESPONSES: [&str; 4] = ["eq_auto", "eq_soft", "eq_direct", "eq_hard"];
 
 fn amount() -> u32 {
     60

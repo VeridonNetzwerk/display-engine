@@ -78,7 +78,7 @@ fn main() {
     let (mut settings, library, consent, playlists, profiles) = match &dir {
         Some(d) => (
             Settings::load(d).value,
-            Library::load(d).value,
+            without_foregrounds(Library::load(d).value),
             Consent::load(d).value,
             Playlists::load(d).value,
             Profiles::load(d).value,
@@ -179,4 +179,12 @@ fn main() {
         a.tray = None;
     }
     de_media::dock::shutdown();
+}
+
+/// Vordergründe lassen sich nicht mehr wählen: keiner bleibt unsichtbar hängen.
+fn without_foregrounds(mut library: Library) -> Library {
+    for item in &mut library.items {
+        item.foreground = None;
+    }
+    library
 }

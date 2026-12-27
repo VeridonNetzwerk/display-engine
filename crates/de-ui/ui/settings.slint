@@ -3,6 +3,7 @@
 // Aussehen wie SpeedScan Manager).
 
 import { LineEdit } from "std-widgets.slint";
+import { Hp } from "help.slint";
 import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Toggle, DSlider, Dropdown, Label, Spinner, Card } from "theme.slint";
 import { StartupCard, ProfilesCard, RoutinesCard } from "multi.slint";
 
@@ -24,8 +25,16 @@ export global St {
     in-out property <bool> high-priority;
     in-out property <bool> check-updates: true;
     callback check-updates-changed(bool);
-    in-out property <bool> send-stats: true;
-    callback send-stats-changed(bool);
+    // Update-Karte unter „Über“: 0 noch nicht nachgesehen, 1 sucht, 2 aktuell,
+    // 3 neue Version, 4 nicht erreichbar
+    in property <int> update-state;
+    in property <string> update-found;
+    in property <string> update-news;
+    callback update-check-now();
+    callback update-download();
+    // 0 weich, 1 direkt, 2 hart
+    in-out property <int> equalizer: 0;
+    callback equalizer-changed(int);
     in-out property <float> volume: 80;
     in-out property <bool> muted;
     in-out property <bool> mute-others;
@@ -476,28 +485,6 @@ export component SettingsDialog inherits Rectangle {
                                         }
                                     }
                                 }
-                                SetRow {
-                                    title: T.tr("set.updates", T.rev);
-                                    hint: T.tr("set.updates_hint", T.rev);
-                                    control-width: 60px;
-                                    Toggle {
-                                        checked <=> St.check-updates;
-                                        toggled(v) => {
-                                            St.check-updates-changed(v);
-                                        }
-                                    }
-                                }
-                                SetRow {
-                                    title: T.tr("set.stats", T.rev);
-                                    hint: T.tr("set.stats_hint", T.rev);
-                                    control-width: 60px;
-                                    Toggle {
-                                        checked <=> St.send-stats;
-                                        toggled(v) => {
-                                            St.send-stats-changed(v);
-                                        }
-                                    }
-                                }
                             }
                         }
 
@@ -539,6 +526,22 @@ export component SettingsDialog inherits Rectangle {
                         // ===== Audio =====
                         if St.page == 2: VerticalLayout {
                             spacing: 16px;
+                            Card {
+                                title: T.tr("set.h.equalizer", T.rev);
+                                SetRow {
+                                    title: T.tr("set.equalizer", T.rev);
+                                    hint: T.tr("set.equalizer_hint", T.rev);
+                                    control-width: 220px;
+                                    Dropdown {
+                                        width: 220px;
+                                        options: [T.tr("ed.opt.eq_soft", T.rev), T.tr("ed.opt.eq_direct", T.rev), T.tr("ed.opt.eq_hard", T.rev)];
+                                        index <=> St.equalizer;
+                                        changed(i) => {
+                                            St.equalizer-changed(i);
+                                        }
+                                    }
+                                }
+                            }
                             Card {
                                 title: T.tr("set.h.audio", T.rev);
                                 Label {
@@ -772,14 +775,64 @@ export component SettingsDialog inherits Rectangle {
                                         spacing: 4px;
                                         Text {
                                             text: "Display Engine";
-                                            color: Pal.accent2;
-                                            font-size: 26px;
-                                            font-weight: 800;
-                                            font-italic: true;
+                                            color: Pal.text;
+                                            font-size: 22px;
+                                            font-weight: 650;
                                         }
                                         Label {
                                             text: "Display Engine " + T.tr("set.about.version", T.rev) + " " + root.version;
                                             font-size: 13px;
+                                        }
+                                    }
+                                }
+                            }
+                            Card {
+                                title: T.tr("set.updates", T.rev);
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    Rectangle {
+                                        width: 8px;
+                                        height: 8px;
+                                        y: (parent.height - self.height) / 2;
+                                        border-radius: 4px;
+                                        background: St.update-state == 3 ? Pal.accent : St.update-state == 2 ? Pal.ok : St.update-state == 4 ? Pal.warn : Pal.dim;
+                                    }
+                                    Label {
+                                        horizontal-stretch: 1;
+                                        vertical-alignment: center;
+                                        wrap: word-wrap;
+                                        color: Pal.text;
+                                        font-size: 13px;
+                                        text: St.update-state == 1 ? T.tr("upd.checking", T.rev) : St.update-state == 2 ? T.tr("upd.current", T.rev) : St.update-state == 3 ? T.tr("upd.title", T.rev) + ": " + St.update-found : St.update-state == 4 ? T.tr("upd.failed", T.rev) : T.tr("upd.not_checked", T.rev);
+                                    }
+                                    if St.update-state == 3: Button2 {
+                                        text: T.tr("upd.open", T.rev);
+                                        clicked => {
+                                            St.update-download();
+                                        }
+                                    }
+                                    Button2 {
+                                        text: T.tr("upd.check_now", T.rev);
+                                        icon: Icons.refresh;
+                                        enabled: St.update-state != 1;
+                                        clicked => {
+                                            St.update-check-now();
+                                        }
+                                    }
+                                }
+                                if St.update-state == 3 && St.update-news != "": Label {
+                                    text: St.update-news;
+                                    wrap: word-wrap;
+                                    font-size: 12px;
+                                }
+                                SetRow {
+                                    title: T.tr("set.updates_auto", T.rev);
+                                    hint: T.tr("set.updates_hint", T.rev);
+                                    control-width: 60px;
+                                    Toggle {
+                                        checked <=> St.check-updates;
+                                        toggled(v) => {
+                                            St.check-updates-changed(v);
                                         }
                                     }
                                 }
@@ -814,6 +867,13 @@ export component SettingsDialog inherits Rectangle {
                                     HorizontalLayout {
                                         spacing: 8px;
                                         alignment: end;
+                                        Button2 {
+                                            text: T.tr("set.about.help", T.rev);
+                                            clicked => {
+                                                root.open = false;
+                                                Hp.help-open = true;
+                                            }
+                                        }
                                         Button2 {
                                             text: T.tr("set.about.issue", T.rev);
                                             icon: Icons.warn;

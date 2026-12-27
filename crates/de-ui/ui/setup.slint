@@ -321,17 +321,6 @@ export component SetupDialog inherits Rectangle {
                         }
                     }
                 }
-                if root.step == 3: SetRow {
-                    title: T.tr("set.stats", T.rev);
-                    hint: T.tr("set.stats_hint", T.rev);
-                    control-width: 60px;
-                    Toggle {
-                        checked <=> St.send-stats;
-                        toggled(v) => {
-                            St.send-stats-changed(v);
-                        }
-                    }
-                }
                 if root.step == 4: SetRow {
                     title: T.tr("set.fps", T.rev);
                     hint: T.tr("set.fps_hint", T.rev);

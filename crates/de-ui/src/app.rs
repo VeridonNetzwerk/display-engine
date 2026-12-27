@@ -211,12 +211,6 @@ fn kind_index(k: Kind) -> i32 {
     }
 }
 
-fn file_name(p: &std::path::Path) -> String {
-    p.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| p.display().to_string())
-}
-
 fn model_label(m: &Model) -> String {
     format!("{} {}", m.vendor, m.name)
 }
@@ -381,7 +375,6 @@ impl App {
         sensors::wire(&w);
         update::wire(&w);
         lists::wire(&w);
-        stats::wire(&w);
         hover::wire(&w);
         routines::wire(&w);
         self.editor.push_all(&w);
@@ -1235,16 +1228,6 @@ impl App {
         }
     }
 
-    pub fn set_foreground(&mut self, path: Option<PathBuf>) {
-        let Some(item) = self.selected.and_then(|id| self.library.get_mut(id)) else {
-            return;
-        };
-        item.foreground = path;
-        self.push_selection();
-        self.schedule_save();
-        self.request_preview(None);
-    }
-
     pub fn interval_changed(&mut self) {
         let (Some(id), Some(w)) = (self.selected, &self.window) else {
             return;
@@ -1349,13 +1332,6 @@ impl App {
                     Vec::new()
                 };
                 w.set_theme_props(ModelRc::new(VecModel::from(rows)));
-                w.set_fg_name(
-                    item.foreground
-                        .as_deref()
-                        .map(file_name)
-                        .unwrap_or_default()
-                        .into(),
-                );
             }
             None => {
                 w.set_selected_id(-1);
@@ -1905,6 +1881,20 @@ impl App {
                 },
                 connected: d.connected,
                 firmware: d.firmware.clone().unwrap_or_default().into(),
+                screen: d
+                    .info
+                    .model
+                    .as_ref()
+                    .map(|m| {
+                        let (a, b) = (m.framebuffer.width, m.framebuffer.height);
+                        format!("{} × {}", a.max(b), a.min(b))
+                    })
+                    .unwrap_or_default()
+                    .into(),
+                aspect: d.info.model.as_ref().map_or(0.0, |m| {
+                    let (a, b) = (m.framebuffer.width, m.framebuffer.height);
+                    a.max(b) as f32 / a.min(b).max(1) as f32
+                }),
                 is_virtual: d.info.is_virtual,
                 has_consent: d.has_consent,
             })
@@ -2429,18 +2419,6 @@ fn wire(w: &AppWindow) {
         {
             with_app(|a| a.add_slideshow(dir));
         }
-    });
-    w.on_pick_foreground(|| {
-        if let Some(p) = rfd::FileDialog::new()
-            .set_title(t("dialog.pick_foreground"))
-            .add_filter("PNG", &["png"])
-            .pick_file()
-        {
-            with_app(|a| a.set_foreground(Some(p)));
-        }
-    });
-    w.on_clear_foreground(|| {
-        with_app(|a| a.set_foreground(None));
     });
     w.on_add_web(|text| {
         with_app(|a| a.add_web(text.as_str()));

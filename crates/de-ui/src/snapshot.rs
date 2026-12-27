@@ -171,6 +171,23 @@ fn snapshot_share_dialog() {
     w.set_tiles(ModelRc::new(VecModel::from(tiles.clone())));
     w.set_tab(0);
     grab(&win, size, &dir.join("library-tiles.png"));
+    let card = |name: &str, screen: &str, aspect: f32, status, connected| crate::DeviceCardData {
+        key: "CT92INCH".into(),
+        name: name.into(),
+        usb: "USB 1cbe:0092".into(),
+        screen: screen.into(),
+        aspect,
+        status,
+        connected,
+        ..Default::default()
+    };
+    w.set_devices(ModelRc::new(VecModel::from(vec![
+        card("TURZX 9,2 Zoll", "1920 × 462", 4.16, 0, true),
+        card("Anderes Display", "480 × 320", 1.5, 2, false),
+    ])));
+    w.set_tab(3);
+    grab(&win, size, &dir.join("devices.png"));
+    w.set_tab(0);
     w.global::<crate::Vw>().set_right_collapsed(true);
     grab(&win, size, &dir.join("library-collapsed.png"));
     w.global::<crate::Vw>().set_right_collapsed(false);
@@ -559,6 +576,11 @@ fn snapshot_share_dialog() {
     grab(&win, size, &dir.join("settings-general.png"));
     st.set_page(4);
     grab(&win, size, &dir.join("settings-about.png"));
+    st.set_update_state(3);
+    st.set_update_found("0.2.0".into());
+    grab(&win, size, &dir.join("settings-about-update.png"));
+    st.set_page(2);
+    grab(&win, size, &dir.join("settings-audio.png"));
 
     // Einstellungen → Erweitert: Profile und Routinen
     let pr = w.global::<crate::Pr>();
