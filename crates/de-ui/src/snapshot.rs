@@ -60,7 +60,12 @@ fn snapshot_share_dialog() {
     let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(Offscreen(win.clone()))).expect("Plattform");
     win.set_size(slint::PhysicalSize::new(size.0, size.1));
-    i18n::set(i18n::Lang::De);
+    // README-Bilder sind englisch.
+    i18n::set(if std::env::var_os("DE_README_PREVIEWS").is_some() {
+        i18n::Lang::En
+    } else {
+        i18n::Lang::De
+    });
     let w = AppWindow::new().expect("Fenster");
     crate::scene::apply(&w);
     w.global::<T>()
@@ -182,8 +187,8 @@ fn snapshot_share_dialog() {
         ..Default::default()
     };
     w.set_devices(ModelRc::new(VecModel::from(vec![
-        card("TURZX 9,2 Zoll", "1920 × 462", 4.16, 0, true),
-        card("Anderes Display", "480 × 320", 1.5, 2, false),
+        card("TURZX 9.2″", "1920 × 462", 4.16, 0, true),
+        card("Other display", "480 × 320", 1.5, 2, false),
     ])));
     w.set_tab(3);
     grab(&win, size, &dir.join("devices.png"));
@@ -828,9 +833,9 @@ fn readme_shots(
             up: 24 - i as i32,
             downloads: 240 - 20 * i as i32,
             favs: 30 - 3 * i as i32,
-            screen_short: "9,2 Zoll".into(),
+            screen_short: "9.2 inch".into(),
             screen: "4:1 · 1920 × 480".into(),
-            category: "Minimalistisch".into(),
+            category: "Minimal".into(),
             size: "240 KB".into(),
             license: "CC BY 4.0".into(),
             ..Default::default()
@@ -844,7 +849,7 @@ fn readme_shots(
     w.set_on_display_title("Studio Bonsai".into());
     w.set_displays(ModelRc::new(VecModel::from(vec![crate::DisplayEntry {
         key: "turzx".into(),
-        label: "TURZX 9,2″".into(),
+        label: "TURZX 9.2″".into(),
         sub: "1920 × 462".into(),
         state: 0,
     }])));

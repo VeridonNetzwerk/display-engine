@@ -5,180 +5,219 @@
 </picture>
 </p>
 
-<h3 align="center">Dein PC hat einen kleinen Bildschirm. Zeig darauf, was du willst.</h3>
+<h3 align="center">Your PC has a small screen. Show it what you want.</h3>
 
 <p align="center">
-  Bilder, Videos und Live-Themes mit Sensorwerten für die kleinen USB-Displays im PC.<br>
-  Für Windows, quelloffen und ohne Konto.
+  Images, videos and live themes with sensor values for the small USB displays in your PC.<br>
+  For Windows, open source and no account needed.
 </p>
 
 <p align="center">
-  <a href="https://github.com/VeridonNetzwerk/display-engine/releases"><img alt="Display Engine herunterladen" src="https://img.shields.io/badge/Herunterladen-für_Windows-e8862f?style=for-the-badge&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/VeridonNetzwerk/display-engine/releases"><img alt="Download Display Engine" src="https://img.shields.io/badge/Download-for_Windows-e8862f?style=for-the-badge&logo=windows&logoColor=white"></a>
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="Lizenz" src="https://img.shields.io/github/license/VeridonNetzwerk/display-engine?style=flat-square&color=e8862f&label=Lizenz"></a>
-  <a href="https://github.com/VeridonNetzwerk/display-engine/stargazers"><img alt="Sterne" src="https://img.shields.io/github/stars/VeridonNetzwerk/display-engine?style=flat-square&color=121418&label=Sterne"></a>
-  <a href="https://github.com/VeridonNetzwerk/display-engine/issues"><img alt="Offene Issues" src="https://img.shields.io/github/issues/VeridonNetzwerk/display-engine?style=flat-square&color=5d6b78&label=Issues"></a>
-  <a href="https://github.com/VeridonNetzwerk/display-engine/commits/main"><img alt="Letzter Commit" src="https://img.shields.io/github/last-commit/VeridonNetzwerk/display-engine?style=flat-square&color=5d6b78&label=Letzter%20Commit"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/VeridonNetzwerk/display-engine?style=flat-square&color=e8862f&label=License"></a>
+  <a href="https://github.com/VeridonNetzwerk/display-engine/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/VeridonNetzwerk/display-engine?style=flat-square&color=121418&label=Stars"></a>
+  <a href="https://github.com/VeridonNetzwerk/display-engine/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/VeridonNetzwerk/display-engine?style=flat-square&color=5d6b78&label=Issues"></a>
+  <a href="https://github.com/VeridonNetzwerk/display-engine/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/VeridonNetzwerk/display-engine?style=flat-square&color=5d6b78&label=Last%20Commit"></a>
 </p>
 
 <p align="center">
   <a href="#themes">Themes</a> &nbsp;·&nbsp;
-  <a href="#funktionen">Funktionen</a> &nbsp;·&nbsp;
+  <a href="#features">Features</a> &nbsp;·&nbsp;
   <a href="#displays">Displays</a> &nbsp;·&nbsp;
-  <a href="#schnellstart">Schnellstart</a> &nbsp;·&nbsp;
-  <a href="#selbst-bauen">Selbst bauen</a> &nbsp;·&nbsp;
-  <a href="#fehler-melden">Fehler melden</a>
+  <a href="#quick-start">Quick Start</a> &nbsp;·&nbsp;
+  <a href="#build-from-source">Build from source</a> &nbsp;·&nbsp;
+  <a href="#reporting-issues">Report Issues</a>
 </p>
 
-> **Stand:** frühe Version. Geprüft ist bisher nur der TURZX 9,2″ über USB. Mehr dazu unter
+> **Status:** early version. So far only the TURZX 9.2″ over USB has been tested. More in
 > [Displays](#displays).
 
 ## Themes
 
-<p align="center"><img alt="Zehn Themes aus der Sammlung: Life and Death, Bonsai, Tacho, Headphone Beat, Frost Blade, Silhouette Drift, Zero Two und mehr" src="docs/assets/screens/themes.webp"></p>
+<p align="center"><img alt="Ten themes from the collection: Life and Death, Bonsai, Gauges, Headphone Beat, Frost Blade, Silhouette Drift, Zero Two and more" src="docs/assets/screens/themes.webp"></p>
 
-<p align="center"><sub>Eine kleine Auswahl aus der Sammlung, gezeichnet mit echten Werten eines PCs.</sub></p>
+<p align="center"><sub>A small selection from the collection, drawn by Display Engine.</sub></p>
 
-## Funktionen
+## Features
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/library-night.webp">
-  <img alt="Bibliothek mit Themes, rechts die Vorschau des gewählten Themes" src="docs/assets/screens/library.webp">
+  <img alt="Library with themes, preview of the selected theme on the right" src="docs/assets/screens/library.webp">
 </picture>
 
-### Alles mit einem Klick aufs Display
+### Everything with one click on the display
 
-Bilder, GIFs, Videos, Diashows, Webseiten, gespiegelte Fenster und Themes sammelst du in
-deiner Bibliothek. Helligkeit, Farbe, Filter und Spiegelung stellst du für jeden Eintrag
-einzeln ein.
+Images, GIFs, videos, slideshows, websites, mirrored windows and themes are collected in
+your library. Brightness, colour, filters and mirroring are set separately for each entry.
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<img alt="Entdecken: öffentliche Theme-Sammlung" src="docs/assets/screens/discover.webp">
-<h3>Neue Themes entdecken</h3>
-Durchsuche die öffentliche Sammlung kostenlos und filtere nach der Größe deines Displays.
-Du siehst jedes Theme vor dem Laden, und deine eigenen kannst du teilen.
+<img alt="Discover: public theme collection" src="docs/assets/screens/discover.webp">
+<h3>Discover new themes</h3>
+<p>Browse the public collection for free and filter by your display size.</p>
+<p>You see every theme before loading it, and you can share your own.</p>
 </td>
 <td width="50%" valign="top">
-<img alt="Theme-Editor mit Ebenen und Eigenschaften" src="docs/assets/screens/editor.webp">
-<h3>Selbst bauen</h3>
-Text, Bilder, Balken, Uhren, Sensorwerte, Musik-Player und Equalizer. Dazu Regen, Schnee,
-Blätter, Keyframe-Animationen und 3D-Objekte, auf Wunsch live auf dem Display.
+<img alt="Theme editor with layers and properties" src="docs/assets/screens/editor.webp">
+<h3>Make your own</h3>
+<p>Text, images, bars, clocks, sensor values, music player and equalizer. Plus rain, snow,</p>
+<p>leaves, keyframe animations and 3D objects, optionally live on the display.</p>
 </td>
 </tr>
 <tr>
 <td valign="top">
-<img alt="Geräteseite mit dem angeschlossenen Display" src="docs/assets/screens/devices.webp">
-<h3>Deine Displays im Blick</h3>
-Mehrere Displays zeigen jeweils ihren eigenen Inhalt. Ein Testassistent prüft Rand, Farben
-und Drehung.
+<img alt="Device page with the connected display" src="docs/assets/screens/devices.webp">
+<h3>Keep an eye on your displays</h3>
+<p>Several displays each show their own content. A test assistant checks edges, colours</p>
+<p>and rotation.</p>
 </td>
 <td valign="top">
-<img alt="Einstellungen" src="docs/assets/screens/settings.webp">
-<h3>Läuft leise mit</h3>
-Auf Wunsch startet Display Engine mit Windows unsichtbar im Infobereich. Schließt du das
-Fenster, gibt es dessen Speicher wieder frei.
+<img alt="Settings" src="docs/assets/screens/settings.webp">
+<h3>Runs quietly in the background</h3>
+<p>Optionally Display Engine starts with Windows invisibly in the notification area. When you</p>
+<p>close the window, it frees up its memory.</p>
 </td>
 </tr>
 </table>
 
-### Außerdem
+### Also
 
-- **Live-Werte:** CPU mit Temperatur und Leistung, Grafikkarte, Arbeitsspeicher, Laufwerke,
-  Netzwerk, Spiel-FPS, Wetter und Uhrzeit.
-- **Konverter:** Themes von TURZX, Turing Smart Screen, libre-panel und Bezel übernehmen. Vor
-  dem Speichern siehst du, was übernommen wird und was verloren geht.
-- **Profile und Routinen:** ein anderer Look nach Uhrzeit oder solange ein Spiel läuft.
-- **Kommandozeile** für alles Wichtige.
-- **14 Sprachen**, hell und dunkel.
+- **Live values:** CPU with temperature and power, GPU, memory, drives,
+  network, game FPS, weather and time.
+- **Converter:** take over themes from TURZX, Turing Smart Screen, libre-panel and Bezel.
+  Before saving you see what is taken over and what is lost.
+- **Profiles and routines:** a different look after a certain time or while a game is running.
+- **Command line** for everything important.
+- **14 languages**, light and dark.
 
 ## Displays
 
-| Display | Stand |
+| Display | Status |
 |---|---|
-| TURZX 9,2″ (USB) | geprüft |
-| Weitere TURZX über USB, 1,6″ bis 14,5″ | ungeprüft |
-| Turing Smart Screen Rev. A bis D und baugleiche | ungeprüft |
-| WeAct 0,96″ und 3,5″ | ungeprüft |
-| Thermalright GrandVision (480×480) | ungeprüft |
+| TURZX 9.2″ (USB) | tested |
+| Other TURZX over USB, 1.6″ to 14.5″ | untested |
+| Turing Smart Screen Rev. A to D and identical models | untested |
+| WeAct 0.96″ and 3.5″ | untested |
+| Thermalright GrandVision (480×480) | untested |
 
-Ungeprüft heißt: Der Treiber ist geschrieben, lief aber noch an keinem echten Gerät. Displays
-anderer Hersteller, zum Beispiel von Corsair, werden derzeit nicht unterstützt. Hast du eines
-der ungeprüften ausprobiert? Dann [schreib kurz, ob es klappt](https://github.com/VeridonNetzwerk/display-engine/issues).
+Untested means: the driver is written, but it hasn't run on a real device yet. Displays from
+other manufacturers, for example from Corsair, are currently not supported. Have you tried one
+of the untested ones? Then [write briefly whether it works](https://github.com/VeridonNetzwerk/display-engine/issues).
 
-Display Engine sendet nur Befehle, deren Wirkung bekannt ist: Bild, Helligkeit, Drehung.
-Firmware- oder Speicherbefehle werden nie gesendet. Ungeprüfte Geräte werden erst beschrieben,
-wenn du zustimmst.
+Display Engine only sends commands whose effect is known: image, brightness, rotation.
+Firmware or memory commands are never sent. Untested devices are only described when you agree.
 
-## Voraussetzungen
+## Requirements
 
-- **Windows 11, 64 Bit.** Windows 10 sollte funktionieren, ist aber nicht geprüft.
-- **Administratorrechte.** Display Engine startet immer als Administrator, weil Windows
-  CPU-Temperatur und -Leistung nur so herausgibt.
-- **Treiber PawnIO** für die CPU-Werte. Der Installer richtet ihn mit ein (siehe unten).
-- **WebView2** für Webseiten auf dem Display. Unter Windows 11 ist es schon da.
-- **Ein unterstütztes USB-Display.** Ohne Display kannst du Themes trotzdem bauen und in der
-  Vorschau ansehen.
+<table>
+<tr>
+<td width="210" align="center"><img alt="Windows 11" src="https://img.shields.io/badge/Windows_11-0078d4?style=for-the-badge&logo=windows&logoColor=white"></td>
+<td><b>64-bit.</b> Windows 10 should work, but is untested.</td>
+</tr>
+<tr>
+<td width="210" align="center"><img alt="Administrator" src="https://img.shields.io/badge/Administrator-e8862f?style=for-the-badge"></td>
+<td>Windows only hands out CPU temperature and power this way.</td>
+</tr>
+<tr>
+<td width="210" align="center"><img alt="PawnIO" src="https://img.shields.io/badge/PawnIO-121418?style=for-the-badge"></td>
+<td>Driver for the CPU values. The installer sets it up.</td>
+</tr>
+<tr>
+<td width="210" align="center"><img alt="WebView2" src="https://img.shields.io/badge/WebView2-0f7c5a?style=for-the-badge&logo=microsoftedge&logoColor=white"></td>
+<td>For websites on the display. Already part of Windows 11.</td>
+</tr>
+<tr>
+<td width="210" align="center"><img alt="USB display" src="https://img.shields.io/badge/USB_display-5d6b78?style=for-the-badge&logo=usb&logoColor=white"></td>
+<td>A <a href="#displays">supported one</a>. Without it you can still build and preview themes.</td>
+</tr>
+</table>
 
-## Schnellstart
+## Quick Start
 
-1. Die neueste `DisplayEngine-<Version>-Setup.exe` unter
-   [Releases](https://github.com/VeridonNetzwerk/display-engine/releases) laden.
-2. Starten und die Windows-Abfrage bestätigen. Die Setup-Datei ist nicht signiert; warnt
-   SmartScreen, auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken.
-3. Zielordner wählen und festlegen, ob es eine Desktop-Verknüpfung, einen Eintrag im
-   Startmenü und den Autostart geben soll.
-4. „Installieren“ klicken. Danach startet Display Engine und zeigt dir in einer kurzen Tour
-   das Wichtigste.
-
-Der Installer richtet auch den Treiber **PawnIO** ein (offizielles, signiertes Setup von
-[pawnio.eu](https://pawnio.eu), GPL-2.0-or-later, Quelltext unter
-[github.com/namazso/PawnIO](https://github.com/namazso/PawnIO)). Display Engine liest damit
-nur Temperatur und Energiezähler der CPU. Ist PawnIO schon da, bleibt er unverändert. Beim
-Deinstallieren bleibt er stehen, weil andere Programme ihn auch nutzen; entfernen lässt er
-sich unter *Einstellungen → Apps*.
-
-Eine neuere Version wird über die alte installiert; deine Einstellungen bleiben. Entfernen
-lässt sich das Programm unter *Einstellungen → Apps* oder mit `uninstall.exe` im
-Programmordner. Dort wählst du, ob auch deine Einstellungen gelöscht werden.
+<table>
+<tr>
+<td width="25%" valign="top" align="center">
+<h3>1 · Download</h3>
+<p>Get <code>DisplayEngine-&lt;Version&gt;-Setup.exe</code> from <a href="https://github.com/VeridonNetzwerk/display-engine/releases">Releases</a>.</p>
+</td>
+<td width="25%" valign="top" align="center">
+<h3>2 · Start</h3>
+<p>Confirm the Windows prompt. The file isn't signed: on a SmartScreen warning pick <b>More info</b>, then <b>Run anyway</b>.</p>
+</td>
+<td width="25%" valign="top" align="center">
+<h3>3 · Install</h3>
+<p>Choose folder, shortcuts and autostart, then click <b>Install</b>.</p>
+</td>
+<td width="25%" valign="top" align="center">
+<h3>4 · Enjoy</h3>
+<p>Display Engine starts and shows you around in a short tour.</p>
+</td>
+</tr>
+</table>
 
 <details>
-<summary><b>Wo die Daten liegen</b></summary>
+<summary><b>Driver, updates and uninstalling</b></summary>
 
-| Was | Ort |
-|---|---|
-| Programm | `C:\Program Files\Display Engine` (oder dein Zielordner) |
-| Einstellungen, Profile, Themes | `%AppData%\Display Engine` |
-| Zwischenspeicher der Webansicht | `%LocalAppData%\Display Engine\WebView2` |
-
-Mit der Umgebungsvariable `DISPLAY_ENGINE_CONFIG_DIR` lässt sich der Einstellungsordner
-verlegen.
+- The installer also sets up **PawnIO** (official, signed setup from [pawnio.eu](https://pawnio.eu),
+  GPL-2.0-or-later, [source](https://github.com/namazso/PawnIO)). Display Engine only reads the
+  CPU's temperature and energy counter with it. An existing PawnIO stays unchanged.
+- A newer version installs over the old one; your settings stay.
+- Remove it under *Settings → Apps* or with `uninstall.exe`. You choose whether your settings go
+  too. PawnIO stays, because other programs use it; it has its own entry under *Settings → Apps*.
 </details>
 
 <details>
-<summary><b>Kommandozeile</b></summary>
+<summary><b>Where the data is stored</b></summary>
 
-```
-de devices                 angeschlossene Displays (liest nur)
-de status                  was gerade wo läuft
-de library                 Bibliothek mit Nummern
-de put 3 --on 1            Eintrag 3 auf Display 1
-de light 60                Helligkeit 60 %
-de profile apply Spielen   Profil anwenden
-de autostart on            mit Windows starten
-de sensors --watch         alle Sensoren live
-```
+| What | Location |
+|---|---|
+| Program | `C:\Program Files\Display Engine` (or your target folder) |
+| Settings, profiles, themes | `%AppData%\Display Engine` |
+| Cache of the web view | `%LocalAppData%\Display Engine\WebView2` |
 
-`de --help` zeigt alle Befehle.
+The settings folder can be moved using the environment variable `DISPLAY_ENGINE_CONFIG_DIR`.
 </details>
 
-## Selbst bauen
+<details>
+<summary><b>Command line</b></summary>
 
-Du brauchst [Rust](https://rustup.rs) (die Version legt `rust-toolchain.toml` fest) und die
-Visual Studio Build Tools mit „Desktopentwicklung mit C++“.
+```
+de devices                 connected displays (read-only)
+de status                  what is running where right now
+de library                 library with numbers
+de put 3 --on 1            entry 3 on display 1
+de light 60                brightness 60 %
+de profile apply Gaming    apply profile
+de autostart on            start with Windows
+de sensors --watch         all sensors live
+```
+
+`de --help` shows all commands.
+</details>
+
+## Build from source
+
+Display Engine is written in Rust, the window is built with Slint. You can build all of it
+yourself, without any account or key.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<h3>What you need</h3>
+<a href="https://rustup.rs">Rust</a> (<code>rust-toolchain.toml</code> picks the version) and the Visual Studio Build Tools with <b>Desktop development with C++</b>.
+</td>
+<td width="50%" valign="top">
+<h3>What you get</h3>
+<code>display-engine.exe</code> (the app) and <code>de.exe</code> (the command line) in <code>target\release</code>.
+</td>
+</tr>
+</table>
+
+**Build it**
 
 ```powershell
 git clone https://github.com/VeridonNetzwerk/display-engine.git
@@ -186,86 +225,107 @@ cd display-engine
 cargo build --release
 ```
 
-Danach liegen in `target\release`:
+**Test it**
 
-| Datei | Was |
-|---|---|
-| `display-engine.exe` | das Programm mit Fenster |
-| `de.exe` | die Kommandozeile |
-| `display-engine-setup.exe` | ohne eingebettetes Paket: der Deinstaller |
+```powershell
+cargo test
+```
 
-Den fertigen Installer baut `tools\build-installer.ps1`. Er sammelt App, Kommandozeile,
-Lizenz und das offizielle PawnIO-Setup (nur wenn Größe, SHA-256 und Signatur stimmen) und
-legt `dist\DisplayEngine-<Version>-Setup.exe` ab:
+**Make the installer** (lands in `dist\`, PawnIO is only packed if size, SHA-256 and signature match)
 
 ```powershell
 .\tools\build-installer.ps1
 ```
 
-Die Tests laufen mit `cargo test`.
+<details>
+<summary><b>How the code is laid out</b></summary>
 
-## Datenschutz
+| Folder in `crates` | What it does |
+|---|---|
+| `de-ui` | window, tray icon, translations |
+| `de-devices` | display catalog and drivers |
+| `de-render` | composes the picture |
+| `de-theme` | the `.detheme` format: load, check, draw |
+| `de-media` | GIF, video, slideshow |
+| `de-sensors` | CPU, memory, GPU, network, drives |
+| `de-convert` | imports other theme formats |
+| `de-core` | settings, library, profiles |
+| `display-engine` | the command line `de` |
+| `de-setup` | installer and uninstaller |
+</details>
 
-Display Engine läuft ohne Konto. Downloads und Favoriten aus „Entdecken“ werden anonym
-gezählt, dazu gehört nur eine zufällige Kennung deiner Installation. Ins Internet geht das
-Programm außerdem für „Entdecken“, für Webseiten auf dem Display, für Wetter und Karte und
-für die Suche nach Updates, die du abschalten kannst. Die Einzelheiten stehen im Programm
-unter *Einstellungen → Über*.
+## Privacy
 
-## Fehler melden
+Display Engine runs without an account. Downloads and favorites from "Discover" are counted
+anonymously, and only include a random identifier of your installation. The program also goes
+online for "Discover", for websites on the display, for weather and map, and for looking for
+updates, which you can turn off. The details are in the program under
+*Settings → About*.
 
-Fehler, Fragen und Ideen bitte als [Issue auf GitHub](https://github.com/VeridonNetzwerk/display-engine/issues). Hilfreich sind:
+## Reporting Issues
 
-- dein Displaymodell
-- die Version von Display Engine (*Einstellungen → Über*)
-- was du getan hast, was passiert ist und was du erwartet hast
-- wenn möglich ein Screenshot
-- bei Abstürzen das Absturzprotokoll (*Einstellungen → Über → Absturzprotokoll*). Es bleibt
-  auf deinem PC, bis du es selbst anhängst.
+<p align="center">
+  <a href="https://github.com/VeridonNetzwerk/display-engine/issues/new?labels=bug"><img alt="Report a bug" src="https://img.shields.io/badge/Report_a_bug-c4485e?style=for-the-badge&logo=github&logoColor=white"></a>
+  <a href="https://github.com/VeridonNetzwerk/display-engine/issues/new?labels=enhancement"><img alt="Suggest an idea" src="https://img.shields.io/badge/Suggest_an_idea-e8862f?style=for-the-badge&logo=github&logoColor=white"></a>
+</p>
 
-Problematische Themes auf „Entdecken“ meldest du direkt im Programm über die Fahne neben dem
-Theme.
+<table>
+<tr>
+<td width="33%" valign="top">
+<h3>Your setup</h3>
+<p>Display model and Display Engine version (<i>Settings → About</i>).</p>
+</td>
+<td width="33%" valign="top">
+<h3>What happened</h3>
+<p>What you did, what you saw and what you expected. A screenshot helps.</p>
+</td>
+<td width="33%" valign="top">
+<h3>Crashes</h3>
+<p>Attach the log from <i>Settings → About → Crash log</i>. It stays on your PC until you send it.</p>
+</td>
+</tr>
+</table>
 
-## Unterstützen
+A problematic theme in "Discover"? Use the flag next to it, right in the app.
 
-Display Engine ist kostenlos und bleibt es. Wenn es dir gefällt und du die Arbeit
-unterstützen willst:
+## Supporting
 
-<a href="https://www.paypal.com/donate/?hosted_button_id=972P9WTWE7RBU"><img alt="Mit PayPal spenden" src="https://img.shields.io/badge/Spenden-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white"></a>
+Display Engine is free and will stay that way. If you like it and want to support the work:
 
-Ein Stern auf GitHub und ein geteiltes Theme helfen auch.
+<a href="https://www.paypal.com/donate/?hosted_button_id=972P9WTWE7RBU"><img alt="Donate with PayPal" src="https://img.shields.io/badge/Donate-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white"></a>
 
-## Danksagung
+A star on GitHub and a shared theme also help.
 
-- [PawnIO](https://github.com/namazso/PawnIO) von namazso: Treiber für CPU-Temperatur und
-  -Leistung. Mitgeliefert werden das Setup (GPL-2.0-or-later) und zwei Module (LGPL-2.1),
-  beides unverändert, siehe `crates/de-sensors/pawnio`.
-- [Open-Meteo](https://open-meteo.com/): Wetterdaten (CC BY 4.0)
-- Die Projekte, deren Theme-Formate der Konverter liest:
-  [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python),
-  libre-panel und Bezel
-- Alle, die Themes teilen und Fehler melden
+## Acknowledgements
 
-### Gebaut mit
+| Thanks to | for | License |
+|---|---|---|
+| [PawnIO](https://github.com/namazso/PawnIO) by namazso | CPU temperature and power ([shipped unmodified](crates/de-sensors/pawnio)) | GPL-2.0-or-later, modules LGPL-2.1 |
+| [Open-Meteo](https://open-meteo.com/) | weather data | CC BY 4.0 |
+| [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python), libre-panel, Bezel | theme formats the converter reads | |
+| You | sharing themes and reporting bugs | |
 
-[Rust](https://www.rust-lang.org) ·
-[Slint](https://slint.dev) (Oberfläche) ·
-[windows-rs](https://github.com/microsoft/windows-rs) (Media Foundation, Windows-API) ·
-[webview2-com](https://github.com/wravery/webview2-rs) ·
-[nusb](https://github.com/kevinmehall/nusb) (USB) ·
-[image](https://github.com/image-rs/image) ·
-[tray-icon](https://github.com/tauri-apps/tray-icon) ·
-[rfd](https://github.com/PolyMeilex/rfd) ·
-[ab_glyph](https://github.com/alexheretic/ab-glyph)
+### Built with
 
-## Hinweis zu KI
+<p>
+  <a href="https://www.rust-lang.org"><img alt="Rust" src="https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white"></a>
+  <a href="https://slint.dev"><img alt="Slint" src="https://img.shields.io/badge/Slint-2379f4?style=flat-square"></a>
+  <a href="https://github.com/microsoft/windows-rs"><img alt="windows-rs" src="https://img.shields.io/badge/windows--rs-0078d4?style=flat-square&logo=windows&logoColor=white"></a>
+  <a href="https://github.com/wravery/webview2-rs"><img alt="webview2-com" src="https://img.shields.io/badge/webview2--com-0f7c5a?style=flat-square&logo=microsoftedge&logoColor=white"></a>
+  <a href="https://github.com/kevinmehall/nusb"><img alt="nusb" src="https://img.shields.io/badge/nusb-5d6b78?style=flat-square&logo=usb&logoColor=white"></a>
+  <a href="https://github.com/image-rs/image"><img alt="image" src="https://img.shields.io/badge/image-7a5ea8?style=flat-square"></a>
+  <a href="https://github.com/tauri-apps/tray-icon"><img alt="tray-icon" src="https://img.shields.io/badge/tray--icon-24c8db?style=flat-square&logo=tauri&logoColor=white"></a>
+  <a href="https://github.com/PolyMeilex/rfd"><img alt="rfd" src="https://img.shields.io/badge/rfd-8a6d3b?style=flat-square"></a>
+  <a href="https://github.com/alexheretic/ab-glyph"><img alt="ab_glyph" src="https://img.shields.io/badge/ab__glyph-444444?style=flat-square"></a>
+</p>
 
-Große Teile dieses Projekts, also Code, Texte und Grafiken, sind mit Hilfe von KI entstanden
-(Claude von Anthropic; die Übersetzungen mit einem lokalen Modell). Jede Änderung wird
-geprüft und getestet, bevor sie veröffentlicht wird. Fehler können trotzdem drin sein; bitte
-melde sie.
+## Note on AI
 
-## Lizenz und Copyright
+Large parts of this project, that is code, texts and graphics, were created with the help of AI
+(Claude by Anthropic; the translations with a local model). Every change is checked and tested
+before it is published. Bugs can still be in it; please report them.
 
-© 2026 VeridonNetzwerk. Display Engine steht unter der [GPL-3.0-or-later](LICENSE). Die
-Themes in der öffentlichen Sammlung haben ihre eigene Lizenz, die bei jedem Theme steht.
+## License and Copyright
+
+© 2026 VeridonNetzwerk. Display Engine is under [GPL-3.0-or-later](LICENSE). The themes in the
+public collection have their own license, which is listed for each theme.

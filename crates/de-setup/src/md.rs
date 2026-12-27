@@ -58,6 +58,8 @@ fn strip_tags(s: &str) -> String {
         }
     }
     out.replace("&nbsp;", " ")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
         .replace("&amp;", "&")
         .trim()
         .to_string()
@@ -238,7 +240,7 @@ Absatz
         // Text aus HTML-Tabellen bleibt erhalten, Sprunglinks und Tags nicht.
         assert!(
             b.iter()
-                .any(|x| x.kind == 3 && x.text == "Neue Themes entdecken")
+                .any(|x| x.kind == 3 && x.text == "Discover new themes")
         );
         assert!(
             b.iter()
