@@ -1,7 +1,9 @@
+<p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-banner-night.png">
-  <img alt="Display Engine" src="docs/assets/readme-banner.png">
+  <img alt="Display Engine" src="docs/assets/readme-banner.png" width="540">
 </picture>
+</p>
 
 <h3 align="center">Dein PC hat einen kleinen Bildschirm. Zeig darauf, was du willst.</h3>
 
