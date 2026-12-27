@@ -94,10 +94,11 @@ component StateDot inherits Rectangle {
 component WinButton inherits Rectangle {
     in property <string> icon;
     in property <bool> danger: false;
+    in property <bool> shaded;
     callback clicked;
     width: 44px;
     height: 56px;
-    background: wta.has-hover ? (root.danger ? #c42b1c : Pal.hover) : transparent;
+    background: wta.has-hover ? (root.danger ? #c42b1c : root.shaded ? #ffffff22 : Pal.hover) : transparent;
     animate background { duration: 100ms; }
     Icon {
         x: (parent.width - self.width) / 2;
@@ -106,7 +107,7 @@ component WinButton inherits Rectangle {
         height: 15px;
         stroke-width: 1.3px;
         d: root.icon;
-        color: wta.has-hover && root.danger ? #ffffff : Pal.text;
+        color: root.shaded || (wta.has-hover && root.danger) ? #ffffff : Pal.text;
     }
     wta := TouchArea {
         clicked => {
@@ -2124,6 +2125,248 @@ export component AppWindow inherits Window {
         }
     }
 
+    // ================= Eigene Titelleiste =================
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: 56px;
+        // Ziehen verschiebt das Fenster, Doppelklick maximiert
+        TouchArea {
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                    root.win-drag();
+                }
+            }
+            double-clicked => {
+                root.win-maximize();
+            }
+        }
+        HorizontalLayout {
+            x: 22px;
+            height: 56px;
+            spacing: 10px;
+            Mark {
+                y: 15px;
+                width: 26px;
+                height: 26px;
+                stroke: 2.4px;
+            }
+            if root.width >= 1260px: Wordmark {
+                vertical-alignment: center;
+            }
+        }
+        // Die vier Bereiche als Reiter
+        HorizontalLayout {
+            x: root.width >= 1260px ? 250px : 66px;
+            y: 10px;
+            width: self.preferred-width;
+            height: 36px;
+            spacing: 4px;
+            tlib := TabBox {
+                text: T.tr("tab.library", T.rev);
+                active: root.tab == 0;
+                clicked => {
+                    root.settings-open = false;
+                    root.tab = 0;
+                }
+            }
+            tdc := TabBox {
+                text: T.tr("tab.discover", T.rev);
+                active: root.tab == 1;
+                clicked => {
+                    root.settings-open = false;
+                    root.tab = 1;
+                    Dc.opened();
+                }
+            }
+            tcv := TabBox {
+                text: T.tr("tab.converter", T.rev);
+                active: root.tab == 2;
+                clicked => {
+                    root.settings-open = false;
+                    root.tab = 2;
+                }
+            }
+            ted := TabBox {
+                text: T.tr("lib.theme_editor", T.rev);
+                active: root.tab == 4;
+                clicked => {
+                    root.settings-open = false;
+                    root.tab = 4;
+                }
+            }
+        }
+        // Rechts: Update-Hinweis, Display-Wahl, Geräte, Hilfe, Einstellungen
+        HorizontalLayout {
+            x: parent.width - self.width - winbtns.width - 12px;
+            width: self.preferred-width;
+            height: 56px;
+            spacing: 8px;
+            if root.update-version != "": Rectangle {
+                y: 12px;
+                height: 32px;
+                width: upl.preferred-width;
+                border-radius: 4px;
+                background: uta.has-hover ? Pal.accent-hover : Pal.accent;
+                upl := HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 12px;
+                    spacing: 6px;
+                    Icon {
+                        width: 16px;
+                        height: 16px;
+                        y: (parent.height - self.height) / 2;
+                        d: Icons.arrow-down;
+                        color: Pal.accent-text;
+                    }
+                    Text {
+                        text: root.width < 1180px ? "" : T.tr("upd.pill", T.rev) + " " + root.update-version;
+                        color: Pal.accent-text;
+                        font-size: 12px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+                uta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.dialog = 3;
+                    }
+                }
+            }
+            pick := Rectangle {
+                width: root.width < 1180px ? 130px : 200px;
+                height: 34px;
+                y: 11px;
+                Rectangle {
+                    height: 34px;
+                    border-radius: 4px;
+                    background: pta.has-hover ? Pal.btn : Pal.input;
+                    border-width: 1px;
+                    border-color: Pal.line;
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 10px;
+                        spacing: 9px;
+                        StateDot {
+                            y: (parent.height - 8px) / 2;
+                            state: root.current.state;
+                        }
+                        Text {
+                            text: root.current.label;
+                            color: Pal.text;
+                            font-size: 13px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        Icon {
+                            y: (parent.height - self.height) / 2;
+                            width: 16px;
+                            height: 16px;
+                            d: Icons.chevron;
+                            color: Pal.text;
+                        }
+                    }
+                    pta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            popup.show();
+                        }
+                    }
+                }
+                popup := PopupWindow {
+                    x: parent.width - self.width;
+                    y: parent.height + 6px;
+                    width: 300px;
+                    Rectangle {
+                        background: Pal.popup;
+                        border-radius: 6px;
+                        border-width: 1px;
+                        border-color: Pal.line;
+                        drop-shadow-blur: 22px;
+                        drop-shadow-color: #00000080;
+                        VerticalLayout {
+                            padding-top: 6px;
+                            padding-bottom: 6px;
+                            padding-left: 1px;
+                            padding-right: 1px;
+                            spacing: 2px;
+                            for d[i] in root.displays: Rectangle {
+                                height: 48px;
+                                background: dta.has-hover ? Pal.hover : i == root.display-index ? Pal.accent-soft : transparent;
+                                HorizontalLayout {
+                                    padding-left: 14px;
+                                    spacing: 12px;
+                                    StateDot {
+                                        y: (parent.height - 8px) / 2;
+                                        state: d.state;
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Text {
+                                            text: d.label;
+                                            color: Pal.text;
+                                            font-size: 13px;
+                                        }
+                                        Text {
+                                            text: d.sub;
+                                            color: dta.has-hover ? Pal.text2 : Pal.dim;
+                                            font-size: 11px;
+                                        }
+                                    }
+                                }
+                                dta := TouchArea {
+                                    clicked => {
+                                        root.display-index = i;
+                                        root.select-display(i);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            tdev := RoundTool {
+                y: 11px;
+                icon: Icons.monitor;
+                active: root.tab == 3;
+                clicked => {
+                    root.settings-open = false;
+                    root.tab = 3;
+                }
+            }
+            thelp := RoundTool {
+                y: 11px;
+                icon: Icons.help;
+                active: Hp.tour-open;
+                clicked => {
+                    root.settings-open = false;
+                    Hp.tour-start();
+                }
+            }
+            tset := RoundTool {
+                y: 11px;
+                icon: Icons.gear;
+                active: root.settings-open;
+                clicked => {
+                    root.settings-open = !root.settings-open;
+                }
+            }
+            // Rechte Spalte (Bibliothek, „Entdecken“) ein- und ausklappen
+            if root.tab == 0 || root.tab == 1: RoundTool {
+                y: 11px;
+                icon: Vw.right-collapsed ? Icons.panel-open : Icons.panel-close;
+                clicked => {
+                    Vw.right-collapsed = !Vw.right-collapsed;
+                    Vw.panes-done();
+                }
+            }
+        }
+    }
+
+
             // ===== Webseite hinzufügen =====
             if root.dialog == 1: Rectangle {
                 background: #000000aa;
@@ -2451,248 +2694,15 @@ export component AppWindow inherits Window {
             if Dc.report-open: ReportDialog { }
 
 
-    // ================= Eigene Titelleiste =================
+    // Über den Fenstern: Sperre der Kopfzeile und die Fensterknöpfe
     Rectangle {
         x: 0;
         y: 0;
         width: root.width;
         height: 56px;
-        // Ziehen verschiebt das Fenster, Doppelklick maximiert
-        TouchArea {
-            pointer-event(e) => {
-                if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
-                    root.win-drag();
-                }
-            }
-            double-clicked => {
-                root.win-maximize();
-            }
-        }
-        HorizontalLayout {
-            x: 22px;
-            height: 56px;
-            spacing: 10px;
-            Mark {
-                y: 15px;
-                width: 26px;
-                height: 26px;
-                stroke: 2.4px;
-            }
-            if root.width >= 1260px: Wordmark {
-                vertical-alignment: center;
-            }
-        }
-        // Die vier Bereiche als Reiter
-        HorizontalLayout {
-            x: root.width >= 1260px ? 250px : 66px;
-            y: 10px;
-            width: self.preferred-width;
-            height: 36px;
-            spacing: 4px;
-            tlib := TabBox {
-                text: T.tr("tab.library", T.rev);
-                active: root.tab == 0;
-                clicked => {
-                    root.settings-open = false;
-                    root.tab = 0;
-                }
-            }
-            tdc := TabBox {
-                text: T.tr("tab.discover", T.rev);
-                active: root.tab == 1;
-                clicked => {
-                    root.settings-open = false;
-                    root.tab = 1;
-                    Dc.opened();
-                }
-            }
-            tcv := TabBox {
-                text: T.tr("tab.converter", T.rev);
-                active: root.tab == 2;
-                clicked => {
-                    root.settings-open = false;
-                    root.tab = 2;
-                }
-            }
-            ted := TabBox {
-                text: T.tr("lib.theme_editor", T.rev);
-                active: root.tab == 4;
-                clicked => {
-                    root.settings-open = false;
-                    root.tab = 4;
-                }
-            }
-        }
-        // Rechts: Update-Hinweis, Display-Wahl, Geräte, Hilfe, Einstellungen
-        HorizontalLayout {
-            x: parent.width - self.width - winbtns.width - 12px;
-            width: self.preferred-width;
-            height: 56px;
-            spacing: 8px;
-            if root.update-version != "": Rectangle {
-                y: 12px;
-                height: 32px;
-                width: upl.preferred-width;
-                border-radius: 4px;
-                background: uta.has-hover ? Pal.accent-hover : Pal.accent;
-                upl := HorizontalLayout {
-                    padding-left: 10px;
-                    padding-right: 12px;
-                    spacing: 6px;
-                    Icon {
-                        width: 16px;
-                        height: 16px;
-                        y: (parent.height - self.height) / 2;
-                        d: Icons.arrow-down;
-                        color: Pal.accent-text;
-                    }
-                    Text {
-                        text: root.width < 1180px ? "" : T.tr("upd.pill", T.rev) + " " + root.update-version;
-                        color: Pal.accent-text;
-                        font-size: 12px;
-                        font-weight: 600;
-                        vertical-alignment: center;
-                    }
-                }
-                uta := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        root.dialog = 3;
-                    }
-                }
-            }
-            pick := Rectangle {
-                width: root.width < 1180px ? 130px : 200px;
-                height: 34px;
-                y: 11px;
-                Rectangle {
-                    height: 34px;
-                    border-radius: 4px;
-                    background: pta.has-hover ? Pal.btn : Pal.input;
-                    border-width: 1px;
-                    border-color: Pal.line;
-                    HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 10px;
-                        spacing: 9px;
-                        StateDot {
-                            y: (parent.height - 8px) / 2;
-                            state: root.current.state;
-                        }
-                        Text {
-                            text: root.current.label;
-                            color: Pal.text;
-                            font-size: 13px;
-                            vertical-alignment: center;
-                            overflow: elide;
-                            horizontal-stretch: 1;
-                        }
-                        Icon {
-                            y: (parent.height - self.height) / 2;
-                            width: 16px;
-                            height: 16px;
-                            d: Icons.chevron;
-                            color: Pal.text;
-                        }
-                    }
-                    pta := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => {
-                            popup.show();
-                        }
-                    }
-                }
-                popup := PopupWindow {
-                    x: parent.width - self.width;
-                    y: parent.height + 6px;
-                    width: 300px;
-                    Rectangle {
-                        background: Pal.popup;
-                        border-radius: 6px;
-                        border-width: 1px;
-                        border-color: Pal.line;
-                        drop-shadow-blur: 22px;
-                        drop-shadow-color: #00000080;
-                        VerticalLayout {
-                            padding-top: 6px;
-                            padding-bottom: 6px;
-                            padding-left: 1px;
-                            padding-right: 1px;
-                            spacing: 2px;
-                            for d[i] in root.displays: Rectangle {
-                                height: 48px;
-                                background: dta.has-hover ? Pal.hover : i == root.display-index ? Pal.accent-soft : transparent;
-                                HorizontalLayout {
-                                    padding-left: 14px;
-                                    spacing: 12px;
-                                    StateDot {
-                                        y: (parent.height - 8px) / 2;
-                                        state: d.state;
-                                    }
-                                    VerticalLayout {
-                                        alignment: center;
-                                        Text {
-                                            text: d.label;
-                                            color: Pal.text;
-                                            font-size: 13px;
-                                        }
-                                        Text {
-                                            text: d.sub;
-                                            color: dta.has-hover ? Pal.text2 : Pal.dim;
-                                            font-size: 11px;
-                                        }
-                                    }
-                                }
-                                dta := TouchArea {
-                                    clicked => {
-                                        root.display-index = i;
-                                        root.select-display(i);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            tdev := RoundTool {
-                y: 11px;
-                icon: Icons.monitor;
-                active: root.tab == 3;
-                clicked => {
-                    root.settings-open = false;
-                    root.tab = 3;
-                }
-            }
-            thelp := RoundTool {
-                y: 11px;
-                icon: Icons.help;
-                active: Hp.tour-open;
-                clicked => {
-                    root.settings-open = false;
-                    Hp.tour-start();
-                }
-            }
-            tset := RoundTool {
-                y: 11px;
-                icon: Icons.gear;
-                active: root.settings-open;
-                clicked => {
-                    root.settings-open = !root.settings-open;
-                }
-            }
-            // Rechte Spalte (Bibliothek, „Entdecken“) ein- und ausklappen
-            if root.tab == 0 || root.tab == 1: RoundTool {
-                y: 11px;
-                icon: Vw.right-collapsed ? Icons.panel-open : Icons.panel-close;
-                clicked => {
-                    Vw.right-collapsed = !Vw.right-collapsed;
-                    Vw.panes-done();
-                }
-            }
-        }
         // Offene Fenster sperren die Kopfzeile. Abgedunkelt wird sie schon vom Fenster selbst.
-        if root.settings-open || Ta.open || Hp.help-open || Cc.open || Sh.open || Dc.report-open
-            || (Dc.filters-open && root.tab == 1) || (root.filters-open && root.tab == 0) || root.dialog != 0 || root.setup-open: Rectangle {
+        property <bool> open-window: root.settings-open || Ta.open || Hp.help-open || Cc.open || Sh.open || Dc.report-open || (Dc.filters-open && root.tab == 1) || (root.filters-open && root.tab == 0) || root.dialog != 0 || root.setup-open;
+        if self.open-window: Rectangle {
             x: 0;
             width: parent.width - winbtns.width;
             background: root.setup-open ? Pal.bg : transparent;
@@ -2708,23 +2718,27 @@ export component AppWindow inherits Window {
             }
         }
         winbtns := HorizontalLayout {
+            property <bool> dark: parent.open-window && !root.setup-open;
             x: parent.width - self.width;
             y: 0;
             width: 132px;
             height: 56px;
             WinButton {
+                shaded: winbtns.dark;
                 icon: "M6 12 L18 12";
                 clicked => {
                     root.win-minimize();
                 }
             }
             WinButton {
+                shaded: winbtns.dark;
                 icon: root.win-maximized ? "M8 9 L16 9 L16 17 L8 17 Z M10 9 L10 7 L18 7 L18 15 L16 15" : "M7 7 L17 7 L17 17 L7 17 Z";
                 clicked => {
                     root.win-maximize();
                 }
             }
             WinButton {
+                shaded: winbtns.dark;
                 icon: Icons.close;
                 danger: true;
                 clicked => {
