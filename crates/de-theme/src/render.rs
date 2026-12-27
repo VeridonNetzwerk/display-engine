@@ -48,6 +48,7 @@ pub struct Renderer {
     /// Fertig gerasterter Text je Ebene. Text ändert sich meist nur im Sensortakt, gezeichnet
     /// wird bei Animationen aber 30-mal pro Sekunde; das Rastern ist der teuerste Teil.
     stamps: HashMap<usize, Stamp>,
+    sprites: HashMap<usize, Sprite>,
     /// Weicher Equalizer: Zeit und Pegel des letzten Bildes je Ebene.
     eq: HashMap<usize, (std::time::Instant, [f32; de_sensors::spectrum::BANDS])>,
     /// Feste Musik-Angaben statt der echten (Vorschaubilder: nie das eigene Lied zeigen).
@@ -88,6 +89,14 @@ struct StampKey {
     style: TextStyle,
     rect: [u32; 4],
     size: (u32, u32),
+}
+
+/// Ausschnitt einer gedrehten oder bewegten Bild-Ebene. Er ändert sich nie, nur seine Lage;
+/// ohne ihn kostet jedes kleine Bildchen je Bild so viel wie die ganze Fläche.
+struct Sprite {
+    key: (String, bool, [u32; 4], (u32, u32)),
+    area: tiny_skia::IntRect,
+    part: Pixmap,
 }
 
 /// Rechteck um alles Sichtbare, mit zwei Pixeln Rand für die weiche Kante beim Drehen.
@@ -188,6 +197,7 @@ impl Renderer {
             anim_t: 0.0,
             props: HashMap::new(),
             stamps: HashMap::new(),
+            sprites: HashMap::new(),
             eq: HashMap::new(),
             media: None,
             covers: HashMap::new(),
@@ -322,6 +332,7 @@ impl Renderer {
         self.models.clear();
         // Schriften können sich geändert haben.
         self.stamps.clear();
+        self.sprites.clear();
         &mut self.pkg
     }
 
@@ -436,23 +447,41 @@ impl Renderer {
                 self.draw(&mut pm, i, &layer, &e.fx, values, time);
                 continue;
             }
-            let Some(mut tmp) = Pixmap::new(cw, ch) else {
-                continue;
-            };
-            self.draw(&mut tmp, i, &layer, &e.fx, values, time);
-            // gedreht oder bewegt: der gemessene Kasten passt nicht mehr
-            self.text_boxes.remove(&i);
             let paint = PixmapPaint {
                 opacity: alpha,
                 quality: tiny_skia::FilterQuality::Bilinear,
                 ..PixmapPaint::default()
             };
-            // Nur den bemalten Ausschnitt verrechnen: Eine kleine bewegte Ebene kostete sonst
-            // so viel wie ein Bild in voller Größe.
-            let Some(area) = painted(&tmp) else {
-                continue;
+            let sprite_key = match &layer {
+                Layer::Image { rect, src, cover } => {
+                    Some((src.clone(), *cover, rect_bits(*rect), (cw, ch)))
+                }
+                _ => None,
             };
-            let Some(part) = tmp.as_ref().clone_rect(area) else {
+            if sprite_key.is_none() || self.sprites.get(&i).map(|s| &s.key) != sprite_key.as_ref() {
+                let Some(mut tmp) = Pixmap::new(cw, ch) else {
+                    continue;
+                };
+                self.draw(&mut tmp, i, &layer, &e.fx, values, time);
+                // gedreht oder bewegt: der gemessene Kasten passt nicht mehr
+                self.text_boxes.remove(&i);
+                // Nur den bemalten Ausschnitt verrechnen: Eine kleine bewegte Ebene kostete
+                // sonst so viel wie ein Bild in voller Größe.
+                let Some(area) = painted(&tmp) else {
+                    continue;
+                };
+                let Some(part) = tmp.as_ref().clone_rect(area) else {
+                    continue;
+                };
+                let Some(key) = sprite_key else {
+                    for t in tfs {
+                        pm.draw_pixmap(area.x(), area.y(), part.as_ref(), &paint, t, None);
+                    }
+                    continue;
+                };
+                self.sprites.insert(i, Sprite { key, area, part });
+            }
+            let Some(Sprite { area, part, .. }) = self.sprites.get(&i) else {
                 continue;
             };
             for t in tfs {
@@ -1986,6 +2015,29 @@ fn needle_angle(fx: &Fx, values: &Readings, t: &LocalTime) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rotated_image_is_cached_and_follows_edits() {
+        let mut png = Vec::new();
+        image::RgbaImage::from_pixel(8, 8, image::Rgba([255, 0, 0, 255]))
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let theme = br##"{"format":"detheme","version":1,"meta":{"name":"t"},"canvas":{"width":64,"height":64,"background":"#000000"},
+            "layers":[{"type":"image","rect":{"x":0.25,"y":0.25,"w":0.5,"h":0.5},"src":"assets/a.png",
+            "fx":{"rotate":30}}]}"##;
+        let files = [
+            ("theme.json".to_string(), theme.to_vec()),
+            ("assets/a.png".to_string(), png),
+        ];
+        let pkg = crate::package::Package::from_files(files.into_iter().collect()).unwrap();
+        let mut r = Renderer::new(pkg, false);
+        let (v, t) = (Readings::new(), crate::clock::now());
+        let first = r.render(&v, &t);
+        assert_eq!(first.get_pixel(32, 32)[0], 255);
+        assert_eq!(first, r.render(&v, &t));
+        r.package_mut().theme.layers.clear();
+        assert_eq!(r.render(&v, &t).get_pixel(32, 32)[0], 0);
+    }
 
     #[test]
     fn blit_over_matches_draw_pixmap() {
