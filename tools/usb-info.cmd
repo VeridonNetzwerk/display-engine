@@ -33,6 +33,10 @@ $report += Get-PnpDevice -PresentOnly | Where-Object InstanceId -match '^(USB|HI
         "compatible: $($p[$keys[4]])"
     ) -join "`r`n"
 }
+# Screens wired as a normal monitor (HDMI/DisplayPort) show up here instead.
+$report += @('', '== Monitors')
+$report += Get-PnpDevice -PresentOnly -Class Monitor -ErrorAction SilentlyContinue |
+    ForEach-Object { "$($_.FriendlyName)  $($_.InstanceId -replace '\\[^\\]*$')" }
 $report | Set-Content -LiteralPath $out -Encoding UTF8
 Write-Host ''
 Write-Host "Done: $out"
