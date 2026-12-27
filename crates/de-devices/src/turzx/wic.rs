@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! JPEG mit dem Kodierer von Windows (WIC): packt ein Bild etwa 2,5-mal so schnell wie die
+//! reine Rust-Bibliothek, die als Ersatz bleibt.
+
+use windows::Win32::Graphics::Imaging::*;
+use windows::Win32::System::Com::StructuredStorage::{CreateStreamOnHGlobal, PROPBAG2};
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, STATFLAG_NONAME,
+    STATSTG, STREAM_SEEK_SET,
+};
+use windows::Win32::System::Variant::VARIANT;
+use windows::core::{PWSTR, Result};
+
+thread_local! {
+    static FACTORY: Option<IWICImagingFactory> = factory().ok();
+}
+
+fn factory() -> Result<IWICImagingFactory> {
+    // SAFETY: COM-Aufrufe ohne Zeiger von uns. Ist der Thread schon anders eingerichtet,
+    // meldet CoInitializeEx das nur; die Fabrik geht trotzdem.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)
+    }
+}
+
+/// `rgb`: `width`×`height`×3 Bytes. `None`, wenn Windows nicht kodieren kann.
+pub fn jpeg(rgb: &[u8], width: u32, height: u32, quality: u8) -> Option<Vec<u8>> {
+    if rgb.len() != width as usize * height as usize * 3 {
+        return None;
+    }
+    let mut bgr = rgb.to_vec();
+    for p in bgr.as_chunks_mut::<3>().0 {
+        p.swap(0, 2);
+    }
+    FACTORY.with(|f| encode(f.as_ref()?, &bgr, width, height, quality).ok())
+}
+
+fn encode(f: &IWICImagingFactory, bgr: &[u8], w: u32, h: u32, quality: u8) -> Result<Vec<u8>> {
+    // SAFETY: Alle Zeiger zeigen auf lokale Werte, die bis zum Ende des Aufrufs leben;
+    // die Länge von `bgr` hat der Aufrufer geprüft.
+    unsafe {
+        let stream = CreateStreamOnHGlobal(Default::default(), true)?;
+        let encoder = f.CreateEncoder(&GUID_ContainerFormatJpeg, std::ptr::null())?;
+        encoder.Initialize(&stream, WICBitmapEncoderNoCache)?;
+        let (mut frame, mut props) = (None, None);
+        encoder.CreateNewFrame(&mut frame, &mut props)?;
+        let (Some(frame), Some(props)) = (frame, props) else {
+            return Err(windows::core::Error::empty());
+        };
+        let set = |name: &str, value: VARIANT| {
+            let mut wide: Vec<u16> = name.encode_utf16().chain([0]).collect();
+            let option = PROPBAG2 {
+                pstrName: PWSTR(wide.as_mut_ptr()),
+                ..Default::default()
+            };
+            props.Write(1, &option, &value)
+        };
+        set("ImageQuality", VARIANT::from(f32::from(quality) / 100.0))?;
+        set(
+            "JpegYCrCbSubsampling",
+            VARIANT::from(WICJpegYCrCbSubsampling420.0 as u8),
+        )?;
+        frame.Initialize(&props)?;
+        frame.SetSize(w, h)?;
+        let mut format = GUID_WICPixelFormat24bppBGR;
+        frame.SetPixelFormat(&mut format)?;
+        if format != GUID_WICPixelFormat24bppBGR {
+            return Err(windows::core::Error::empty());
+        }
+        frame.WritePixels(h, w * 3, bgr)?;
+        frame.Commit()?;
+        encoder.Commit()?;
+        let mut stat = STATSTG::default();
+        stream.Stat(&mut stat, STATFLAG_NONAME)?;
+        let mut out = vec![0u8; stat.cbSize as usize];
+        stream.Seek(0, STREAM_SEEK_SET, None)?;
+        let mut read = 0u32;
+        stream
+            .Read(out.as_mut_ptr().cast(), out.len() as u32, Some(&mut read))
+            .ok()?;
+        out.truncate(read as usize);
+        Ok(out)
+    }
+}

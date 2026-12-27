@@ -57,38 +57,37 @@ pub fn jpeg(img: &RgbaImage, width: u32) -> Result<Vec<u8>, EncodeError> {
 /// Wie `jpeg`, mit eigener Obergrenze in Byte.
 pub fn jpeg_max(img: &RgbaImage, width: u32, max: usize) -> Result<Vec<u8>, EncodeError> {
     let h = img.height();
-    // Passt die Breite, liest der Kodierer das Bild direkt (Alpha wird übergangen).
-    let (data, kind) = if width == img.width() {
-        (
-            std::borrow::Cow::Borrowed(img.as_raw().as_slice()),
-            jpeg_encoder::ColorType::Rgba,
-        )
-    } else {
-        let mut rgb = vec![0u8; (width * h * 3) as usize];
-        let (iw, cols) = (img.width() as usize, width.min(img.width()) as usize);
-        for (y, out_row) in rgb.chunks_exact_mut(width as usize * 3).enumerate() {
-            let src = &img.as_raw()[y * iw * 4..y * iw * 4 + cols * 4];
-            for (d, p) in out_row
-                .as_chunks_mut::<3>()
-                .0
-                .iter_mut()
-                .zip(src.as_chunks::<4>().0)
-            {
-                *d = [p[0], p[1], p[2]];
-            }
+    let mut rgb = vec![0u8; (width * h * 3) as usize];
+    let (iw, cols) = (img.width() as usize, width.min(img.width()) as usize);
+    for (y, out_row) in rgb.chunks_exact_mut(width as usize * 3).enumerate() {
+        let src = &img.as_raw()[y * iw * 4..y * iw * 4 + cols * 4];
+        for (d, p) in out_row
+            .as_chunks_mut::<3>()
+            .0
+            .iter_mut()
+            .zip(src.as_chunks::<4>().0)
+        {
+            *d = [p[0], p[1], p[2]];
         }
-        (std::borrow::Cow::Owned(rgb), jpeg_encoder::ColorType::Rgb)
-    };
+    }
     let (w16, h16) = (
         u16::try_from(width).map_err(|_| EncodeError::Jpeg("zu breit".into()))?,
         u16::try_from(h).map_err(|_| EncodeError::Jpeg("zu hoch".into()))?,
     );
     let mut last = 0;
     for q in JPEG_QUALITIES {
+        #[cfg(windows)]
+        if let Some(out) = super::wic::jpeg(&rgb, width, h, q) {
+            if out.len() <= max {
+                return Ok(out);
+            }
+            last = out.len();
+            continue;
+        }
         let mut out = Vec::new();
         let mut enc = jpeg_encoder::Encoder::new(&mut out, q);
         enc.set_sampling_factor(jpeg_encoder::SamplingFactor::R_4_2_0);
-        enc.encode(&data, w16, h16, kind)
+        enc.encode(&rgb, w16, h16, jpeg_encoder::ColorType::Rgb)
             .map_err(|e| EncodeError::Jpeg(e.to_string()))?;
         if out.len() <= max {
             return Ok(out);
@@ -96,4 +95,17 @@ pub fn jpeg_max(img: &RgbaImage, width: u32, max: usize) -> Result<Vec<u8>, Enco
         last = out.len();
     }
     Err(EncodeError::TooLarge(last))
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    #[test]
+    fn windows_encoder_keeps_size_and_colors() {
+        let rgb: Vec<u8> = [200, 30, 10].repeat(32 * 16);
+        let jpg = super::super::wic::jpeg(&rgb, 32, 16, 90).unwrap();
+        let img = image::load_from_memory(&jpg).unwrap().to_rgb8();
+        assert_eq!(img.dimensions(), (32, 16));
+        let p = img.get_pixel(8, 8).0;
+        assert!(p[0].abs_diff(200) < 6 && p[2].abs_diff(10) < 6, "{p:?}");
+    }
 }

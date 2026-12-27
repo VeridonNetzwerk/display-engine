@@ -6,3 +6,5 @@ pub mod encode;
 pub mod protocol;
 
 pub use display::TurzxDisplay;
+#[cfg(windows)]
+mod wic;
