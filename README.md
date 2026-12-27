@@ -37,7 +37,7 @@
 
 ## Themes
 
-<p align="center"><img alt="Zehn Themes aus der Sammlung: Ringe, Bonsai, Tacho, Koiteich, Zeitung, Farbflächen und mehr" src="docs/assets/screens/themes.webp"></p>
+<p align="center"><img alt="Zehn Themes aus der Sammlung: Life and Death, Bonsai, Tacho, Headphone Beat, Frost Blade, Silhouette Drift, Zero Two und mehr" src="docs/assets/screens/themes.webp"></p>
 
 <p align="center"><sub>Eine kleine Auswahl aus der Sammlung, gezeichnet mit echten Werten eines PCs.</sub></p>
 
