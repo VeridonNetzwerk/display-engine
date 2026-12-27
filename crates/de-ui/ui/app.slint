@@ -2690,12 +2690,12 @@ export component AppWindow inherits Window {
                 }
             }
         }
-        // Offene Fenster dunkeln auch die Kopfzeile ab; die Fensterknöpfe bleiben bedienbar
+        // Offene Fenster sperren die Kopfzeile. Abgedunkelt wird sie schon vom Fenster selbst.
         if root.settings-open || Ta.open || Hp.help-open || Cc.open || Sh.open || Dc.report-open
             || (Dc.filters-open && root.tab == 1) || (root.filters-open && root.tab == 0) || root.dialog != 0 || root.setup-open: Rectangle {
             x: 0;
             width: parent.width - winbtns.width;
-            background: root.setup-open ? Pal.bg : #000000aa;
+            background: root.setup-open ? Pal.bg : transparent;
             TouchArea {
                 clicked => {
                     root.settings-open = false;
