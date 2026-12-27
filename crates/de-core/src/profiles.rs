@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Profile: was jedes Display zeigt (Eintrag oder Playlist) und wie hell es ist. Ein Profil
+//! Profile: was jedes Display zeigt (Bibliothekseintrag) und wie hell es ist. Ein Profil
 //! lässt sich von Hand, über die Kommandozeile oder täglich zu einer Uhrzeit anwenden.
 
 use crate::store::{self, Loaded, StoreError};
@@ -10,11 +10,9 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProfileDisplay {
-    /// Bibliothekseintrag (wenn keine Playlist).
+    /// Bibliothekseintrag.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub playlist: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub brightness: Option<u8>,
 }
@@ -176,7 +174,6 @@ mod tests {
             "virtual:turzx-9.2-usb".into(),
             ProfileDisplay {
                 item: Some(4),
-                playlist: None,
                 brightness: Some(200),
             },
         );

@@ -48,7 +48,6 @@ fn run(cli: Cli) -> AppResult<()> {
         Command::Library { json } => remote::library(json),
         Command::Put { item, on } => remote::put(item, on),
         Command::Light { percent, on } => remote::light(percent, on),
-        Command::Playlist(c) => remote::playlist(c),
         Command::Profile(c) => remote::profile(c),
         Command::Autostart { state } => remote::autostart(state),
         Command::Open { page } => remote::open(page),

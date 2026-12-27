@@ -1,61 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Playlists, Profile, Autostart und virtuelle Displays.
+// Profile, Autostart und virtuelle Displays.
 
 import { LineEdit, ComboBox } from "std-widgets.slint";
 import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Toggle, DSlider, Card, Badge, Label } from "theme.slint";
-
-export struct PlItem {
-    id: int,
-    name: string,
-    count: int,
-    // läuft auf irgendeinem Display
-    playing: bool,
-}
-
-export struct PlEntry {
-    title: string,
-    kind: string,
-    thumb: image,
-    has-thumb: bool,
-    missing: bool,
-    seconds: int,
-    // gerade auf dem gewählten Display
-    current: bool,
-}
 
 export struct PrItem {
     name: string,
     at: string,
     summary: string,
-}
-
-export global Pl {
-    in property <[PlItem]> lists;
-    in-out property <int> open-id: -1;
-    in property <string> open-name;
-    in property <[PlEntry]> entries;
-    in-out property <bool> shuffle;
-    in property <string> total;
-    // Wiedergabe auf dem gewählten Display
-    in property <bool> np-active;
-    in property <string> np-name;
-    in property <string> np-pos;
-    in property <bool> np-paused;
-    callback create();
-    callback open(int);
-    callback close();
-    callback rename(string);
-    callback remove();
-    callback add-selected();
-    callback remove-entry(int);
-    callback move-entry(int, int);
-    callback seconds-changed(int, int);
-    callback shuffle-changed(bool);
-    callback play();
-    callback prev();
-    callback next();
-    callback pause-toggle();
-    callback stop();
 }
 
 export global Pr {

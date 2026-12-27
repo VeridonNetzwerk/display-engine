@@ -22,7 +22,7 @@ const TOPICS: [&str; 8] = [
     "start",
     "library",
     "displays",
-    "playlists",
+    "profiles",
     "editor",
     "converter",
     "devices",
@@ -38,7 +38,6 @@ pub struct Assist {
     note: String,
     saved: Option<PathBuf>,
     prev_brightness: u8,
-    prev_playlist: Option<u64>,
     prev_item: Option<u64>,
     preview: Option<image::RgbaImage>,
     /// Eigener Farbausgleich vor dem Test (zum Zurücksetzen beim Abbrechen).
@@ -110,7 +109,6 @@ impl App {
             note: String::new(),
             saved: None,
             prev_brightness: ds.brightness,
-            prev_playlist: ds.playlist,
             prev_item: ds.last_item,
             preview: None,
             prev_color: ds.color,
@@ -202,26 +200,16 @@ impl App {
     /// Stellt Helligkeit und Inhalt von vor dem Test wieder her.
     fn assist_restore(&mut self) {
         let Some(a) = &self.assist else { return };
-        let (key, b, pl, item) = (
-            a.key.clone(),
-            a.prev_brightness,
-            a.prev_playlist,
-            a.prev_item,
-        );
+        let (key, b, item) = (a.key.clone(), a.prev_brightness, a.prev_item);
         let _ = self.engine.send(Cmd::Brightness {
             key: key.clone(),
             percent: b,
         });
-        self.restore_content(&key, pl, item);
+        self.restore_content(&key, item);
     }
 
     /// Zeigt wieder, was vor einem Testbild auf dem Display lief.
-    pub(super) fn restore_content(&mut self, key: &str, playlist: Option<u64>, item: Option<u64>) {
-        if let Some(id) = playlist
-            && self.play_playlist(key, id).is_ok()
-        {
-            return;
-        }
+    pub(super) fn restore_content(&mut self, key: &str, item: Option<u64>) {
         if let Some(id) = item {
             self.render_to(key, id);
         }

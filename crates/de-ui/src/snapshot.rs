@@ -593,7 +593,7 @@ fn snapshot_share_dialog() {
         crate::PrItem {
             name: "Spiel".into(),
             at: "".into(),
-            summary: "1 Display · Playlist".into(),
+            summary: "1 Display".into(),
         },
     ])));
     let ro = w.global::<crate::Ro>();
@@ -787,14 +787,16 @@ fn readme_shots(
         Some((slint::Image::from_rgba8(buf), aspect))
     };
     let names = [
+        ("twin-moon-ring", "Twin Moon Ring"),
+        ("studio-bonsai", "Studio Bonsai"),
         ("orbital-array", "Orbital Array"),
+        ("night-drive", "Night Drive"),
+        ("koi-garden", "Koi Garden"),
+        ("swiss-grid", "Swiss Grid"),
+        ("front-page", "Front Page"),
+        ("colour-blocks", "Colour Blocks"),
         ("pale-blue-dot", "Pale Blue Dot"),
-        ("lilac-desktop", "Lilac Desktop"),
-        ("aurora-glass", "Aurora Glass"),
-        ("synthwave-stack", "Synthwave Stack"),
-        ("lilac-gauge", "Lilac Gauge"),
-        ("datasheet", "Datasheet"),
-        ("lilac-chart", "Lilac Chart"),
+        ("monochrome-tide", "Monochrome Tide"),
     ];
     let mut tiles = Vec::new();
     let mut items = Vec::new();
@@ -823,10 +825,14 @@ fn readme_shots(
             has_preview: true,
             fits: true,
             aspect,
-            up: 12 - i as i32,
+            up: 24 - i as i32,
             downloads: 240 - 20 * i as i32,
             favs: 30 - 3 * i as i32,
             screen_short: "9,2 Zoll".into(),
+            screen: "4:1 · 1920 × 480".into(),
+            category: "Minimalistisch".into(),
+            size: "240 KB".into(),
+            license: "CC BY 4.0".into(),
             ..Default::default()
         });
     }
@@ -835,7 +841,7 @@ fn readme_shots(
     }
     let pal = w.global::<crate::Pal>();
     w.set_settings_open(false);
-    w.set_on_display_title("Pale Blue Dot".into());
+    w.set_on_display_title("Studio Bonsai".into());
     w.set_displays(ModelRc::new(VecModel::from(vec![crate::DisplayEntry {
         key: "turzx".into(),
         label: "TURZX 9,2″".into(),
@@ -848,7 +854,7 @@ fn readme_shots(
     w.set_lib_full_view(false);
     w.set_tab(0);
     w.set_selected_id(2);
-    w.set_selected_title("Pale Blue Dot".into());
+    w.set_selected_title("Studio Bonsai".into());
     w.set_selected_kind(6);
     w.set_selected_fit(0);
     w.set_preview(tiles[1].thumb.clone());
@@ -870,10 +876,20 @@ fn readme_shots(
     d.set_has_current(true);
     d.set_selected(items[0].id.clone());
     d.set_live_id("".into());
+    d.set_variants(ModelRc::new(VecModel::from(Vec::<DcCat>::new())));
     w.set_tab(1);
     settle();
     grab(win, size, &dir.join("readme-discover.png"));
     w.set_tab(4);
+    // Mit DE_README_THEME (eine .detheme) zeigt der Editor ein echtes Theme.
+    let mut ed = crate::editor::Editor::default();
+    if let Ok(theme) = std::env::var("DE_README_THEME") {
+        let theme = std::path::Path::new(&theme);
+        ed.open(theme, Some(w)).expect("Theme");
+        // Nur der Dateiname: der volle Pfad hat auf einem öffentlichen Bild nichts verloren.
+        let name = theme.file_name().unwrap_or_default().to_string_lossy();
+        w.global::<crate::Ed>().set_file(name.as_ref().into());
+    }
     settle();
     grab(win, size, &dir.join("readme-editor.png"));
     w.set_tab(2);
@@ -881,6 +897,11 @@ fn readme_shots(
     grab(win, size, &dir.join("readme-converter.png"));
     w.set_tab(0);
     w.set_settings_open(true);
+    let st = w.global::<crate::St>();
+    st.set_fps_options(ModelRc::new(VecModel::from(vec![SharedString::from(
+        "60 FPS",
+    )])));
+    st.set_fps_index(0);
     settle();
     grab(win, size, &dir.join("readme-settings.png"));
     w.set_settings_open(false);

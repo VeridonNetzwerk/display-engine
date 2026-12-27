@@ -110,7 +110,7 @@ pub fn parse(src: &str) -> Vec<Block> {
             if text.is_empty() || t.contains("href=\"#") {
                 flush(&mut para, &mut out);
                 in_item = false;
-            } else if t.starts_with("<summary") {
+            } else if t.starts_with("<summary") || t.starts_with("<h") {
                 flush(&mut para, &mut out);
                 out.push(block(3, inline(&text), 0));
             } else {
@@ -236,7 +236,10 @@ Absatz
         assert!(b.iter().any(|x| x.kind == 2));
         assert!(b.len() > 5);
         // Text aus HTML-Tabellen bleibt erhalten, Sprunglinks und Tags nicht.
-        assert!(b.iter().any(|x| x.text.starts_with("Entdecken.")));
+        assert!(
+            b.iter()
+                .any(|x| x.kind == 3 && x.text == "Neue Themes entdecken")
+        );
         assert!(
             b.iter()
                 .all(|x| !x.text.contains("<b>") && !x.text.contains("<img"))

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Gemeinsame Daten von Display Engine: Einstellungen, Bibliothek, Playlists, Profile,
+//! Gemeinsame Daten von Display Engine: Einstellungen, Bibliothek, Profile,
 //! Zustimmungen und die Verbindung zwischen `de.exe` und dem Programm.
 //!
 //! Alles liegt als TOML im Einstellungsordner (`%APPDATA%\Display Engine`). Dateien werden
@@ -10,7 +10,6 @@ pub mod consent;
 pub mod ipc;
 pub mod library;
 pub mod paths;
-pub mod playlists;
 pub mod profiles;
 pub mod report;
 pub mod routines;

@@ -1,33 +1,43 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-banner-night.png">
-  <img alt="Display Engine: Themes für die kleinen Bildschirme im PC" src="docs/assets/readme-banner.png">
+  <img alt="Display Engine" src="docs/assets/readme-banner.png">
 </picture>
 
+<h3 align="center">Dein PC hat einen kleinen Bildschirm. Zeig darauf, was du willst.</h3>
+
 <p align="center">
-  Bilder, Videos und Live-Themes mit Sensorwerten für die kleinen USB-Bildschirme im PC.<br>
-  Quelloffen und ohne Konto. Downloads und Favoriten aus „Entdecken“ werden anonym gezählt.
+  Bilder, Videos und Live-Themes mit Sensorwerten für die kleinen USB-Displays im PC.<br>
+  Für Windows, quelloffen und ohne Konto.
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="Lizenz" src="https://img.shields.io/github/license/VeridonNetzwerk/display-engine?style=flat-square&color=c8a35a&label=Lizenz"></a>
+  <a href="https://github.com/VeridonNetzwerk/display-engine/releases"><img alt="Display Engine herunterladen" src="https://img.shields.io/badge/Herunterladen-für_Windows-e8862f?style=for-the-badge&logo=windows&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="Lizenz" src="https://img.shields.io/github/license/VeridonNetzwerk/display-engine?style=flat-square&color=e8862f&label=Lizenz"></a>
   <a href="https://github.com/VeridonNetzwerk/display-engine/stargazers"><img alt="Sterne" src="https://img.shields.io/github/stars/VeridonNetzwerk/display-engine?style=flat-square&color=121418&label=Sterne"></a>
   <a href="https://github.com/VeridonNetzwerk/display-engine/issues"><img alt="Offene Issues" src="https://img.shields.io/github/issues/VeridonNetzwerk/display-engine?style=flat-square&color=5d6b78&label=Issues"></a>
   <a href="https://github.com/VeridonNetzwerk/display-engine/commits/main"><img alt="Letzter Commit" src="https://img.shields.io/github/last-commit/VeridonNetzwerk/display-engine?style=flat-square&color=5d6b78&label=Letzter%20Commit"></a>
-  <img alt="Windows" src="https://img.shields.io/badge/System-Windows-121418?style=flat-square">
 </p>
 
 <p align="center">
+  <a href="#themes">Themes</a> &nbsp;·&nbsp;
   <a href="#funktionen">Funktionen</a> &nbsp;·&nbsp;
-  <a href="#voraussetzungen">Voraussetzungen</a> &nbsp;·&nbsp;
+  <a href="#displays">Displays</a> &nbsp;·&nbsp;
   <a href="#schnellstart">Schnellstart</a> &nbsp;·&nbsp;
   <a href="#selbst-bauen">Selbst bauen</a> &nbsp;·&nbsp;
-  <a href="#fehler-melden">Fehler melden</a> &nbsp;·&nbsp;
-  <a href="#unterstützen">Unterstützen</a>
+  <a href="#fehler-melden">Fehler melden</a>
 </p>
 
-> **Stand:** frühe Entwicklung. Geprüft ist bisher nur der TURZX 9,2″ über USB. Die Treiber
-> für Turing Rev. A–D, WeAct und Thermalright sind geschrieben, aber an keinem echten Gerät
-> getestet. Entwurf: [docs/design](docs/design/2026-11-28-display-engine-design.md).
+> **Stand:** frühe Version. Geprüft ist bisher nur der TURZX 9,2″ über USB. Mehr dazu unter
+> [Displays](#displays).
+
+## Themes
+
+<p align="center"><img alt="Zehn Themes aus der Sammlung: Ringe, Bonsai, Tacho, Koiteich, Zeitung, Farbflächen und mehr" src="docs/assets/screens/themes.webp"></p>
+
+<p align="center"><sub>Eine kleine Auswahl aus der Sammlung, gezeichnet mit echten Werten eines PCs.</sub></p>
 
 ## Funktionen
 
@@ -36,45 +46,70 @@
   <img alt="Bibliothek mit Themes, rechts die Vorschau des gewählten Themes" src="docs/assets/screens/library.webp">
 </picture>
 
-**Bibliothek.** Bilder, GIFs, Videos, Diashows, Webseiten, gespiegelte Fenster und Themes
-mit einem Klick aufs Display bringen. Helligkeit, Farbe, Filter und Spiegeln stellst du für
-jeden Eintrag einzeln ein. Zwischen Tag und Nacht wechselst du links unten.
+### Alles mit einem Klick aufs Display
 
-**Themes mit Sensoren.** CPU mit Temperatur und Leistung, Grafikkarte, Arbeitsspeicher,
-Laufwerke, Netzwerk, Spiel-FPS, Wetter, Uhrzeit und mehr, live auf dem Display. Themes können
-auch Ton abspielen.
+Bilder, GIFs, Videos, Diashows, Webseiten, gespiegelte Fenster und Themes sammelst du in
+deiner Bibliothek. Helligkeit, Farbe, Filter und Spiegelung stellst du für jeden Eintrag
+einzeln ein.
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<img alt="Entdecken: öffentliche Theme-Sammlung" src="docs/assets/screens/discover.webp"><br>
-<b>Entdecken.</b> Themes aus einer öffentlichen Sammlung suchen, vorher live mit deinen
-eigenen Werten ansehen und kostenlos laden. Eigene Themes teilst du direkt aus dem Programm,
-auch als Fork eines anderen Themes.
+<img alt="Entdecken: öffentliche Theme-Sammlung" src="docs/assets/screens/discover.webp">
+<h3>Neue Themes entdecken</h3>
+Durchsuche die öffentliche Sammlung kostenlos und filtere nach der Größe deines Displays.
+Du siehst jedes Theme vor dem Laden, und deine eigenen kannst du teilen.
 </td>
 <td width="50%" valign="top">
-<img alt="Theme-Editor mit Ebenen und Eigenschaften" src="docs/assets/screens/editor.webp"><br>
-<b>Theme-Editor.</b> Eigene Themes mit Text, Bildern, Balken, Uhren und Sensorwerten bauen,
-mit Ebenen, Assets und Eigenschaften wie in einem Grafikprogramm.
+<img alt="Theme-Editor mit Ebenen und Eigenschaften" src="docs/assets/screens/editor.webp">
+<h3>Selbst bauen</h3>
+Text, Bilder, Balken, Uhren, Sensorwerte, Musik-Player und Equalizer. Dazu Regen, Schnee,
+Blätter, Keyframe-Animationen und 3D-Objekte, auf Wunsch live auf dem Display.
 </td>
 </tr>
 <tr>
 <td valign="top">
-<img alt="Konverter für Themes anderer Programme" src="docs/assets/screens/converter.webp"><br>
-<b>Konverter.</b> Themes von TURZX, Turing Smart Screen, libre-panel und Bezel übernehmen.
-Vor dem Speichern siehst du, was übernommen, angenähert oder verloren geht.
+<img alt="Geräteseite mit dem angeschlossenen Display" src="docs/assets/screens/devices.webp">
+<h3>Deine Displays im Blick</h3>
+Mehrere Displays zeigen jeweils ihren eigenen Inhalt. Ein Testassistent prüft Rand, Farben
+und Drehung.
 </td>
 <td valign="top">
-<img alt="Einstellungen" src="docs/assets/screens/settings.webp"><br>
-<b>Läuft leise mit.</b> Auf Wunsch startet Display Engine beim Anmelden unsichtbar im
-Infobereich. Schließt du das Fenster, gibt es seinen Speicher ganz frei.
+<img alt="Einstellungen" src="docs/assets/screens/settings.webp">
+<h3>Läuft leise mit</h3>
+Auf Wunsch startet Display Engine mit Windows unsichtbar im Infobereich. Schließt du das
+Fenster, gibt es dessen Speicher wieder frei.
 </td>
 </tr>
 </table>
 
-Außerdem: mehrere Displays mit jeweils eigenem Inhalt, Playlists und Profile, Routinen
-(zum Beispiel ein bestimmtes Theme, solange ein Spiel läuft), ein Testassistent für Rand,
-Farben und Drehung und eine Kommandozeile für alles Wichtige.
+### Außerdem
+
+- **Live-Werte:** CPU mit Temperatur und Leistung, Grafikkarte, Arbeitsspeicher, Laufwerke,
+  Netzwerk, Spiel-FPS, Wetter und Uhrzeit.
+- **Konverter:** Themes von TURZX, Turing Smart Screen, libre-panel und Bezel übernehmen. Vor
+  dem Speichern siehst du, was übernommen wird und was verloren geht.
+- **Profile und Routinen:** ein anderer Look nach Uhrzeit oder solange ein Spiel läuft.
+- **Kommandozeile** für alles Wichtige.
+- **14 Sprachen**, hell und dunkel.
+
+## Displays
+
+| Display | Stand |
+|---|---|
+| TURZX 9,2″ (USB) | geprüft |
+| Weitere TURZX über USB, 1,6″ bis 14,5″ | ungeprüft |
+| Turing Smart Screen Rev. A bis D und baugleiche | ungeprüft |
+| WeAct 0,96″ und 3,5″ | ungeprüft |
+| Thermalright GrandVision (480×480) | ungeprüft |
+
+Ungeprüft heißt: Der Treiber ist geschrieben, lief aber noch an keinem echten Gerät. Displays
+anderer Hersteller, zum Beispiel von Corsair, werden derzeit nicht unterstützt. Hast du eines
+der ungeprüften ausprobiert? Dann [schreib kurz, ob es klappt](https://github.com/VeridonNetzwerk/display-engine/issues).
+
+Display Engine sendet nur Befehle, deren Wirkung bekannt ist: Bild, Helligkeit, Drehung.
+Firmware- oder Speicherbefehle werden nie gesendet. Ungeprüfte Geräte werden erst beschrieben,
+wenn du zustimmst.
 
 ## Voraussetzungen
 
@@ -83,8 +118,8 @@ Farben und Drehung und eine Kommandozeile für alles Wichtige.
   CPU-Temperatur und -Leistung nur so herausgibt.
 - **Treiber PawnIO** für die CPU-Werte. Der Installer richtet ihn mit ein (siehe unten).
 - **WebView2** für Webseiten auf dem Display. Unter Windows 11 ist es schon da.
-- **Ein USB-Display**, zum Beispiel TURZX, Turing Smart Screen, WeAct oder Thermalright.
-  Ohne Display kannst du Themes trotzdem bauen und in der Vorschau ansehen.
+- **Ein unterstütztes USB-Display.** Ohne Display kannst du Themes trotzdem bauen und in der
+  Vorschau ansehen.
 
 ## Schnellstart
 
@@ -96,8 +131,6 @@ Farben und Drehung und eine Kommandozeile für alles Wichtige.
    Startmenü und den Autostart geben soll.
 4. „Installieren“ klicken. Danach startet Display Engine und zeigt dir in einer kurzen Tour
    das Wichtigste.
-
-<p align="center"><img width="560" alt="Installer" src="docs/assets/screens/setup.webp"></p>
 
 Der Installer richtet auch den Treiber **PawnIO** ein (offizielles, signiertes Setup von
 [pawnio.eu](https://pawnio.eu), GPL-2.0-or-later, Quelltext unter
@@ -116,7 +149,7 @@ Programmordner. Dort wählst du, ob auch deine Einstellungen gelöscht werden.
 | Was | Ort |
 |---|---|
 | Programm | `C:\Program Files\Display Engine` (oder dein Zielordner) |
-| Einstellungen, Playlists, Profile, Themes | `%AppData%\Display Engine` |
+| Einstellungen, Profile, Themes | `%AppData%\Display Engine` |
 | Zwischenspeicher der Webansicht | `%LocalAppData%\Display Engine\WebView2` |
 
 Mit der Umgebungsvariable `DISPLAY_ENGINE_CONFIG_DIR` lässt sich der Einstellungsordner
@@ -132,7 +165,6 @@ de status                  was gerade wo läuft
 de library                 Bibliothek mit Nummern
 de put 3 --on 1            Eintrag 3 auf Display 1
 de light 60                Helligkeit 60 %
-de playlist play Abend     Playlist abspielen
 de profile apply Spielen   Profil anwenden
 de autostart on            mit Windows starten
 de sensors --watch         alle Sensoren live
@@ -170,21 +202,24 @@ legt `dist\DisplayEngine-<Version>-Setup.exe` ab:
 
 Die Tests laufen mit `cargo test`.
 
-## Sicherheit für dein Display
+## Datenschutz
 
-Display Engine sendet nur Befehle, deren Wirkung bekannt ist: Bild, Helligkeit, Drehung.
-Firmware- oder Speicherbefehle werden nie gesendet. Geräte, die noch nicht geprüft sind,
-werden erst beschrieben, wenn du zustimmst.
+Display Engine läuft ohne Konto. Downloads und Favoriten aus „Entdecken“ werden anonym
+gezählt, dazu gehört nur eine zufällige Kennung deiner Installation. Ins Internet geht das
+Programm außerdem für „Entdecken“, für Webseiten auf dem Display, für Wetter und Karte und
+für die Suche nach Updates, die du abschalten kannst. Die Einzelheiten stehen im Programm
+unter *Einstellungen → Über*.
 
 ## Fehler melden
 
-Fehler, Fragen und Ideen bitte als
-[Issue auf GitHub](https://github.com/VeridonNetzwerk/display-engine/issues). Hilfreich sind:
+Fehler, Fragen und Ideen bitte als [Issue auf GitHub](https://github.com/VeridonNetzwerk/display-engine/issues). Hilfreich sind:
 
 - dein Displaymodell
 - die Version von Display Engine (*Einstellungen → Über*)
 - was du getan hast, was passiert ist und was du erwartet hast
 - wenn möglich ein Screenshot
+- bei Abstürzen das Absturzprotokoll (*Einstellungen → Über → Absturzprotokoll*). Es bleibt
+  auf deinem PC, bis du es selbst anhängst.
 
 Problematische Themes auf „Entdecken“ meldest du direkt im Programm über die Fahne neben dem
 Theme.

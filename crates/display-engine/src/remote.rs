@@ -4,9 +4,9 @@
 //! `de.exe` selbst läuft ohne Adminrechte. Läuft das Programm noch nicht, startet ein
 //! steuernder Befehl es im Infobereich (dann fragt Windows einmal per UAC).
 
-use crate::cli::{OnOff, PlaylistCmd, ProfileCmd};
+use crate::cli::{OnOff, ProfileCmd};
 use crate::errors::{AppError, AppResult};
-use de_core::ipc::{IpcError, PlayAction, Request, Response};
+use de_core::ipc::{IpcError, Request, Response};
 use std::time::Duration;
 
 const NOT_RUNNING: &str = "Display Engine läuft nicht. Starten mit „de open“.";
@@ -116,24 +116,6 @@ pub fn light(percent: u8, on: Option<String>) -> AppResult<()> {
         )?,
         false,
     )
-}
-
-pub fn playlist(c: PlaylistCmd) -> AppResult<()> {
-    let control = |action, on| Request::PlaylistControl {
-        action,
-        display: on,
-    };
-    let (req, json) = match c {
-        PlaylistCmd::List { json } => (Request::Playlists, json),
-        PlaylistCmd::Play { name, on } => (Request::PlaylistPlay { name, display: on }, false),
-        PlaylistCmd::Next { on } => (control(PlayAction::Next, on), false),
-        PlaylistCmd::Prev { on } => (control(PlayAction::Prev, on), false),
-        PlaylistCmd::Pause { on } => (control(PlayAction::Pause, on), false),
-        PlaylistCmd::Resume { on } => (control(PlayAction::Resume, on), false),
-        PlaylistCmd::Stop { on } => (control(PlayAction::Stop, on), false),
-    };
-    let start = !matches!(req, Request::Playlists);
-    finish(send(req, start)?, json)
 }
 
 pub fn profile(c: ProfileCmd) -> AppResult<()> {

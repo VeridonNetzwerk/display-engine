@@ -79,20 +79,13 @@ fn music_playing() -> bool {
 
 /// Läuft auf dem Display noch, was die Routine gesetzt hat?
 fn still_routine_content(now: &DisplaySettingsView, set: &ProfileDisplay) -> bool {
-    if set.playlist.is_some() {
-        now.playlist == set.playlist
-    } else if set.item.is_some() {
-        now.playlist.is_none() && now.item == set.item
-    } else {
-        true
-    }
+    set.item.is_none_or(|item| now.item == Some(item))
 }
 
 /// Was ein Display laut Einstellungen gerade zeigt.
 #[derive(Debug, Clone, PartialEq)]
 struct DisplaySettingsView {
     item: Option<u64>,
-    playlist: Option<u64>,
     brightness: u8,
 }
 
@@ -106,12 +99,7 @@ fn restore_plan(
     let bright_ours = set.is_none_or(|s| s.brightness.is_none_or(|b| b == now.brightness));
     let mut out = ProfileDisplay::default();
     if content_ours {
-        out.playlist = before.playlist;
-        out.item = if before.playlist.is_some() {
-            None
-        } else {
-            before.item
-        };
+        out.item = before.item;
     }
     if bright_ours && set.is_some_and(|s| s.brightness.is_some()) {
         out.brightness = before.brightness;
@@ -134,7 +122,6 @@ impl App {
         let ds = self.settings.display(key);
         DisplaySettingsView {
             item: ds.last_item,
-            playlist: ds.playlist,
             brightness: ds.brightness,
         }
     }
@@ -220,8 +207,7 @@ impl App {
                 state.before.insert(
                     key.clone(),
                     ProfileDisplay {
-                        item: if v.playlist.is_some() { None } else { v.item },
-                        playlist: v.playlist,
+                        item: v.item,
                         brightness: Some(v.brightness),
                     },
                 );
@@ -437,83 +423,63 @@ pub(super) fn wire(w: &AppWindow) {
 mod tests {
     use super::*;
 
-    fn view(item: Option<u64>, playlist: Option<u64>, b: u8) -> DisplaySettingsView {
+    fn view(item: Option<u64>, b: u8) -> DisplaySettingsView {
         DisplaySettingsView {
             item,
-            playlist,
             brightness: b,
         }
     }
 
-    fn pd(item: Option<u64>, playlist: Option<u64>, b: Option<u8>) -> ProfileDisplay {
+    fn pd(item: Option<u64>, b: Option<u8>) -> ProfileDisplay {
         ProfileDisplay {
             item,
-            playlist,
             brightness: b,
         }
     }
 
     #[test]
     fn restores_when_routine_content_is_still_shown() {
-        let before = pd(Some(1), None, Some(80));
-        let set = pd(Some(7), None, Some(20));
+        let before = pd(Some(1), Some(80));
+        let set = pd(Some(7), Some(20));
         assert_eq!(
-            restore_plan(&view(Some(7), None, 20), &before, Some(&set)),
-            Some(pd(Some(1), None, Some(80)))
-        );
-        // vorher lief eine Playlist
-        let before = pd(None, Some(3), Some(80));
-        assert_eq!(
-            restore_plan(&view(Some(7), None, 20), &before, Some(&set)),
-            Some(pd(None, Some(3), Some(80)))
+            restore_plan(&view(Some(7), 20), &before, Some(&set)),
+            Some(pd(Some(1), Some(80)))
         );
     }
 
     #[test]
     fn manual_changes_are_kept() {
-        let before = pd(Some(1), None, Some(80));
-        let set = pd(Some(7), None, Some(20));
+        let before = pd(Some(1), Some(80));
+        let set = pd(Some(7), Some(20));
         // Nutzer hat etwas anderes gewählt und die Helligkeit geändert: nichts zurückstellen.
-        assert_eq!(
-            restore_plan(&view(Some(9), None, 55), &before, Some(&set)),
-            None
-        );
+        assert_eq!(restore_plan(&view(Some(9), 55), &before, Some(&set)), None);
         // Nur die Helligkeit selbst geändert: Inhalt zurück, Helligkeit bleibt.
         assert_eq!(
-            restore_plan(&view(Some(7), None, 55), &before, Some(&set)),
-            Some(pd(Some(1), None, None))
-        );
-        // Routine-Playlist läuft nicht mehr
-        let set = pd(None, Some(4), None);
-        assert_eq!(
-            restore_plan(&view(Some(7), None, 80), &before, Some(&set)),
-            None
+            restore_plan(&view(Some(7), 55), &before, Some(&set)),
+            Some(pd(Some(1), None))
         );
     }
 
     #[test]
     fn brightness_untouched_if_routine_did_not_set_it() {
-        let before = pd(Some(1), None, Some(80));
-        let set = pd(Some(7), None, None);
+        let before = pd(Some(1), Some(80));
+        let set = pd(Some(7), None);
         assert_eq!(
-            restore_plan(&view(Some(7), None, 30), &before, Some(&set)),
-            Some(pd(Some(1), None, None))
+            restore_plan(&view(Some(7), 30), &before, Some(&set)),
+            Some(pd(Some(1), None))
         );
     }
 
     #[test]
     fn empty_display_before_leaves_content() {
-        let before = pd(None, None, Some(80));
-        let set = pd(Some(7), None, Some(80));
+        let before = pd(None, Some(80));
+        let set = pd(Some(7), Some(80));
         assert_eq!(
-            restore_plan(&view(Some(7), None, 80), &before, Some(&set)),
-            Some(pd(None, None, Some(80)))
+            restore_plan(&view(Some(7), 80), &before, Some(&set)),
+            Some(pd(None, Some(80)))
         );
-        let set = pd(Some(7), None, None);
-        assert_eq!(
-            restore_plan(&view(Some(7), None, 80), &before, Some(&set)),
-            None
-        );
+        let set = pd(Some(7), None);
+        assert_eq!(restore_plan(&view(Some(7), 80), &before, Some(&set)), None);
     }
 
     #[test]

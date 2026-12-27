@@ -30,17 +30,6 @@ pub enum Request {
         #[serde(default)]
         display: Option<String>,
     },
-    Playlists,
-    PlaylistPlay {
-        name: String,
-        #[serde(default)]
-        display: Option<String>,
-    },
-    PlaylistControl {
-        action: PlayAction,
-        #[serde(default)]
-        display: Option<String>,
-    },
     Profiles,
     ProfileApply {
         name: String,
@@ -59,16 +48,6 @@ pub enum Request {
         #[serde(default)]
         page: Option<String>,
     },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PlayAction {
-    Next,
-    Prev,
-    Pause,
-    Resume,
-    Stop,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -345,13 +324,6 @@ mod tests {
         let s = serde_json::to_string(&r).unwrap();
         assert_eq!(s, r#"{"cmd":"show","item":"Abend","display":"2"}"#);
         assert_eq!(parse_request(&s).unwrap(), r);
-        assert_eq!(
-            parse_request(r#"{"cmd":"playlist_control","action":"next"}"#).unwrap(),
-            Request::PlaylistControl {
-                action: PlayAction::Next,
-                display: None
-            }
-        );
         assert!(parse_request(r#"{"cmd":"format_c"}"#).is_err());
         assert!(parse_request(&"x".repeat(MAX_REQUEST + 1)).is_err());
     }

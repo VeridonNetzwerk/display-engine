@@ -151,13 +151,8 @@ pub struct App {
     pub tray: Option<tray::Tray>,
     pub editor: crate::editor::Editor,
     pub converter: crate::converter::Converter,
-    pub playlists: de_core::playlists::Playlists,
     pub profiles: de_core::profiles::Profiles,
-    /// Laufende Playlists je Display.
-    playing: HashMap<String, multi::Playing>,
     player_timer: Timer,
-    /// In der Bibliothek geöffnete Playlist.
-    pl_open: Option<u64>,
     /// Zuletzt geprüfte Minute für zeitgesteuerte Profile.
     profile_minute: Option<u32>,
     /// Routinen: letzte Prüfung, und ob gerade Programme abgefragt werden.
@@ -278,11 +273,8 @@ impl App {
             tray: None,
             editor: Default::default(),
             converter: Default::default(),
-            playlists: Default::default(),
             profiles: Default::default(),
-            playing: HashMap::new(),
             player_timer: Timer::default(),
-            pl_open: None,
             profile_minute: None,
             routine_checked: None,
             routine_busy: false,
@@ -388,7 +380,6 @@ impl App {
             self.request_all_thumbs();
         }
         self.refresh_all();
-        self.push_playlists();
         self.push_virtual();
         self.refresh_autostart();
         self.push_help();
@@ -689,7 +680,6 @@ impl App {
         self.push_selection();
         self.push_display_settings();
         self.push_footer();
-        self.push_now_playing();
         self.request_preview(None);
     }
 
@@ -978,7 +968,6 @@ impl App {
         for &id in &ids {
             self.library.remove(id);
             self.share_forget(id);
-            self.forget_item_in_playlists(id);
             self.thumbs.remove(&id);
             self.checked.remove(&id);
             if self.selected == Some(id) {
@@ -1243,7 +1232,6 @@ impl App {
     pub(crate) fn remove_item(&mut self, id: u64) {
         self.library.remove(id);
         self.share_forget(id);
-        self.forget_item_in_playlists(id);
         self.thumbs.remove(&id);
         if self.selected == Some(id) {
             self.selected = None;
@@ -1276,9 +1264,6 @@ impl App {
         self.update_tile(d.item);
         if self.selected == Some(d.item) {
             self.push_selection();
-        }
-        if self.pl_open.is_some() {
-            self.push_now_playing();
         }
     }
 
@@ -1603,7 +1588,6 @@ impl App {
             return;
         };
         self.last_attempt = Some((key.clone(), id));
-        self.stop_playlist_for_single(&key);
         self.request_render(id, model, Some(key));
     }
 
@@ -1628,7 +1612,6 @@ impl App {
         if self.editor_live.as_deref() == Some(key) {
             self.editor_live_off();
         }
-        self.stop_playlist_for_single(key);
         self.pending_show.remove(key);
         let _ = self.engine.send(Cmd::Show {
             key: key.to_string(),
@@ -1694,9 +1677,7 @@ impl App {
                     .device(&key)
                     .and_then(|d| info_label(&d.info))
                     .unwrap_or_default();
-                if !self.is_playing(&key) {
-                    self.show_toast(tf("toast.shown", &[("display", &name)]));
-                }
+                self.show_toast(tf("toast.shown", &[("display", &name)]));
                 self.rebuild_tiles();
                 self.push_footer();
                 self.rebuild_device_cards();
@@ -1784,30 +1765,6 @@ impl App {
 
     /// Nach dem Start: das zuletzt gezeigte Bild wieder auf jedes Display bringen.
     fn restore_last_images(&mut self) {
-        let lists: Vec<(String, u8)> = self
-            .devices
-            .iter()
-            .filter(|d| !self.restored.contains(&d.info.key))
-            .filter(|d| {
-                d.info.model.as_ref().is_some_and(|m| {
-                    m.status != Status::Ungeprueft || d.has_consent || d.info.is_virtual
-                })
-            })
-            .filter(|d| self.settings.display(&d.info.key).playlist.is_some())
-            .map(|d| {
-                let b = self.settings.display(&d.info.key).brightness;
-                (d.info.key.clone(), b)
-            })
-            .collect();
-        for (key, b) in lists {
-            let _ = self.engine.send(Cmd::Brightness {
-                key: key.clone(),
-                percent: b,
-            });
-            if self.restore_playlist(&key) {
-                self.restored.insert(key);
-            }
-        }
         let candidates: Vec<(String, u64, Model)> = self
             .devices
             .iter()
@@ -2069,7 +2026,6 @@ impl App {
         let Some(feed) = self.editor.set_live(true) else {
             return;
         };
-        self.stop_playlist_for_single(&key);
         self.pending_show.remove(&key);
         let placement = Placement {
             fit: Fit::Contain,
@@ -2284,7 +2240,6 @@ impl App {
         self.rebuild_displays();
         self.push_notice();
         self.converter_push();
-        self.push_playlists();
         self.push_profiles();
         self.push_help();
         self.push_assist();

@@ -77,9 +77,6 @@ pub enum Command {
         #[arg(long)]
         on: Option<String>,
     },
-    /// Laufendes Programm: Playlists auflisten, abspielen und steuern.
-    #[command(subcommand)]
-    Playlist(PlaylistCmd),
     /// Laufendes Programm: Profile auflisten, anwenden und speichern.
     #[command(subcommand)]
     Profile(ProfileCmd),
@@ -99,46 +96,6 @@ pub enum Command {
 pub enum OnOff {
     On,
     Off,
-}
-
-#[derive(clap::Subcommand)]
-pub enum PlaylistCmd {
-    /// Alle Playlists mit Nummer.
-    List {
-        #[arg(long)]
-        json: bool,
-    },
-    /// Playlist (Name oder Nummer) auf einem Display abspielen.
-    Play {
-        name: String,
-        #[arg(long)]
-        on: Option<String>,
-    },
-    /// Nächster Eintrag.
-    Next {
-        #[arg(long)]
-        on: Option<String>,
-    },
-    /// Vorheriger Eintrag.
-    Prev {
-        #[arg(long)]
-        on: Option<String>,
-    },
-    /// Anhalten (das Bild bleibt stehen).
-    Pause {
-        #[arg(long)]
-        on: Option<String>,
-    },
-    /// Weiterlaufen lassen.
-    Resume {
-        #[arg(long)]
-        on: Option<String>,
-    },
-    /// Playlist beenden (das letzte Bild bleibt).
-    Stop {
-        #[arg(long)]
-        on: Option<String>,
-    },
 }
 
 #[derive(clap::Subcommand)]

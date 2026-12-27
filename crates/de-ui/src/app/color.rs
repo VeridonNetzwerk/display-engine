@@ -10,7 +10,6 @@ use de_core::settings::ColorCorrection;
 pub struct Calib {
     key: String,
     prev_color: Option<ColorCorrection>,
-    prev_playlist: Option<u64>,
     prev_item: Option<u64>,
     step: i32,
 }
@@ -166,7 +165,6 @@ impl App {
             self.calib = Some(Calib {
                 key,
                 prev_color: ds.color,
-                prev_playlist: ds.playlist,
                 prev_item: ds.last_item,
                 step: 1,
             });
@@ -228,7 +226,7 @@ impl App {
             self.send_color(&c.key);
         }
         if c.step >= 2 {
-            self.restore_content(&c.key, c.prev_playlist, c.prev_item);
+            self.restore_content(&c.key, c.prev_item);
         }
         if let Some(w) = &self.window {
             w.global::<Cc>().set_calib(0);

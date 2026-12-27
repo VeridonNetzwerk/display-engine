@@ -15,6 +15,7 @@
 mod app;
 mod ask;
 mod converter;
+mod crash;
 mod editor;
 mod scene;
 mod single;
@@ -28,7 +29,6 @@ slint::include_modules!();
 use de_core::consent::Consent;
 use de_core::library::Library;
 use de_core::paths;
-use de_core::playlists::Playlists;
 use de_core::profiles::Profiles;
 use de_core::settings::Settings;
 use de_ui::backend::UsbBackend;
@@ -74,13 +74,15 @@ fn main() {
         .find(|p| p.is_file() && de_convert::detect(p).is_some());
 
     let dir = paths::config_dir();
+    if let Some(d) = &dir {
+        crash::install(d.clone());
+    }
     let first_start = dir.as_ref().is_some_and(|d| !Settings::file(d).exists());
-    let (mut settings, library, consent, playlists, profiles) = match &dir {
+    let (mut settings, library, consent, profiles) = match &dir {
         Some(d) => (
             Settings::load(d).value,
             without_foregrounds(Library::load(d).value),
             Consent::load(d).value,
-            Playlists::load(d).value,
             Profiles::load(d).value,
         ),
         None => Default::default(),
@@ -119,7 +121,6 @@ fn main() {
         render,
         thumbs,
     );
-    state.playlists = playlists;
     state.profiles = profiles;
     match tray::Tray::create(state.current_brightness()) {
         Ok(t) => state.tray = Some(t),

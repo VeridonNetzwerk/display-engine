@@ -32,6 +32,7 @@ export global St {
     in property <string> update-news;
     callback update-check-now();
     callback update-download();
+    callback open-crash-log();
     // 0 weich, 1 direkt, 2 hart
     in-out property <int> equalizer: 0;
     callback equalizer-changed(int);
@@ -872,6 +873,12 @@ export component SettingsDialog inherits Rectangle {
                                             clicked => {
                                                 root.open = false;
                                                 Hp.help-open = true;
+                                            }
+                                        }
+                                        Button2 {
+                                            text: T.tr("set.about.crash", T.rev);
+                                            clicked => {
+                                                St.open-crash-log();
                                             }
                                         }
                                         Button2 {

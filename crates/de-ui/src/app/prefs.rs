@@ -189,6 +189,13 @@ impl App {
         self.apply_audio();
     }
 
+    fn open_crash_log(&mut self) {
+        match self.dir.as_deref().map(crate::crash::file) {
+            Some(p) if p.exists() => help::open_external(&p.to_string_lossy()),
+            _ => self.show_toast(t("set.about.no_crash")),
+        }
+    }
+
     fn open_about_url(&self, what: &str) {
         let base = help::ISSUE_REPO.unwrap_or("https://github.com/VeridonNetzwerk/display-engine");
         let url = match what {
@@ -236,6 +243,9 @@ pub fn wire(w: &AppWindow) {
     });
     g.on_open_url(|what| {
         with_app(|a| a.open_about_url(what.as_str()));
+    });
+    g.on_open_crash_log(|| {
+        with_app(|a| a.open_crash_log());
     });
     g.on_open_data_folder(|| {
         with_app(|a| {

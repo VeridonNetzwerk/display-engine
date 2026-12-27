@@ -192,7 +192,7 @@ pub struct WeatherPlace {
 pub struct RoutineState {
     /// Name der Routine.
     pub name: String,
-    /// Je Display: was vorher lief (Eintrag oder Playlist, Helligkeit).
+    /// Je Display: was vorher lief (Eintrag, Helligkeit).
     pub before: std::collections::BTreeMap<String, crate::profiles::ProfileDisplay>,
 }
 
@@ -318,9 +318,6 @@ pub struct DisplaySettings {
     pub brightness: u8,
     /// Zuletzt gezeigter Bibliothekseintrag.
     pub last_item: Option<u64>,
-    /// Laufende Playlist (hat Vorrang vor `last_item`).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub playlist: Option<u64>,
     /// Eigener Farbausgleich. `None`: Standard des Modells (falls gesetzt).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<ColorCorrection>,
@@ -392,7 +389,6 @@ impl Default for DisplaySettings {
             rotation: 90,
             brightness: 80,
             last_item: None,
-            playlist: None,
             color: None,
         }
     }
@@ -417,10 +413,6 @@ impl Settings {
         }
         l.value.max_fps = l.value.max_fps.clamp(5, 60);
         l.value.audio_volume = l.value.audio_volume.min(100);
-        // Wiedergabelisten gibt es in der Oberfläche nicht mehr: keine startet von selbst.
-        for d in l.value.displays.values_mut() {
-            d.playlist = None;
-        }
         l
     }
 
