@@ -93,18 +93,16 @@ your library. Brightness, colour, filters and mirroring are set separately for e
 
 | Display | Status |
 |---|---|
-| TURZX 9.2″ (USB) | tested |
-| Other TURZX over USB, 1.6″ to 14.5″ | untested |
-| Turing Smart Screen Rev. A to D and identical models | untested |
-| WeAct 0.96″ and 3.5″ | untested |
-| Thermalright GrandVision (480×480) | untested |
-| Lian Li HydroShift and Galahad II LCD, Uni Fan TL LCD | untested |
-| Lian Li HydroShift II (round, square), Lancool 207, Universal Screen 8.8″, TL and SL Infinity Flex | untested |
-| Corsair Elite LCD, iCUE LINK AIO LCD and XD5, XC7, Nautilus LCD | untested |
+| TURZX | 9.2″ tested, other sizes untested |
+| Turing Smart Screen and identical models | untested |
+| Thermalright | untested |
+| Lian Li | untested |
+| Corsair | untested |
+| WeAct | untested |
 
-Untested means: the driver is written, but it hasn't run on a real device yet. NZXT screens and
-the wireless Lian Li fans are not supported yet. Close L-Connect or iCUE first. Have you tried
-one of the untested ones? Then [write briefly whether it works](https://github.com/VeridonNetzwerk/display-engine/issues).
+[Full list of every model](docs/displays.md). Untested means: the driver is written, but it hasn't
+run on a real device yet. Close L-Connect or iCUE first. If your display is untested, the app asks
+you once whether everything looks right.
 
 Display Engine only sends commands whose effect is known: image, brightness, rotation.
 Firmware or memory commands are never sent. Untested devices are only described when you agree.
@@ -257,7 +255,8 @@ cargo test
 Display Engine runs without an account. Downloads and favorites from "Discover" are counted
 anonymously, and only include a random identifier of your installation. The program also goes
 online for "Discover", for websites on the display, for weather and map, and for looking for
-updates, which you can turn off. The details are in the program under
+updates, which you can turn off. With a display that has not been tested yet, the program asks
+once whether everything looks right; your answer is only sent if you give one. The details are in the program under
 *Settings → About*.
 
 ## Help and reporting issues

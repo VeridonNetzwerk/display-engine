@@ -30,6 +30,7 @@ use std::time::Duration;
 mod color;
 mod discover;
 mod feed;
+mod feedback;
 mod fork;
 pub(crate) mod help;
 mod hover;
@@ -142,6 +143,8 @@ pub struct App {
     on_display: HashMap<String, u64>,
     /// Bild ist unterwegs zu diesem Display (Schlüssel → Bibliothekseintrag).
     pending_show: HashMap<String, u64>,
+    /// Displays, für die in diesem Lauf die Rückfrage schon geplant ist.
+    feedback_planned: std::collections::HashSet<String>,
     last_attempt: Option<(String, u64)>,
     notice: Option<Notice>,
     toast: String,
@@ -264,6 +267,7 @@ impl App {
             render_seq: 0,
             on_display: HashMap::new(),
             pending_show: HashMap::new(),
+            feedback_planned: Default::default(),
             last_attempt: None,
             notice: None,
             toast: String::new(),
@@ -1663,6 +1667,7 @@ impl App {
                 }
             }
             Event::Shown { key } | Event::Reconnected { key } => {
+                self.plan_feedback(&key);
                 if let Some(id) = self.pending_show.remove(&key) {
                     self.on_display.insert(key.clone(), id);
                     self.settings.display_mut(&key).last_item = Some(id);

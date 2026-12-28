@@ -224,6 +224,8 @@ pub struct Settings {
     pub tutorial_done: bool,
     /// Dasselbe für das Tutorial des Theme-Editors.
     pub editor_tutorial_done: bool,
+    /// Modelle, zu denen die Frage „Sieht alles richtig aus?“ schon beantwortet ist.
+    pub display_asked: Vec<String>,
     pub appearance: Appearance,
     /// Akzentfarbe (Index in der Farbauswahl der App; 0 = Standard).
     pub accent: u8,
@@ -285,6 +287,7 @@ impl Default for Settings {
             setup_done: false,
             tutorial_done: false,
             editor_tutorial_done: false,
+            display_asked: Vec::new(),
             appearance: Appearance::Dark,
             accent: 0,
             max_fps: 30,
