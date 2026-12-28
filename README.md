@@ -93,22 +93,22 @@ your library. Brightness, colour, filters and mirroring are set separately for e
 
 | Display | Status |
 |---|---|
-| TURZX | 9.2″ tested, other sizes untested |
-| Turing Smart Screen and identical models | untested |
-| Thermalright | untested |
-| Lian Li | untested |
+| Ajazz | unsupported |
+| ASUS | unsupported |
 | Corsair | untested |
+| DeepCool | unsupported |
+| Jungle Leopard | unsupported |
+| Lian Li | untested |
+| LovingCool | unsupported |
+| NZXT | unsupported |
+| Ocypus | unsupported |
+| Thermalright | untested |
+| Thermaltake | unsupported |
+| TRYX | unsupported |
+| Turing Smart Screen and identical models | untested |
+| TURZX | 9.2″ tested, other sizes untested |
+| Waveshare | unsupported |
 | WeAct | untested |
-| Waveshare | not supported yet |
-| Ajazz | not supported yet |
-| NZXT | not supported yet |
-| ASUS | not supported yet |
-| DeepCool | not supported yet |
-| Thermaltake | not supported yet |
-| TRYX | not supported yet |
-| LovingCool | not supported yet |
-| Jungle Leopard | not supported yet |
-| Ocypus | not supported yet |
 
 [Full list of every model](docs/displays.md). Untested means: the driver is written, but it hasn't
 run on a real device yet. Close L-Connect or iCUE first. If your display is untested, the app asks
