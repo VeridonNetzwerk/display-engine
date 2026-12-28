@@ -105,7 +105,6 @@ your library. Brightness, colour, filters and mirroring are set separately for e
 | ID-Cooling | unsupported |
 | Jonsbo | unsupported |
 | Jungle Leopard | unsupported |
-| Kipye | unsupported |
 | Lian Li | untested |
 | LovingCool | unsupported |
 | MSI | unsupported |
@@ -122,10 +121,8 @@ your library. Brightness, colour, filters and mirroring are set separately for e
 | Valkyrie | unsupported |
 | VSDISPLAY | unsupported |
 | Waveshare | unsupported |
-| WeAct Studio | unsupported |
 | WeAct | untested |
 | WOWNOVA | unsupported |
-| XuanFang | unsupported |
 | ZHAOCAILIN | unsupported |
 
 [Full list of every model](docs/displays.md). Untested means: the driver is written, but it hasn't
