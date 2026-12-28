@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Zeichnet ein Theme einmal mit echten Sensorwerten:
+//! Render a theme once with real sensor values:
 //! `cargo run -p de-theme --example render -- themes/systemmonitor bild.png`
 
 use std::time::Duration;

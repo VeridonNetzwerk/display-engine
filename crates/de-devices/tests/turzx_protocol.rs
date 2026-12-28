@@ -5,7 +5,7 @@ use de_devices::turzx::protocol::{
 
 #[test]
 fn plaintext_matches_documented_examples() {
-    // Beispiele aus TurzxOpenSource docs/win207-protocol.md (Zeitstempel 1 ms).
+    // Examples from TurzxOpenSource docs/win207-protocol.md (timestamp 1 ms).
     let p = plaintext(&Command::Hello, 1).unwrap();
     assert_eq!(&p[..8], &[0x0A, 0x00, 0x1A, 0x6D, 0x01, 0x00, 0x00, 0x00]);
     assert!(p[8..].iter().all(|&b| b == 0));
@@ -35,7 +35,7 @@ fn plaintext_matches_documented_examples() {
 
 #[test]
 fn des_known_answer() {
-    // Klassischer DES-Testvektor.
+    // Classic DES test vector.
     let key = hex::decode("133457799BBCDFF1").unwrap();
     let mut block = hex::decode("0123456789ABCDEF").unwrap();
     des_encrypt_block(
@@ -51,7 +51,7 @@ fn packet_layout() {
     assert_eq!(pk.len(), 512);
     assert!(pk[504..510].iter().all(|&b| b == 0));
     assert_eq!(&pk[510..], &[0xA1, 0x1A]);
-    // CBC: Block 0 = DES(k, P0 xor IV) mit IV = Schlüssel.
+    // CBC: Block 0 = DES(k, P0 xor IV) with IV = key.
     let pt = plaintext(&Command::Hello, 1).unwrap();
     let key = *b"slv3tuzx";
     let mut b0 = [0u8; 8];
@@ -60,7 +60,7 @@ fn packet_layout() {
     }
     des_encrypt_block(&key, &mut b0);
     assert_eq!(&pk[..8], &b0);
-    // Letzter Block (496..504) enthält 4 Klartext-Bytes plus 4 Null-Bytes Padding.
+    // Last block (496..504) contains 4 plaintext bytes plus 4 null-byte padding.
     let mut last = [0u8; 8];
     last[..4].copy_from_slice(&pt[496..500]);
     for i in 0..8 {

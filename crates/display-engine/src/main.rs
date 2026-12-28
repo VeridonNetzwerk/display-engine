@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Display Engine – Kommandozeile.
+//! Display Engine – command line.
 
 mod bench;
 mod cli;
@@ -132,7 +132,7 @@ fn sensors(watch: bool, json: bool) -> AppResult<()> {
     let mut hub = de_sensors::Hub::new();
     let list = hub.list();
     let ids: Vec<&str> = list.iter().map(|s| s.id.as_str()).collect();
-    // Raten (Last, Netz) brauchen einen Abstand zwischen zwei Messungen.
+    // Rates (load, grid) require a gap between two measurements.
     hub.read(&ids);
     std::thread::sleep(std::time::Duration::from_secs(1));
     loop {
@@ -269,7 +269,7 @@ pub(crate) fn placement(a: &PlacementArgs) -> Placement {
     }
 }
 
-/// Ein geöffnetes Ziel: virtuell oder echt.
+/// An opened target: virtual or real.
 enum Sink {
     Virtual(Box<VirtualDisplay>),
     Device(Box<device::RealDisplay>, String),
@@ -313,7 +313,7 @@ impl Sink {
             .map_err(|e| AppError::Runtime(e.to_string()))
     }
 
-    /// Zeigt das Bild; danach Speichern und Vorschau (Vorschau nur virtuell).
+    /// Shows the image; then Save and Preview (Preview only virtual).
     fn present(&mut self, frame: &RgbaImage, rot: Rotation, out: &OutputArgs) -> AppResult<()> {
         self.display()
             .show(frame)
@@ -487,8 +487,8 @@ fn media_err(path: &Path, e: de_media::MediaError) -> AppError {
     }
 }
 
-/// GIF oder Video in Schleife. Jedes Bild geht als JPEG (Befehl 101). Nach dem Abziehen
-/// wird gewartet und nach dem Wiederanstecken weitergespielt.
+/// GIF or video in a loop. Each image is sent as JPEG (command 101). After unplugging it waits and
+/// resumes playback after replugging.
 fn play_animation(args: PlayArgs) -> AppResult<()> {
     use std::time::{Duration, Instant};
     let mut source = de_media::open(&args.image).map_err(|e| media_err(&args.image, e))?;
@@ -564,8 +564,8 @@ fn play_animation(args: PlayArgs) -> AppResult<()> {
     }
 }
 
-/// Zeigt ein Bild dauerhaft. Prüft alle 2 s, ob das Gerät noch da ist, und sendet nach
-/// dem Wiederanstecken neu. Beenden mit Strg+C.
+/// Shows an image permanently. Checks every 2 s whether the device is still present, and resends
+/// after replugging. Exit with Ctrl+C.
 fn play(args: PlayArgs) -> AppResult<()> {
     use std::time::Duration;
     if matches!(

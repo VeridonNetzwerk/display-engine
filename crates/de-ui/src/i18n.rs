@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Übersetzungen: `lang/<code>.json` (Schlüssel → Text), Deutsch ist die Quelle.
-//! Platzhalter im Text: `{name}`, ersetzt mit [`tf`].
+//! Translations: `lang/<code>.json` (key → text), German is the source. Placeholders in the text:
+//! `{name}`, replaced with [`tf`].
 //!
-//! Fehlt ein Schlüssel in der gewählten Sprache, kommt Englisch, danach Deutsch, sonst der
-//! Schlüssel selbst. Sprachen, deren Datei noch kaum übersetzt ist, stehen nicht zur Auswahl
-//! (siehe [`available`]).
+//! If a key is missing in the selected language, English is used, then German, otherwise the key
+//! itself. Languages whose file is barely translated are not offered for selection (see
+//! [`available`]).
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-/// Sprache der Oberfläche; dieselbe Liste wie in den Einstellungen.
+/// Language of the interface; same list as in the settings.
 pub use de_core::settings::Language as Lang;
 
 pub const DE_JSON: &str = include_str!("../lang/de.json");
 pub const EN_JSON: &str = include_str!("../lang/en.json");
 
-/// (Sprache, Dateiname ohne Endung, Name in der eigenen Sprache, Inhalt der Datei)
+/// (language, file name without extension, name in its own language, contents of the file)
 pub const LANGS: [(Lang, &str, &str, &str); 14] = [
     (Lang::De, "de", "Deutsch", DE_JSON),
     (Lang::En, "en", "English", EN_JSON),
@@ -54,7 +54,7 @@ pub const LANGS: [(Lang, &str, &str, &str); 14] = [
     ),
 ];
 
-/// Ab diesem Anteil übersetzter Schlüssel erscheint eine Sprache in der Auswahl.
+/// From this share of translated keys onward, a language appears in the selection.
 pub const MIN_COVERAGE: f32 = 0.9;
 
 static CURRENT: AtomicU8 = AtomicU8::new(0);
@@ -65,7 +65,7 @@ fn tables() -> &'static Vec<HashMap<String, String>> {
         LANGS
             .iter()
             .map(|(_, code, _, json)| {
-                // Eine kaputte Übersetzung darf das Programm nicht aufhalten: dann eben leer.
+                // A broken translation must not stop the program: then simply empty.
                 serde_json::from_str::<HashMap<String, String>>(json)
                     .map(|mut m| {
                         m.retain(|k, v| !k.starts_with('_') && !v.trim().is_empty());
@@ -89,7 +89,7 @@ pub fn current() -> Lang {
     Lang::from_index(CURRENT.load(Ordering::Relaxed) as usize)
 }
 
-/// Anteil der deutschen Schlüssel, die in `lang` übersetzt sind (0–1).
+/// Share of German keys that are translated in `lang` (0–1).
 pub fn coverage(lang: Lang) -> f32 {
     let tb = tables();
     let de = &tb[0];
@@ -103,8 +103,8 @@ pub fn coverage(lang: Lang) -> f32 {
     have as f32 / de.len() as f32
 }
 
-/// Sprachen für die Auswahl: Deutsch, Englisch und alle ausreichend übersetzten. Die gerade
-/// gewählte steht immer dabei.
+/// Languages for the selection: German, English and all sufficiently translated ones. The currently
+/// selected one is always included.
 pub fn available() -> Vec<Lang> {
     let cur = current();
     LANGS
@@ -114,23 +114,23 @@ pub fn available() -> Vec<Lang> {
         .collect()
 }
 
-/// Dateicode der aktuellen Sprache („de“, „pt-BR“).
+/// Language code of the current language ("de", "pt-BR").
 pub fn code() -> &'static str {
     LANGS[current().index()].1
 }
 
-/// Name der Sprache in ihrer eigenen Sprache („Français“).
+/// Name of the language in its own language ("Français").
 pub fn native_name(lang: Lang) -> &'static str {
     LANGS[lang.index()].2
 }
 
-/// Text zum Schlüssel in der aktuellen Sprache. Fehlt er, kommt Englisch, dann Deutsch,
-/// sonst der Schlüssel.
+/// Text for the key in the current language. If missing, English is used, then German, otherwise
+/// the key.
 pub fn t(key: &str) -> String {
     lookup(key).unwrap_or_else(|| key.to_string())
 }
 
-/// Wie [`t`], aber `None`, wenn es den Schlüssel in keiner Sprache gibt.
+/// Like [`t`], but `None` if the key exists in no language.
 pub fn lookup(key: &str) -> Option<String> {
     let tb = tables();
     let cur = current().index();
@@ -141,7 +141,7 @@ pub fn lookup(key: &str) -> Option<String> {
         .cloned()
 }
 
-/// Wie [`t`], ersetzt `{name}` durch Werte.
+/// Like [`t`], replacing `{name}` with values.
 pub fn tf(key: &str, args: &[(&str, &str)]) -> String {
     let mut s = t(key);
     for (k, v) in args {
@@ -150,8 +150,8 @@ pub fn tf(key: &str, args: &[(&str, &str)]) -> String {
     s
 }
 
-/// Anzeigename eines Sensors: `sensor.<id>` aus der Sprachdatei, sonst der eingebaute Name
-/// (Deutsch oder Englisch).
+/// Display name of a sensor: `sensor.<id>` from the language file, otherwise the built-in name
+/// (German or English).
 pub fn sensor_label(id: &str) -> String {
     if let Some(s) = lookup(&format!("sensor.{id}")) {
         return s;
@@ -160,8 +160,8 @@ pub fn sensor_label(id: &str) -> String {
     if current() == Lang::De { de } else { en }
 }
 
-/// Monats- und Tagesnamen und Datumsmuster für Uhr-Ebenen aus der Sprachdatei.
-/// `None`, wenn etwas fehlt oder nicht passt (dann gelten die eingebauten Namen).
+/// Month and day names and date patterns for clock levels from the language file.
+/// `None` if something is missing or does not fit (then the built-in names apply).
 fn calendar() -> Option<de_theme::clock::Names> {
     let list = |k: &str, n: usize| -> Option<Vec<String>> {
         let v: Vec<String> = lookup(k)?

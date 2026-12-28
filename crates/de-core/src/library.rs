@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Bibliothek: was der Nutzer hinzugefügt hat, mit Platzierung je Eintrag.
+//! Library: what the user has added, with placement per entry.
 
 use crate::store::{self, Loaded, StoreError};
 use serde::{Deserialize, Serialize};
@@ -21,13 +21,13 @@ pub enum Kind {
     Image,
     Gif,
     Video,
-    /// `path` ist ein Ordner, dessen Bilder nacheinander gezeigt werden.
+    /// `path` is a folder whose images are shown one after another.
     Slideshow,
-    /// Webseite oder lokale HTML-Datei; Adresse in `address`.
+    /// Web page or local HTML file; address in `address`.
     Web,
-    /// Gespiegeltes Programmfenster; `address` ist `programm.exe|Fenstertitel`.
+    /// Mirrored program window; `address` is `programm.exe|window title`.
     Window,
-    /// Eigenes Theme (`.detheme`) mit Live-Werten.
+    /// Own theme (`.detheme`) with live values.
     Theme,
 }
 
@@ -37,7 +37,7 @@ impl Kind {
     }
 }
 
-/// Bildfilter je Eintrag (Umsetzung in `de-render`).
+/// Image filter per entry (implemented in `de-render`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Filter {
@@ -52,7 +52,7 @@ pub enum Filter {
     Faded,
 }
 
-/// Bildschirmkante, über die die Maus auf ein fest gelegtes Fenster geht.
+/// Screen edge over which the mouse goes to a fixed window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CursorEdge {
@@ -72,48 +72,48 @@ pub struct Item {
     pub kind: Kind,
     #[serde(default)]
     pub fit: Fit,
-    /// Prozent, 10–1000.
+    /// Percent, 10–1000.
     #[serde(default = "hundred")]
     pub zoom: u32,
     #[serde(default)]
     pub offset: (i32, i32),
-    /// Durchsichtiges Bild (PNG), das über allem liegt.
+    /// Transparent image (PNG) that lies over everything.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub foreground: Option<PathBuf>,
-    /// Diashow: Sekunden je Bild.
+    /// Slideshow: seconds per image.
     #[serde(default = "ten")]
     pub interval: u32,
-    /// Webseite: Adresse. Fenster: `programm.exe|Titel`.
+    /// Web page: address. Window: `programm.exe|title`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub address: Option<String>,
-    /// Webseite und Fenster: Bilder pro Sekunde (1–30).
+    /// Web page and window: images per second (1–30).
     #[serde(default = "five")]
     pub rate: u32,
-    /// Waagerecht spiegeln (links ↔ rechts).
+    /// Mirror horizontally (left ↔ right).
     #[serde(default, skip_serializing_if = "is_false")]
     pub mirror_h: bool,
-    /// Senkrecht spiegeln (oben ↔ unten).
+    /// Mirror vertically (top ↔ bottom).
     #[serde(default, skip_serializing_if = "is_false")]
     pub mirror_v: bool,
     #[serde(default, skip_serializing_if = "is_no_filter")]
     pub filter: Filter,
-    /// GIF und Video: Geschwindigkeit in Prozent (25–400).
+    /// GIF and video: speed in percent (25–400).
     #[serde(default = "hundred", skip_serializing_if = "is_hundred")]
     pub speed: u32,
-    /// Theme: Werte eigener Eigenschaften (`id` → Wert als Text).
+    /// Theme: values of own properties (`id` → value as text).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub props: std::collections::BTreeMap<String, String>,
-    /// Favorit (privat, nur in dieser Bibliothek).
+    /// Favorite (private, only in this library).
     #[serde(default, skip_serializing_if = "is_false")]
     pub favorite: bool,
-    /// Einpassung selbst gewählt. Sonst zeigen Themes sich ganz („Einpassen“): ein Theme in
-    /// anderem Seitenverhältnis als das Display würde mit „Füllen“ abgeschnitten.
+    /// Fit chosen by yourself. Otherwise themes show themselves fully ("Fit"): a theme in a
+    /// different aspect ratio than the display would be cropped with "Fill".
     #[serde(default, skip_serializing_if = "is_false")]
     pub fit_chosen: bool,
-    /// Fenster: liegt fest auf dem Display, in dessen Größe und mit der Maus bedienbar.
+    /// Window: lies fixed on the display, in its size and operable with the mouse.
     #[serde(default, skip_serializing_if = "is_false")]
     pub pinned: bool,
-    /// Festes Fenster: Programm, das gestartet wird, wenn es nicht offen ist.
+    /// Fixed window: program that is started when it is not open.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub launch: Option<String>,
     #[serde(default, skip_serializing_if = "is_default_edge")]
@@ -121,7 +121,7 @@ pub struct Item {
 }
 
 impl Item {
-    /// Fest aufs Display gelegtes Programmfenster?
+    /// Program window placed fixed on the display?
     pub fn is_docked(&self) -> bool {
         self.kind == Kind::Window && self.pinned
     }
@@ -156,15 +156,15 @@ fn five() -> u32 {
 }
 
 impl Item {
-    /// Anzeigename: Dateiname ohne Endung, bei Webseiten die Adresse ohne `https://`,
-    /// bei Fenstern der Fenstertitel.
+    /// Display name: file name without extension, for web pages the address without `https://`, for
+    /// windows the window title.
     pub fn title(&self) -> String {
         if let Some(a) = &self.address {
             return match self.kind {
                 Kind::Window => {
                     let (exe, title) = a.split_once('|').unwrap_or(("", a.as_str()));
                     if title.trim().is_empty() {
-                        // Ohne Titel: Programmname ohne „.exe“.
+                        // Without title: program name without ".exe".
                         Path::new(exe)
                             .file_stem()
                             .map_or(exe.to_string(), |s| s.to_string_lossy().into_owned())
@@ -174,7 +174,7 @@ impl Item {
                 }
                 _ => {
                     let t = a.trim();
-                    // Lokale HTML-Datei: nur der Dateiname ohne Endung.
+                    // Local HTML file: only the file name without extension.
                     if let Some(f) = t.strip_prefix("file:///") {
                         let name = f.rsplit('/').next().unwrap_or(f).replace("%20", " ");
                         return Path::new(&name)
@@ -204,10 +204,11 @@ pub struct Library {
     pub items: Vec<Item>,
 }
 
-/// Dateiendungen, die die Bibliothek als Bild aufnimmt.
+/// File extensions that the library accepts as an image.
 pub const IMAGE_EXTENSIONS: [&str; 3] = ["png", "jpg", "jpeg"];
 pub const GIF_EXTENSIONS: [&str; 1] = ["gif"];
-/// Videoformate, die Windows ohne Zusatzsoftware abspielen kann (je nach Codec in der Datei).
+/// Video formats that Windows can play without additional software (depending on the codec in the
+/// file).
 pub const VIDEO_EXTENSIONS: [&str; 6] = ["mp4", "m4v", "mov", "wmv", "avi", "mkv"];
 pub const THEME_EXTENSIONS: [&str; 1] = ["detheme"];
 
@@ -221,7 +222,7 @@ pub fn is_image(path: &Path) -> bool {
     has_ext(path, &IMAGE_EXTENSIONS)
 }
 
-/// Art einer Datei nach ihrer Endung; `None` für alles, was die Bibliothek nicht aufnimmt.
+/// Type of a file according to its extension; `None` for everything the library does not accept.
 pub fn kind_for(path: &Path) -> Option<Kind> {
     if is_image(path) {
         Some(Kind::Image)
@@ -260,14 +261,14 @@ impl Library {
         store::save(&Self::file(dir), self)
     }
 
-    /// Fügt ein Bild, GIF oder Video hinzu. Gibt es den Pfad schon, kommt dessen ID zurück.
-    /// `None`, wenn die Datei keine unterstützte Art hat.
+    /// Adds an image, GIF or video. If the path already exists, its ID is returned.
+    /// `None` if the file has no supported type.
     pub fn add(&mut self, path: &Path) -> Option<u64> {
         let kind = kind_for(path)?;
         Some(self.insert(path, kind))
     }
 
-    /// Fügt einen Ordner als Diashow hinzu. `None`, wenn es kein Ordner ist.
+    /// Adds a folder as a slideshow. `None` if it is not a folder.
     pub fn add_slideshow(&mut self, dir: &Path) -> Option<u64> {
         if !dir.is_dir() {
             return None;
@@ -275,12 +276,12 @@ impl Library {
         Some(self.insert(dir, Kind::Slideshow))
     }
 
-    /// Fügt eine Webseite (Adresse oder Pfad einer HTML-Datei) hinzu.
+    /// Adds a web page (address or path of an HTML file).
     pub fn add_web(&mut self, address: &str) -> Option<u64> {
         self.insert_address(address, Kind::Web)
     }
 
-    /// Fügt ein Programmfenster hinzu (`programm.exe|Titel`).
+    /// Adds a program window (`programm.exe|title`).
     pub fn add_window(&mut self, spec: &str) -> Option<u64> {
         self.insert_address(spec, Kind::Window)
     }
@@ -341,7 +342,7 @@ impl Library {
         id
     }
 
-    /// Fügt alle Bilder, GIFs und Videos eines Ordners hinzu (nicht rekursiv, nach Name sortiert).
+    /// Adds all images, GIFs and videos of a folder (not recursive, sorted by name).
     pub fn add_folder(&mut self, dir: &Path) -> std::io::Result<Vec<u64>> {
         let mut files: Vec<PathBuf> = std::fs::read_dir(dir)?
             .filter_map(|e| e.ok().map(|e| e.path()))

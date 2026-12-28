@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Spielt die Video-Ebenen eines Themes ab und reicht das jeweils passende Bild an den
-//! Renderer weiter. Videos liegen im `.detheme`; zum Dekodieren werden sie einmal in einen
-//! Zwischenspeicher im Temp-Ordner geschrieben (Name = Prüfsumme des Inhalts).
+//! Plays the video layers of a theme and passes the matching image on to the renderer. Videos
+//! reside in `.detheme`; for decoding they are written once into a cache in the temp folder (name =
+//! checksum of the content).
 
 use de_media::FrameSource;
 use de_theme::Renderer;
@@ -11,30 +11,30 @@ use std::time::Duration;
 struct Player {
     layer: usize,
     source: Box<dyn FrameSource>,
-    /// Zeitpunkt (seit Start), bis zu dem das aktuelle Bild steht.
+    /// Time (since start) up to which the current image is displayed.
     until: Duration,
-    /// Bildabstand des Videos (vom letzten Bild).
+    /// Image interval of the video (from the last image).
     step: Duration,
 }
 
-/// Alle Video-Ebenen eines Themes.
+/// All video layers of a theme.
 #[derive(Default)]
 pub struct VideoLayers {
     players: Vec<Player>,
-    /// Ebene → Datei, für die die Spieler gebaut wurden (zum Erkennen von Änderungen).
+    /// Layer → file for which the players were built (to detect changes).
     built_for: Vec<(usize, String)>,
 }
 
 impl VideoLayers {
-    /// Spieler für alle Video-Ebenen bauen. Videos, die sich nicht öffnen lassen, zeigen
-    /// stattdessen ihr Standbild.
+    /// Build players for all video layers. Videos that cannot be opened show their still image
+    /// instead.
     pub fn open(renderer: &Renderer) -> Self {
         let mut v = Self::default();
         v.rebuild(renderer);
         v
     }
 
-    /// Neu bauen, falls sich Video-Ebenen geändert haben.
+    /// Rebuild if video layers have changed.
     pub fn sync(&mut self, renderer: &mut Renderer) {
         if renderer.videos() != self.built_for {
             renderer.clear_video_frames();
@@ -66,8 +66,8 @@ impl VideoLayers {
         self.players.is_empty()
     }
 
-    /// Bildabstand des schnellsten Videos (`None` vor dem ersten Bild oder ohne Video). Das
-    /// Theme zeichnet dann in diesem Takt, damit kein Videobild doppelt oder gar nicht kommt.
+    /// Image interval of the fastest video (`None` before the first image or without video). The
+    /// theme then draws on this tick, so that no video image arrives twice or not at all.
     pub fn frame_step(&self) -> Option<Duration> {
         self.players
             .iter()
@@ -76,16 +76,16 @@ impl VideoLayers {
             .min()
     }
 
-    /// Bilder bis zum Zeitpunkt `t` vorspulen und an den Renderer geben.
+    /// Fast-forward images up to time `t` and pass them to the renderer.
     pub fn update(&mut self, renderer: &mut Renderer, t: Duration) {
         for p in &mut self.players {
-            // Halbe Bildzeit Spielraum: Ein Takt, der eine Spur zu früh kommt, bekommt trotzdem
-            // das nächste Bild (sonst zeigte er das alte doppelt und der nächste übersprang eins).
+            // Half an image time of leeway: a tick that comes one track too early still gets the
+            // next image (otherwise it would show the old one twice and the next would skip one).
             let t = t + p.step / 2;
             if t < p.until {
                 continue;
             }
-            // Weit zurück (z. B. Fenster war versteckt): nicht alles nachholen.
+            // Way back (e.g. window was hidden): don't catch up on everything.
             if t - p.until > Duration::from_secs(1) {
                 p.until = t;
             }
@@ -110,7 +110,7 @@ impl VideoLayers {
     }
 }
 
-/// Schreibt das Video in den Zwischenspeicher (nur, wenn es dort noch nicht liegt).
+/// Writes the video into the cache (only if it isn't there yet).
 pub(crate) fn cache_file(src: &str, bytes: &[u8]) -> Option<PathBuf> {
     let ext = src.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase())?;
     if !de_theme::package::VIDEO_EXTENSIONS.contains(&ext.as_str())
@@ -118,7 +118,7 @@ pub(crate) fn cache_file(src: &str, bytes: &[u8]) -> Option<PathBuf> {
     {
         return None;
     }
-    // FNV-1a, 64 Bit: genügt, um gleiche Inhalte wiederzufinden.
+    // FNV-1a, 64 bit: sufficient to find identical content again.
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in bytes {
         h ^= *b as u64;

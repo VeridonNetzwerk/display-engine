@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Mauszeiger auf dem Display: Über eine gewählte Bildschirmkante geht die Maus auf ein
-//! angedocktes Fenster (siehe `dock`) und über dieselbe Kante zurück.
+//! Mouse pointer on the display: via a chosen screen edge the mouse goes to an anchored window (see
+//! `dock`) and back over the same edge.
 //!
-//! Ein Maus-Hook läuft nur, solange ein solches Fenster gezeigt wird. Ist die Maus auf dem Display,
-//! gehen Bewegung, Tasten und Rad als Nachrichten an das Fenster.
+//! A mouse hook runs only while such a window is shown. If the mouse is on the display, movement,
+//! keys and wheel are sent as messages to the window.
 
 use image::{Rgba, RgbaImage};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-/// Bildschirmkante, über die es aufs Display geht.
+/// Screen edge over which it goes onto the display.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Edge {
     Bottom,
@@ -18,11 +18,11 @@ pub enum Edge {
     Right,
 }
 
-/// So weit (in Pixeln) muss die Maus gegen die Kante gedrückt werden.
+/// How far (in pixels) the mouse must be pressed against the edge.
 const PUSH: i32 = 160;
-/// Pause, nach der das Drücken neu beginnt.
+/// Pause after which the pressing starts anew.
 const PUSH_PAUSE: Duration = Duration::from_millis(400);
-/// Ohne neues Bild so lange gilt ein Fenster als tot, die Maus wird frei.
+/// Without a new image a window counts as dead for this long; the mouse is released.
 const DEAD_AFTER: Duration = Duration::from_secs(3);
 
 struct Target {
@@ -34,7 +34,7 @@ struct Target {
 
 struct Pointer {
     targets: Vec<Target>,
-    /// Fenster und Lage darin, solange die Maus auf dem Display ist.
+    /// Window and position within it, while the mouse is on the display.
     inside: Option<(isize, i32, i32)>,
     push: (i32, Option<Instant>),
 }
@@ -56,7 +56,7 @@ impl Pointer {
             .find(|t| t.h == h && now.duration_since(t.beat) < DEAD_AFTER)
     }
 
-    /// Bewegung auf dem Display. `false`: über die Kante zurück auf den Bildschirm.
+    /// Movement on the display. `false`: back over the edge to the screen.
     fn step(&mut self, dx: i32, dy: i32, now: Instant) -> bool {
         let Some((h, x, y)) = self.inside else {
             return false;
@@ -81,8 +81,8 @@ impl Pointer {
         true
     }
 
-    /// Bewegung auf dem Bildschirm: `over` ist, wie weit die Maus über jede Kante hinaus will,
-    /// `along` ihre Lage (0–1) waagerecht und senkrecht. `true`: jetzt aufs Display.
+    /// Movement on the screen: `over` is how far the mouse wants to go beyond each edge,
+    /// `along` its position (0–1) horizontally and vertically. `true`: now onto the display.
     fn push(&mut self, over: impl Fn(Edge) -> i32, along: (f32, f32), now: Instant) -> bool {
         let hit = self
             .targets
@@ -116,8 +116,8 @@ impl Pointer {
     }
 }
 
-/// Meldet ein neues Bild eines angedockten Fensters. Liefert die Lage des Mauszeigers darin,
-/// wenn er gerade auf diesem Display ist.
+/// Reports a new image of an anchored window. Returns the position of the mouse pointer within it,
+/// if it is currently on this display.
 pub(crate) fn update(h: isize, size: (u32, u32), edge: Edge) -> Option<(i32, i32)> {
     let now = Instant::now();
     let mut s = state();
@@ -156,7 +156,7 @@ pub(crate) fn unregister(h: isize) {
     }
 }
 
-/// Eigener Pfeil: weiß mit dunklem Rand.
+/// Own arrow: white with dark border.
 pub(crate) fn draw(img: &mut RgbaImage, x: i32, y: i32) {
     const SHAPE: [&str; 17] = [
         "#",
@@ -211,7 +211,7 @@ mod imp {
     };
     use windows::Win32::UI::WindowsAndMessaging::*;
 
-    /// Was der Hook an den Nachrichten-Thread weitergibt (der Hook selbst muss sofort fertig sein).
+    /// What the hook passes on to the message thread (the hook itself must finish immediately).
     enum Do {
         Enter(isize),
         Leave(isize),
@@ -273,7 +273,7 @@ mod imp {
         TX.with(|t| *t.borrow_mut() = Some(tx));
         unsafe {
             let mut msg = MSG::default();
-            // Nachrichtenschlange anlegen, bevor `stop` hineinschreiben kann.
+            // Create the message queue before `stop` can be written into it.
             let _ = PeekMessageW(&mut msg, None, 0, 0, PM_NOREMOVE);
             let Ok(hook) = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse), None, 0) else {
                 return;
@@ -295,7 +295,7 @@ mod imp {
         });
     }
 
-    /// Spiele sperren die Maus ein oder verstecken sie: dann nicht wechseln.
+    /// Games lock the mouse in or hide it: then don't switch.
     fn mouse_is_free() -> bool {
         unsafe {
             let mut clip = RECT::default();
@@ -315,14 +315,14 @@ mod imp {
     }
 
     unsafe extern "system" fn mouse(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
-        // SAFETY: Bei WH_MOUSE_LL zeigt lParam auf ein MSLLHOOKSTRUCT.
+        // SAFETY: With WH_MOUSE_LL, lParam points to an MSLLHOOKSTRUCT.
         if code >= 0 && handle(w.0 as u32, unsafe { &*(l.0 as *const MSLLHOOKSTRUCT) }) {
             return LRESULT(1);
         }
         unsafe { CallNextHookEx(None, code, w, l) }
     }
 
-    /// `true`: Ereignis gehört dem Display und wird nicht weitergereicht.
+    /// `true`: event belongs to the display and is not passed on.
     fn handle(msg: u32, m: &MSLLHOOKSTRUCT) -> bool {
         let mut cur = POINT::default();
         unsafe {
@@ -355,7 +355,7 @@ mod imp {
             return false;
         }
         unsafe {
-            // Hinter der Kante liegt ein weiterer Bildschirm: ganz normal weiter.
+            // Behind the edge lies another screen: continue normally.
             if !MonitorFromPoint(m.pt, MONITOR_DEFAULTTONULL).is_invalid() {
                 s.push = (0, None);
                 return false;
@@ -390,7 +390,7 @@ mod imp {
         true
     }
 
-    /// Zuletzt gedrückte Taste (für Doppelklicks) und das Fenster, das gedrückt gehalten wird.
+    /// Last key pressed (for double clicks) and the window that is held pressed.
     #[derive(Default)]
     struct Press {
         last: Option<(u32, i32, i32, Instant)>,
@@ -411,7 +411,7 @@ mod imp {
         }
     }
 
-    /// Tiefstes Kindfenster an einer Stelle (Client-Koordinaten des Hauptfensters).
+    /// Deepest child window at a position (client coordinates of the main window).
     unsafe fn child_at(top: HWND, screen: POINT) -> HWND {
         let mut h = top;
         for _ in 0..16 {
@@ -464,7 +464,7 @@ mod imp {
                 });
                 p.last = (!double).then_some((msg, at.0, at.1, now));
                 p.held = Some(target);
-                // WM_xBUTTONDBLCLK liegt immer zwei über WM_xBUTTONDOWN.
+                // WM_xBUTTONDBLCLK always lies two above WM_xBUTTONDOWN.
                 if double && GetClassLongW(target, GCL_STYLE) & CS_DBLCLKS.0 != 0 {
                     msg += 2;
                 }
@@ -482,7 +482,7 @@ mod imp {
                     _ => 1,
                 };
             }
-            // Rad: Bildschirmkoordinaten; alles andere: Koordinaten im Zielfenster.
+            // Wheel: screen coordinates; everything else: coordinates in the target window.
             let mut c = screen;
             if !matches!(msg, WM_MOUSEWHEEL | WM_MOUSEHWHEEL) {
                 let _ = ScreenToClient(target, &mut c);
@@ -504,7 +504,7 @@ mod imp {
         }
     }
 
-    /// Tastaturfokus: danach tippt man ganz normal in das Fenster.
+    /// Keyboard focus: afterwards one types into the window as usual.
     unsafe fn focus(h: HWND) {
         unsafe {
             let fg = GetForegroundWindow();
@@ -599,7 +599,7 @@ mod tests {
         assert_eq!(img.get_pixel(18, 18).0, [20, 20, 20, 255]);
     }
 
-    /// Echter Durchlauf an einem Browserfenster (öffnet kurz Edge): `cargo test -- --ignored dock`.
+    /// Real run on a browser window (briefly opens Edge): `cargo test -- --ignored dock`.
     #[cfg(windows)]
     #[test]
     #[ignore = "öffnet ein Fenster"]
@@ -670,7 +670,7 @@ mod tests {
         let img = src.next_frame().unwrap().image;
         println!("Bild {:?}, Lage {:?}", img.dimensions(), rect());
         assert_eq!(img.dimensions(), (1280, 480));
-        // Edge dunkelt mit frischem Profil die Seite für einen Hinweis ab, auch ohne uns.
+        // Edge dims the page with a fresh profile to show a hint, even without us.
         let p = img.get_pixel(450, 450).0;
         assert!(
             p == [0x22, 0x44, 0x66, 255] || p == [14, 27, 41, 255],

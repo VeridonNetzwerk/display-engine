@@ -1,29 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Browser-Helfer ohne Adminrechte.
+//! Browser helper without admin rights.
 //!
-//! Display Engine läuft mit Adminrechten. Webseiten führen fremdes JavaScript aus und dürfen
-//! diese Rechte nicht bekommen. Deshalb startet ein erhöhtes Display Engine den Browser in
-//! einem eigenen Prozess (`display-engine.exe --web-helper <pipe>`) mit den normalen Rechten
-//! des angemeldeten Nutzers: gestartet über den Windows-Explorer, wie es Microsoft für diesen
-//! Fall empfiehlt. Die Bilder kommen über eine Named Pipe zurück, die nur der Nutzer, SYSTEM
-//! und Administratoren öffnen dürfen.
+//! Display Engine runs with admin rights. Web pages execute foreign JavaScript and must not receive
+//! these rights. Therefore an elevated Display Engine starts the browser in its own process
+//! (`display-engine.exe --web-helper <pipe>`) with the normal rights of the logged-in user: started
+//! via Windows Explorer, as Microsoft recommends for this case. The images come back over a named
+//! pipe that only the user, SYSTEM and administrators may open.
 //!
-//! Läuft Display Engine selbst ohne Adminrechte, startet der Browser wie bisher im Prozess.
+//! If Display Engine itself runs without admin rights, the browser starts in the process as before.
 
 use image::RgbaImage;
 use std::io::{self, Read, Write};
 
-/// Nachrichten über die Pipe. Alle Zahlen little-endian.
+/// Messages over the pipe. All numbers little-endian.
 ///
-/// Elternprozess → Helfer, einmal: `w u32, h u32, takt_ms u32, len u32, adresse (UTF-8)`.
-/// Helfer → Elternprozess, wiederholt: `0 u8, w u32, h u32, RGBA` oder `1 u8, len u32, Text`.
+/// Parent process → helper, once: `w u32, h u32, takt_ms u32, len u32, adresse (UTF-8)`. Helper →
+/// parent process, repeatedly: `0 u8, w u32, h u32, RGBA` or `1 u8, len u32, Text`.
 pub mod proto {
     use super::*;
 
-    /// Längste Adresse und längste Fehlermeldung, die angenommen werden.
+    /// Longest address and longest error message that are accepted.
     pub const MAX_URL: u32 = 16 * 1024;
     pub const MAX_TEXT: u32 = 4 * 1024;
-    /// Größte Bildseite vom Helfer. Displays sind deutlich kleiner.
+    /// Largest image page from the helper. Displays are considerably smaller.
     pub const MAX_SIDE: u32 = 4096;
 
     #[derive(Debug, Clone, PartialEq)]
@@ -91,7 +90,7 @@ pub mod proto {
         w.flush()
     }
 
-    /// Liest die nächste Nachricht des Helfers: ein Bild oder eine Fehlermeldung.
+    /// Reads the next message from the helper: an image or an error message.
     pub fn read_message(r: &mut impl Read) -> io::Result<Result<RgbaImage, String>> {
         let mut tag = [0u8; 1];
         r.read_exact(&mut tag)?;
@@ -147,8 +146,8 @@ mod imp {
 
     type Tx = SyncSender<Result<RgbaImage, String>>;
 
-    /// Helfer benutzen? Ja, wenn Display Engine erhöht läuft (der Normalfall) oder
-    /// `DISPLAY_ENGINE_WEB_HELPER=1` gesetzt ist (zum Ausprobieren ohne Adminrechte).
+    /// Use helper? Yes, if Display Engine runs elevated (the normal case) or
+    /// `DISPLAY_ENGINE_WEB_HELPER=1` is set (for trying it out without admin rights).
     pub fn wanted() -> bool {
         std::env::var("DISPLAY_ENGINE_WEB_HELPER").is_ok_and(|v| v == "1") || is_elevated()
     }
@@ -174,7 +173,7 @@ mod imp {
         }
     }
 
-    /// SID des angemeldeten Nutzers als Text (`S-1-5-21-…`).
+    /// SID of the logged-in user as text (`S-1-5-21-…`).
     fn user_sid() -> Result<String, String> {
         unsafe {
             let mut token = HANDLE::default();
@@ -209,8 +208,8 @@ mod imp {
         b.iter().map(|x| format!("{x:02x}")).collect()
     }
 
-    /// Legt die Pipe an: nur eine Verbindung, Zugriff nur für Nutzer, SYSTEM und Administratoren,
-    /// Integritätsstufe „mittel“, damit der Helfer ohne Adminrechte sie öffnen darf.
+    /// Creates the pipe: only one connection, access only for user, SYSTEM and administrators,
+    /// integrity level "medium", so that the helper may open it without admin rights.
     fn create_pipe(name: &str) -> Result<HANDLE, String> {
         let sddl = format!(
             "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;{})S:(ML;;NW;;;ME)",
@@ -248,7 +247,7 @@ mod imp {
         }
     }
 
-    /// Wartet bis zu `limit` auf den Helfer und schaltet die Pipe dann auf blockierend.
+    /// Waits up to `limit` for the helper and then switches the pipe to blocking.
     fn wait_connect(h: HANDLE, limit: Duration) -> Result<(), String> {
         let start = Instant::now();
         loop {
@@ -269,8 +268,8 @@ mod imp {
         unsafe { SetNamedPipeHandleState(h, Some(&mode), None, None) }.map_err(|e| e.message())
     }
 
-    /// Startet ein Programm über den Explorer, also mit den normalen Rechten des Nutzers.
-    /// Weg nach Raymond Chen, „How can I launch an unelevated process from my elevated process“.
+    /// Starts a program via Explorer, i.e. with the normal rights of the user. Path per Raymond
+    /// Chen, "How can I launch an unelevated process from my elevated process".
     fn launch_unelevated(file: &str, args: &str) -> Result<(), String> {
         let file = file.to_string();
         let args = args.to_string();
@@ -278,7 +277,7 @@ mod imp {
             .parent()
             .map(|d| d.to_string_lossy().into_owned())
             .unwrap_or_default();
-        // Eigener Thread, weil COM hier ein STA braucht.
+        // Own thread, because COM needs an STA here.
         std::thread::spawn(move || unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
             let r = (|| -> windows::core::Result<()> {
@@ -316,7 +315,7 @@ mod imp {
         .map_err(|_| "Browser-Helfer: interner Fehler".to_string())?
     }
 
-    /// Startet den Helfer und einen Lese-Thread, der dessen Bilder an `tx` gibt.
+    /// Starts the helper and a read thread that passes its images to `tx`.
     pub fn spawn(url: String, size: (u32, u32), interval: Duration, tx: Tx) -> Result<(), String> {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let name = format!(
@@ -325,10 +324,10 @@ mod imp {
             random_hex()
         );
         let pipe = create_pipe(&name)?;
-        // Ab hier gehört der Handle der Datei und wird mit ihr geschlossen.
+        // From here on the handle of the file belongs to it and is closed with it.
         let mut file = unsafe { File::from_raw_handle(pipe.0) };
         launch_unelevated(&exe.to_string_lossy(), &format!("--web-helper {name}"))?;
-        // HANDLE ist nicht Send; als Zahl in den Lese-Thread geben.
+        // HANDLE is not Send; pass it as a number to the read thread.
         let raw = pipe.0 as isize;
         std::thread::Builder::new()
             .name("web-pipe".into())
@@ -351,7 +350,8 @@ mod imp {
                     match proto::read_message(&mut reader) {
                         Ok(msg) => {
                             if tx.send(msg).is_err() {
-                                // Niemand liest mehr: Pipe schließen, der Helfer beendet sich.
+                                // Nobody reads anymore: close the pipe, the helper terminates
+                                // itself.
                                 return;
                             }
                         }
@@ -366,7 +366,7 @@ mod imp {
         Ok(())
     }
 
-    /// Einstieg des Helfer-Prozesses. Gibt den Exit-Code zurück.
+    /// Entry point of the helper process. Returns the exit code.
     pub fn helper_main(pipe: &str) -> i32 {
         if !pipe.starts_with(r"\\.\pipe\DisplayEngineWeb-") {
             return 2;
@@ -426,14 +426,14 @@ mod tests {
 
     #[test]
     fn rejects_oversized_or_unknown_messages() {
-        // Riesiges Bild: darf keinen Speicher anfordern.
+        // Huge image: must not request memory.
         let mut b = vec![0u8];
         b.extend(100_000u32.to_le_bytes());
         b.extend(100_000u32.to_le_bytes());
         assert!(read_message(&mut Cursor::new(b)).is_err());
-        // Unbekannte Nachricht.
+        // Unknown message.
         assert!(read_message(&mut Cursor::new(vec![7u8])).is_err());
-        // Zu lange Adresse.
+        // Address too long.
         let mut c = Vec::new();
         for v in [100u32, 100, 200, MAX_URL + 1] {
             c.extend(v.to_le_bytes());

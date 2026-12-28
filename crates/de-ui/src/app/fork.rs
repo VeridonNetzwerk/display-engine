@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Themes forken: eigene Version eines Themes anlegen, im Editor anpassen und teilen.
-//! Die Kopie merkt sich ihr Vorbild (`meta.fork_of`); „Entdecken“ zeigt sie dann als
-//! „Fork von …“.
+//! Fork themes: create your own version of a theme, customize it in the editor and share it. The
+//! copy remembers its source (`meta.fork_of`); "Discover" then shows it as "Fork of …".
 
 use super::discover::themes_dir;
 use super::*;
 use de_theme::model::ForkOf;
 use std::path::Path;
 
-/// Zeichen, die Windows in Dateinamen nicht erlaubt, fallen weg.
+/// Characters that Windows does not allow in file names are dropped.
 fn file_safe(name: &str) -> String {
     let s: String = name
         .chars()
@@ -24,7 +23,7 @@ fn file_safe(name: &str) -> String {
     }
 }
 
-/// Freier Dateiname `<name>.detheme`, sonst `<name> 2.detheme`, `<name> 3.detheme`, …
+/// Free file name `<name>.detheme`, otherwise `<name> 2.detheme`, `<name> 3.detheme`, …
 fn free_path(dir: &Path, name: &str) -> PathBuf {
     let first = dir.join(format!("{name}.detheme"));
     if !first.exists() {
@@ -37,8 +36,8 @@ fn free_path(dir: &Path, name: &str) -> PathBuf {
 }
 
 impl App {
-    /// Gewähltes Theme der Bibliothek forken. Kam es aus „Entdecken“, wird das dortige
-    /// Theme das Vorbild.
+    /// Fork the selected theme of the library. If it came from "Discover", the theme there becomes
+    /// the source.
     pub fn fork_selected(&mut self) {
         let Some(item) = self.selected.and_then(|id| self.library.get(id)) else {
             return;
@@ -58,7 +57,7 @@ impl App {
         self.fork_path(&path, parent);
     }
 
-    /// Fork von `src` anlegen, in die Bibliothek nehmen und im Editor öffnen.
+    /// Create a fork of `src`, add it to the library and open it in the editor.
     pub(super) fn fork_path(&mut self, src: &Path, parent: Option<ForkOf>) {
         let Some(dir) = self.dir.as_ref().map(|d| themes_dir(d)) else {
             return;

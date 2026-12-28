@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! GPU-Kernspannung bei NVIDIA über NvAPI (`nvapi64.dll`, kommt mit dem Treiber).
+//! GPU core voltage on NVIDIA via NvAPI (`nvapi64.dll`, ships with the driver).
 //!
-//! NVML liefert keine Spannung. NvAPI hat dafür die nicht öffentlich dokumentierte Funktion
-//! `NvAPI_GPU_ClientVoltRailsGetStatus`. Funktions-IDs, Struktur (0x4C Byte, Version 1,
-//! Mikrovolt an 0x28/0x2C) und Umrechnung wie in LibreHardwareMonitor (`NvApi.cs`,
-//! `NvidiaGpu.cs`, MPL-2.0). Gelesen wird nur; die DLL wird nur aus System32 geladen.
+//! NVML does not provide voltage. NvAPI has the undocumented function
+//! `NvAPI_GPU_ClientVoltRailsGetStatus` for this. Function IDs, structure (0x4C bytes, version 1,
+//! microvolts at 0x28/0x2C) and conversion as in LibreHardwareMonitor (`NvApi.cs`,
+//! `NvidiaGpu.cs`, MPL-2.0). Only read; the DLL is loaded only from System32.
 
 use std::ffi::c_void;
 use windows::Win32::Foundation::{FreeLibrary, HMODULE};
@@ -33,7 +33,7 @@ struct VoltRails {
 }
 
 const _: () = assert!(std::mem::size_of::<VoltRails>() == 0x4C);
-/// `MAKE_NVAPI_VERSION`: Größe | (Version << 16).
+/// `MAKE_NVAPI_VERSION`: size | (version << 16).
 const VOLT_RAILS_VERSION: u32 = 0x4C | (1 << 16);
 
 pub struct NvApi {
@@ -42,7 +42,7 @@ pub struct NvApi {
     volt: FnVolt,
 }
 
-// Der GPU-Handle ist ein Wert der Bibliothek und wird nur hier benutzt.
+// The GPU handle is a library value and is only used here.
 unsafe impl Send for NvApi {}
 
 impl NvApi {
@@ -77,7 +77,7 @@ impl NvApi {
             match found {
                 Some((gpu, volt)) => {
                     let s = NvApi { lib, gpu, volt };
-                    // Wie LibreHardwareMonitor: nur anbieten, wenn der erste Aufruf klappt.
+                    // Like LibreHardwareMonitor: only offer if the first call succeeds.
                     s.core_voltage().map(|_| s)
                 }
                 None => {
@@ -88,7 +88,7 @@ impl NvApi {
         }
     }
 
-    /// Kernspannung der ersten NVIDIA-GPU in Volt.
+    /// Core voltage of the first NVIDIA GPU in volts.
     pub fn core_voltage(&self) -> Option<f64> {
         let mut s = VoltRails {
             version: VOLT_RAILS_VERSION,

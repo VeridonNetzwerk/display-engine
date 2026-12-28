@@ -4,7 +4,7 @@ name = "Smart Screen 3,5\" (Rev. A)"
 family = "turing_rev_a"
 status = "ungeprueft"
 sources = ["https://github.com/mathoudebine/turing-smart-screen-python/blob/main/library/lcd/lcd_comm_rev_a.py", "https://github.com/mathoudebine/turing-smart-screen-python/wiki/Hardware-revisions"]
-notes = "Seriell (COM-Port). Mit Display Engine noch nie an einem Gerät gelaufen. Baugleiche UsbMonitor 5\"/7\" melden eine andere Größe und werden abgewiesen."
+notes = "Serial (COM port). Never ran on a device with Display Engine. USB monitors of the same type 5\"/7\" report a different size and are rejected."
 usb_serial = ["USB35INCHIPSV2"]
 
 [usb]

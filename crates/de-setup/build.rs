@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Übersetzt die Oberfläche, packt die Programmdateien ein und bettet Symbol, Manifest und
-//! Versionsangaben ein.
+//! Translates the UI, packs the program files and embeds the symbol, manifest and version
+//! information.
 //!
-//! - `DE_SETUP_PAYLOAD=<Ordner>`: Die Dateien aus [`pack::FILES`] in diesem Ordner werden
-//!   eingebettet; das Ergebnis ist der Installer. Ohne die Variable bleibt das Paket leer und
-//!   das Programm ist der Deinstaller (`uninstall.exe`). `tools/build-installer.ps1` baut beides.
-//! - Im Release-Build verlangt das Manifest Administratorrechte (Program Files, Registrierung
-//!   für alle Nutzer, Autostart mit höchsten Rechten). `DE_AS_INVOKER=1` schaltet das ab.
+//! - `DE_SETUP_PAYLOAD=<folder>`: The files from [`pack::FILES`] in this folder are
+//!   embedded; the result is the installer. Without the variable the package stays empty and
+//!   the program is the uninstaller (`uninstall.exe`). `tools/build-installer.ps1` builds both.
+//! - In a release build the manifest requires administrator rights (Program Files, registry
+//!   for all users, autostart with highest privileges). `DE_AS_INVOKER=1` turns that off.
 
 use std::path::{Path, PathBuf};
 

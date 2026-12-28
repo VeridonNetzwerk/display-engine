@@ -10,8 +10,8 @@ fn model_92() -> de_devices::catalog::Model {
     Catalog::builtin().find("turzx-9.2-usb").unwrap().clone()
 }
 
-/// Befehlsnummer eines gesendeten Pakets (Klartext-Byte 0 nach Entschlüsselung ist nicht
-/// nötig: der Fake merkt sich die Befehle beim Senden).
+/// Command number of a sent packet (plaintext byte 0 after decryption is not needed: the fake
+/// remembers the commands when sending).
 #[test]
 fn connect_sends_hello_and_reads_firmware() {
     let fake = FakeTransport::echoing("turzx_0001_0015");
@@ -47,7 +47,7 @@ fn show_sends_rgba_png() {
 fn noisy_frame_falls_back_to_jpeg_464() {
     let fake = FakeTransport::echoing("turzx_00");
     let mut d = TurzxDisplay::connect(fake, model_92()).unwrap();
-    // Pseudozufälliges Rauschen komprimiert als PNG schlecht.
+    // Pseudo-random noise compresses poorly as PNG.
     let mut seed = 0x1234_5678u32;
     let frame = RgbaImage::from_fn(480, 1920, |_, _| {
         seed ^= seed << 13;
@@ -74,7 +74,7 @@ fn noisy_frame_falls_back_to_jpeg_464() {
     let img = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg).unwrap();
     assert_eq!((img.width(), img.height()), (464, 1920));
 
-    // Zweites JPEG: kein erneutes Overlay nötig.
+    // Second JPEG: no new overlay needed.
     d.show(&frame).unwrap();
     assert_eq!(d.transport().sent_commands(), vec![10, 102, 101, 101]);
 }
@@ -86,13 +86,13 @@ fn animation_frames_go_as_jpeg_without_png_attempt() {
     let frame = RgbaImage::from_pixel(480, 1920, Rgba([20, 40, 60, 255]));
     d.show_frame(&frame).unwrap();
     d.show_frame(&frame).unwrap();
-    // Einmal Overlay leeren (102, durchsichtig), dann nur noch JPEGs (101).
+    // Empty the overlay once (102, transparent), then only JPEGs (101).
     assert_eq!(d.transport().sent_commands(), vec![10, 102, 101, 101]);
     let img =
         image::load_from_memory_with_format(d.transport().last_payload(), image::ImageFormat::Jpeg)
             .unwrap();
     assert_eq!((img.width(), img.height()), (464, 1920));
-    // Ein Standbild danach geht wieder als PNG, das Overlay ist dann nicht mehr leer.
+    // A still image afterwards can be sent as PNG again; the overlay is then no longer empty.
     d.show(&frame).unwrap();
     d.show_frame(&frame).unwrap();
     assert_eq!(

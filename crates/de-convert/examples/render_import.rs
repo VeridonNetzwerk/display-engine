@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Entwicklerwerkzeug: beliebiges fremdes Theme umwandeln, mit Beispielwerten zeichnen und
-//! den Bericht ausgeben. `cargo run -p de-convert --example render_import -- <datei> <ausgabe.png>
-//! [sensor=wert …]` (eigene Werte, z. B. `cpu.load=72`, um mit einem Vorschaubild zu vergleichen)
+//! Developer tool: convert any external theme, draw it with sample values and print the report.
+//! `cargo run -p de-convert --example render_import -- <file> <output.png> [sensor=value …]`
+//! (custom values, e.g. `cpu.load=72`, to compare with a preview image)
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();

@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Display Engine – Fenster und Infobereich.
+//! Display Engine – window and info area.
 //!
-//! - `--tray`: startet ohne Fenster (für den Autostart).
-//! - `--virtual-only` (oder `DISPLAY_ENGINE_VIRTUAL_ONLY=1`): nur virtuelle Displays, kein
-//!   USB-Zugriff (zum Ausprobieren).
-//! - `--page bibliothek|editor|konverter|geraete|einstellungen`: öffnet direkt diese Seite.
-//! - eine fremde Theme-Datei (`.turtheme`, `.data`, `theme.yaml`): öffnet sie im Konverter.
+//! - `--tray`: starts without a window (for autostart).
+//! - `--virtual-only` (or `DISPLAY_ENGINE_VIRTUAL_ONLY=1`): virtual displays only, no
+//!   USB access (for trying it out).
+//! - `--page library|editor|converter|devices|settings`: opens this page directly.
+//! - a foreign theme file (`.turtheme`, `.data`, `theme.yaml`): opens it in the converter.
 //!
-//! `de.exe` steuert das laufende Programm über eine Named Pipe (siehe `de_core::ipc`).
+//! `de.exe` controls the running program via a named pipe (see `de_core::ipc`).
 
-// Nie ein Konsolenfenster, auch nicht im Debug-Build.
+// Never a console window, not even in the debug build.
 #![windows_subsystem = "windows"]
 
 mod app;
@@ -36,7 +36,7 @@ use de_ui::engine::Engine;
 use de_ui::i18n;
 
 fn main() {
-    // Browser-Helfer ohne Adminrechte (siehe de_media::web_helper): kein Fenster, keine Sperre.
+    // Browser helper without admin rights (see de_media::web_helper): no window, no lock.
     #[cfg(windows)]
     {
         let a: Vec<String> = std::env::args().collect();
@@ -55,11 +55,11 @@ fn main() {
     ) else {
         return;
     };
-    // Nach einem Absturz noch angedockte Fenster zurücklegen.
+    // Restore windows still docked after a crash.
     de_media::dock::restore_all();
     let args: Vec<String> = std::env::args().collect();
     let start_hidden = args.iter().any(|a| a == "--tray");
-    // Auch über die Umgebung, damit ein von de.exe gestartetes Programm USB in Ruhe lässt.
+    // Also via the environment, so that a program started by de.exe leaves USB alone.
     let usb = !args.iter().any(|a| a == "--virtual-only")
         && !std::env::var("DISPLAY_ENGINE_VIRTUAL_ONLY")
             .is_ok_and(|v| !matches!(v.trim(), "" | "0" | "false"));
@@ -87,7 +87,7 @@ fn main() {
         ),
         None => Default::default(),
     };
-    // Beim ersten Start die Sprache von Windows, wenn sie übersetzt ist (sonst Englisch).
+    // On first start, the language from Windows, if it is translated (otherwise English).
     if first_start {
         let sys = de_core::settings::Language::of_system();
         settings.language = if i18n::available().contains(&sys) {
@@ -98,21 +98,21 @@ fn main() {
     }
     i18n::set(settings.language);
 
-    // Ereignisschleife im Hauptthread anlegen, bevor andere Threads Ereignisse schicken.
-    // Sonst gehen frühe Meldungen (z. B. die erste Geräteliste) verloren.
+    // Create the event loop in the main thread before other threads send events. Otherwise early
+    // messages (e.g. the first device list) are lost.
     if let Err(e) = slint::BackendSelector::new().select() {
         eprintln!("Oberfläche lässt sich nicht starten: {e}");
         return;
     }
 
-    // Vor dem ersten Fenster: Größe der Oberfläche festlegen.
+    // Before the first window: set the size of the interface.
 
     let (engine_tx, engine_rx) = std::sync::mpsc::channel();
     let render = workers::spawn_render(|d| app::post(move |a| a.render_done(d)));
     let thumbs = workers::spawn_thumbs(|d| app::post(move |a| a.thumb_done(d)));
     let virtual_models = settings.virtual_list();
 
-    // Zustand zuerst einrichten, damit kein Ereignis der Threads verloren geht.
+    // Set up the state first, so that no event from the threads is lost.
     let mut state = app::App::new(
         dir.clone(),
         settings,
@@ -135,7 +135,7 @@ fn main() {
         a.rebuild_tray_profiles();
     });
 
-    // Befehle von de.exe (nur dieser Nutzer, nur lokal).
+    // Commands from de.exe (only this user, only locally).
     #[cfg(windows)]
     if let Err(e) = de_core::ipc::serve(|req| {
         let (tx, rx) = std::sync::mpsc::channel();
@@ -154,7 +154,7 @@ fn main() {
         .spawn(move || engine.run(engine_rx, |ev| app::post(move |a| a.on_engine(ev))))
         .expect("Engine-Thread");
     if start_hidden {
-        // Ohne Fenster seltener nach Geräten suchen (Fenster öffnen schaltet zurück).
+        // Without a window, search for devices less often (opening a window switches back).
         let _ = engine_tx.send(de_ui::engine::Cmd::Watch(false));
     }
 
@@ -182,7 +182,7 @@ fn main() {
     de_media::dock::shutdown();
 }
 
-/// Vordergründe lassen sich nicht mehr wählen: keiner bleibt unsichtbar hängen.
+/// Foregrounds can no longer be selected: none remains invisibly stuck.
 fn without_foregrounds(mut library: Library) -> Library {
     for item in &mut library.items {
         item.foreground = None;

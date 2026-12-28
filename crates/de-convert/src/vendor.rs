@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Dateien aus dem Ordner der Hersteller-App, die ein Theme braucht: Schriften und die Größe
-//! von Videos. Gelesen wird nur, was auf diesem PC schon liegt; Display Engine liefert keine
-//! Herstellerdateien mit.
+//! Files from the manufacturer app folder that a theme needs: fonts and the size of videos. Only
+//! what is already on this PC is read; Display Engine does not supply manufacturer files.
 
 use std::path::{Path, PathBuf};
 
-/// Größte Schriftdatei, die übernommen wird.
+/// Largest font file that is taken over.
 const MAX_FONT: u64 = 32 * 1024 * 1024;
 
-/// Ordner der Hersteller-App, wenn die Theme-Datei in `…\theme\<größe>\` liegt.
+/// Folder of the manufacturer app, when the theme file is located in `…\theme\<size>\`.
 pub fn app_dir(theme_file: &Path) -> Option<PathBuf> {
     let size_dir = theme_file.parent()?;
     let theme_dir = size_dir.parent()?;
@@ -21,25 +20,25 @@ pub fn app_dir(theme_file: &Path) -> Option<PathBuf> {
     theme_dir.parent().map(Path::to_path_buf)
 }
 
-/// Eine Schriftdatei mit ihren Namen (klein geschrieben).
+/// A font file with its name (lowercase).
 #[derive(Debug, Clone)]
 pub struct FontFile {
     pub path: PathBuf,
     names: Vec<String>,
     bold: bool,
-    /// Familienname wie ihn Windows führt („Kumbh Sans Black“ statt „Kumbh Sans“)
+    /// Family name as Windows lists it ("Kumbh Sans Black" instead of "Kumbh Sans")
     family: String,
     weight: u16,
-    /// kursiv oder schmal/breit
+    /// italic or condensed/expanded
     special: bool,
 }
 
-/// Liest die Namen aller Schriften (TTF, OTF, TTC) in `dirs` (Ordner oder Dateien). Kaputte
-/// Dateien fehlen.
+/// Reads the names of all fonts (TTF, OTF, TTC) in `dirs` (folders or files). Broken files are
+/// missing.
 pub fn scan_fonts(dirs: &[PathBuf]) -> Vec<FontFile> {
     let mut out = Vec::new();
     for d in dirs {
-        // Auch einzelne Schriftdateien (selbst ausgewählt).
+        // Also individual font files (selected manually).
         let paths: Vec<PathBuf> = if d.is_file() {
             vec![d.clone()]
         } else {
@@ -88,7 +87,7 @@ pub fn scan_fonts(dirs: &[PathBuf]) -> Vec<FontFile> {
     out
 }
 
-/// Familien- und volle Namen einer Schrift, dazu ob sie fett ist.
+/// Family and full names of a font, plus whether it is bold.
 pub fn font_names(bytes: &[u8]) -> Option<(Vec<String>, bool)> {
     let face = ttf_parser::Face::parse(bytes, 0).ok()?;
     let mut names: Vec<String> = Vec::new();
@@ -107,9 +106,9 @@ pub fn font_names(bytes: &[u8]) -> Option<(Vec<String>, bool)> {
     (!names.is_empty()).then_some((names, face.is_bold()))
 }
 
-/// Passende Schrift für `family`: zuerst ein Name, der genau passt (bei gleichem Schnitt),
-/// dann ein Name, der mit der Familie beginnt (z. B. „GeForce Bold“ für „GeForce“). Unter
-/// mehreren gewinnt der Schnitt, der am nächsten an normal (400) bzw. fett (700) liegt.
+/// Matching font for `family`: first a name that matches exactly (with the same cut), then a name
+/// that starts with the family (e.g. "GeForce Bold" for "GeForce"). Among several, the cut closest
+/// to normal (400) or bold (700) wins.
 pub fn find_font<'a>(fonts: &'a [FontFile], family: &str, bold: bool) -> Option<&'a FontFile> {
     let want = family.trim().to_lowercase();
     if want.is_empty() {
@@ -138,8 +137,8 @@ pub fn find_font<'a>(fonts: &'a [FontFile], family: &str, bold: bool) -> Option<
         .or_else(|| fonts.iter().filter(prefix).min_by_key(rank))
 }
 
-/// Bildgröße der ersten Videospur einer MP4/MOV-Datei (Breite, Höhe), so wie der Decoder
-/// sie liefert. `None`, wenn die Datei sich nicht lesen lässt.
+/// Image size of the first video track of an MP4/MOV file (width, height), as the decoder supplies
+/// it. `None` if the file cannot be read.
 pub fn mp4_size(bytes: &[u8]) -> Option<(u32, u32)> {
     fn boxes(d: &[u8]) -> impl Iterator<Item = (&[u8; 4], &[u8])> {
         let mut off = 0usize;
@@ -178,7 +177,7 @@ pub fn mp4_size(bytes: &[u8]) -> Option<(u32, u32)> {
         bytes,
         &[b"moov", b"trak", b"mdia", b"minf", b"stbl", b"stsd"],
     ) {
-        // stsd: Version/Flags (4), Anzahl (4), dann Einträge (Größe 4, Format 4, …).
+        // stsd: version/flags (4), count (4), then entries (size 4, format 4, …).
         let entry = stsd.get(8..)?;
         let format = entry.get(4..8)?;
         if !matches!(
@@ -187,7 +186,7 @@ pub fn mp4_size(bytes: &[u8]) -> Option<(u32, u32)> {
         ) {
             continue;
         }
-        // Visueller Eintrag: 8 Kopf, 6 reserviert, 2 Index, 16 vordefiniert, dann Breite/Höhe.
+        // Visual entry: 8 header, 6 reserved, 2 index, 16 predefined, then width/height.
         let w = u16::from_be_bytes(entry.get(32..34)?.try_into().ok()?) as u32;
         let h = u16::from_be_bytes(entry.get(34..36)?.try_into().ok()?) as u32;
         if w > 0 && h > 0 {
@@ -197,10 +196,10 @@ pub fn mp4_size(bytes: &[u8]) -> Option<(u32, u32)> {
     None
 }
 
-/// Drehung (im Uhrzeigersinn), damit ein Video der Größe `video` die Fläche `target` (Breite,
-/// Höhe in Pixeln) in derselben Ausrichtung füllt. Die TURZX-App speichert Videos für quer
-/// gezeigte Themes hochkant, im Uhrzeigersinn gedreht; zurück geht es mit 270°.
-/// Nachgemessen am ersten Bild von „APEX“ gegen das Standbild im Theme.
+/// Rotation (clockwise), so that a video of size `video` fills the area `target` (width, height in
+/// pixels) in the same orientation. The TURZX-App stores videos for landscape displayed themes in
+/// portrait, rotated clockwise; going back is done with 270°. Measured against the first image of
+/// "APEX" versus the still image in the theme.
 pub fn video_rotation(video: (u32, u32), target: (f32, f32)) -> u16 {
     let portrait = |w: f32, h: f32| h > w * 1.2;
     let landscape = |w: f32, h: f32| w > h * 1.2;
@@ -245,7 +244,7 @@ mod tests {
         assert_eq!(mp4_size(&mp4(b"avc1", 480, 1920)), Some((480, 1920)));
         assert_eq!(mp4_size(&mp4(b"mp4a", 480, 1920)), None);
         assert_eq!(mp4_size(b"kein Video"), None);
-        // Abgeschnitten: kein Absturz, kein Ergebnis.
+        // Cut off: no crash, no result.
         let f = mp4(b"avc1", 1920, 480);
         assert_eq!(mp4_size(&f[..f.len() - 40]), None);
     }

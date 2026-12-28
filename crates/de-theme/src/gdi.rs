@@ -1,19 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Text wie Windows GDI+ `DrawString` an einem Punkt (so zeichnet die TURZX-App).
+//! Text like Windows GDI+ `DrawString` at a point (this is how the TURZX app draws).
 //!
-//! Nur für Text-Ebenen mit `gdi: true`. GDI+ setzt Abstände zwischen den Zeichen etwas anders
-//! als `ab_glyph`; mit GDI+ selbst liegt der Text pixelgenau wie in der Hersteller-App. Ohne
-//! Windows (oder wenn GDI+ die Schrift nicht findet) zeichnet der normale Weg mit denselben
-//! Bezugspunkten.
+//! Only for text layers with `gdi: true`. GDI+ spaces characters slightly differently than
+//! `ab_glyph`; with GDI+ itself the text is pixel-exact as in the manufacturer app. Without Windows
+//! (or if GDI+ cannot find the font) the normal path draws with the same reference points.
 
 use crate::model::Align;
 use tiny_skia::Pixmap;
 
-/// Zeichnet `text` mit Ankerpunkt `(x, y)`: links oben, oben mittig oder rechts oben am
-/// GDI+-Zeilenkasten. `em`: Em-Höhe in Pixeln. `data`: Schriftdatei aus dem Theme (dann wird
-/// sie statt einer installierten Schrift benutzt). Gibt `None` zurück, wenn GDI+ nicht zeichnen
-/// konnte (dann zeichnet der Aufrufer selbst). Sonst der Kasten, in dem Schrift liegt
-/// (Pixel: links, oben, rechts, unten).
+/// Draws `text` with anchor point `(x, y)`: top-left, top-center or top-right at the GDI+ line box.
+/// `em`: em height in pixels. `data`: font file from the theme (then it is used instead of an
+/// installed font). Returns `None` if GDI+ could not draw (then the caller draws itself). Otherwise
+/// the box in which the text lies (pixels: left, top, right, bottom).
 #[cfg(windows)]
 #[allow(clippy::too_many_arguments)]
 pub fn draw(
@@ -35,7 +33,7 @@ pub fn draw(
     if text.is_empty() || em <= 0.0 || !started() {
         return None;
     }
-    // Schrift aus dem Theme: über eine eigene Schriftsammlung (nicht installiert).
+    // Font from the theme: via its own font collection (not installed).
     let (collection, name): (*mut GpFontCollection, Vec<u16>) = match data {
         Some(d) => match private_font(d) {
             Some((c, n)) => (c as *mut GpFontCollection, n),
@@ -47,7 +45,7 @@ pub fn draw(
             family.encode_utf16().chain(Some(0)).collect(),
         ),
     };
-    // Nur den Streifen um die Zeile(n) zeichnen, nicht die ganze Leinwand.
+    // Draw only the strip around the line(s), not the whole canvas.
     let lines = text.lines().count().max(1) as f32;
     let (cw, ch) = (pm.width() as i32, pm.height() as i32);
     let y0 = ((y - em).floor() as i32).clamp(0, ch);
@@ -63,8 +61,8 @@ pub fn draw(
         |c: [u8; 4]| (c[3] as u32) << 24 | (c[0] as u32) << 16 | (c[1] as u32) << 8 | c[2] as u32;
     let argb = argb_of(col);
     let mut ok = false;
-    // SAFETY: Alle GDI+-Objekte werden hier erzeugt und vor dem Verlassen freigegeben; die
-    // Bitmap schreibt in `buf`, das länger lebt als sie.
+    // SAFETY: All GDI+ objects are created here and released before leaving; the bitmap writes into
+    // `buf`, which lives longer than it.
     unsafe {
         let mut bmp: *mut GpBitmap = std::ptr::null_mut();
         if GdipCreateBitmapFromScan0(cw, h, stride, PARGB32, Some(buf.as_mut_ptr()), &mut bmp)
@@ -82,7 +80,7 @@ pub fn draw(
             && GdipCreateFontFamilyFromName(PCWSTR(name.as_ptr()), collection, &mut fam)
                 == Status(0)
             && {
-                // Gewünschter Schnitt; eine Datei aus dem Theme hat oft nur einen.
+                // Desired cut; a file from the theme often has only one.
                 let want = if bold {
                     FontStyleBold.0
                 } else {
@@ -112,8 +110,8 @@ pub fn draw(
                 Width: 0.0,
                 Height: 0.0,
             };
-            // Farbverlauf über den Textkasten, den GDI+ misst (so wie die TURZX-App;
-            // nachgemessen am Vorschaubild eines ROG-Themes).
+            // Color gradient over the text box as measured by GDI+ (as in the TURZX app; measured
+            // on the preview image of a ROG theme).
             let mut made = false;
             if let Some((c2, dir)) = gradient {
                 let mut bb = RectF::default();
@@ -184,9 +182,9 @@ pub fn draw(
     if !ok {
         return None;
     }
-    // Wo tatsächlich Schrift liegt (für den Auswahlrahmen im Editor).
+    // Where the text actually lies (for the selection frame in the editor).
     let (mut x0, mut y0b, mut x1, mut y1b) = (i32::MAX, i32::MAX, -1, -1);
-    // Vormultipliziertes BGRA über das (ebenfalls vormultiplizierte) RGBA der Leinwand legen.
+    // Overlay premultiplied BGRA over the (also premultiplied) RGBA of the canvas.
     let data = pm.data_mut();
     for row in 0..h {
         let src = &buf[(row * stride) as usize..((row + 1) * stride) as usize];
@@ -218,7 +216,7 @@ pub fn draw(
         }
     }
     if x1 < 0 {
-        // nichts Sichtbares (z. B. nur Leerzeichen): gezeichnet, aber ohne Kasten
+        // nothing visible (e.g. only spaces): drawn, but without a box
         return Some([x, y, x, y]);
     }
     Some([
@@ -247,9 +245,9 @@ pub fn draw(
     None
 }
 
-/// Schriftdatei aus dem Theme als GDI+-Schriftsammlung: (Sammlung, Familienname mit 0 am Ende).
-/// Je Datei einmal angelegt und für die Laufzeit behalten (die Daten auch, GDI+ liest daraus).
-/// Höchstens 64 verschiedene Dateien.
+/// Font file from the theme as GDI+ font collection: (collection, family name with 0 at the end).
+/// Created once per file and kept for the runtime (the data too, GDI+ reads from it). At most 64
+/// distinct files.
 #[cfg(windows)]
 fn private_font(data: &[u8]) -> Option<(usize, Vec<u16>)> {
     use std::collections::HashMap;
@@ -270,8 +268,8 @@ fn private_font(data: &[u8]) -> Option<(usize, Vec<u16>)> {
         return None;
     }
     let bytes: &'static [u8] = Box::leak(data.to_vec().into_boxed_slice());
-    // SAFETY: `bytes` lebt bis zum Prozessende; die Sammlung wird nie freigegeben (sie steht
-    // im Cache). Die Familien aus der Liste gehören der Sammlung und werden nur gelesen.
+    // SAFETY: `bytes` lives until process end; the collection is never released (it sits in the
+    // cache). The families from the list belong to the collection and are only read.
     let found = unsafe {
         let mut c: *mut GpFontCollection = std::ptr::null_mut();
         let mut out = None;
@@ -298,11 +296,11 @@ fn private_font(data: &[u8]) -> Option<(usize, Vec<u16>)> {
     found
 }
 
-/// `PixelFormat32bppPARGB` aus GdiPlusPixelFormats.h.
+/// `PixelFormat32bppPARGB` from GdiPlusPixelFormats.h.
 #[cfg(windows)]
 const PARGB32: i32 = 0x000E_200B;
 
-/// GDI+ einmal je Prozess starten.
+/// Start GDI+ once per process.
 #[cfg(windows)]
 fn started() -> bool {
     use windows::Win32::Graphics::GdiPlus::*;
@@ -313,7 +311,7 @@ fn started() -> bool {
             ..Default::default()
         };
         let mut token = 0usize;
-        // SAFETY: Eingabe ist gültig; die Ausgabe wird ohne Hintergrund-Thread-Option nicht gebraucht.
+        // SAFETY: input is valid; the output is not used without the background-thread option.
         unsafe { GdiplusStartup(&mut token, &input, std::ptr::null_mut()) == Status(0) }
     })
 }

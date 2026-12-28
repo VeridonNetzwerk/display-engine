@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Schlüsselbilder und 3D-Objekte vom Speichern bis zum fertigen Bild.
+//! Keyframes and 3D objects from saving through to the finished image.
 
 use de_theme::anim::Key;
 use de_theme::edit;
@@ -31,7 +31,7 @@ fn theme() -> Package {
     .expect("gültig")
 }
 
-/// Mittlere Spalte aller sichtbaren Bildpunkte.
+/// Middle column of all visible pixels.
 fn centre(r: &mut Renderer, secs: f64) -> f32 {
     r.set_anim_time(secs);
     let img = r.redraw(&Default::default(), &de_theme::clock::now());
@@ -50,7 +50,7 @@ fn keyframes_move_a_3d_object_and_loop() {
     assert!(r.animated());
     let (start, end) = (centre(&mut r, 0.0), centre(&mut r, 2.0));
     assert!(end - start > 150.0, "{start} → {end}");
-    // Zeitleiste: 4 Sekunden, danach von vorn.
+    // Timeline: 4 seconds, then from the beginning.
     assert!((centre(&mut r, 4.5) - centre(&mut r, 0.5)).abs() < 2.0);
 }
 

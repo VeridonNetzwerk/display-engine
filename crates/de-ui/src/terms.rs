@@ -1,21 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Begriffsgruppen für „Entdecken“: dieselbe Sache in mehreren Sprachen und Schreibweisen
-//! („Dunkelblau“, „dark blue“, „bleu foncé“, „navy“).
+//! Term groups for "Discover": the same thing in several languages and spellings ("Dunkelblau",
+//! "dark blue", "bleu foncé", "navy").
 //!
-//! Die Gruppen pflegt die Theme-Prüfung (Seite „Begriffe“) und schickt sie in `index.json` mit
-//! (`terms`). Antworten und Stichwörter der Themes bleiben, wie sie getippt wurden. Erst hier
-//! wird zugeordnet:
-//! - **Suche:** Ein Theme mit „Dunkelblau“ findet man auch mit „dark blue“ oder „navy“, egal
-//!   welche Sprache eingestellt ist.
-//! - **Anzeige:** Der Name in der eigenen Sprache, sonst Englisch, sonst wie getippt.
-//! - **Filter:** Gleiche Gruppe = gleiche Antwort (zählt zusammen).
+//! The groups are maintained by the theme review (page "Terms") and sent in `index.json` with
+//! (`terms`). The themes' answers and keywords stay as they were typed. Only here are they mapped:
+//! - **Search:** A theme with "Dunkelblau" can also be found with "dark blue" or "navy",
+//!   regardless of which language is set.
+//! - **Display:** The name in your own language, otherwise English, otherwise as typed.
+//! - **Filter:** Same group = same answer (counted together).
 
 use crate::store::fold_key;
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::RwLock;
 
-/// Höchstens so viele Gruppen und Schreibweisen je Gruppe (Schutz vor kaputten Listen).
+/// At most this many groups and spellings per group (protection against broken lists).
 const MAX_GROUPS: usize = 5000;
 const MAX_ALIASES: usize = 40;
 
@@ -23,16 +22,16 @@ const MAX_ALIASES: usize = 40;
 #[serde(default)]
 pub struct Group {
     pub id: String,
-    /// Name je Sprache (`de`, `en`, `pt-BR` …).
+    /// Name per language (`de`, `en`, `pt-BR` …).
     pub names: BTreeMap<String, String>,
-    /// Weitere Schreibweisen in beliebiger Sprache.
+    /// Further spellings in any language.
     pub aliases: Vec<String>,
 }
 
 #[derive(Debug, Default)]
 pub struct Terms {
     groups: Vec<Group>,
-    /// `fold_key` jeder Schreibweise → Nummer der Gruppe.
+    /// `fold_key` of each spelling → number of the group.
     by_key: HashMap<String, usize>,
 }
 
@@ -51,7 +50,7 @@ impl Terms {
             let i = t.groups.len();
             for w in g.names.values().chain(g.aliases.iter()) {
                 let k = fold_key(w);
-                // Eine Schreibweise gehört zur ersten Gruppe, die sie nennt.
+                // A spelling belongs to the first group that names it.
                 if !k.is_empty() {
                     t.by_key.entry(k).or_insert(i);
                 }
@@ -65,7 +64,7 @@ impl Terms {
         self.by_key.get(&fold_key(value)).map(|i| &self.groups[*i])
     }
 
-    /// Schlüssel zum Zusammenfassen: die Gruppe, sonst der Text selbst (wie `fold_key`).
+    /// Key for merging: the group, otherwise the text itself (like `fold_key`).
     pub fn key(&self, value: &str) -> String {
         match self.by_key.get(&fold_key(value)) {
             Some(i) => format!("@{}", self.groups[*i].id),
@@ -73,7 +72,8 @@ impl Terms {
         }
     }
 
-    /// Anzeige in der Sprache `lang` (Dateicode wie `pt-BR`), sonst Englisch, sonst wie getippt.
+    /// Display in the language `lang` (file code like `pt-BR`), otherwise English, otherwise as
+    /// typed.
     pub fn label(&self, value: &str, lang: &str) -> String {
         self.group(value)
             .and_then(|g| g.names.get(lang).or_else(|| g.names.get("en")))
@@ -81,7 +81,7 @@ impl Terms {
             .unwrap_or_else(|| value.to_string())
     }
 
-    /// Alle Namen und Schreibweisen der Gruppe von `value` (leer ohne Gruppe), für die Suche.
+    /// All names and spellings of the group of `value` (empty without a group), for the search.
     pub fn expand(&self, value: &str) -> Vec<String> {
         self.group(value)
             .map(|g| g.names.values().chain(g.aliases.iter()).cloned().collect())
@@ -95,14 +95,14 @@ fn clip(s: &str) -> String {
 
 static TERMS: RwLock<Option<Terms>> = RwLock::new(None);
 
-/// Gruppen aus der geladenen Liste übernehmen.
+/// Take over groups from the loaded list.
 pub fn set(groups: Vec<Group>) {
     if let Ok(mut t) = TERMS.write() {
         *t = Some(Terms::new(groups));
     }
 }
 
-/// Mit den aktuellen Gruppen arbeiten (ohne Liste: keine Gruppen).
+/// Work with the current groups (without list: no groups).
 pub fn with<R>(f: impl FnOnce(&Terms) -> R) -> R {
     let guard = TERMS.read().ok();
     match guard.as_ref().and_then(|g| g.as_ref()) {
@@ -111,13 +111,13 @@ pub fn with<R>(f: impl FnOnce(&Terms) -> R) -> R {
     }
 }
 
-/// [`Terms::label`] in der eingestellten Sprache.
+/// [`Terms::label`] in the set language.
 pub fn label(value: &str) -> String {
     let lang = crate::i18n::code();
     with(|t| t.label(value, lang))
 }
 
-/// [`Terms::key`] mit den aktuellen Gruppen.
+/// [`Terms::key`] with the current groups.
 pub fn key(value: &str) -> String {
     with(|t| t.key(value))
 }

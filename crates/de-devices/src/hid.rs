@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Displays, die sich als HID-Gerät melden (Lian Li AIO und TL LCD, Corsair LCD).
+//! Displays that report as HID devices (Lian Li AIO and TL LCD, Corsair LCD).
 //!
-//! Quellen (Fakten, kein übernommener Code):
+//! Sources (facts, no code taken over):
 //! - sgtaziz/lian-li-linux (MIT): `hydroshift_lcd/`, `tl_lcd.rs`.
-//! - jurkovic-nikola/OpenLinkHub (GPL-3.0): `devices/lcd`, `devices/cc` (Corsair-Berichte).
+//! - jurkovic-nikola/OpenLinkHub (GPL-3.0): `devices/lcd`, `devices/cc` (Corsair reports).
 //!
-//! **Sicherheit:** gesendet werden nur Bild- und Anzeige-Einstellungsberichte. Keine
-//! Firmware-, Speicher-, Seriennummer-, Pumpen- oder Lüfterbefehle.
+//! **Security:** only image and display-setting reports are sent. No
+//! firmware, memory, serial-number, pump, or fan commands.
 
 use crate::catalog::{Family, Model};
 use crate::display::{Display, DisplayError, check_size};
@@ -15,7 +15,7 @@ use crate::turzx::encode;
 use image::RgbaImage;
 use std::time::Duration;
 
-/// Wartezeit auf die Quittung eines Bildes (Lian Li AIO).
+/// Wait for the acknowledgement of an image (Lian Li AIO).
 const ACK: Duration = Duration::from_millis(20);
 const AIO_FPS: u8 = 24;
 
@@ -24,7 +24,7 @@ pub struct HidDisplay<T: Transport> {
     model: Model,
 }
 
-/// Lian-Li-Bericht: Kennung, Befehl, Gesamtlänge (4), Paketnummer (3), Länge (2), Daten.
+/// Lian Li report: identifier, command, total length (4), packet number (3), length (2), data.
 fn lian_report(id: u8, size: usize, cmd: u8, total: usize, n: usize, chunk: &[u8]) -> Vec<u8> {
     let mut p = vec![0u8; size];
     p[0] = id;
@@ -36,7 +36,7 @@ fn lian_report(id: u8, size: usize, cmd: u8, total: usize, n: usize, chunk: &[u8
     p
 }
 
-/// Die Berichte für ein Bild.
+/// The reports for an image.
 fn image_reports(family: Family, jpg: &[u8]) -> Vec<Vec<u8>> {
     let lian = |id, size: usize, cmd| {
         jpg.chunks(size - 11)
@@ -66,15 +66,15 @@ fn image_reports(family: Family, jpg: &[u8]) -> Vec<Vec<u8>> {
     }
 }
 
-/// Der Helligkeitsbericht; `None`, wenn für die Familie keiner bekannt ist.
+/// The brightness report; `None` if none is known for the family.
 fn brightness_report(family: Family, percent: u8) -> Option<Vec<u8>> {
     match family {
-        // Betriebsart „Anwendung“, Helligkeit, Drehung, …, Bildrate.
+        // Mode "Application", brightness, rotation, …, image rate.
         Family::LianLiAio => {
             let data = [1, percent, 0, 0, 0, 0, 0, AIO_FPS];
             Some(lian_report(0x02, 1024, 0x0C, data.len(), 0, &data))
         }
-        // „LcdSetting“, Helligkeit an Stelle 4, Bildrate, Drehung.
+        // "LcdSetting", brightness at position 4, image rate, rotation.
         Family::LianLiTl => {
             let data = [5, 0, 0, 0, percent, 30, 0, 0, 0, 0, 0];
             Some(lian_report(0x02, 512, 64, data.len(), 0, &data))
@@ -83,7 +83,7 @@ fn brightness_report(family: Family, percent: u8) -> Option<Vec<u8>> {
     }
 }
 
-/// Größtes JPEG, das das Gerät annimmt (Corsair: Paketnummer ist ein Byte).
+/// Largest JPEG the device accepts (Corsair: packet number is a byte).
 fn max_jpeg(family: Family) -> usize {
     match family {
         Family::LianLiAio => 153_600,
@@ -95,7 +95,7 @@ fn max_jpeg(family: Family) -> usize {
 impl<T: Transport> HidDisplay<T> {
     pub fn connect(t: T, model: Model) -> Result<Self, DisplayError> {
         let mut d = Self { t, model };
-        // Die Lian-Li-AIO zeigt Bilder erst in der Betriebsart „Anwendung“.
+        // The Lian Li AIO only shows images in "Application" mode.
         if d.model.family == Family::LianLiAio {
             d.set_brightness(100)?;
         }
@@ -107,7 +107,7 @@ impl<T: Transport> HidDisplay<T> {
         for r in reports {
             self.t.send(r).map_err(tr)?;
         }
-        // Quittungen abholen, damit sich nichts staut. Ausbleiben ist kein Fehler.
+        // Collect acknowledgements so nothing backs up. Their absence is not an error.
         if self.model.family == Family::LianLiAio {
             let _ = self.t.receive(ACK);
             self.t.drain();
@@ -140,13 +140,14 @@ impl<T: Transport> Display for HidDisplay<T> {
     }
 }
 
-/// Die HID-Verbindung: `send` schreibt genau einen Bericht.
+/// The HID connection: `send` writes exactly one report.
 #[cfg(windows)]
 pub struct HidTransport(hidapi::HidDevice);
 
 #[cfg(windows)]
 impl HidTransport {
-    /// Öffnet die erste passende Schnittstelle (bei mehreren gleichen Geräten nach Seriennummer).
+    /// Opens the first matching interface (by serial number if there are several identical
+    /// devices).
     pub fn open(vid: u16, pid: u16, serial: Option<&str>) -> Result<Self, TransportError> {
         let io = |e: hidapi::HidError| TransportError::Io(e.to_string());
         let api = hidapi::HidApi::new().map_err(io)?;

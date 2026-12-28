@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Paket zum Teilen auf „Entdecken“: Theme mit Standbild und kurzer Vorschau-Animation.
+//! Package to share on "Discover": theme with still image and short preview animation.
 
-/// Theme-Datei mit frisch gerendertem Vorschaubild (wie im Editor) als Bytes.
+/// Theme file with freshly rendered preview image (as in the editor) as bytes.
 pub fn package_with_preview(
     path: &std::path::Path,
     license: &str,
@@ -9,16 +9,16 @@ pub fn package_with_preview(
     german: bool,
 ) -> Result<Vec<u8>, String> {
     let mut pkg = de_theme::Package::load(path).map_err(|e| e.to_string())?;
-    // Auf „Entdecken“ steht jedes Theme unter derselben Lizenz; die Datei sagt es auch.
+    // On "Discover" every theme is listed under the same license; the file says so too.
     pkg.theme.meta.license = license.to_string();
-    // Beim Teilen gewählte Stichwörter stehen auch in der Datei.
+    // Keywords chosen when sharing are also in the file.
     if let Some(tags) = tags {
         pkg.theme.meta.tags = tags.to_vec();
     }
     let img = still(&pkg, german);
-    // Volle Größe: „Entdecken“ zeigt das Bild auch groß (Vollansicht).
+    // Full size: "Discover" also shows the image large (full view).
     let png = de_theme::preview_png(&img);
-    // Kurze Animation für „Entdecken“ (nur wenn sich etwas bewegt).
+    // Short animation for "Discover" (only if something moves).
     let gif = preview_gif(&pkg, german);
     let tmp = std::env::temp_dir().join(format!(
         "display-engine-share-{}.detheme",
@@ -31,7 +31,8 @@ pub fn package_with_preview(
     data
 }
 
-/// Standbild mit Beispielwerten (sonst stünde überall nur „–“); Verläufe haben schon Vergangenheit.
+/// Still image with example values (otherwise only "–" would be shown everywhere); trends already
+/// have a past.
 fn still(pkg: &de_theme::Package, german: bool) -> image::RgbaImage {
     let mut r = de_theme::Renderer::new(pkg.clone(), german);
     r.set_media(Some(de_sensors::media::NowPlaying::demo()));
@@ -43,7 +44,7 @@ fn still(pkg: &de_theme::Package, german: bool) -> image::RgbaImage {
     r.render(&demo_values(&sensors, 6.0), &now)
 }
 
-/// Füllt den Verlauf der Graphen mit Beispielwerten.
+/// Fills the history of the graphs with example values.
 pub fn warm(r: &mut de_theme::Renderer, sensors: &[String]) {
     let now = de_theme::clock::now();
     for k in 0..120 {
@@ -60,16 +61,16 @@ pub(crate) fn demo_values<'a>(
         .collect()
 }
 
-/// Bilder pro Sekunde und Länge der Vorschau-Animation.
+/// Frames per second and length of the preview animation.
 const ANIM_FPS: u32 = 12;
 pub const ANIM_FRAMES: u32 = 36;
-/// Lange Seite der Animation in Pixeln (Kachel und Vollansicht in „Entdecken“).
+/// Long side of the animation in pixels (tile and full view on "Discover").
 const ANIM_LONG: u32 = 640;
-/// Größer wird die Animation nicht hochgeladen (sonst nur das Standbild).
+/// The animation is not uploaded any larger (otherwise only the still image).
 const ANIM_MAX_BYTES: usize = 4 << 20;
 
-/// Beispielwert eines Sensors zur Zeit `t` (Sekunden): ruhig schwankend, je Sensor versetzt,
-/// damit Balken, Ringe und Kurven in der Vorschau leben.
+/// Example value of a sensor at time `t` (seconds): fluctuating calmly, offset per sensor, so that
+/// bars, rings and curves come alive in the preview.
 fn demo_value(id: &str, t: f64) -> f64 {
     if id.ends_with(".progress") {
         return 83.0 / 214.0 * 100.0;
@@ -98,7 +99,7 @@ fn demo_value(id: &str, t: f64) -> f64 {
     }
 }
 
-/// Uhrzeit `secs` Sekunden nach `base` (nur Sekunden, Minuten und Stunden laufen weiter).
+/// Time `secs` seconds after `base` (only seconds, minutes and hours keep running).
 pub fn time_after(base: &de_theme::clock::LocalTime, secs: u32) -> de_theme::clock::LocalTime {
     let mut t = *base;
     let s = t.second as u32 + secs;
@@ -109,14 +110,14 @@ pub fn time_after(base: &de_theme::clock::LocalTime, secs: u32) -> de_theme::clo
     t
 }
 
-/// Kurze Vorschau-Animation als GIF (Endlosschleife). `None`, wenn sich nichts bewegt
-/// oder die Datei zu groß würde.
+/// Short preview animation as GIF (endless loop). `None` if nothing moves or the file would become
+/// too large.
 pub fn preview_gif(pkg: &de_theme::Package, german: bool) -> Option<Vec<u8>> {
     use image::codecs::gif::{GifEncoder, Repeat};
     use image::{Delay, Frame};
     let mut r = de_theme::Renderer::new(pkg.clone(), german);
     r.set_media(Some(de_sensors::media::NowPlaying::demo()));
-    // Videos im Theme laufen in der Vorschau mit (wie auf dem Display).
+    // Videos in the theme play along in the preview (as on the display).
     let mut videos = crate::theme_video::VideoLayers::open(&r);
     let sensors = r.sensors();
     let base = de_theme::clock::now();
@@ -126,7 +127,7 @@ pub fn preview_gif(pkg: &de_theme::Package, german: bool) -> Option<Vec<u8>> {
         ((w as f32 * scale).round() as u32).max(1),
         ((h as f32 * scale).round() as u32).max(1),
     );
-    // Mit Schlüsselbildern eine ganze Runde der Zeitleiste zeigen (bis zum Doppelten).
+    // With key images show a whole round of the timeline (up to twice as long).
     let keyed = pkg.theme.layers.iter().any(|l| l.fx.keys.len() > 1);
     let count = if keyed {
         ((pkg.theme.canvas.duration * ANIM_FPS as f32).round() as u32)
@@ -134,7 +135,7 @@ pub fn preview_gif(pkg: &de_theme::Package, german: bool) -> Option<Vec<u8>> {
     } else {
         ANIM_FRAMES
     };
-    // Verläufe haben schon eine Vergangenheit, sonst bleiben die Graphen in der Vorschau leer.
+    // Trends already have a past, otherwise the graphs stay empty in the preview.
     warm(&mut r, &sensors);
     let mut frames = Vec::with_capacity(count as usize);
     for k in 0..count {
@@ -150,7 +151,7 @@ pub fn preview_gif(pkg: &de_theme::Package, german: bool) -> Option<Vec<u8>> {
         };
         frames.push(img);
     }
-    // Ohne Bewegung reicht das Standbild.
+    // Without motion the still image is enough.
     if frames.windows(2).all(|p| p[0] == p[1]) {
         return None;
     }

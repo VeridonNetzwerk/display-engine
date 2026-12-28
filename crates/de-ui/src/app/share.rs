@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! „Auf „Entdecken“ teilen“: Anmeldung mit GitHub (Gerätecode) und Upload an den
-//! Freigabe-Server (`store::SHARE_URL`). Öffentlich wird ein Theme erst, wenn es dort von Hand
-//! freigegeben wurde.
+//! "Share via "Discover": sign in with GitHub (device code) and upload to the sharing server
+//! (`store::SHARE_URL`). A theme only becomes public once it has been manually approved there.
 //!
-//! Der GitHub-Schlüssel liegt in der Windows-Anmeldeinformationsverwaltung, nicht in einer
-//! Datei. Er erlaubt nur, das öffentliche Profil zu lesen (keine Berechtigungen angefordert).
+//! The GitHub key is stored in the Windows Credential Manager, not in a file. It only allows
+//! reading the public profile (no permissions requested).
 
 use super::discover::{color_key, color_label, lang_label};
 use super::*;
@@ -16,15 +15,15 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Lizenz aller Themes auf „Entdecken“ (wie auf dem Server). Eine für alle, damit niemand
-/// Lizenzen vergleichen muss: nutzen, ändern und weitergeben erlaubt, Urheber nennen.
+/// License of all themes on "Discover" (as on the server). One for everyone, so nobody has to
+/// compare licenses: use, modify and pass on allowed, attribution required.
 pub const LICENSE: &str = "CC-BY-4.0";
-/// Lesbare Fassung der Lizenz.
+/// Readable version of the license.
 pub const LICENSE_URL: &str = "https://creativecommons.org/licenses/by/4.0/deed.de";
 const CRED_TARGET: &str = "DisplayEngine/GitHub";
 const GITHUB: &str = "https://github.com";
 
-// Stufen des Dialogs (Sh.stage)
+// Dialog stages (Sh.stage)
 const LOADING: i32 = 0;
 const SIGNED_OUT: i32 = 1;
 const CODE: i32 = 2;
@@ -42,36 +41,36 @@ pub struct State {
     max_upload: usize,
     verify_url: String,
     cancel: Option<Arc<AtomicBool>>,
-    /// Antworten aus dem Fragebogen (Schlüssel → Tags, kommagetrennt), bleiben beim Wechsel
-    /// der Kategorie.
+    /// Answers from the questionnaire (key → tags, comma-separated), persist across changes of the
+    /// category.
     answers: BTreeMap<String, String>,
-    /// Gewählte Kategorien (Schlüssel aus `store::CATEGORIES`), höchstens
+    /// Selected categories (keys from `store::CATEGORIES`), at most
     /// `store::MAX_CATEGORIES`.
     cats: Vec<&'static str>,
-    /// Entwürfe je Bibliothekseintrag (einmal aus `share-drafts.json` gelesen).
+    /// Drafts per library entry (read once from `share-drafts.json`).
     drafts: Option<Drafts>,
 }
 
-/// Was im Formular steht, solange noch nicht hochgeladen wurde. Bleibt, bis das Theme gesendet
-/// oder aus der Bibliothek entfernt wurde.
+/// What is in the form until it has been uploaded. Persists until the theme is sent or removed from
+/// the library.
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Draft {
     pub title: String,
     pub description: String,
-    /// Nur noch zum Lesen alter Entwürfe; jetzt `categories`.
+    /// Only for reading old drafts; now `categories`.
     pub category: String,
-    /// Schlüssel aus `store::CATEGORIES`
+    /// Keys from `store::CATEGORIES`
     pub categories: Vec<String>,
-    /// Nur noch zum Lesen alter Entwürfe; Farben stehen jetzt in `answers["color"]`.
+    /// Only for reading old drafts; colors are now in `answers["color"]`.
     pub color: String,
     pub answers: BTreeMap<String, String>,
     pub original_author: String,
-    /// Stichwörter, falls im Dialog geändert.
+    /// Keywords, if changed in the dialog.
     pub tags: Option<String>,
 }
 
-/// Entwürfe, Schlüssel ist die Nummer des Bibliothekseintrags.
+/// Drafts, keyed by the library entry number.
 pub type Drafts = BTreeMap<u64, Draft>;
 
 const DRAFTS_FILE: &str = "share-drafts.json";
@@ -105,7 +104,7 @@ fn german() -> bool {
     i18n::current() == Lang::De
 }
 
-/// Fehlermeldung des Servers in der Sprache des Programms.
+/// Server error message in the program's language.
 pub(super) fn server_message(body: &[u8], status: u16) -> String {
     let v: Value = serde_json::from_slice(body).unwrap_or(Value::Null);
     let key = if german() { "message" } else { "message_en" };
@@ -144,7 +143,7 @@ fn form_post(url: &str, form: &[(&str, &str)]) -> Result<Value, String> {
     serde_json::from_slice(&out).map_err(|e| e.to_string())
 }
 
-/// Eigene Einreichungen laden. `Ok(None)`: Schlüssel ungültig.
+/// Load own submissions. `Ok(None)`: invalid key.
 fn fetch_mine(token: &str) -> Result<Option<Mine>, String> {
     let auth = format!("Bearer {token}");
     let (status, body) = store::request(
@@ -186,7 +185,7 @@ fn fetch_mine(token: &str) -> Result<Option<Mine>, String> {
     }))
 }
 
-// ------------------------------------------------------------ Anmeldeinformationen (Windows)
+// ------------------------------------------------------------ Credentials (Windows)
 
 #[cfg(windows)]
 fn cred_read() -> Option<String> {
@@ -195,7 +194,7 @@ fn cred_read() -> Option<String> {
     };
     use windows::core::HSTRING;
     let mut p: *mut CREDENTIALW = std::ptr::null_mut();
-    // SAFETY: CredReadW füllt `p` bei Erfolg mit einem Zeiger, den wir mit CredFree freigeben.
+    // SAFETY: CredReadW fills `p` on success with a pointer that we free with CredFree.
     unsafe {
         CredReadW(&HSTRING::from(CRED_TARGET), CRED_TYPE_GENERIC, None, &mut p).ok()?;
         let c = &*p;
@@ -222,7 +221,7 @@ fn cred_write(token: &str) {
         Persist: CRED_PERSIST_LOCAL_MACHINE,
         ..Default::default()
     };
-    // SAFETY: Alle Zeiger zeigen auf Puffer, die bis nach dem Aufruf leben.
+    // SAFETY: all pointers point to buffers that live beyond the call.
     let _ = unsafe { CredWriteW(&c, 0) };
 }
 
@@ -230,7 +229,7 @@ fn cred_write(token: &str) {
 fn cred_delete() {
     use windows::Win32::Security::Credentials::{CRED_TYPE_GENERIC, CredDeleteW};
     use windows::core::HSTRING;
-    // SAFETY: nur ein Name wird übergeben.
+    // SAFETY: only one name is passed.
     let _ = unsafe { CredDeleteW(&HSTRING::from(CRED_TARGET), CRED_TYPE_GENERIC, None) };
 }
 
@@ -243,10 +242,10 @@ fn cred_write(_token: &str) {}
 #[cfg(not(windows))]
 fn cred_delete() {}
 
-// ------------------------------------------------------------------------------- Ablauf
+// ------------------------------------------------------------------------------- Flow
 
 impl App {
-    /// Rechte Spalte der Bibliothek: Dialog zum Teilen des gewählten Themes öffnen.
+    /// Right column of the library: open the dialog for sharing the selected theme.
     pub fn share_selected(&mut self) {
         let Some(item) = self.selected.and_then(|id| self.library.get(id)) else {
             return;
@@ -272,7 +271,7 @@ impl App {
         g.set_title(name.clone().into());
         g.set_description("".into());
         g.set_purpose(0);
-        // Kategorie vorschlagen (aus Stichwörtern des Themes und dem Namen).
+        // Suggest a category (from the theme's keywords and the name).
         let tags = theme
             .as_ref()
             .map(|t| t.meta.tags.clone())
@@ -280,14 +279,14 @@ impl App {
         self.share.cats = vec![store::category_of("", &tags, &name)];
         g.set_cat_max(store::MAX_CATEGORIES as i32);
         self.share.answers.clear();
-        // Stichwörter aus dem Editor sind vorausgefüllt und hier änderbar.
+        // Keywords from the editor are pre-filled and editable here.
         g.set_tags(tags.join(", ").into());
         let origin = theme
             .as_ref()
             .map(|t| t.meta.origin.clone())
             .unwrap_or_default();
         g.set_origin(origin.clone().into());
-        // Fork: Vorbild nennen; war es umgewandelt, ist dessen Urheber schon bekannt.
+        // Fork: name the parent; if it was converted, its author is already known.
         let fork = theme.as_ref().and_then(|t| t.meta.fork_of.clone());
         let parent = fork
             .as_ref()
@@ -305,8 +304,8 @@ impl App {
                 .unwrap_or_default()
                 .into(),
         );
-        // Umgewandelt: Urheber des Originals vorschlagen, aus dem Vorbild in „Entdecken“ oder
-        // aus dem fremden Theme selbst (turing-smart-screen und JSON-Themes nennen ihn).
+        // Converted: suggest the author of the original, from the parent on "Discover" or from the
+        // foreign theme itself (turing-smart-screen and JSON themes name it).
         let own_author = theme
             .as_ref()
             .filter(|t| t.meta.fork_of.is_none())
@@ -333,7 +332,7 @@ impl App {
         }
         g.set_message("".into());
         g.set_message_error(false);
-        // Gespeicherter Entwurf geht vor die Vorschläge.
+        // Saved draft takes precedence over the suggestions.
         if let Some(d) = draft {
             g.set_title(d.title.into());
             g.set_description(d.description.into());
@@ -365,16 +364,15 @@ impl App {
         self.share.item = Some(id);
         self.push_cats("");
         self.push_questions();
-        // Für die Vorschläge im Fragebogen: Liste von „Entdecken“ laden (ohne Bilder).
+        // For the suggestions in the questionnaire: load the list from "Discover" (without images).
         self.discover_load_quietly();
-        // Ab jetzt gibt es einen Entwurf.
+        // From now on there is a draft.
         self.share_save_draft();
         self.auth_token();
         self.share_refresh();
     }
 
-    /// Entwürfe, beim ersten Zugriff gelesen. Einträge, die nicht mehr in der Bibliothek
-    /// sind, fallen dabei weg.
+    /// Drafts, read on first access. Entries no longer in the library are dropped in the process.
     fn drafts(&mut self) -> &mut Drafts {
         if self.share.drafts.is_none() {
             let mut d = self.dir.as_deref().map(load_drafts).unwrap_or_default();
@@ -393,11 +391,11 @@ impl App {
     fn write_drafts(&mut self) {
         let Some(dir) = self.dir.clone() else { return };
         let d = self.drafts().clone();
-        // Ein verlorener Entwurf ist ärgerlich, aber kein Grund, das Formular zu stören.
+        // A lost draft is annoying, but no reason to disrupt the form.
         let _ = save_drafts(&dir, &d);
     }
 
-    /// Formular als Entwurf zum geöffneten Theme ablegen (nur beim Teilen, nicht nach dem Senden).
+    /// Save the form as a draft for the open theme (only while sharing, not after sending).
     fn share_save_draft(&mut self) {
         let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
             return;
@@ -429,18 +427,18 @@ impl App {
         }
     }
 
-    /// Entwurf verwerfen (gesendet oder Theme entfernt).
+    /// Discard the draft (sent or theme removed).
     pub(super) fn share_forget(&mut self, id: u64) {
         if self.drafts().remove(&id).is_some() {
             self.write_drafts();
         }
     }
 
-    /// Gespeicherte GitHub-Anmeldung (einmal aus der Anmeldeinformationsverwaltung gelesen).
+    /// Saved GitHub sign-in (read once from the credential manager).
     pub(super) fn auth_token(&mut self) -> Option<String> {
         if !self.share.token_loaded {
             self.share.token = cred_read();
-            // Nur in Debug-Builds: Test-Anmeldung ohne GitHub.
+            // Debug builds only: test sign-in without GitHub.
             #[cfg(debug_assertions)]
             if let Ok(t) = std::env::var("DE_SHARE_TEST_TOKEN") {
                 self.share.token = Some(t);
@@ -450,7 +448,7 @@ impl App {
         self.share.token.clone()
     }
 
-    /// Nur anmelden, um in „Entdecken“ zu bewerten. Danach schließt sich der Dialog.
+    /// Sign in only to rate in "Discover". The dialog then closes.
     pub(super) fn vote_login(&mut self) {
         let Some(w) = &self.window else { return };
         let g = w.global::<Sh>();
@@ -466,8 +464,8 @@ impl App {
         self.share_refresh();
     }
 
-    /// Gewählte Kategorien als Chips und die Auswahlliste (ohne gewählte, beim Tippen die
-    /// passenden), mit Anzahl Themes und Likes aus „Entdecken“.
+    /// The chosen categories as chips and the selection list (excluding the chosen ones, the
+    /// matching ones while typing), with theme and like counts from "Discover".
     fn push_cats(&self, text: &str) {
         let Some(w) = &self.window else { return };
         let g = w.global::<Sh>();
@@ -529,7 +527,7 @@ impl App {
         self.push_questions();
     }
 
-    /// Fragen aller gewählten Kategorien (jede einmal) und die Farben: (Kategorie, Schlüssel).
+    /// Questions of all chosen categories (each once) and the colors: (category, key).
     fn share_qs(&self) -> Vec<(&'static str, &'static str)> {
         let mut v = store::questions_for(&self.share.cats);
         v.push(("", store::LANGUAGE_KEY));
@@ -537,7 +535,7 @@ impl App {
         v
     }
 
-    /// Fragen zu den gewählten Kategorien anzeigen, mit schon gegebenen Antworten.
+    /// Show questions for the chosen categories, with answers already given.
     fn push_questions(&self) {
         let Some(w) = &self.window else { return };
         let qs: Vec<ShQ> = self
@@ -567,7 +565,7 @@ impl App {
             .set_questions(ModelRc::new(VecModel::from(qs)));
     }
 
-    /// Gewählte Antworten (Tags) auf eine Frage.
+    /// Chosen answers (tags) for one question.
     fn answer_values(&self, key: &str) -> Vec<String> {
         self.share
             .answers
@@ -576,8 +574,8 @@ impl App {
             .unwrap_or_default()
     }
 
-    /// Eine Frage neu anzeigen: Tags, Eingabe, Vorschläge. Nur die eine Zeile ändern, sonst
-    /// verliert das Eingabefeld den Fokus.
+    /// Re-render one question: tags, input, suggestions. Change only that row, otherwise the input
+    /// field loses focus.
     fn push_question_row(&self, i: usize, text: &str) {
         let Some(w) = &self.window else { return };
         let Some(k) = self.share_keys().get(i).copied() else {
@@ -593,8 +591,8 @@ impl App {
         }
     }
 
-    /// Gewählte Antworten der übergeordneten Fragen zu `key` (gefaltet), z. B. für „Figur“ die
-    /// gewählten Spiele. Leer: nichts gewählt, dann zählen alle Themes.
+    /// Chosen answers of the parent questions for `key` (collapsed), e.g. for "figure" the chosen
+    /// games. Empty: nothing chosen, then all themes count.
     fn parent_choice(&self, key: &str) -> Vec<(&'static str, Vec<String>)> {
         store::parent_questions(&self.share.cats, key)
             .into_iter()
@@ -610,7 +608,7 @@ impl App {
             .collect()
     }
 
-    /// Fragen, deren Vorschläge von `key` abhängen, neu anzeigen (außer Zeile `skip`).
+    /// Re-render questions whose suggestions depend on `key` (except row `skip`).
     fn push_children(&self, key: &str, skip: usize) {
         let Some(w) = &self.window else { return };
         let m = w.global::<Sh>().get_questions();
@@ -625,7 +623,7 @@ impl App {
         }
     }
 
-    /// Im Suchfeld getippt: Liste neu filtern. Ein Tag entsteht erst durch Auswahl.
+    /// Typed in the search field: re-filter the list. A tag is only created by selecting.
     fn share_typed(&mut self, i: usize, text: String) {
         self.push_question_row(i, &text);
     }
@@ -635,7 +633,7 @@ impl App {
             return;
         };
         let mut values = self.answer_values(k);
-        // Komma gehört nie in einen Tag (es trennt sie beim Speichern).
+        // A comma never belongs in a tag (it separates them when saving).
         add_tag(&mut values, &stored(k, &tag.replace(',', " ")));
         self.share
             .answers
@@ -644,7 +642,7 @@ impl App {
         self.push_children(k, i);
     }
 
-    /// Frage mit getipptem, aber nicht ausgewähltem Text (Bezeichnung, Text).
+    /// Question with typed but not selected text (label, text).
     fn share_pending_tag(&self) -> Option<(String, String)> {
         let w = self.window.as_ref()?;
         let m = w.global::<Sh>().get_questions();
@@ -673,9 +671,9 @@ impl App {
         self.push_children(k, i);
     }
 
-    /// Auswahlliste einer Frage: vorhandene Antworten (aus „Entdecken“) mit Anzahl, ohne schon
-    /// gewählte. Ohne Eingabe die häufigsten; beim Tippen die passenden und, wenn es die Antwort
-    /// noch nicht gibt, oben „neu anlegen“.
+    /// Selection list of a question: existing answers (from "Discover") with count, excluding ones
+    /// already chosen. Without input the most frequent; while typing the matching ones and, if the
+    /// answer doesn't exist yet, "create new" at the top.
     fn opts(&self, key: &str, v: Vec<(String, usize, bool)>) -> ModelRc<ShOpt> {
         let parents = self.parent_choice(key);
         let keep = |e: &store::Entry| related(e, &parents);
@@ -698,7 +696,7 @@ impl App {
             .map(|c| store::fold_key(&shown(key, c)))
             .collect();
         let mut known: Vec<(String, usize)> = Vec::new();
-        // Figuren nur aus Themes mit dem gewählten Spiel bzw. Anime (sonst Cyberpunk bei Kirby).
+        // Figures only from themes with the chosen game or anime (otherwise Cyberpunk for Kirby).
         let parents = self.parent_choice(key);
         let keep = |e: &store::Entry| related(e, &parents);
         for (a, n) in self.discover_answers(key, &keep) {
@@ -711,7 +709,7 @@ impl App {
                 None => known.push((a, n)),
             }
         }
-        // Bekannte Farben gibt es immer zur Auswahl, auch wenn noch kein Theme sie nutzt.
+        // Known colors are always available for selection, even if no theme uses them yet.
         if store::is_color_key(key) {
             for (c, _) in store::COLORS {
                 let l = color_label(c);
@@ -738,12 +736,12 @@ impl App {
         tag_options(known, &chosen, text, n)
     }
 
-    /// Fragen der gewählten Kategorien und am Ende immer Haupt- und Akzentfarben.
+    /// Questions of the chosen categories and always the main and accent colors at the end.
     fn share_keys(&self) -> Vec<&'static str> {
         self.share_qs().into_iter().map(|(_, k)| k).collect()
     }
 
-    /// Antworten zum Senden: nur die Fragen der gewählten Kategorien und die Farben.
+    /// Answers to send: only the questions of the chosen categories and the colors.
     fn share_details(&self) -> BTreeMap<String, String> {
         let keys = self.share_keys();
         let d: BTreeMap<String, String> = self
@@ -756,7 +754,7 @@ impl App {
         store::clean_details(d)
     }
 
-    /// Einstellungen des Servers und (falls angemeldet) eigene Einreichungen laden.
+    /// Load the server settings and (if signed in) own submissions.
     fn share_refresh(&mut self) {
         let token = self.share.token.clone();
         std::thread::spawn(move || {
@@ -796,16 +794,16 @@ impl App {
         self.share.max_upload = cfg["max_upload"].as_u64().unwrap_or(25 << 20) as usize;
         match mine {
             Some(Ok(Some(m))) if g.get_purpose() == 1 => {
-                // Nur zum Bewerten angemeldet: fertig.
+                // Signed in only to rate: done.
                 g.set_open(false);
                 self.show_toast(tf("vt.signed_in", &[("0", &m.login)]));
                 self.votes_reload();
             }
             Some(Ok(Some(m))) => self.share_show_mine(m),
             Some(Ok(None)) => {
-                // Der Server kennt den Schlüssel nicht (mehr). Gespeichert bleibt er trotzdem:
-                // Ein kurzer Fehler beim Prüfen darf nicht dauerhaft abmelden. Eine neue
-                // Anmeldung überschreibt ihn, „Abmelden“ löscht ihn.
+                // The server doesn't know the key (anymore). It is still kept: a brief error while
+                // checking must not sign out permanently. A new sign-in overwrites it, "Sign out"
+                // deletes it.
                 self.share.token = None;
                 g.set_stage(SIGNED_OUT);
             }
@@ -933,7 +931,7 @@ impl App {
                             return;
                         }
                     },
-                    // Netzwerk kurz weg: weiter versuchen
+                    // Network briefly gone: keep trying
                     Err(_) => {}
                 }
             }
@@ -989,7 +987,7 @@ impl App {
             return;
         };
         let g = w.global::<Sh>();
-        // Getippt, aber nicht aus der Liste gewählt: nicht stillschweigend weglassen.
+        // Typed but not chosen from the list: don't silently drop it.
         if let Some((label, text)) = self.share_pending_tag() {
             g.set_message(tf("sh.err.tag_pending", &[("0", &label), ("1", &text)]).into());
             g.set_message_error(true);
@@ -1009,7 +1007,7 @@ impl App {
         }
         let origin = g.get_origin().trim().to_string();
         let original = g.get_original_author().trim().to_string();
-        // Mit „Hochladen“ werden die Bedingungen angenommen (Lizenz, Rechte, Inhalt).
+        // With "Upload" the terms are accepted (license, rights, content).
         if !origin.is_empty() && original.is_empty() {
             g.set_message(t("sh.err.ported").into());
             g.set_message_error(true);
@@ -1028,7 +1026,7 @@ impl App {
         }
         let tag_list = de_theme::edit::parse_tags(&g.get_tags());
         let tags = tag_list.join(", ");
-        // Erste Kategorie auch einzeln, für ältere Server.
+        // First category also on its own, for older servers.
         let category = self.share.cats.first().copied().unwrap_or("");
         let categories = self.share.cats.join(",");
         let details = serde_json::to_string(&self.share_details()).unwrap_or_default();
@@ -1084,7 +1082,7 @@ impl App {
         let g = w.global::<Sh>();
         match r {
             Ok(()) => {
-                // Gesendet: Entwurf wird nicht mehr gebraucht.
+                // Sent: the draft is no longer needed.
                 if let Some(id) = self.share.item {
                     self.share_forget(id);
                 }
@@ -1102,7 +1100,7 @@ impl App {
     }
 }
 
-/// Auswahlliste aus (Antwort, Anzahl) bauen; `chosen` sind schon gewählte (mit `fold_key`).
+/// Build selection list from (answer, count); `chosen` are already selected (with `fold_key`).
 fn tag_options(
     known: Vec<(String, usize)>,
     chosen: &[String],
@@ -1133,7 +1131,7 @@ fn tag_options(
         })
         .collect();
     hits.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.cmp(&b.2)));
-    // Treffer zuerst, damit Enter den vorhandenen Eintrag nimmt; „neu anlegen“ danach.
+    // Matches first, so Enter takes the existing entry; "create new" afterwards.
     let mut out: Vec<(String, usize, bool)> = hits
         .into_iter()
         .take(20)
@@ -1145,15 +1143,15 @@ fn tag_options(
     out
 }
 
-/// Häufigste Antworten (für Vorschläge ohne Eingabe), höchstens `n`; gleich häufige in der
-/// gegebenen Reihenfolge.
+/// Most frequent answers (for suggestions without input), at most `n`; equally frequent ones in the
+/// given order.
 fn popular_answers(mut known: Vec<(String, usize)>, n: usize) -> Vec<(String, usize)> {
     known.sort_by_key(|k| std::cmp::Reverse(k.1));
     known.truncate(n);
     known
 }
 
-/// Antwort so, wie sie im Formular steht (Farben übersetzt).
+/// Answer as it appears in the form (colors translated).
 fn shown(key: &str, v: &str) -> String {
     if store::is_color_key(key) {
         color_label(v)
@@ -1164,7 +1162,7 @@ fn shown(key: &str, v: &str) -> String {
     }
 }
 
-/// Antwort so, wie sie gespeichert und gesendet wird (bekannte Farben als Schlüssel).
+/// Answer as it is stored and sent (known colors as keys).
 fn stored(key: &str, v: &str) -> String {
     if store::is_color_key(key) {
         color_key(v)
@@ -1175,7 +1173,7 @@ fn stored(key: &str, v: &str) -> String {
     }
 }
 
-/// Tag anhängen, außer er ist schon da (auch anders geschrieben) oder es sind schon genug.
+/// Append tag, unless it is already there (also spelled differently) or there are already enough.
 fn add_tag(values: &mut Vec<String>, tag: &str) {
     let tag: String = tag.trim().chars().take(60).collect();
     let key = store::fold_key(&tag);
@@ -1188,7 +1186,7 @@ fn add_tag(values: &mut Vec<String>, tag: &str) {
     values.push(tag);
 }
 
-/// Passt das Theme zu den gewählten übergeordneten Antworten? Ohne Auswahl immer.
+/// Does the theme match the chosen parent answers? Always when nothing is selected.
 fn related(e: &store::Entry, parents: &[(&str, Vec<String>)]) -> bool {
     parents.is_empty()
         || parents
@@ -1311,7 +1309,7 @@ mod anim_tests {
     }
 }
 
-/// Gewählter oder getippter Sprachname als Schlüssel.
+/// Chosen or typed language name as key.
 fn lang_key(v: &str) -> String {
     let f = store::fold_key(v);
     store::LANGUAGES
@@ -1333,7 +1331,7 @@ mod tests {
         let kirby = vec![("game", vec![store::fold_key("Kirby")])];
         assert!(related(&e("Kirby, Metroid"), &kirby));
         assert!(!related(&e("Cyberpunk 2077"), &kirby));
-        // Noch kein Spiel gewählt: alle Figuren als Vorschlag.
+        // No game chosen yet: all figures as suggestion.
         assert!(related(&e("Cyberpunk 2077"), &[]));
     }
 
@@ -1357,8 +1355,8 @@ mod tests {
             ("Nana".to_string(), 1),
             ("Bleach".to_string(), 2),
         ];
-        // Getippt: passende zuerst nach Anfang/Anzahl (Enter nimmt den ersten Treffer), danach
-        // „neu anlegen“, wenn es das noch nicht gibt; ohne Treffer steht „neu“ allein oben.
+        // Typed: matches first by prefix/count (Enter takes the first match), then "create new", if
+        // it doesn't exist yet; without a match, "new" stands alone at the top.
         let o = tag_options(known.clone(), &[], "na", 12);
         assert_eq!(o[0].0, "Naruto");
         assert_eq!(o[1].0, "Nana");
@@ -1368,11 +1366,11 @@ mod tests {
             tag_options(known.clone(), &[], "xy", 12)[0],
             ("xy".to_string(), 0, true)
         );
-        // Genau vorhanden (anders geschrieben): kein „neu“.
+        // Exactly present (spelled differently): no "new".
         assert!(!tag_options(known.clone(), &[], "naRUTO", 12)[0].2);
-        // Schon gewählt: nicht in der Liste und nicht neu.
+        // Already chosen: not in the list and not new.
         assert!(tag_options(known.clone(), &[store::fold_key("Naruto")], "naruto", 12).is_empty());
-        // Ohne Eingabe: häufigste.
+        // Without input: most frequent.
         assert_eq!(tag_options(known, &[], "", 2)[0].0, "Naruto");
     }
 
@@ -1394,11 +1392,11 @@ mod tests {
         );
         save_drafts(&dir, &d).unwrap();
         assert_eq!(load_drafts(&dir), d);
-        // Ohne Entwürfe keine Datei.
+        // No drafts, no file.
         save_drafts(&dir, &Drafts::new()).unwrap();
         assert!(!dir.join(DRAFTS_FILE).exists());
         save_drafts(&dir, &Drafts::new()).unwrap();
-        // Kaputte Datei: leer statt Fehler.
+        // Broken file: empty instead of an error.
         std::fs::write(dir.join(DRAFTS_FILE), b"{kaputt").unwrap();
         assert!(load_drafts(&dir).is_empty());
         let _ = std::fs::remove_dir_all(&dir);

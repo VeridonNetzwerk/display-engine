@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Konverter-Seite: fremdes Theme öffnen, Bericht zeigen, als `.detheme` speichern,
-//! anzeigen oder im Editor öffnen. Export: Theme in der Karte wählen (umgewandeltes, das im
-//! Editor oder eins aus der Bibliothek), Format im Windows-Dialog „Speichern unter“ bei
-//! „Dateityp“.
+//! Converter page: open a foreign theme, show the report, save it as `.detheme`, view it or open it
+//! in the editor. Export: pick the theme in the card (the converted one, the one in the editor, or
+//! one from the library), format in the Windows dialog "Save as" under "File type".
 
 use crate::editor::{file_stem_for, themes_dir};
 use crate::{AppWindow, Cv, CvEntry, CvFont};
@@ -11,8 +10,8 @@ use de_ui::i18n::{self, Lang, t, tf};
 use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, VecModel};
 use std::path::{Path, PathBuf};
 
-/// Exportformate im Feld „Dateityp“: Schlüssel, Name (Sprachschlüssel), Endung. Ordner-Formate
-/// (turing, libre-panel) legen einen Ordner mit dem gewählten Namen an.
+/// Export formats in the "File type" field: key, name (language key), extension. Folder formats
+/// (turing, libre-panel) create a folder with the chosen name.
 const FORMATS: &[(&str, &str, &str)] = &[
     ("turzx", "cv.fmt.turzx", "turtheme"),
     ("bezel", "cv.fmt.bezel", "bezeltheme"),
@@ -23,36 +22,36 @@ const FORMATS: &[(&str, &str, &str)] = &[
 
 #[derive(Default)]
 pub struct Converter {
-    /// Gewähltes Theme für den Export („conv“, „editor“, „lib:<Nummer>“; leer: Vorschlag).
+    /// Theme chosen for the export ("conv", "editor", "lib:<number>"; empty: suggestion).
     pub export_pick: String,
-    /// Zuletzt gewähltes Exportformat (steht im Dialog oben).
+    /// Last chosen export format (shown at the top of the dialog).
     last_format: String,
     result: Option<Imported>,
-    /// Geöffnete Datei (für „Video auswählen …“).
+    /// Opened file (for "Select video ...").
     source: Option<PathBuf>,
-    /// Selbst nachgereichtes Video und Schriften (bleiben für dieselbe Datei erhalten).
+    /// Video and fonts supplied by the user themselves (kept for the same file).
     extras: de_convert::Extras,
-    /// Schriften, die nicht installiert waren, und was daraus wurde (für dieselbe Datei).
+    /// Fonts that were not installed, and what became of them (for the same file).
     fonts: Vec<(String, FontState)>,
-    /// Schon im Internet gesucht (je Datei nur einmal).
+    /// Already searched on the internet (only once per file).
     asked: Vec<String>,
-    /// Wohin das Ergebnis gespeichert wurde (dann nicht noch einmal speichern).
+    /// Where the result was saved (then don't save it again).
     saved: Option<PathBuf>,
     error: String,
 }
 
-/// Was mit einer nicht installierten Schrift passiert ist.
+/// What happened to a font that was not installed.
 #[derive(Debug, Clone, PartialEq)]
 enum FontState {
-    /// Wird im Internet gesucht.
+    /// Being searched on the internet.
     Searching,
-    /// Aus dem Internet (oder dem Zwischenspeicher davon), mit Lizenz.
+    /// From the internet (or its cache), with a license.
     Web(String),
-    /// Selbst ausgewählte bzw. neben dem Theme gefundene Datei.
+    /// File selected by the user or found next to the theme.
     File(String),
-    /// Nicht gefunden (Fehlertext, leer = gibt es dort nicht).
+    /// Not found (error message, empty = it doesn't exist there).
     Missing(String),
-    /// Nicht frei herunterladbar, aber auf dafont.com (Seite, Lizenz laut dafont): selbst laden.
+    /// Not freely downloadable, but on dafont.com (page, license per dafont): download it yourself.
     Dafont(String, String),
 }
 
@@ -65,7 +64,7 @@ fn german() -> bool {
 }
 
 impl Converter {
-    /// Alles in die Oberfläche schreiben (auch nach einem Sprachwechsel).
+    /// Write everything into the UI (also after a language switch).
     pub fn push(&self, w: &AppWindow) {
         let g = w.global::<Cv>();
         g.set_error(self.error.clone().into());
@@ -133,7 +132,7 @@ impl Converter {
         g.set_taken(a as i32);
         g.set_approx(b as i32);
         g.set_lost(c as i32);
-        // Verlorenes zuerst, dann Angenähertes, dann Übernommenes.
+        // Lost first, then Approximated, then Adopted.
         let mut entries: Vec<CvEntry> = r
             .report
             .entries
@@ -180,7 +179,7 @@ impl Converter {
         });
     }
 
-    /// Datei umwandeln; Fehler landen in der Oberfläche.
+    /// Convert the file; errors end up in the UI.
     pub fn import(&mut self, p: &Path) {
         if self.source.as_deref() != Some(p) {
             self.extras = Default::default();
@@ -191,11 +190,11 @@ impl Converter {
         self.import_with(p, extras);
     }
 
-    /// Wie `import`, mit selbst gewähltem Hintergrundvideo und Schriften.
+    /// Like `import`, with a user-chosen background video and fonts.
     fn import_with(&mut self, p: &Path, extras: de_convert::Extras) {
         let mut extras = extras;
         let mut r = de_convert::import_with(p, &extras);
-        // Fehlende Schriften, die schon einmal aus dem Internet kamen: ohne Netz nehmen.
+        // Missing fonts that already came from the internet once: take them without network.
         if let (Ok(i), Some(cache)) = (&r, font_cache()) {
             let mut more = false;
             for fam in &i.report.fonts_missing {
@@ -221,7 +220,7 @@ impl Converter {
                     self.fonts.push((fam.clone(), FontState::Searching));
                 }
             }
-            // Was jetzt eingepackt ist, war nicht mehr „fehlend“: Zustand bleibt (Web/Datei).
+            // What is now packaged was no longer "missing": state is kept (web/file).
             for (fam, st) in &mut self.fonts {
                 if !i
                     .report
@@ -268,12 +267,12 @@ impl Converter {
         }
     }
 
-    /// Gerade umgewandeltes Theme (für den Export ohne Speichern).
+    /// Theme just converted (for the export without saving).
     pub fn converted(&self) -> Option<&de_theme::Package> {
         self.result.as_ref().map(|r| &r.package)
     }
 
-    /// Bild und Bericht freigeben, wenn das Fenster zugeht.
+    /// Release the image and the report when the window closes.
     pub fn suspend(&mut self) {
         if self.saved.is_some() {
             self.result = None;
@@ -282,7 +281,7 @@ impl Converter {
     }
 }
 
-/// Freier Dateiname im Themes-Ordner.
+/// Free file name in the themes folder.
 fn free_path(dir: &Path, stem: &str) -> PathBuf {
     let mut p = dir.join(format!("{stem}.detheme"));
     let mut n = 2;
@@ -294,7 +293,8 @@ fn free_path(dir: &Path, stem: &str) -> PathBuf {
 }
 
 fn open() {
-    // Jede Datei darf gewählt werden; ob das Format passt, prüft der Import (auch am Inhalt).
+    // Any file may be chosen; whether the format fits is checked by the import (also by its
+    // content).
     let Some(p) = rfd::FileDialog::new()
         .set_title(t("cv.pick"))
         .add_filter(t("cv.filter_all"), &["*"])
@@ -312,7 +312,7 @@ fn open() {
     });
 }
 
-/// Hintergrundvideo selbst wählen und die Datei noch einmal umwandeln.
+/// Choose the background video yourself and convert the file again.
 fn pick_video() {
     let Some(src) = crate::app::with_app(|a| a.converter.source.clone()).flatten() else {
         return;
@@ -346,7 +346,7 @@ impl Converter {
         }
     }
 
-    /// Schriften, die gerade gesucht werden sollen (und als gesucht markiert).
+    /// Fonts that are currently to be searched (and marked as searched).
     fn to_search(&self) -> Vec<String> {
         self.fonts
             .iter()
@@ -356,8 +356,8 @@ impl Converter {
     }
 }
 
-/// Nicht installierte Schriften im Internet suchen (Fontsource, nur frei lizenzierte), im
-/// Hintergrund. Gefundene kommen in den Zwischenspeicher und die Datei wird neu umgewandelt.
+/// Search for fonts that are not installed on the internet (Fontsource, only freely licensed), in
+/// the background. Found ones go into the cache and the file is converted anew.
 fn search_fonts(src: PathBuf, families: Vec<String>) {
     let Some(cache) = font_cache() else {
         return;
@@ -371,7 +371,8 @@ fn search_fonts(src: PathBuf, families: Vec<String>) {
             .into_iter()
             .map(|f| {
                 let r = de_ui::webfonts::fetch(&f, &cache);
-                // Nicht frei zu laden: Seite auf dafont nachschlagen (laden muss man dort selbst).
+                // Not freely downloadable: look up the page on dafont (you have to download it
+                // there yourself).
                 let d = match &r {
                     Ok(Some(_)) => None,
                     _ => de_ui::webfonts::dafont(&f).ok().flatten(),
@@ -380,7 +381,7 @@ fn search_fonts(src: PathBuf, families: Vec<String>) {
             })
             .collect();
         crate::app::post(move |a| {
-            // Inzwischen eine andere Datei geöffnet oder verworfen: nichts tun.
+            // Meanwhile a different file was opened or discarded: do nothing.
             if a.converter.source.as_deref() != Some(src.as_path()) || a.converter.result.is_none()
             {
                 return;
@@ -421,7 +422,7 @@ fn is_zip(p: &Path) -> bool {
     p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip"))
 }
 
-/// ZIP ließ sich nicht verwenden: in der Fehlerzeile des Konverters zeigen.
+/// ZIP could not be used: show it in the converter's error line.
 fn zip_error(e: &str) {
     let msg = tf("cv.font.zip_error", &[("error", e)]);
     crate::app::with_app(|a| {
@@ -430,14 +431,14 @@ fn zip_error(e: &str) {
     });
 }
 
-/// Schriftseite (dafont) im Browser öffnen. Nur Adressen von dafont.com.
+/// Open the font page (dafont) in the browser. Only addresses from dafont.com.
 fn open_font_page(url: slint::SharedString) {
     if url.starts_with("https://www.dafont.com/") {
         crate::app::help::open_external(&url);
     }
 }
 
-/// Datei für eine bestimmte Schrift wählen (auch wenn sie anders heißt) und neu umwandeln.
+/// Choose the file for a specific font (even if it has a different name) and convert it again.
 fn pick_font(family: slint::SharedString) {
     let family = family.to_string();
     let Some(src) = crate::app::with_app(|a| a.converter.source.clone()).flatten() else {
@@ -452,8 +453,8 @@ fn pick_font(family: slint::SharedString) {
     else {
         return;
     };
-    // ZIP (z. B. von dafont): Schriften auspacken, die passende nehmen, die anderen (fett …)
-    // stehen auch bereit.
+    // ZIP (e.g. from dafont): unpack the fonts, take the matching one, the others (bold …) are also
+    // available.
     let mut more = Vec::new();
     let file = if is_zip(&file) {
         let Some(cache) = font_cache() else {
@@ -496,8 +497,8 @@ fn pick_font(family: slint::SharedString) {
     });
 }
 
-/// Fehlende Schriften selbst wählen (z. B. aus dem Download des Themes) und neu umwandeln.
-/// Sie werden ins Theme gepackt.
+/// Choose the missing fonts yourself (e.g. from the theme's download) and convert them again. They
+/// are packed into the theme.
 fn pick_fonts() {
     let Some(src) = crate::app::with_app(|a| a.converter.source.clone()).flatten() else {
         return;
@@ -536,7 +537,7 @@ fn pick_fonts() {
     });
 }
 
-/// Ergebnis speichern (einmal) und in die Bibliothek aufnehmen. Gibt die Bibliotheks-Nummer.
+/// Save the result (once) and add it to the library. Returns the library number.
 fn store() -> Option<u64> {
     crate::app::with_app(|a| {
         let r = a.converter.result.as_ref()?;
@@ -604,7 +605,7 @@ fn edit_saved() {
     });
 }
 
-/// Format zur Endung der gewählten Datei (der Dialog hängt die Endung des Dateityps an).
+/// Format to the extension of the chosen file (the dialog appends the extension of the file type).
 fn format_of(path: &Path) -> Option<&'static str> {
     let ext = path.extension()?.to_string_lossy().to_ascii_lowercase();
     let ext = if ext == "yml" {
@@ -615,7 +616,7 @@ fn format_of(path: &Path) -> Option<&'static str> {
     FORMATS.iter().find(|f| f.2 == ext).map(|f| f.0)
 }
 
-/// In ein Format exportieren. Ordner-Formate: Ordner mit dem Dateinamen ohne Endung.
+/// Export to a format. Folder formats: folder with the file name without extension.
 fn export_to(
     key: &str,
     pkg: &de_theme::Package,
@@ -645,7 +646,7 @@ fn export_to(
     }
 }
 
-/// „Exportieren …“: Windows-Dialog „Speichern unter“, das Format wählt man unten bei „Dateityp“.
+/// "Export …": Windows dialog "Save as", you choose the format below at "File type".
 fn export() {
     let Some((pkg, name, last)) = crate::app::with_app(|a| {
         let (pkg, name) = a.export_source()?;
@@ -655,7 +656,7 @@ fn export() {
         crate::app::with_app(|a| a.show_toast(t("cv.export_none")));
         return;
     };
-    // Zuletzt benutztes Format zuerst (der Dialog nimmt den ersten Dateityp vor).
+    // Last used format first (the dialog takes the first file type first).
     let mut order: Vec<&(&str, &str, &str)> = FORMATS.iter().collect();
     if let Some(i) = order.iter().position(|f| f.0 == last) {
         let f = order.remove(i);
@@ -746,7 +747,7 @@ mod tests {
         assert_eq!(format_of(Path::new("C:/x/Neon.json")), Some("libre"));
         assert_eq!(format_of(Path::new("C:/x/Neon.detheme")), Some("detheme"));
         assert_eq!(format_of(Path::new("C:/x/Neon")), None);
-        // Jede Endung genau einmal, sonst wäre die Zuordnung mehrdeutig.
+        // Each extension exactly once, otherwise the assignment would be ambiguous.
         let mut e: Vec<&str> = FORMATS.iter().map(|f| f.2).collect();
         e.sort();
         e.dedup();

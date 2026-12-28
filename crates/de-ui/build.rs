@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Übersetzt die Slint-Oberfläche und bettet Symbol und Manifest ein.
+//! Translates the Slint UI and embeds the symbol and manifest.
 //!
-//! Das Manifest verlangt im Release-Build Administratorrechte (Sensoren ab Phase 4).
-//! `DE_AS_INVOKER=1` beim Bauen schaltet das ab (Messungen, Entwicklung). Debug-Builds
-//! laufen immer ohne Adminrechte.
+//! The manifest requires administrator privileges in release builds (sensors from phase 4).
+//! `DE_AS_INVOKER=1` at build time disables this (measurements, development). Debug builds
+//! always run without administrator privileges.
 
 use std::path::PathBuf;
 

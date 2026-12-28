@@ -4,7 +4,7 @@ name = "iCUE LINK AIO LCD"
 family = "corsair_lcd"
 status = "ungeprueft"
 sources = ["https://github.com/jurkovic-nikola/OpenLinkHub"]
-notes = "Mit Display Engine noch nie an einem Gerät gelaufen. iCUE vorher beenden. Helligkeit lässt sich nicht einstellen."
+notes = "Never ran with Display Engine on a device. Quit iCUE beforehand. Brightness cannot be adjusted."
 
 [usb]
 vid = 0x1B1C

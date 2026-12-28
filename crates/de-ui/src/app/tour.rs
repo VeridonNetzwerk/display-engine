@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Tutorial: Auswahl (kurz, ausführlich, später, überspringen), Schritte mit Markierung
-//! und ein eigenes Tutorial für den Theme-Editor.
+//! Tutorial: selection (short, detailed, later, skip), steps with highlighting and a separate
+//! tutorial for the theme editor.
 
 use slint::ComponentHandle;
 
@@ -77,7 +77,7 @@ const EDITOR_LONG: &[&str] = &[
     "e_music",
     "e_canvas",
     "e_controls",
-    // Zum Mitmachen: weiter geht es, sobald es getan ist
+    // To continue: proceed once it is done
     "e_add_task",
     "e_move_task",
     "e_size_task",
@@ -100,8 +100,8 @@ const EDITOR_LONG: &[&str] = &[
     "again",
 ];
 
-/// Schritte, die auf ein Element zeigen. Alle anderen liegen als Karte unten rechts,
-/// damit die erklärte Seite sichtbar bleibt.
+/// Steps that point to an element. All others are placed as a card at the bottom right, so the
+/// explained page stays visible.
 const SPOTS: &[&str] = &[
     "picker",
     "tabs",
@@ -140,14 +140,14 @@ const SPOTS: &[&str] = &[
     "e_show",
 ];
 
-/// Schritte, in denen man selbst etwas tut: nichts ist abgedunkelt oder gesperrt.
+/// Steps in which you do something yourself: nothing is dimmed or blocked.
 fn is_task(key: &str) -> bool {
     key.ends_with("_task")
 }
 
-/// Ist die Aufgabe erledigt? `base` ist der Stand beim Öffnen des Schritts.
+/// Is the task done? `base` is the state when the step was opened.
 fn task_done(key: &str, base: &Probe, now: &Probe) -> bool {
-    // Verschoben oder vergrößert zählt nur, wenn dieselbe Ebene gewählt blieb.
+    // Moving or resizing only counts if the same level remained selected.
     let same = base.sel.is_some() && base.sel == now.sel && base.layers == now.layers;
     match key {
         "e_add_task" | "e_undo_task" => now.layers > base.layers,
@@ -160,24 +160,24 @@ fn task_done(key: &str, base: &Probe, now: &Probe) -> bool {
     }
 }
 
-/// Schritte ohne Ziel, die in der Mitte stehen.
+/// Steps without a target, which stand in the middle.
 const CENTERED: &[&str] = &["welcome", "tray", "e_welcome"];
 
 const EDITOR_TAB: i32 = 4;
 
 #[derive(Default)]
 pub struct Tour {
-    /// Stand des Editors beim Öffnen einer Aufgabe.
+    /// State of the editor when a task is opened.
     base: Option<Probe>,
-    /// Offene Auswahlkarte: 1 Programm, 2 Editor.
+    /// Open selection card: 1 program, 2 editor.
     choice: i32,
     steps: &'static [&'static str],
     step: usize,
-    /// Editor-Auswahl mit „Später“ geschlossen: bis zum nächsten Start Ruhe.
+    /// Editor selection closed with "Later": quiet until the next start.
     editor_later: bool,
 }
 
-/// Reiter, auf dem ein Schritt spielt. `None`: so lassen.
+/// Tab on which a step plays. `None`: leave as is.
 fn tab_of(key: &str) -> Option<i32> {
     Some(match key {
         "again" => return None,
@@ -189,7 +189,7 @@ fn tab_of(key: &str) -> Option<i32> {
     })
 }
 
-/// Seite der Einstellungen, die ein Schritt zeigt.
+/// Settings page that a step shows.
 fn settings_page(key: &str) -> Option<i32> {
     Some(match key {
         "set_general" => 0,
@@ -227,7 +227,7 @@ impl App {
         g.set_tour_task(is_task(key));
     }
 
-    /// Seite, Dialoge und Editor so herrichten, wie der Schritt sie braucht.
+    /// Set up the page, dialogs and editor as the step needs them.
     fn tour_prepare(&mut self) {
         let Some(key) = self.tour.steps.get(self.tour.step).copied() else {
             return;
@@ -246,14 +246,14 @@ impl App {
             }
             None => w.set_settings_open(false),
         }
-        // Manche Schritte zeigen auf die rechte Spalte (nur für jetzt aufklappen).
+        // Some steps point to the right column (expand only for now).
         w.global::<Vw>().set_right_collapsed(false);
         if key.starts_with("e_") {
             if !self.editor.has_theme() {
                 self.editor.template(Some(&w));
             }
             let timeline = matches!(key, "e_timeline" | "e_record" | "e_keys" | "e_3dprops");
-            // Diese Schritte erklären Dinge, die es in der einfachen Ansicht nicht gibt.
+            // These steps explain things that do not exist in the simple view.
             if timeline || matches!(key, "e_fx" | "e_user") {
                 w.global::<Ed>().set_advanced(true);
             }
@@ -264,7 +264,7 @@ impl App {
         self.tour.base = is_task(key).then(|| self.editor.probe());
     }
 
-    /// Läuft im Takt des Editors: eine erledigte Aufgabe blättert von selbst weiter.
+    /// Runs in sync with the editor: a completed task pages on by itself.
     pub(super) fn tour_check(&mut self) {
         let (Some(key), Some(base)) = (self.tour.steps.get(self.tour.step), self.tour.base) else {
             return;
@@ -276,7 +276,7 @@ impl App {
         if task_done(key, &base, &now) {
             self.tour_go(1);
         } else if base.sel != now.sel {
-            // Andere Ebene gewählt: ab jetzt zählt die.
+            // Different level selected: from now on that one counts.
             self.tour.base = Some(now);
         }
     }
@@ -286,7 +286,7 @@ impl App {
         self.push_tour();
     }
 
-    /// Beim ersten Start: erst die Einrichtung, dann die Auswahl des Tutorials.
+    /// On first start: first the setup, then the selection of the tutorial.
     pub(super) fn maybe_start_tour(&mut self) {
         if !self.settings.setup_done {
             if let Some(w) = self.window.clone_strong_opt() {
@@ -319,7 +319,7 @@ impl App {
         w.set_setup_open(true);
     }
 
-    /// Beim ersten Öffnen des Editors dessen Tutorial anbieten.
+    /// On first opening of the editor, offer its tutorial.
     fn tour_tab_changed(&mut self, tab: i32) {
         let idle = self.tour.choice == 0 && self.tour.steps.is_empty();
         if tab == EDITOR_TAB
@@ -344,7 +344,7 @@ impl App {
         }
     }
 
-    /// 1 kurz, 2 ausführlich, 3 später, 4 überspringen.
+    /// 1 short, 2 detailed, 3 later, 4 skip.
     fn tour_choose(&mut self, what: i32) {
         let editor = self.tour.choice == 2;
         if self.tour.choice == 0 {
@@ -384,7 +384,7 @@ impl App {
         self.tour_show();
     }
 
-    /// Abbrechen: erst noch zeigen, wo man neu startet, dann schließen.
+    /// Cancel: first show where one restarts, then close.
     fn tour_end(&mut self) {
         if self.tour.choice != 0 {
             self.tour_choose(3);
@@ -403,7 +403,7 @@ impl App {
         self.tour.base = None;
         if let Some(w) = self.window.clone_strong_opt() {
             w.set_settings_open(false);
-            // Nach dem Programm-Tutorial zurück zur Bibliothek; im Editor bleibt man dort.
+            // After the program tutorial, back to the library; in the editor you stay there.
             if last.len() > 1 && !last[0].starts_with("e_") {
                 w.set_tab(0);
             }
@@ -414,7 +414,7 @@ impl App {
         self.push_tour();
     }
 
-    /// „Rundgang“ in der Hilfe: im Editor dessen Auswahl, sonst die des Programms.
+    /// "Tour" in the help: in the editor its selection, otherwise that of the program.
     fn tour_restart(&mut self) {
         let Some(w) = self.window.clone_strong_opt() else {
             return;

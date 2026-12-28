@@ -1,32 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Paket mit den Programmdateien, das in den Installer eingebettet wird.
+//! Package containing the program files, embedded in the installer.
 //!
-//! Eigenes, einfaches Format (wird von `build.rs` geschrieben und vom Installer gelesen):
+//! Own, simple format (written by `build.rs` and read by the installer):
 //!
 //! ```text
-//! "DESETUP1"
-//! je Datei: u16 Namenslänge, Name (UTF-8), u64 Größe, u64 gepackte Länge, Deflate-Daten
+//! "DESETUP1" per file: u16 name length, name (UTF-8), u64 size, u64 packed length, Deflate data
 //! ```
 //!
-//! Alle Zahlen little-endian. Nur Namen aus [`FILES`] sind erlaubt.
+//! All numbers little-endian. Only names from [`FILES`] are allowed.
 
-/// Kennung am Anfang des Pakets.
+/// Identifier at the beginning of the package.
 pub const MAGIC: &[u8; 8] = b"DESETUP1";
 
-/// Dateien, die der Installer ablegt und der Deinstaller wieder löscht. Andere Namen lehnt das
-/// Paket ab, damit der Deinstaller sicher weiß, was ihm gehört.
+/// Files that the installer places and the deinstaller deletes again. The package rejects other
+/// names, so the deinstaller knows for sure what belongs to it.
 pub const FILES: &[&str] = &[
     "display-engine.exe",
     "de.exe",
     "uninstall.exe",
     "LICENSE.txt",
-    // Lizenz der eingebetteten PawnIO-Module (LGPL-2.1), aus crates/de-sensors/pawnio/COPYING.
+    // License of the embedded PawnIO modules (LGPL-2.1), from crates/de-sensors/pawnio/COPYING.
     "PawnIO-Module-LICENSE.txt",
-    // Offizielles Setup des Treibers PawnIO (GPL-2.0-or-later), unverändert.
+    // Official setup of the PawnIO driver (GPL-2.0-or-later), unmodified.
     "PawnIO_setup.exe",
 ];
 
-/// Eine Datei im Paket.
+/// A file in the package.
 #[derive(Debug)]
 pub struct Entry<'a> {
     pub name: String,
@@ -34,7 +33,7 @@ pub struct Entry<'a> {
     packed: &'a [u8],
 }
 
-/// Packt Dateien (Name, Inhalt). Benutzt von `build.rs` und den Tests.
+/// Packs files (name, content). Used by `build.rs` and the tests.
 #[cfg_attr(not(test), allow(dead_code))]
 pub fn pack(files: &[(String, Vec<u8>)]) -> Vec<u8> {
     let mut out = MAGIC.to_vec();
@@ -62,7 +61,7 @@ fn u64_of(b: &[u8]) -> u64 {
     u64::from_le_bytes(b.try_into().unwrap_or([0; 8]))
 }
 
-/// Inhaltsverzeichnis. Ein leeres Paket (Deinstaller-Build) ergibt eine leere Liste.
+/// Table of contents. An empty package (deinstaller build) yields an empty list.
 pub fn list(buf: &[u8]) -> Result<Vec<Entry<'_>>, String> {
     if buf.is_empty() {
         return Ok(Vec::new());
@@ -88,7 +87,7 @@ pub fn list(buf: &[u8]) -> Result<Vec<Entry<'_>>, String> {
     Ok(out)
 }
 
-/// Entpackt eine Datei und prüft die Größe.
+/// Unpacks a file and checks the size.
 pub fn unpack(e: &Entry) -> Result<Vec<u8>, String> {
     let data = miniz_oxide::inflate::decompress_to_vec_with_limit(e.packed, e.size as usize)
         .map_err(|err| format!("{}: Paket beschädigt ({err:?})", e.name))?;

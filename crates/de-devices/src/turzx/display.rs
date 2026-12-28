@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `Display`-Umsetzung für TURZX-USB-Displays.
+//! `Display` implementation for TURZX-USB displays.
 
 use super::encode;
 use super::protocol::{Command, ProtocolError, Reply, check_reply, packet};
@@ -12,15 +12,15 @@ use std::time::Duration;
 
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
 const HELLO_ATTEMPTS: usize = 3;
-/// Wie viele veraltete Antworten beim Lesen übersprungen werden, bevor wir aufgeben.
+/// How many stale responses to skip while reading before we give up.
 const STALE_SKIP: usize = 3;
 
 pub struct TurzxDisplay<T: Transport> {
     t: T,
     model: Model,
     firmware: String,
-    /// Ist die obere (PNG-)Ebene sicher durchsichtig? Sie behält ihren Inhalt über
-    /// Neuverbindungen hinweg und würde ein JPEG darunter verdecken.
+    /// Is the upper (PNG) layer safely transparent? It keeps its content across reconnections and
+    /// would cover up a JPEG underneath.
     overlay_clear: bool,
 }
 
@@ -30,7 +30,7 @@ fn now_ms() -> u32 {
 }
 
 impl<T: Transport> TurzxDisplay<T> {
-    /// Leert alte Antworten und begrüßt das Display (Befehl 10), bis zu drei Versuche.
+    /// Clears stale responses and greets the display (command 10), up to three attempts.
     pub fn connect(mut t: T, model: Model) -> Result<Self, DisplayError> {
         let mut last_err = String::new();
         for _ in 0..HELLO_ATTEMPTS {
@@ -88,14 +88,14 @@ impl<T: Transport> TurzxDisplay<T> {
         Err(proto(last))
     }
 
-    /// JPEG in die untere Ebene; die obere Ebene wird vorher einmal geleert.
+    /// JPEG into the lower layer; the upper layer is cleared once beforehand.
     fn show_jpeg(&mut self, frame: &RgbaImage) -> Result<(), DisplayError> {
         let width = encode::jpeg_width(self.model.jpeg_width, self.model.framebuffer.width);
         let jpg = encode::jpeg(frame, width).map_err(|e| DisplayError::Encode(e.to_string()))?;
         self.send_jpeg(&jpg)
     }
 
-    /// Fertiges JPEG in die untere Ebene; die obere Ebene wird vorher einmal geleert.
+    /// Finished JPEG into the lower layer; the upper layer is cleared once beforehand.
     fn send_jpeg(&mut self, jpg: &[u8]) -> Result<(), DisplayError> {
         if !self.overlay_clear {
             let fb = self.model.framebuffer;
@@ -145,11 +145,11 @@ impl<T: Transport> Display for TurzxDisplay<T> {
             self.overlay_clear = false;
             return Ok(());
         }
-        // Zu groß als PNG: JPEG in die untere Ebene.
+        // Too large as PNG: JPEG into the lower layer.
         self.show_jpeg(frame)
     }
 
-    /// Animationen immer als JPEG (101), ohne PNG-Versuch.
+    /// Animations always as JPEG (101), without a PNG attempt.
     fn show_frame(&mut self, frame: &RgbaImage) -> Result<(), DisplayError> {
         check_size(&self.model, frame)?;
         self.show_jpeg(frame)

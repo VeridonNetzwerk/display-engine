@@ -1,135 +1,134 @@
-# Messungen
+# Measurements
 
-Gemessen mit `de bench` (Release-Build). RAM = private Bytes des Prozesses,
-CPU = Anteil am ganzen PC (CPU-Zeit / Wandzeit / logische Kerne).
-Referenz-PC: AMD Ryzen 7 5700X3D (8 Kerne / 16 Threads), 48 GB, Windows 11.
+Measured with `de bench` (release build). RAM = private bytes of the process,
+CPU = share of the whole PC (CPU time / wall time / logical cores).
+Reference PC: AMD Ryzen 7 5700X3D (8 cores / 16 threads), 48 GB, Windows 11.
 
 ## Phase 0 – 2026-11-28
 
-| Szenario | Ziel (Entwurf §5) | Gemessen | Ergebnis |
+| Scenario | Target (design §5) | Measured | Result |
 |---|---|---|---|
-| 1 Display (virtuell, 9,2"), Bild, 1 Bild/s, 60 s nach 10 s Aufwärmen | ≤ 35 MB, ≤ 0,2 % | Ø 8,6 MB (max 8,7 MB), Ø 0,182 % (2,92 % eines Kerns) | erfüllt |
+| 1 display (virtual, 9.2"), image, 1 image/s, 60 s after 10 s warm-up | ≤ 35 MB, ≤ 0.2 % | Ø 8.6 MB (max 8.7 MB), Ø 0.182 % (2.92 % of one core) | met |
 
-Anmerkungen:
-- Der Bench rendert **jeden Takt komplett neu** (schlechtester Fall). Die Engine wird ein
-  unverändertes Bild später gar nicht neu rendern; dann sinkt die CPU-Last gegen null.
-- Kein USB-Versand enthalten (virtuelles Display). Kodierung (PNG/JPEG) und USB kommen in
-  Phase 1 dazu und werden dort gemessen.
-- Ein Fenster ist nicht enthalten. Das Phase-0-Fenster (minifb) belegte im Task-Manager
-  rund 33 MB Arbeitssatz.
+Notes:
+- The bench **re-renders every tick completely** (worst case). The engine will not re-render
+  an unchanged image later; then the CPU load drops toward zero.
+- No USB transfer included (virtual display). Encoding (PNG/JPEG) and USB are added in
+  Phase 1 and will be measured there.
+- A window is not included. The Phase-0 window (minifb) used about 33 MB working set
+  in the task manager.
 
-Befehl:
+Command:
 
 ```powershell
 target\release\display-engine.exe bench testbild.png --virtual turzx-9.2-usb --seconds 60 --warmup 10 --fps 1
 ```
 
-## Phase 1 – mit Kodierung wie beim Senden
+## Phase 1 – with encoding as when sending
 
-Gemessen am 2026-11-28 mit `--encode` (PNG, bei mehr als 950 000 Byte JPEG-Ersatz), Release-Build,
-1 Bild/s, 40 s nach 5 s Aufwärmen, 9,2" virtuell. Jedes Bild wird neu gerendert **und** neu kodiert.
+Measured on 2026-11-28 with `--encode` (PNG, JPEG fallback above 950 000 bytes), release build,
+1 image/s, 40 s after 5 s warm-up, 9.2" virtual. Every image is re-rendered **and** re-encoded.
 
-| Bild | Ziel | Ergebnis |
+| Image | Target | Result |
 |---|---|---|
-| Testbild (Flächen, PNG passt) | ≤ 35 MB, ≤ 0,2 % | Ø 9,7 MB (max 9,8), Ø 0,178 % |
-| Rauschen 1920×480 (PNG zu groß → JPEG) | ≤ 35 MB, ≤ 0,2 % | Ø 9,4 MB (max 9,8), Ø 0,286 % |
-| Testbild ohne `--encode` (Vergleich) | – | Ø 8,9 MB, Ø 0,188 % |
+| Test image (areas, PNG fits) | ≤ 35 MB, ≤ 0.2 % | Ø 9.7 MB (max 9.8), Ø 0.178 % |
+| Noise 1920×480 (PNG too large → JPEG) | ≤ 35 MB, ≤ 0.2 % | Ø 9.4 MB (max 9.8), Ø 0.286 % |
+| Test image without `--encode` (comparison) | – | Ø 8.9 MB, Ø 0.188 % |
 
-Anmerkungen:
-- Rauschen ist der ungünstigste Fall und liegt im Dauertakt über 0,2 %. Ein festes Bild
-  wird aber nur **einmal** gesendet; danach rechnet Display Engine nichts mehr. Für ein
-  stehendes Bild ist das Ziel damit erfüllt. Für Sensor-Themes (Phase 4) wird nur bei Änderung
-  neu gerendert.
-- USB-Übertragung selbst ist noch nicht gemessen; das geht nur am echten Gerät.
+Notes:
+- Noise is the worst case and lies in the idle cycle above 0.2 %. A fixed image
+  is however only sent **once**; afterwards the Display Engine no longer computes anything. For a
+  static image the target is thus met. For sensor themes (Phase 4) rendering only occurs on change.
+- USB transfer itself has not yet been measured; this is only possible on the real device.
 
-## Phase 2 – Fenster und Infobereich
+## Phase 2 – Window and info area
 
-Gemessen am 2026-11-28 mit `tools/measure-ui.ps1` (Release, ohne Admin-Manifest gebaut mit
-`DE_AS_INVOKER=1`, `--virtual-only`, 6 Bilder in der Bibliothek, letztes Bild wiederhergestellt).
-Je 30 s; nach dem Schließen 12 s Wartezeit.
+Measured on 2026-11-28 with `tools/measure-ui.ps1` (Release, built without admin manifest with
+`DE_AS_INVOKER=1`, `--virtual-only`, 6 images in the library, last image restored).
+30 s each; 12 s waiting time after closing.
 
-| Zustand | Ziel | OpenGL (verworfen) | Software-Zeichnung |
+| State | Target | OpenGL (discarded) | Software drawing |
 |---|---|---|---|
-| Fenster offen, Leerlauf | ≤ 150 MB, ≤ 0,5 % | 134,5 MB, 0,00 % | **21,0 MB**, 0,00 % |
-| Nur Infobereich | ≤ 20 MB, ≤ 0,05 % | 94,1 MB | **12,1 MB**, 0,00 % |
+| Window open, idle | ≤ 150 MB, ≤ 0.5 % | 134.5 MB, 0.00 % | **21.0 MB**, 0.00 % |
+| Info area only | ≤ 20 MB, ≤ 0.05 % | 94.1 MB | **12.1 MB**, 0.00 % |
 
-Der Grafiktreiber bleibt nach dem Schließen geladen; darum zeichnet das Fenster in Software.
-Beim Schließen werden außerdem Vorschau und Kachelbilder freigegeben.
+The graphics driver remains loaded after closing; that is why the window draws in software.
+When closing, preview and tile images are also released.
 
-## Phase 3 – GIF, Video, Diashow
+## Phase 3 – GIF, video, slideshow
 
-Gemessen am 2026-11-29 mit `tools/measure-ui.ps1` (Release, `DE_AS_INVOKER=1`, `--virtual-only`),
-je 20 s. Der Inhalt läuft dabei auf dem virtuellen Display (ohne JPEG und USB). Testvideos selbst
-erzeugt (Farbflächen, H.264, 30 Bilder/s).
+Measured on 2026-11-29 with `tools/measure-ui.ps1` (Release, `DE_AS_INVOKER=1`, `--virtual-only`),
+20 s each. The content runs on the virtual display (without JPEG and USB). The test videos themselves
+were generated (color areas, H.264, 30 frames/s).
 
-| Inhalt | Fenster offen | Nur Infobereich |
+| Content | Window open | Info area only |
 |---|---|---|
-| GIF 960×240, 16 Bilder/s | 35,9 MB, 0,90 % | 27,1 MB, 0,92 % |
-| Diashow (8 s je Bild) | 35,0 MB, 0,01 % | 25,4 MB, 0,01 % |
-| Video 1280×720 | 125,8 MB, 3,18 % | 117,0 MB, 3,60 % |
-| Video 1920×1080 | 228,4 MB, 4,44 % | 217,7 MB, 5,07 % |
+| GIF 960×240, 16 frames/s | 35.9 MB, 0.90 % | 27.1 MB, 0.92 % |
+| Slideshow (8 s per image) | 35.0 MB, 0.01 % | 25.4 MB, 0.01 % |
+| Video 1280×720 | 125.8 MB, 3.18 % | 117.0 MB, 3.60 % |
+| Video 1920×1080 | 228.4 MB, 4.44 % | 217.7 MB, 5.07 % |
 
-Zeit je Bild (`cargo run --release -p de-ui --example anim_timing`, 9,2" quer):
+Time per image (`cargo run --release -p de-ui --example anim_timing`, 9.2" wide):
 
-| Quelle | Dekodieren | Einpassen | JPEG | App-Weg (parallel) |
+| Source | Decode | Fit | JPEG | App path (parallel) |
 |---|---|---|---|---|
-| GIF 960×240 | 1,2 ms | 6,1 ms | 12,8 ms | 75 Bilder/s |
-| Video 720p | 6,2 ms | 6,4 ms | 12,5 ms | 73 Bilder/s |
-| Video 1080p | 14,3 ms | 2,3 ms | 13,3 ms | 60 Bilder/s |
+| GIF 960×240 | 1.2 ms | 6.1 ms | 12.8 ms | 75 images/s |
+| Video 720p | 6.2 ms | 6.4 ms | 12.5 ms | 73 images/s |
+| Video 1080p | 14.3 ms | 2.3 ms | 13.3 ms | 60 images/s |
 
-Vor den Verbesserungen (Einpassen über tiny-skia, alles nacheinander) schaffte 1080p 19 Bilder/s
-und das GIF kostete 2,0 % CPU.
+Before the improvements (fitting via tiny-skia, everything sequentially) 1080p achieved 19 images/s
+and the GIF cost 2.0 % CPU.
 
-Speicher beim reinen Dekodieren (Windows-H.264-Decoder): 240p 22 MB, 480p 51 MB, 720p 93 MB,
-1080p 191 MB. Andere Ausgabeformate (NV12 statt RGB32) und weniger Decoder-Threads änderten
-nichts; die Thread-Zahl nimmt der Decoder nach dem Einrichten nicht mehr an
-(`E_INVALIDARG`). 1080p liegt damit über dem Ziel von 150 MB.
+Memory during pure decoding (Windows H.264 decoder): 240p 22 MB, 480p 51 MB, 720p 93 MB,
+1080p 191 MB. Other output formats (NV12 instead of RGB32) and fewer decoder threads changed
+nothing; the decoder no longer accepts the thread count after setup
+(`E_INVALIDARG`). 1080p is therefore above the target of 150 MB.
 
-### Phase 3 Teil 2 – Webseite und Fenster
+### Phase 3 Part 2 – Web page and window
 
-Gemessen am 2026-11-29, Release, `--virtual-only`, Fenster offen, 20 s, 5 Bilder/s. Gezählt sind
-display-engine.exe und die WebView2-Prozesse mit dem Datenordner von Display Engine.
+Measured on 2026-11-29, Release, `--virtual-only`, window open, 20 s, 5 images/s. Counted are
+display-engine.exe and the WebView2 processes with the data folder of Display Engine.
 
-| Inhalt | display-engine.exe | mit WebView2 | CPU gesamt |
+| Content | display-engine.exe | with WebView2 | Total CPU |
 |---|---|---|---|
-| Eigene HTML-Uhr | 25,5 MB | 215,7 MB | 3,13 % |
-| Fenster (Editor) | 35,8 MB | – | 0,29 % |
+| Own HTML clock | 25.5 MB | 215.7 MB | 3.13 % |
+| Window (editor) | 35.8 MB | – | 0.29 % |
 
-Nach dem Wechsel auf ein Standbild: 0 WebView2-Prozesse, 25 MB.
+After switching to a still image: 0 WebView2 processes, 25 MB.
 
-Mit Browser-Helfer ohne Adminrechte (erzwungen mit `DISPLAY_ENGINE_WEB_HELPER=1`): Hauptprogramm
-26 MB, Helfer 5 MB, zusammen mit WebView2 220,7 MB, CPU 3,24 %.
+With browser helper without admin rights (forced with `DISPLAY_ENGINE_WEB_HELPER=1`): main program
+26 MB, helper 5 MB, together with WebView2 220.7 MB, CPU 3.24 %.
 
-## Phase 4 – Sensoren und Themes
+## Phase 4 – Sensors and themes
 
-Gemessen am 2026-11-29 mit `tools/measure-ui.ps1` (Release, `--virtual-only`), je 20 s,
-Beispiel-Theme „Systemmonitor“ (8 Sensoren, 1 Bild/s).
+Measured on 2026-11-29 with `tools/measure-ui.ps1` (Release, `--virtual-only`), 20 s each,
+example theme "Systemmonitor" (8 sensors, 1 image/s).
 
-| Zustand | RAM | CPU |
+| State | RAM | CPU |
 |---|---|---|
-| Fenster offen | 45,3 MB | 0,039 % |
-| Nur Infobereich | 35,6 MB | 0,039 % |
+| Window open | 45.3 MB | 0.039 % |
+| Info area only | 35.6 MB | 0.039 % |
 
-Speicher je Sensorquelle (eigenes Testprogramm, nur diese Quelle):
+Memory per sensor source (own test program, only this source):
 
-| Quelle | RAM |
+| Source | RAM |
 |---|---|
-| RAM, Laufzeit (Windows) | 1 MB |
-| Leistungsindikatoren (CPU, Netz, GPU-Last) | 7–9 MB |
-| DXGI + D3DKMT (GPU-Temperatur, -Takt, VRAM) | 1,9 MB |
-| NVML (nur für Lüfter-% und Watt) | 22,6 MB |
+| RAM, runtime (Windows) | 1 MB |
+| Performance indicators (CPU, network, GPU load) | 7–9 MB |
+| DXGI + D3DKMT (GPU temperature, clock, VRAM) | 1.9 MB |
+| NVML (only for fan % and watts) | 22.6 MB |
 
-Vorher: 142 MB im Infobereich mit fontdue (21 MB je Schriftschnitt) und NVML für alle GPU-Werte.
-Ein Bild des Themes zeichnen: 2,2 ms. `de sensors --watch` (alle Sensoren, 1/s): 28,5 MB, 0,029 % CPU.
+Before: 142 MB in the info area with fontdue (21 MB per font face) and NVML for all GPU values.
+Drawing an image of the theme: 2.2 ms. `de sensors --watch` (all sensors, 1/s): 28.5 MB, 0.029 % CPU.
 
-### Theme-Editor (Phase 4 Teil 3)
+### Theme editor (Phase 4 part 3)
 
-Gemessen am 2026-11-29 von Hand (Release, `--virtual-only`), RAM = private Bytes.
+Measured on 2026-11-29 by hand (Release, `--virtual-only`), RAM = private bytes.
 
-| Zustand | RAM | CPU |
+| State | RAM | CPU |
 |---|---|---|
-| Editor offen, Vorlage „Systemmonitor“ mit Live-Werten | 56–74 MB | – |
-| Nach dem Schließen des Fensters (Theme läuft weiter), 20 s | 36,6 MB | 0,07 % |
+| Editor open, template "System monitor" with live values | 56–74 MB | – |
+| After closing the window (theme keeps running), 20 s | 36.6 MB | 0.07 % |
 
-Beim Schließen gibt der Editor Sensoren, Schriftliste und ein gespeichertes Theme frei und lädt
-es beim nächsten Öffnen neu. Nur ungespeicherte Änderungen bleiben im Speicher.
+When closing, the editor frees sensors, font list and a saved theme and reloads
+it the next time it is opened. Only unsaved changes remain in memory.

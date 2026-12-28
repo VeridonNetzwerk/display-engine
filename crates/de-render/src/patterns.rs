@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Testbilder für den Testassistenten.
+//! Test images for the test assistant.
 
 use de_devices::catalog::{Rect, Size};
 use image::{Rgba, RgbaImage};
@@ -7,7 +7,7 @@ use image::{Rgba, RgbaImage};
 const WHITE: Rgba<u8> = Rgba([255, 255, 255, 255]);
 const BLACK: Rgba<u8> = Rgba([0, 0, 0, 255]);
 
-/// 3×5-Ziffern, Bit 2 = linke Spalte.
+/// 3×5 digits, bit 2 = left column.
 const DIGITS: [[u8; 5]; 10] = [
     [7, 5, 5, 5, 7],
     [2, 6, 2, 2, 7],
@@ -21,7 +21,7 @@ const DIGITS: [[u8; 5]; 10] = [
     [7, 5, 7, 1, 7],
 ];
 
-/// Zeichnet eine Zahl; `vertical` schreibt die Ziffern untereinander (für schmale Spalten).
+/// Draws a number; `vertical` writes the digits stacked (for narrow columns).
 fn draw_number(
     img: &mut RgbaImage,
     n: u32,
@@ -55,10 +55,10 @@ fn draw_number(
     }
 }
 
-/// Farben der Randstreifen im Linealbild, von außen nach innen, je [`RULER_BAND`] Pixel breit:
-/// Pink, Gelb, Cyan, Grün.
+/// Colors of the border bands in the ruler image, from outside inward, each [`RULER_BAND`] pixels
+/// wide: Pink, Yellow, Cyan, Green.
 pub const RULER_COLORS: [[u8; 3]; 4] = [[255, 0, 255], [255, 220, 0], [0, 210, 230], [60, 220, 80]];
-/// Breite eines Randstreifens in Pixeln.
+/// Width of a border band in pixels.
 pub const RULER_BAND: u32 = 10;
 
 fn fill(img: &mut RgbaImage, x: u32, y: u32, w: u32, h: u32, c: [u8; 3]) {
@@ -69,16 +69,16 @@ fn fill(img: &mut RgbaImage, x: u32, y: u32, w: u32, h: u32, c: [u8; 3]) {
     }
 }
 
-/// Randbild zum Prüfen des sichtbaren Bereichs aus dem Katalog.
+/// Border image for checking the visible area from the catalog.
 ///
-/// Am Rand des sichtbaren Bereichs `vis` liegen vier farbige Streifen von je 10 Pixeln: ganz
-/// außen Pink, dann Gelb, Cyan, Grün. Außerhalb von `vis` ist das Bild weiß.
-/// - Pink ganz außen an allen Seiten: Der Katalog stimmt.
-/// - Pink fehlt an einer Seite: Dort ist mehr abgeschnitten; die Farbe, die stattdessen ganz
-///   außen liegt, sagt ungefähr wie viel (Gelb 10, Cyan 20, Grün 30 Pixel).
-/// - Weiß zu sehen: Das Display zeigt mehr, als der Katalog annimmt.
+/// At the edge of the visible area `vis` there are four colored bands of 10 pixels each: pink on
+/// the very outside, then yellow, cyan, green. Outside `vis` the image is white.
+/// - Pink on the very outside on all sides: The catalog is correct.
+/// - Pink missing on one side: More is cropped off there; the color that lies on the very
+///   outside instead says roughly how much (yellow 10, cyan 20, green 30 pixels).
+/// - White visible: The display shows more than the catalog assumes.
 ///
-/// In der Mitte steht eine Legende: Farbfeld und Zahl.
+/// In the middle there is a legend: color field and number.
 pub fn ruler(size: Size, vis: Rect) -> RgbaImage {
     let (w, h) = (size.width, size.height);
     let mut img = RgbaImage::from_pixel(w, h, WHITE);
@@ -97,7 +97,7 @@ pub fn ruler(size: Size, vis: Rect) -> RgbaImage {
         }
     }
     let (w, h) = (x1 - x0, y1 - y0);
-    // Legende in der Mitte, entlang der längeren Seite.
+    // Legend in the middle, along the longer side.
     let short = w.min(h);
     let s = (short / 6).max(8);
     let sc = (s / 9).max(1);
@@ -130,19 +130,19 @@ pub fn ruler(size: Size, vis: Rect) -> RgbaImage {
     img
 }
 
-/// Testbilder für die Farbkalibrierung, in **Design**-Koordinaten; Inhalt nur im sichtbaren
-/// Bereich `vis`.
+/// Test images for color calibration, in **design** coordinates; content only in the visible area
+/// `vis`.
 ///
-/// - `0` Gamma: feine schwarz-weiße Linien, in der Mitte ein graues Feld (186). Bei richtigem
-///   Gamma (2,2) wirkt das Feld aus etwas Abstand genauso hell wie die Linien.
-/// - `1` Gamma je Farbe: dasselbe in drei Reihen nur mit Rot, Grün und Blau.
-/// - `2` Graustufen: acht neutrale Grautöne von dunkel bis Weiß, zum Erkennen von Farbstichen.
-/// - `3` Farben und Stufen: kräftige und blasse Grundfarben, darunter die dunkelsten und die
-///   hellsten Stufen (0–42 und 213–255 in Sechserschritten).
+/// - `0` Gamma: fine black-white lines, with a gray field (186) in the middle. With the correct
+///   gamma (2.2) the field looks just as bright as the lines from a little distance.
+/// - `1` Gamma per color: the same in three rows with only red, green and blue.
+/// - `2` Grayscale: eight neutral gray tones from dark to white, for detecting color casts.
+/// - `3` Colors and steps: strong and pale primary colors, with the darkest and the
+///   lightest steps below (0–42 and 213–255 in steps of six).
 pub fn calibration(design: Size, vis: Rect, kind: u32) -> RgbaImage {
     let mut img = RgbaImage::from_pixel(design.width, design.height, BLACK);
     let (x0, y0, vw, vh) = (vis.x, vis.y, vis.width, vis.height);
-    // Linienfeld mit Farbe `c` (nur Kanäle mit 1), Mittelfeld mit 186.
+    // Line field with color `c` (only channels with 1), middle field with 186.
     let lines = |img: &mut RgbaImage, y: u32, hh: u32, c: [u8; 3]| {
         for yy in y..y + hh {
             let on = yy % 2 == 0;
@@ -164,8 +164,8 @@ pub fn calibration(design: Size, vis: Rect, kind: u32) -> RgbaImage {
     };
     match kind {
         4 => {
-            // Farbtafel: Weiß, Grau, Rot neben Orange, Gelb, Grün, Blau, Hautton; darunter
-            // Graustufen, an denen ein Farbstich gut zu sehen ist.
+            // Color chart: white, gray, red next to orange, yellow, green, blue, skin tone; below
+            // grayscale, on which a color cast is easy to see.
             let top: [[u8; 3]; 8] = [
                 [255, 255, 255],
                 [128, 128, 128],
@@ -235,12 +235,12 @@ pub fn calibration(design: Size, vis: Rect, kind: u32) -> RgbaImage {
     img
 }
 
-/// Farb- und Ausrichtungsbild in **Design**-Koordinaten: Ecken rot/grün/blau/gelb im
-/// sichtbaren Bereich, Farbverläufe, Pfeil nach oben.
+/// Color and orientation image in **design** coordinates: corners red/green/blue/yellow in the
+/// visible area, color gradients, arrow pointing up.
 pub fn colors(design: Size, vis: Rect) -> RgbaImage {
     let mut img = RgbaImage::from_pixel(design.width, design.height, BLACK);
     let (x0, y0, x1, y1) = (vis.x, vis.y, vis.x + vis.width, vis.y + vis.height);
-    // Verläufe: Rot, Grün, Blau, Grau in vier Streifen.
+    // Gradients: red, green, blue, gray in four bands.
     let bands = 4;
     for y in y0..y1 {
         let band = ((y - y0) * bands / vis.height).min(bands - 1);
@@ -269,7 +269,7 @@ pub fn colors(design: Size, vis: Rect) -> RgbaImage {
             }
         }
     }
-    // Pfeil nach oben in der Mitte.
+    // Arrow pointing up in the middle.
     let (mx, my) = (x0 + vis.width / 2, y0 + vis.height / 2);
     let a = s;
     for i in 0..a {
@@ -282,7 +282,7 @@ pub fn colors(design: Size, vis: Rect) -> RgbaImage {
             img.put_pixel(x, y, WHITE);
         }
     }
-    // 1-px-Rahmen am Rand des sichtbaren Bereichs.
+    // 1-px frame at the edge of the visible area.
     for x in x0..x1 {
         img.put_pixel(x, y0, WHITE);
         img.put_pixel(x, y1 - 1, WHITE);

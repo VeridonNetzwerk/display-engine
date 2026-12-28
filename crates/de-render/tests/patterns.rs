@@ -34,7 +34,7 @@ fn ruler_has_size_and_pink_outermost_band_on_every_edge() {
 
 #[test]
 fn ruler_bands_follow_visible_area_and_outside_is_white() {
-    // TURZX 9,2": Bildspeicher 480 × 1920, sichtbar nur die ersten 462 Spalten.
+    // TURZX 9.2": image memory 480 × 1920, only the first 462 columns visible.
     let img = ruler(
         Size {
             width: 480,
@@ -64,7 +64,7 @@ fn ruler_bands_change_every_ten_pixels_from_the_edge() {
         let p = img.get_pixel(x, y).0;
         [p[0], p[1], p[2]]
     };
-    // Rechter Rand: Abstand 0–9 Pink, 10–19 Gelb, 20–29 Cyan, 30–39 Grün, danach Hintergrund.
+    // Right edge: spacing 0–9 pink, 10–19 yellow, 20–29 cyan, 30–39 green, then background.
     for (d, want) in [
         (0, 0),
         (9, 0),
@@ -78,10 +78,10 @@ fn ruler_bands_change_every_ten_pixels_from_the_edge() {
         assert_eq!(c(1919 - d, 100), RULER_COLORS[want], "Abstand {d}");
     }
     assert_eq!(c(1919 - 40, 100), [24, 24, 32]);
-    // Oberer Rand genauso.
+    // Top edge the same.
     assert_eq!(c(900, 15), RULER_COLORS[1]);
     assert_eq!(c(900, 25), RULER_COLORS[2]);
-    // Legende in der Mitte enthält jede Streifenfarbe.
+    // Legend in the middle contains every stripe color.
     let mid: Vec<[u8; 3]> = (0..1920).map(|x| c(x, 240)).collect();
     for col in RULER_COLORS {
         assert!(mid[100..1820].contains(&col), "Legende {col:?}");
@@ -102,13 +102,13 @@ fn calibration_gamma_has_lines_and_gray_patch_inside_visible_area() {
     };
     let img = calibration(design, vis, 0);
     assert_eq!(img.dimensions(), (1920, 480));
-    // Außerhalb des sichtbaren Bereichs schwarz.
+    // Outside the visible area black.
     assert_eq!(img.get_pixel(100, 5).0, [0, 0, 0, 255]);
-    // Linien wechseln zwischen Schwarz und Weiß.
+    // Lines alternate between black and white.
     let (a, b) = (img.get_pixel(100, 40).0, img.get_pixel(100, 41).0);
     assert_ne!(a, b);
     assert!(a == [255; 4] || b == [255; 4]);
-    // Mittelfeld grau 186.
+    // Middle field gray 186.
     assert_eq!(img.get_pixel(960, 249).0, [186, 186, 186, 255]);
 }
 

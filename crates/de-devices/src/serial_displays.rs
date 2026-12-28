@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Treiber für serielle Displays: Turing Smart Screen Rev. A–D und WeAct Studio.
+//! Driver for serial displays: Turing Smart Screen Rev. A–D and WeAct Studio.
 //!
-//! Die Befehle stammen aus turing-smart-screen-python (GPL-3.0, `library/lcd/lcd_comm_*.py`),
-//! dort am Gerät erprobt. **Mit Display Engine ist keiner davon an einem Gerät gelaufen**;
-//! alle Modelle stehen deshalb als „ungeprüft“ im Katalog und brauchen eine Zustimmung.
+//! The commands come from turing-smart-screen-python (GPL-3.0, `library/lcd/lcd_comm_*.py`), where
+//! they were proven on a device. **None of them has been run on a device with Display Engine**; all
+//! models are therefore listed as "unverified" in the catalog and need approval.
 //!
-//! Gesendet wird nur, was hier fest steht: Begrüßung, Ausrichtung „Grundstellung“,
-//! Helligkeit und ganze Bilder. Kein Neustart, kein Speichern im Gerät, keine Firmware,
-//! keine Teilbilder.
+//! Only what is fixed here is sent: greeting, orientation "base position", brightness and whole
+//! images. No restart, no saving on the device, no firmware, no partial images.
 
 use crate::catalog::{Catalog, Family, Model};
 use crate::display::{Display, DisplayError, check_size};
@@ -37,19 +36,19 @@ fn rgb565(frame: &RgbaImage, big_endian: bool) -> Vec<u8> {
     out
 }
 
-/// Prozent → 0–255 wie `int(level / 100 * 255)`.
+/// Percent → 0–255 as `int(level / 100 * 255)`.
 fn to_255(percent: u8) -> u8 {
     (u32::from(percent) * 255 / 100) as u8
 }
 
-/// Rev. A: Turing 3,5" (und baugleiche „UsbMonitor“).
+/// Rev. A: Turing 3.5" (and identical "UsbMonitor").
 pub mod rev_a {
     pub const HELLO: u8 = 69;
     pub const SET_BRIGHTNESS: u8 = 110;
     pub const SET_ORIENTATION: u8 = 121;
     pub const DISPLAY_BITMAP: u8 = 197;
 
-    /// 6-Byte-Befehl mit vier 10-Bit-Koordinaten.
+    /// 6-byte command with four 10-bit coordinates.
     pub fn cmd(cmd: u8, x: u16, y: u16, ex: u16, ey: u16) -> [u8; 6] {
         [
             (x >> 2) as u8,
@@ -65,7 +64,7 @@ pub mod rev_a {
         [HELLO; 6]
     }
 
-    /// Größe laut Antwort auf die Begrüßung.
+    /// Size according to the reply to the greeting.
     pub fn size_from_hello(r: &[u8]) -> (u32, u32) {
         match r {
             [1, 1, 1, 1, 1, 1] => (320, 480),
@@ -75,17 +74,17 @@ pub mod rev_a {
         }
     }
 
-    /// Hochkant (Grundstellung) mit Breite und Höhe.
+    /// Portrait (base position) with width and height.
     pub fn orientation_portrait(w: u16, h: u16) -> [u8; 16] {
         let mut b = [0u8; 16];
         b[5] = SET_ORIENTATION;
-        b[6] = 100; // Grundstellung + 100
+        b[6] = 100; // Base position + 100
         b[7..9].copy_from_slice(&w.to_be_bytes());
         b[9..11].copy_from_slice(&h.to_be_bytes());
         b
     }
 
-    /// 0 ist bei Rev. A am hellsten.
+    /// 0 is the brightest on Rev. A.
     pub fn brightness(percent: u8) -> [u8; 6] {
         let abs = (25_500 - u32::from(percent) * 255) / 100;
         cmd(SET_BRIGHTNESS, abs as u16, 0, 0, 0)
@@ -96,7 +95,7 @@ pub mod rev_a {
     }
 }
 
-/// Rev. B: XuanFang 3,5" (auch „Flagship“).
+/// Rev. B: XuanFang 3.5" (also "Flagship").
 pub mod rev_b {
     pub const HELLO: u8 = 0xCA;
     pub const SET_ORIENTATION: u8 = 0xCB;
@@ -115,7 +114,7 @@ pub mod rev_b {
         frame(HELLO, b"HELLO")
     }
 
-    /// Prüft die Antwort; `Some(true)`, wenn das Gerät Helligkeitsstufen 0–255 kann.
+    /// Checks the reply; `Some(true)` if the device supports brightness levels 0–255.
     pub fn parse_hello(r: &[u8]) -> Option<bool> {
         if r.len() != 10 || r[0] != HELLO || r[9] != HELLO || &r[1..6] != b"HELLO" {
             return None;
@@ -131,7 +130,7 @@ pub mod rev_b {
         let v = if range {
             super::to_255(percent)
         } else {
-            // Nur an/aus: 1 = aus, 0 = an.
+            // Only on/off: 1 = off, 0 = on.
             u8::from(percent == 0)
         };
         frame(SET_BRIGHTNESS, &[v])
@@ -155,7 +154,7 @@ pub mod rev_b {
     }
 }
 
-/// Rev. C: Turing 2,1" / 2,8" / 5" / 8,8" (Nachrichten in 250-Byte-Blöcken).
+/// Rev. C: Turing 2.1" / 2.8" / 5" / 8.8" (messages in 250-byte blocks).
 pub mod rev_c {
     pub const HELLO: [u8; 12] = [
         0x01, 0xef, 0x69, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0xc5, 0xd3,
@@ -169,7 +168,7 @@ pub mod rev_c {
     const DISPLAY_BITMAP: [u8; 4] = [0xc8, 0xef, 0x69, 0x00];
     const QUERY_STATUS: [u8; 7] = [0xcf, 0xef, 0x69, 0x00, 0x00, 0x00, 0x01];
 
-    /// Füllt auf ein Vielfaches von 250 Byte auf.
+    /// Pads up to a multiple of 250 bytes.
     pub fn pad(mut m: Vec<u8>, with: u8) -> Vec<u8> {
         let rest = m.len() % 250;
         if rest != 0 {
@@ -182,7 +181,7 @@ pub mod rev_c {
         pad(HELLO.to_vec(), 0)
     }
 
-    /// Antwort lesbar machen: nur druckbare Zeichen.
+    /// Make the reply readable: only printable characters.
     pub fn hello_text(r: &[u8]) -> String {
         r.iter()
             .filter(|b| b.is_ascii_graphic() || **b == b' ')
@@ -190,7 +189,7 @@ pub mod rev_c {
             .collect()
     }
 
-    /// Startmodus Standard, nicht gespiegelt, kein Ruhezustand.
+    /// Start mode standard, not mirrored, no idle state.
     pub fn options() -> Vec<u8> {
         let mut m = OPTIONS.to_vec();
         m.extend_from_slice(&[0, 0, 0, 0]);
@@ -203,7 +202,7 @@ pub mod rev_c {
         pad(m, 0)
     }
 
-    /// Größenkennung des Bildbefehls je Bildspeicher.
+    /// Size detection of the image command per image memory.
     pub fn size_code(w: u32, h: u32) -> Option<[u8; 2]> {
         match (w, h) {
             (480, 480) => Some([0x0E, 0x10]),
@@ -213,8 +212,8 @@ pub mod rev_c {
         }
     }
 
-    /// Die Nachrichten für ein ganzes Bild; nach `payload` und nach `query` liest der Treiber
-    /// je eine Antwort.
+    /// The messages for a whole image; after `payload` and after `query` the driver reads one reply
+    /// each.
     pub struct FullFrame {
         pub pre: Vec<u8>,
         pub start: Vec<u8>,
@@ -226,7 +225,7 @@ pub mod rev_c {
     pub fn full_frame(bgra: &[u8], code: [u8; 2]) -> FullFrame {
         let mut header = DISPLAY_BITMAP.to_vec();
         header.extend_from_slice(&code);
-        // Festwert aus der Vorlage: 480 * 480 / 64 = 3600.
+        // Fixed value from the template: 480 * 480 / 64 = 3600.
         header.extend_from_slice(&3600u16.to_be_bytes());
         let mut payload = Vec::with_capacity(bgra.len() + bgra.len() / 249 + 250);
         for (i, chunk) in bgra.chunks(249).enumerate() {
@@ -245,7 +244,7 @@ pub mod rev_c {
     }
 }
 
-/// Rev. D: Kipye Qiye 3,5".
+/// Rev. D: Kipye Qiye 3.5".
 pub mod rev_d {
     pub const SETORG: [u8; 4] = [67, 72, 0, 0];
     const SETBL: [u8; 2] = [67, 67];
@@ -268,7 +267,7 @@ pub mod rev_d {
     }
 }
 
-/// WeAct Studio Display FS 3,5" (A) und 0,96" (B).
+/// WeAct Studio Display FS 3.5" (A) and 0.96" (B).
 pub mod weact {
     const END: u8 = 0x0A;
     pub const VERSION_QUERY: [u8; 2] = [0x42 | 0x80, END];
@@ -277,7 +276,7 @@ pub mod weact {
         [0x02, 0, END]
     }
 
-    /// Helligkeit mit 1 s Übergang.
+    /// Brightness with 1 s transition.
     pub fn brightness(percent: u8) -> [u8; 5] {
         let ms = 1000u16.to_le_bytes();
         [0x03, super::to_255(percent), ms[0], ms[1], END]
@@ -302,7 +301,7 @@ enum Proto {
     WeAct,
 }
 
-/// Ein serielles Display hinter einer [`SerialLink`].
+/// A serial display behind a [`SerialLink`].
 pub struct SerialDisplay<L: SerialLink> {
     link: L,
     model: Model,
@@ -315,8 +314,8 @@ fn proto_err(s: impl Into<String>) -> DisplayError {
 }
 
 impl<L: SerialLink> SerialDisplay<L> {
-    /// Verbindet: Begrüßung (falls das Protokoll eine hat) und Ausrichtung „Grundstellung“.
-    /// Passt die Antwort nicht, wird danach nichts mehr gesendet.
+    /// Connects: greeting (if the protocol has one) and orientation "base position". If the reply
+    /// does not fit, nothing more is sent afterwards.
     pub fn connect(mut link: L, model: Model) -> Result<Self, DisplayError> {
         let (w, h) = (model.framebuffer.width, model.framebuffer.height);
         let (w16, h16) = (w as u16, h as u16);
@@ -478,7 +477,7 @@ impl<L: SerialLink> Display for SerialDisplay<L> {
             Proto::RevB { range } => self.link.write(&rev_b::brightness(percent, range))?,
             Proto::RevC { .. } => self.link.write(&rev_c::brightness(percent))?,
             Proto::RevD => {
-                // Die Vorlage sendet den Befehl zweimal.
+                // The template sends the command twice.
                 let m = rev_d::brightness(percent);
                 self.link.write(&m)?;
                 self.link.flush_input();
@@ -491,8 +490,7 @@ impl<L: SerialLink> Display for SerialDisplay<L> {
     }
 }
 
-/// Ein COM-Port, der zu einem seriellen Modell passt oder von einem bekannten Hersteller
-/// stammt.
+/// A COM port that matches a serial model or comes from a known manufacturer.
 #[derive(Debug, Clone)]
 pub struct SerialFound {
     pub port: PortInfo,
@@ -500,7 +498,7 @@ pub struct SerialFound {
 }
 
 impl SerialFound {
-    /// Stabile Kennung: Seriennummer, sonst der Portname.
+    /// Stable identifier: serial number, otherwise the port name.
     pub fn key(&self) -> String {
         match &self.port.serial {
             Some(s) => format!("serial:{s}"),
@@ -509,17 +507,17 @@ impl SerialFound {
     }
 }
 
-/// USB-Hersteller, deren COM-Ports als „nicht im Katalog“ angezeigt werden.
+/// USB manufacturers whose COM ports are shown as "not in the catalog".
 const SERIAL_VIDS: [u16; 4] = [0x1A86, 0x454D, 0x0525, 0x1D6B];
 
-/// Hat sich ein Rev.-C-Display nach dem Aufwecken unter dieser Kennung gemeldet?
+/// Did a Rev. C display report itself under this identifier after waking up?
 pub fn is_rev_c_awake(p: &PortInfo) -> bool {
     p.serial.as_deref() == Some("20080411")
         || (p.vid, p.pid) == (0x0525, 0xA4A7)
         || (p.vid == 0x1D6B && matches!(p.pid, 0x0121 | 0x0106))
 }
 
-/// Ordnet Ports den Katalog-Modellen zu. Liest nur.
+/// Assigns ports to the catalog models. Read-only.
 pub fn match_ports(cat: &Catalog, ports: Vec<PortInfo>) -> Vec<SerialFound> {
     ports
         .into_iter()
@@ -534,14 +532,14 @@ pub fn match_ports(cat: &Catalog, ports: Vec<PortInfo>) -> Vec<SerialFound> {
         .collect()
 }
 
-/// Listet passende COM-Ports. Liest nur, was Windows weiß.
+/// Lists matching COM ports. Reads only what Windows knows.
 pub fn discover(cat: &Catalog) -> Vec<SerialFound> {
     match_ports(cat, crate::serial::list_ports())
 }
 
-/// Öffnet den Port und verbindet. Bei Rev. C wird das Display zuerst aufgeweckt: Port öffnen
-/// und schließen, bis es sich unter seiner zweiten Kennung meldet (höchstens 15 s). Dabei
-/// werden keine Bytes gesendet. Gibt den Port zurück, an dem das Display jetzt hängt.
+/// Opens the port and connects. On Rev. C the display is woken up first: open and close the port
+/// until it reports itself under its second identifier (at most 15 s). No bytes are sent in the
+/// process. Returns the port on which the display is now attached.
 #[cfg(windows)]
 pub fn open(
     found: &SerialFound,
@@ -565,7 +563,7 @@ pub fn open(
         port = awake.ok_or_else(|| {
             proto_err("Das Rev.-C-Display hat sich nach dem Aufwecken nicht gemeldet.")
         })?;
-        // Die Vorlage wartet nach dem Aufwecken eine Sekunde.
+        // The template waits one second after waking up.
         std::thread::sleep(Duration::from_secs(1));
     }
     let link = ComPort::open(&port)?;
@@ -588,7 +586,7 @@ mod tests {
 
     #[test]
     fn rev_a_encodes_like_the_reference() {
-        // Bildbefehl für 320×480 an (0,0): Werte von Hand aus der Formel der Vorlage.
+        // Image command for 320×480 at (0,0): values taken by hand from the template's formula.
         assert_eq!(rev_a::bitmap_header(320, 480), [0, 0, 4, 253, 223, 197]);
         assert_eq!(rev_a::brightness(100), [0, 0, 0, 0, 0, 110]);
         assert_eq!(rev_a::brightness(0)[..2], [63, 0xC0]);
@@ -603,7 +601,7 @@ mod tests {
         let w = &d.link().writes;
         assert_eq!(w[0], [69; 6]);
         assert_eq!(w[2], rev_a::bitmap_header(320, 480));
-        // Rot in RGB565 Little Endian: 0xF800 → 00 F8; Blöcke zu 320 * 8 Byte.
+        // Red in RGB565 Little Endian: 0xF800 → 00 F8; blocks of 320 * 8 bytes.
         assert_eq!(&w[3][..4], &[0x00, 0xF8, 0x00, 0xF8]);
         assert_eq!(w[3].len(), 2560);
         assert_eq!(w.len(), 3 + 320 * 480 * 2 / 2560);
@@ -635,7 +633,7 @@ mod tests {
             rev_b::bitmap_header(320, 480),
             [0xCC, 0, 0, 0, 0, 1, 63, 1, 223, 0xCC]
         );
-        // Falsche Antwort: nach der Begrüßung wird nichts mehr gesendet.
+        // Wrong answer: nothing more is sent after the greeting.
         let link = FakeSerial::with_replies(vec![vec![0; 10]]);
         assert!(SerialDisplay::connect(link, model("xuanfang-3.5-rev-b")).is_err());
     }
@@ -650,7 +648,7 @@ mod tests {
             &[0xc8, 0xef, 0x69, 0x00, 0x17, 0x70, 0x0E, 0x10]
         );
         assert!(f.start.iter().all(|b| *b == 0x2c) && f.start.len() == 250);
-        // 600 Byte → 249 + 0 + 249 + 0 + 102, aufgefüllt auf 750.
+        // 600 bytes → 249 + 0 + 249 + 0 + 102, padded to 750.
         assert_eq!(f.payload.len(), 750);
         assert_eq!(f.payload[249], 0);
         assert_eq!(f.payload[499], 0);

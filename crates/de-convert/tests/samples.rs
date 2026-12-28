@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Prüft den Import an echten fremden Themes, falls lokal vorhanden.
-//! `DE_SAMPLES` zeigt auf einen Ordner; darin wird rekursiv nach `.turtheme`, `.data`
-//! `theme.yaml`, `theme.json` und `.bezeltheme` gesucht. Ohne Variable wird der Test übersprungen.
+//! Checks the import against real external themes, if available locally.
+//! `DE_SAMPLES` points to a folder; within it, a recursive search is performed for `.turtheme`, `.data`
+//! `theme.yaml`, `theme.json` and `.bezeltheme`. Without the variable, the test is skipped.
 
 use std::path::{Path, PathBuf};
 

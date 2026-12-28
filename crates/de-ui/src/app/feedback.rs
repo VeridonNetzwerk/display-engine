@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Rückfrage bei Displays, die noch nie mit Display Engine geprüft wurden: „Sieht alles richtig
-//! aus?“ Die Antwort geht ohne Konto an den Theme-Server.
+//! Follow-up query for displays that have never been checked with the display engine: "Does
+//! everything look correct?" The answer is sent to the theme server without an account.
 
 use super::*;
 use crate::ask::ask;
 use de_ui::store;
 
 const DISCORD: &str = "https://discord.gg/CmCXZhAr59";
-/// So lange nach dem ersten Bild, damit man Zeit zum Hinsehen hatte.
+/// Only after the first image, so that there was time to look at it.
 const WAIT: Duration = Duration::from_secs(60);
 
 fn later(key: String) {
@@ -16,7 +16,7 @@ fn later(key: String) {
     });
 }
 
-/// Meldung als JSON für `POST /api/displays`; ohne Seriennummer und Pfade.
+/// Report as JSON for `POST /api/displays`; without serial number and paths.
 fn answer_body(
     m: &Model,
     usb: Option<(u16, u16)>,
@@ -41,7 +41,7 @@ fn answer_body(
 }
 
 impl App {
-    /// Das Modell von `key`, falls dazu noch zu fragen ist.
+    /// The model from `key`, if there is still something to ask about it.
     fn untested(&self, key: &str) -> Option<&Model> {
         let d = self.device(key)?;
         let m = d.info.model.as_ref()?;
@@ -62,7 +62,7 @@ impl App {
             return;
         };
         std::thread::spawn(move || {
-            // Ohne Netz oder bei altem Server: still bleiben, beim nächsten Start wieder.
+            // Without network or with an old server: stay silent, try again at the next start.
             let url = format!("{}/api/displays?model={id}", store::share_url());
             let wanted = store::request("GET", &url, &[], None, 4096).is_ok_and(|(status, out)| {
                 status == 200
@@ -82,7 +82,7 @@ impl App {
         else {
             return;
         };
-        // Im Infobereich oder mit offener Frage: später noch einmal.
+        // In the info area or with an open question: ask once more later.
         let Some(w) = self
             .window
             .as_ref()

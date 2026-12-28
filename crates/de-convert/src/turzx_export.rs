@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Export als TURZX-Theme (`.turtheme`, TURZX-App 4.2.1.3).
+//! Export as a TURZX theme (`.turtheme`, TURZX app 4.2.1.3).
 //!
-//! Aufbau und Feldnamen stammen aus echten Theme-Dateien dieser App-Version (siehe
-//! [`crate::turzx_classes`]). Geschrieben wird ein eigener, kleiner NRBF-Schreiber.
+//! Structure and field names come from real theme files of this app version (see
+//! [`crate::turzx_classes`]). Written with our own small NRBF writer.
 //!
-//! So wird umgerechnet:
-//! - Alles, was sich nicht bewegt (Hintergrund, Bilder, feste Texte, Flächen), wird zu Bildern
-//!   gerendert. Jede zusammenhängende Gruppe solcher Ebenen wird ein eigenes, zugeschnittenes
-//!   Bild an ihrer Stelle, damit die Reihenfolge der Ebenen erhalten bleibt.
-//! - Sensorwerte, Uhrzeit und Datum, Balken und Ringe werden echte TURZX-Elemente.
-//! - Videos erscheinen als Standbild, Verläufe gehen verloren (Bericht).
+//! Conversion works like this:
+//! - Everything that does not move (background, images, fixed texts, areas) is rendered
+//!   to images. Each contiguous group of such layers becomes its own cropped image at its
+//!   position, so the layer order is preserved.
+//! - Sensor values, time and date, bars and rings become real TURZX elements.
+//! - Videos appear as a still image, gradients are lost (reported).
 
 use crate::ConvertError;
 use crate::report::{Report, Status};
@@ -20,17 +20,17 @@ use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::rc::Rc;
 
-// ------------------------------------------------------------------------- NRBF schreiben
+// ------------------------------------------------------------------------- NRBF writing
 
-/// Wert eines Feldes.
+/// Value of a field.
 enum V {
     Bool(bool),
     Num(f64),
     Str(String),
     Null,
-    /// Objekt, auf das verwiesen wird (gleiches `Rc` = gleiches Objekt in der Datei).
+    /// Object being referenced (same `Rc` = same object in the file).
     Obj(Rc<Obj>),
-    /// Werttyp, der direkt im Feld steht (`Color`).
+    /// Value type stored directly in the field (`Color`).
     Inline(Obj),
     Bytes(Vec<u8>),
     Strs(Vec<String>),
@@ -42,7 +42,7 @@ struct Obj {
     vals: Vec<(&'static str, V)>,
 }
 
-/// Kurzname eines Feldes: ohne `GraphItem+` und ohne `<…>k__BackingField`.
+/// Short name of a field: without `GraphItem+` and without `<…>k__BackingField`.
 fn short(name: &str) -> &str {
     let n = name.strip_prefix("GraphItem+").unwrap_or(name);
     n.strip_prefix('<')
@@ -58,7 +58,7 @@ impl Obj {
         }
     }
 
-    /// Feld setzen (Kurzname; gilt für alle Felder mit diesem Kurznamen).
+    /// Set a field (short name; applies to all fields with this short name).
     fn set(mut self, name: &'static str, v: V) -> Self {
         debug_assert!(
             self.class.members.iter().any(|m| short(m.name) == name),
@@ -242,7 +242,7 @@ impl Writer {
                 (_, Some(V::Bytes(b))) => self.reference(Pending::Bytes(b.clone())),
                 (_, Some(V::Strs(s))) => self.reference(Pending::Strs(s.clone())),
                 (_, Some(V::Items(i))) => self.reference(Pending::Items(i.clone())),
-                // Werttypen dürfen nicht fehlen: leere Farbe (Color.Empty).
+                // Value types must not be missing: empty color (Color.Empty).
                 (Kind::Class("System.Drawing.Color", _), _) => {
                     self.neg -= 1;
                     let id = self.neg;
@@ -254,7 +254,7 @@ impl Writer {
     }
 
     fn finish(mut self, root: Obj) -> Vec<u8> {
-        // Kopf: Wurzel 1, Kopf -1, Version 1.0
+        // Header: root 1, header -1, version 1.0
         self.u8(0);
         self.i32(1);
         self.i32(-1);
@@ -311,7 +311,7 @@ impl Writer {
     }
 }
 
-// ------------------------------------------------------------------------ TURZX-Objekte
+// ------------------------------------------------------------------------ TURZX objects
 
 fn color_empty() -> Obj {
     Obj::new(&cls::COLOR)
@@ -321,7 +321,7 @@ fn color_empty() -> Obj {
         .num("state", 0)
 }
 
-/// Farbe mit ARGB-Wert (`state` 2 = Wert gesetzt). Alpha steht bei Balken und Ringen extra.
+/// Color with ARGB value (`state` 2 = value set). Alpha is handled separately for bars and rings.
 fn color(c: [u8; 4]) -> V {
     let argb = (c[3] as u32) << 24 | (c[0] as u32) << 16 | (c[1] as u32) << 8 | c[2] as u32;
     V::Inline(
@@ -346,7 +346,7 @@ fn str_list() -> V {
     ))
 }
 
-/// Felder, die jedes Element hat (aus `GraphItem`).
+/// Fields that every element has (from `GraphItem`).
 fn base(o: Obj, kind: &str, display: String, x: f32, y: f32) -> Obj {
     o.set("AcceptDataList", str_list())
         .flag("hide", false)
@@ -361,8 +361,8 @@ fn base(o: Obj, kind: &str, display: String, x: f32, y: f32) -> Obj {
         .flag("fahrenheit", false)
 }
 
-/// Messwert-Quelle in TURZX: Name, Unterteil, englischer Anzeigename, Einheitenzeichen und
-/// Beispielwert, wie sie in echten Themes stehen.
+/// Measurement source in TURZX: name, subdivision, English display name, unit symbol and sample
+/// value, as they appear in real themes.
 struct Data {
     name: &'static str,
     sub: Option<String>,
@@ -415,7 +415,7 @@ fn m_data(d: &Data, show_unit: bool) -> V {
     ))
 }
 
-/// Sensor (und Zahlenformat) → TURZX-Datenquelle. Zweiter Wert: Formatierung weicht ab.
+/// Sensor (and number format) → TURZX data source. Second value: formatting differs.
 fn sensor_data(sensor: &str, format: ValueFormat) -> Option<(Data, bool)> {
     use ValueFormat as F;
     let plain = matches!(format, F::ValueUnit | F::Value);
@@ -473,7 +473,7 @@ fn sensor_data(sensor: &str, format: ValueFormat) -> Option<(Data, bool)> {
     Some(d)
 }
 
-/// Uhr → TURZX-Datenquelle. Zweiter Wert: genau so wie bei uns.
+/// Clock → TURZX data source. Second value: exactly as in our app.
 fn clock_data(f: ClockFormat) -> (Data, bool) {
     let mk = |name, sub: &str, eng, sample| Data {
         name,
@@ -512,14 +512,14 @@ fn parse_hex(s: &str) -> [u8; 4] {
 
 // ------------------------------------------------------------------------------- Export
 
-/// Leinwandgrößen, die es in echten TURZX-Themes gibt: (Breite, Höhe, `isLanscape`, Ordner).
+/// Canvas sizes that exist in real TURZX themes: (width, height, `isLanscape`, folder).
 const SIZES: [(u32, u32, bool, &str); 3] = [
     (1920, 480, false, "4801920"),
     (480, 1920, true, "4801920"),
     (960, 320, false, "320960"),
 ];
 
-/// Bewegt sich (Messwert, Uhr) – wird ein TURZX-Element statt Teil eines Bildes.
+/// Moves (measurement value, clock) – becomes a TURZX element instead of part of an image.
 fn is_live(l: &Layer) -> bool {
     match l {
         Layer::Sensor { .. }
@@ -532,7 +532,7 @@ fn is_live(l: &Layer) -> bool {
     }
 }
 
-/// Text, der nur aus einem Namen dieses PCs besteht, den TURZX auch kennt.
+/// Text that consists only of a name of this PC that TURZX also knows.
 fn model_token(text: &str) -> Option<Data> {
     let d = |name, eng| Data {
         name,
@@ -549,8 +549,8 @@ fn model_token(text: &str) -> Option<Data> {
     }
 }
 
-/// Ebenen als Bild rendern (durchsichtig außer beim untersten), auf den sichtbaren Teil
-/// zugeschnitten. `None`: nichts zu sehen.
+/// Render layers as an image (transparent except for the bottom one), cropped to the visible part.
+/// `None`: nothing visible.
 fn render_group(
     pkg: &Package,
     layers: Vec<LayerEntry>,
@@ -604,7 +604,7 @@ fn element_name(i: usize, l: &Layer) -> String {
     format!("#{} {kind}", i + 1)
 }
 
-/// Schrift eines Text-Elements. Gibt (FontConfig, Pixelgröße) und sammelt Abweichungen.
+/// Font of a text element. Returns (FontConfig, pixel size) and collects deviations.
 fn font(st: &TextStyle, h: f32, why: &mut Vec<(&'static str, &'static str)>) -> (V, f32) {
     let px = st.size * h;
     let family = if st.font.starts_with("assets/") {
@@ -654,7 +654,8 @@ fn font(st: &TextStyle, h: f32, why: &mut Vec<(&'static str, &'static str)>) -> 
     (V::Obj(Rc::new(f)), px)
 }
 
-/// Lage eines Textes: TURZX setzt den Text oben am Punkt, links/mittig/rechts je Ausrichtung.
+/// Position of a text: TURZX places the text at the top at the point, left/centered/right according
+/// to alignment.
 fn text_pos(rect: &de_theme::model::Rect, st: &TextStyle, px: f32, w: f32, h: f32) -> (f32, f32) {
     let x = match st.align {
         Align::Left => rect.x * w,
@@ -669,7 +670,7 @@ fn text_pos(rect: &de_theme::model::Rect, st: &TextStyle, px: f32, w: f32, h: f3
     (x, y.max(0.0))
 }
 
-/// Theme als `.turtheme` nach `out` schreiben.
+/// Write the theme as `.turtheme` to `out`.
 pub fn export(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
     let (cw, ch) = (pkg.theme.canvas.width, pkg.theme.canvas.height);
     let Some(&(_, _, landscape, folder)) = SIZES.iter().find(|s| s.0 == cw && s.1 == ch) else {
@@ -695,7 +696,7 @@ pub fn export(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
                  items: &mut Vec<Rc<Obj>>,
                  images: &mut usize,
                  report: &mut Report| {
-        // Das unterste Bild trägt auch die Hintergrundfarbe der Leinwand.
+        // The bottom image also carries the background color of the canvas.
         let bottom = *images == 0 && items.is_empty();
         if group.is_empty() && !bottom {
             return;
@@ -728,7 +729,7 @@ pub fn export(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
     for (i, e) in pkg.theme.layers.iter().enumerate() {
         let l = &e.layer;
         let name = element_name(i, l);
-        // Sonst stünde das Lied, das gerade läuft, fest im exportierten Bild.
+        // Otherwise the song that is currently playing would be baked into the exported image.
         if l.is_media() {
             report.lost(
                 name,
@@ -759,7 +760,7 @@ pub fn export(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
             &mut report,
         );
         let mut why: Vec<(&'static str, &'static str)> = Vec::new();
-        // Abschnitte, Füllrichtung und Verlaufsstil werden unten je Art übertragen.
+        // Sections, fill direction and gradient style are transferred below per type.
         let effects = de_theme::model::Fx {
             segments: 0,
             reverse: false,
@@ -894,7 +895,7 @@ pub fn export(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
                         "segments shown as a solid bar",
                     ));
                 }
-                // 0 = von links, 3 = von unten (am Vorschaubild geprüft); 1 und 2 umgekehrt.
+                // 0 = from left, 3 = from below (checked in the preview image); 1 and 2 reversed.
                 let direction = match (*vertical, e.fx.reverse) {
                     (false, false) => 0,
                     (false, true) => 1,
@@ -1023,7 +1024,7 @@ pub fn export(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
         &mut report,
     );
 
-    // Vorschaubild für die TURZX-App: ganzes Theme mit Beispielwerten.
+    // Preview image for the TURZX app: entire theme with example values.
     let full = de_theme::Renderer::new(pkg.clone(), true)
         .render(&crate::sample_values(), &de_theme::clock::now());
     let mut pic = Vec::new();
@@ -1087,7 +1088,7 @@ mod tests {
 
     #[test]
     fn every_set_field_exists() {
-        // Baut alle Objektarten einmal; `set` prüft im Debug-Bau jeden Feldnamen.
+        // Builds all object types once; `set` checks every field name in the debug build.
         let d = data("CPULOAD", "Cpu Usage", "%", "88");
         let _ = m_data(&d, true);
         let _ = str_list();

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Wo Display Engine seine Dateien ablegt.
+//! Where the Display Engine stores its files.
 
 use std::path::PathBuf;
 
-/// Einstellungsordner. `DISPLAY_ENGINE_CONFIG_DIR` überschreibt ihn (für Tests und portable Nutzung).
+/// Settings directory. `DISPLAY_ENGINE_CONFIG_DIR` overrides it (for tests and portable use).
 pub fn config_dir() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("DISPLAY_ENGINE_CONFIG_DIR") {
         return Some(PathBuf::from(p));

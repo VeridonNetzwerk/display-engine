@@ -1,45 +1,45 @@
 # Installer
 
-Stand: 2026-12-01. **An dein Display wird dabei nichts gesendet.**
+Status: 2026-12-01. **Nothing is sent to your display while doing this.**
 
-## Was es gibt
+## What there is
 
-- **`crates/de-setup`:** ein Programm, das zugleich Installer und Deinstaller ist. Aufbau und
-  Aussehen folgen dem Installer von SpeedScan Manager: eigene Titelleiste mit Sprachwahl
-  (Deutsch, English), Hell/Dunkel-Schalter, Minimieren und Schließen; links die Navigation
-  *Installieren*, *README* und *Support*; feste Fenstergröße.
-- **Installieren:** Zielordner, Häkchen für Desktop-Verknüpfung, Startmenü und Autostart.
-  Danach eine Übersicht des Eingerichteten und das Häkchen „Display Engine jetzt starten“.
-- **Schon installiert:** Der Installer erkennt die vorhandene Version und bietet
-  *Aktualisieren*, *Reparieren* oder *Trotzdem installieren* sowie *Deinstallieren* an.
-- **Deinstallieren** (`uninstall.exe` im Programmordner oder unter *Einstellungen → Apps*):
-  Häkchen „Einstellungen, Playlists und Themes ebenfalls löschen“, Sicherheitsabfrage, danach
-  eine Übersicht. Ohne das Häkchen bleibt `%AppData%\Display Engine` erhalten.
-- **Läuft Display Engine gerade,** fragt der Installer nach, bittet das Programm über ein
-  Windows-Ereignis (`Local\DisplayEngine.Beenden`) sich zu beenden und beendet es nach 10 s
-  notfalls hart.
-- **README-Seite:** zeigt die `README.md` des Projekts, die dafür neu geschrieben ist.
+- **`crates/de-setup`:** a program that is both installer and deinstaller. Structure and
+  appearance follow the SpeedScan Manager installer: own title bar with language selection
+  (German, English), light/dark switch, minimize and close; on the left the navigation
+  *Install*, *README* and *Support*; fixed window size.
+- **Install:** target folder, checkbox for desktop shortcut, start menu and autostart.
+  Then an overview of what was set up and the checkbox "Start Display Engine now".
+- **Already installed:** The installer detects the existing version and offers
+  *Update*, *Repair* or *Install anyway* as well as *Uninstall*.
+- **Uninstall** (`uninstall.exe` in the program folder or under *Settings → Apps*):
+  checkbox "Also delete settings, playlists and themes", security query, then an
+  overview. Without the checkbox `%AppData%\Display Engine` is preserved.
+- **If Display Engine is currently running,** the installer asks, requests the program to
+  shut down via a Windows event (`Local\DisplayEngine.Beenden`) and terminates it after 10 s,
+  forcibly if necessary.
+- **README page:** shows the `README.md` of the project, which has been newly written for this.
 
-## Bauen
+## Build
 
 ```
 .\tools\build-installer.ps1 [-Out dist] [-Offline]
 ```
 
-Ergebnis: `dist\DisplayEngine-<Version>-Setup.exe`.
+Result: `dist\DisplayEngine-<Version>-Setup.exe`.
 
-## Geprüft
+## Verified
 
-- 13 Tests in `de-setup`, darunter ein ganzer Durchlauf Installieren → Aktualisieren →
-  Deinstallieren in einer Testumgebung (Dateien, Verknüpfungen, Registry unter HKCU,
-  Autostart-Markierung, Daten behalten oder löschen).
-- Oberfläche in der Testumgebung (`DE_SETUP_SANDBOX`, nur Debug-Build): Installieren, Fertig,
-  erneuter Start mit „Bereits installiert“, Deinstallieren mit Abfrage, README, Support,
-  Sprach- und Designwechsel. Bilder: [`docs/screenshots/installer`](../screenshots/installer).
+- 13 tests in `de-setup`, including a complete run Install → Update →
+  Uninstall in a test environment (files, shortcuts, registry under HKCU,
+  autostart marking, keeping or deleting data).
+- Interface in the test environment (`DE_SETUP_SANDBOX`, debug build only): Install, Done,
+  restart with "Already installed", Uninstall with query, README, Support,
+  language and design change. Images: [`docs/screenshots/installer`](../screenshots/installer).
 
-## Ungeprüft
+## Unverified
 
-- Der Release-Build mit Adminrechten (UAC-Abfrage), echte Einträge unter `HKLM` und
-  `C:\Program Files`, der Autostart über die Aufgabenplanung und das Beenden der echten App
-  über das Ereignis.
-- Die Setup-Datei ist nicht signiert; SmartScreen kann warnen.
+- The release build with admin rights (UAC prompt), real entries under `HKLM` and
+  `C:\Program Files`, autostart via Task Scheduler, and terminating the real app
+  via the event.
+- The setup file is not signed; SmartScreen may warn.

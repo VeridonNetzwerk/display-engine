@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Transportschicht: schickt fertige Bytes und liest Antworten.
-//! `FakeTransport` ersetzt das Gerät in Tests und beim Mitschneiden.
+//! Transport layer: sends finished bytes and reads responses.
+//! `FakeTransport` replaces the device in tests and when recording.
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -14,22 +14,22 @@ pub enum TransportError {
 }
 
 pub trait Transport {
-    /// Schickt Bytes in **einer** Übertragung (Paket und Nutzlast zusammen).
+    /// Sends bytes in **one** transmission (packet and payload together).
     fn send(&mut self, data: &[u8]) -> Result<(), TransportError>;
-    /// Liest eine Antwort.
+    /// Reads a response.
     fn receive(&mut self, timeout: Duration) -> Result<Vec<u8>, TransportError>;
-    /// Verwirft liegengebliebene Antworten.
+    /// Discards leftover responses.
     fn drain(&mut self);
 }
 
-/// Aufgezeichnete Übertragung.
+/// Recorded transmission.
 #[derive(Debug, Clone)]
 pub struct Sent {
     pub command: u8,
     pub data: Vec<u8>,
 }
 
-/// Schein-Transport: zeichnet alles auf und beantwortet Befehle.
+/// Fake transport: records everything and answers commands.
 pub struct FakeTransport {
     sent: Vec<Sent>,
     replies: VecDeque<Vec<u8>>,
@@ -38,7 +38,7 @@ pub struct FakeTransport {
 }
 
 impl FakeTransport {
-    /// Antwortet auf jeden Befehl mit korrektem Echo und `text` ab Byte 8.
+    /// Answers every command with a correct echo and `text` from byte 8.
     pub fn echoing(text: &str) -> Self {
         Self {
             sent: Vec::new(),
@@ -48,7 +48,7 @@ impl FakeTransport {
         }
     }
 
-    /// Antwortet der Reihe nach mit den vorgegebenen Antworten.
+    /// Answers in order with the given responses.
     pub fn with_replies(replies: Vec<Vec<u8>>) -> Self {
         Self {
             sent: Vec::new(),
@@ -66,7 +66,7 @@ impl FakeTransport {
         self.sent.iter().map(|s| s.command).collect()
     }
 
-    /// Nutzlast (alles nach dem 512-Byte-Paket) der Übertragung `i`.
+    /// Payload (everything after the 512-byte packet) of transmission `i`.
     pub fn payload(&self, i: usize) -> &[u8] {
         &self.sent[i].data[512..]
     }
@@ -75,7 +75,7 @@ impl FakeTransport {
         self.payload(self.sent.len() - 1)
     }
 
-    /// Längenfeld (Klartext 8..12, Big Endian) des letzten Pakets.
+    /// Length field (plaintext 8..12, big endian) of the last packet.
     pub fn last_length_field(&self) -> u32 {
         let pt = crate::turzx::protocol::decrypt_for_tests(&self.sent.last().unwrap().data[..512]);
         u32::from_be_bytes(pt[8..12].try_into().unwrap())

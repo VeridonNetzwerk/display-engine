@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Aufbau der Klassen in `.turtheme`-Dateien der TURZX-App 4.2.1.3: Klassen- und Feldnamen mit
-//! Typen, so wie sie in echten Theme-Dateien dieser Version stehen (ausgelesen, nicht geraten).
-//! Die App liest ein Theme nur, wenn jede Klasse genau diese Felder hat.
+//! Structure of classes in `.turtheme` files of the TURZX app 4.2.1.3: class and field names with
+//! their types, exactly as they appear in real theme files of this version (read out, not guessed).
+//! The app only reads a theme if every class has exactly these fields.
 
-/// Assembly, in der eine Klasse liegt.
+/// Assembly in which a class resides.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Lib {
-    /// `mscorlib` (ohne eigenen Bibliotheks-Datensatz).
+    /// `mscorlib` (without its own library record).
     Mscorlib,
     Usb,
     Drawing,
@@ -14,7 +14,7 @@ pub(crate) enum Lib {
     System,
 }
 
-/// Bibliotheken mit Nummer in der Datei.
+/// Libraries with a number in the file.
 pub(crate) const LIBS: [(Lib, i32, &str); 4] = [
     (
         Lib::Usb,
@@ -38,11 +38,11 @@ pub(crate) const LIBS: [(Lib, i32, &str); 4] = [
     ),
 ];
 
-/// Feldtyp (NRBF `BinaryTypeEnum` mit Zusatzangabe).
+/// Field type (NRBF `BinaryTypeEnum` with additional specification).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
-    /// Einfacher Wert; Zahl = `PrimitiveTypeEnum` (1 bool, 2 byte, 6 double, 7 i16, 8 i32, 9 i64,
-    /// 11 single).
+    /// Simple value; number = `PrimitiveTypeEnum` (1 bool, 2 byte, 6 float, 7 i16, 8 i32, 9 i64, 11
+    /// single).
     Prim(u8),
     Str,
     SysClass(&'static str),

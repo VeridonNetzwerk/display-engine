@@ -4,7 +4,7 @@ name = "5,2\" USB"
 family = "turzx_usb"
 status = "ungeprueft"
 sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md"]
-notes = "Laut libre-panel (nach turing-monitor) zeigt dieses Modell keine PNG-Bilder, nur JPEG. Ungeprüft."
+notes = "According to libre-panel (after turing-monitor), this model does not display PNG images, only JPEG. Unverified."
 
 [usb]
 vid = 0x1CBE

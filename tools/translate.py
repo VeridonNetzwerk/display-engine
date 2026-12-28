@@ -1,25 +1,25 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Übersetzt die Sprachdateien von Display Engine mit einer lokalen KI (Magnitude oder Ollama).
+"""Translates the language files of Display Engine with a local AI (Magnitude or Ollama).
 
-Das Skript schickt die Texte in kleinen Paketen an das Modell, prüft jede Antwort
-(Schlüssel, Platzhalter, Uhr-Listen) und speichert nach jedem Paket. Bricht es ab, macht ein
-neuer Start dort weiter. Was das Modell nach mehreren Versuchen nicht richtig liefert, bleibt
-leer (die App zeigt dort Englisch) und steht am Ende in der Liste.
+The script sends the texts to the model in small packets, checks every response
+(key, placeholders, clock lists) and saves after each packet. If it aborts, a
+new run continues there. What the model does not deliver correctly after several
+attempts stays empty (the app shows English there) and is listed at the end.
 
-Aufruf (im Ordner des Repositorys):
+Invocation (in the folder of the repository):
 
-    python tools/translate.py                     # alle Sprachen nacheinander (Magnitude)
-    python tools/translate.py --lang fr ja        # nur diese
+    python tools/translate.py                     # all languages one after another (Magnitude)
+    python tools/translate.py --lang fr ja        # only these
     python tools/translate.py --backend ollama --model qwen3.6:35b-a3b
-    python tools/translate.py --redo              # alles neu übersetzen
+    python tools/translate.py --redo              # translate everything anew
     python tools/translate.py --list-models
 
-Magnitude: Adresse http://127.0.0.1:10100/inference/v1 (OpenAI-kompatibel). Den API-Schlüssel
-nimmt das Skript aus MAGNITUDE_API_KEY, aus tools/translate.key (von Git ignoriert, nie
-einchecken) oder aus der Konfiguration von Magnitude (~/.magnitude/config.json).
+Magnitude: address http://127.0.0.1:10100/inference/v1 (OpenAI-compatible). The API key
+is taken by the script from MAGNITUDE_API_KEY, from tools/translate.key (ignored by Git, never
+check it in) or from the Magnitude configuration (~/.magnitude/config.json).
 
-Danach prüfen:  cargo test --offline -p de-ui --test i18n   und   cargo test --offline -p de-setup
-Nur Python 3.9+ nötig, keine Pakete.
+Check afterwards:  cargo test --offline -p de-ui --test i18n   and   cargo test --offline -p de-setup
+Only Python 3.9+ required, no packages.
 """
 
 import argparse
@@ -56,7 +56,7 @@ OLLAMA = "http://localhost:11434"
 
 
 class Backend:
-    """Magnitude (OpenAI-kompatibel, mit Schlüssel) oder Ollama."""
+    """Magnitude (OpenAI-compatible, with key) or Ollama."""
 
     def __init__(self, kind, host, key):
         self.kind, self.host, self.key = kind, host.rstrip("/"), key
@@ -150,7 +150,7 @@ def placeholders(s):
 
 
 def check(key, src, out):
-    """Fehlertext oder None, wenn die Übersetzung passt."""
+    """Error message or None if the translation is correct."""
     if not isinstance(out, str) or not out.strip():
         return "leer"
     if placeholders(out) != placeholders(src):
@@ -172,7 +172,7 @@ def http(url, body=None, timeout=900, headers=None):
 
 
 def ask(host, model, lang, batch):
-    """Ein Paket an das Modell; gibt ein Dict zurück (kann unvollständig sein)."""
+    """A package to the model; returns a Dict (may be incomplete)."""
     src = {k: v["de"] for k, v in batch.items()}
     ref = {k: v["en"] for k, v in batch.items()}
     user = (
@@ -193,8 +193,8 @@ def ask(host, model, lang, batch):
         return {}
     if not isinstance(got, dict):
         return {}
-    # Manche Modelle antworten verschachtelt ({"KEY": {"de": "Übersetzung", ...}}) oder legen
-    # alles unter einen Oberschlüssel.
+    # Some models answer nested ({"KEY": {"de": "translation", ...}}) or put everything under one
+    # top-level key.
     if len(got) == 1 and not any(k in batch for k in got):
         inner = next(iter(got.values()))
         if isinstance(inner, dict):
@@ -226,7 +226,7 @@ def save(path, de, done):
 
 
 def batches(keys, de, size):
-    """Pakete nach Präfix, damit zusammengehörige Texte gemeinsam übersetzt werden."""
+    """Packages by prefix, so that related texts are translated together."""
     out, cur, cur_prefix = [], [], None
     for k in keys:
         prefix = k.split(".")[0]
@@ -245,9 +245,9 @@ def translate_file(host, model, lang, folder, size, redo, out_dir, limit=None):
     en = load(folder / "en.json")
     target = (out_dir or folder) / f"{lang}.json"
     done = {} if redo else load(target)
-    # Vorhandenes nur behalten, wenn es noch passt (Quelle kann sich geändert haben).
+    # Keep existing entries only if they still fit (the source may have changed).
     done = {k: v for k, v in done.items() if k in de and check(k, de[k], v) is None}
-    # Absichtlich leere Quelltexte bleiben leer, da gibt es nichts zu übersetzen.
+    # Deliberately empty source texts stay empty, there is nothing to translate there.
     done.update({k: "" for k in de if not de[k].strip()})
     todo = [k for k in de if k not in done]
     name = folder.parent.name
@@ -283,7 +283,7 @@ def translate_file(host, model, lang, folder, size, redo, out_dir, limit=None):
             save(target, de, done)
             print(f"    Paket {n}: {len(pending) - len(still)}/{len(pending)} ok "
                   f"({time.time() - t0:.0f} s), gesamt {len(done)}/{len(de)}")
-            # Bei Fehlern einzeln nachfragen, das klappt mit kleinen Modellen besser.
+            # On errors, ask individually; that works better with small models.
             pending = still
             if pending and attempt == 0 and len(pending) > 1:
                 for k in list(pending):

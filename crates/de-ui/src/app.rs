@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Steuerung: verbindet Fenster, Engine, Hintergrund-Threads und Tray.
+//! Controller: connects window, engine, background threads and tray.
 //!
-//! Der Zustand lebt hier (nicht im Fenster). So kann das Fenster beim Schließen
-//! freigegeben und später neu aufgebaut werden.
+//! The state lives here (not in the window). That way the window can be released when closing and
+//! rebuilt later.
 
 use crate::workers::{RenderDone, RenderJob, ThumbDone, ThumbJob, View};
 use crate::{
@@ -56,7 +56,7 @@ thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
 }
 
-/// Zugriff auf den Zustand (nur im UI-Thread).
+/// Access to the state (UI thread only).
 pub fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
     APP.with(|a| a.borrow_mut().as_mut().map(f))
 }
@@ -69,7 +69,7 @@ pub fn take() -> Option<App> {
     APP.with(|a| a.borrow_mut().take())
 }
 
-/// Ruft `f` im UI-Thread auf (aus beliebigen Threads).
+/// Calls `f` on the UI thread (from any thread).
 pub fn post(f: impl FnOnce(&mut App) + Send + 'static) {
     let _ = slint::invoke_from_event_loop(move || {
         with_app(f);
@@ -114,13 +114,13 @@ pub struct App {
     display_keys: Vec<String>,
     user_picked_display: bool,
     tiles: Rc<VecModel<TileData>>,
-    /// Mehrfachauswahl in der Bibliothek (Haken auf den Kacheln).
+    /// Multi-selection in the library (check marks on the tiles).
     checked: std::collections::BTreeSet<u64>,
     displays: Rc<VecModel<DisplayEntry>>,
     device_cards: Rc<VecModel<DeviceCardData>>,
     thumbs: HashMap<u64, Thumb>,
-    /// Theme → `meta.display` (für welches Display gemacht).
-    /// Je Theme: für welches Display gemacht (`meta.display`) und ob aus TURZX umgewandelt.
+    /// Theme → `meta.display` (which display it was made for). Per theme: which display it was made
+    /// for (`meta.display`) and whether it was converted from TURZX.
     theme_meta: RefCell<HashMap<u64, (String, bool)>>,
     discover: discover::State,
     share: share::State,
@@ -132,18 +132,18 @@ pub struct App {
     kind_filter: i32,
     fav_only: bool,
     cat_filter: String,
-    /// Display, das gerade live den Editor zeigt.
+    /// Display currently showing the editor live.
     editor_live: Option<String>,
-    /// 0 Name, 1 Hinzugefügt; `sort_desc` dreht die Reihenfolge um.
+    /// 0 name, 1 added; `sort_desc` reverses the order.
     sort: i32,
     sort_desc: bool,
     windows: Vec<de_media::window::WindowInfo>,
     preview: Option<Image>,
     render_seq: u64,
     on_display: HashMap<String, u64>,
-    /// Bild ist unterwegs zu diesem Display (Schlüssel → Bibliothekseintrag).
+    /// Image is on its way to this display (key → library entry).
     pending_show: HashMap<String, u64>,
-    /// Displays, für die in diesem Lauf die Rückfrage schon geplant ist.
+    /// Displays for which the prompt is already scheduled in this run.
     feedback_planned: std::collections::HashSet<String>,
     last_attempt: Option<(String, u64)>,
     notice: Option<Notice>,
@@ -156,23 +156,23 @@ pub struct App {
     pub converter: crate::converter::Converter,
     pub profiles: de_core::profiles::Profiles,
     player_timer: Timer,
-    /// Zuletzt geprüfte Minute für zeitgesteuerte Profile.
+    /// Last checked minute for time-based profiles.
     profile_minute: Option<u32>,
-    /// Routinen: letzte Prüfung, und ob gerade Programme abgefragt werden.
+    /// Routines: last check, and whether programs are currently being queried.
     routine_checked: Option<std::time::Instant>,
     routine_busy: bool,
-    /// Autostart-Aufgabe vorhanden (`None`: noch nicht abgefragt).
+    /// Autostart task present (`None`: not queried yet).
     autostart: Option<bool>,
-    /// Laufender Testassistent.
+    /// Running test wizard.
     assist: Option<help::Assist>,
-    /// Schritt des Rundgangs (`None`: kein Rundgang).
+    /// Step of the tour (`None`: no tour).
     tour: tour::Tour,
-    /// Einstellungsseite „Sensoren“ und Wetterabruf.
+    /// "Sensors" settings page and weather fetch.
     sensors: sensors::State,
     hover: hover::State,
 }
 
-/// Stelle der Sprache in der Auswahl (nur übersetzte Sprachen stehen dort).
+/// Position of the language in the selection (only translated languages are listed there).
 fn lang_index(l: Language) -> i32 {
     i18n::available().iter().position(|x| *x == l).unwrap_or(0) as i32
 }
@@ -213,7 +213,7 @@ fn model_label(m: &Model) -> String {
     format!("{} {}", m.vendor, m.name)
 }
 
-/// Name eines Geräts; weitere virtuelle Displays gleichen Modells bekommen „#2“ usw.
+/// Name of a device; further virtual displays of the same model get "#2" etc.
 fn info_label(info: &de_ui::engine::DeviceInfo) -> Option<String> {
     let base = info.model.as_ref().map(model_label)?;
     Some(match info.key.rsplit_once('#') {
@@ -290,7 +290,7 @@ impl App {
         }
     }
 
-    /// Kachelbild-Auftrag: im eigenen Format, mit dem Farbausgleich des gewählten Displays.
+    /// Tile image job: in its own format, with the color balance of the selected display.
     fn thumb_job(&self, i: &de_core::library::Item) -> ThumbJob {
         let view = (|| {
             let key = self.current_key()?;
@@ -304,7 +304,7 @@ impl App {
         }
     }
 
-    /// Kachelbild eines Eintrags neu rechnen (nach Änderung der Platzierung).
+    /// Recompute the tile image of an entry (after a change of placement).
     fn refresh_thumb(&self, id: u64) {
         if let Some(i) = self.library.get(id) {
             let _ = self.thumbs_tx.send(self.thumb_job(i));
@@ -317,7 +317,7 @@ impl App {
         }
     }
 
-    // ------------------------------------------------------------------ Fenster
+    // ------------------------------------------------------------------ Window
 
     pub fn open_window(&mut self) {
         if let Some(w) = &self.window {
@@ -395,11 +395,11 @@ impl App {
         }
     }
 
-    /// Fenster schließen. Mit Tray: Fenster wird freigegeben, Programm läuft weiter.
+    /// Close window. With tray: window is released, program keeps running.
     pub fn close_window(&mut self) -> slint::CloseRequestResponse {
-        // Ungespeicherte Änderungen im Editor: erst fragen (Speichern, Nicht speichern,
-        // Abbrechen), auch wenn das Fenster nur in den Infobereich geht. Rückfrage ohne
-        // gehaltenen Zustand (der Dialog hat eine eigene Schleife).
+        // Unsaved changes in the editor: ask first (Save, Don't save, Cancel), even when the window
+        // only goes to the notification area. Prompt without holding state (the dialog has its own
+        // loop).
         if self.editor.dirty() {
             Timer::single_shot(Duration::from_millis(10), || {
                 crate::editor::confirm_discard(|| {
@@ -418,8 +418,8 @@ impl App {
             let _ = slint::quit_event_loop();
             return slint::CloseRequestResponse::HideWindow;
         }
-        // Erst nach dem Rückruf freigeben. Bilder für Kacheln und Vorschau gleich mit,
-        // sie werden beim nächsten Öffnen neu berechnet.
+        // Release only after the callback. Tile and preview images included as well, they are
+        // recomputed on the next opening.
         self.editor.stop_timer();
         self.editor.suspend();
         self.converter.suspend();
@@ -520,7 +520,7 @@ impl App {
         let entries: Vec<DisplayEntry> = list.iter().map(|d| self.entry_for(d)).collect();
         let keys: Vec<String> = list.iter().map(|d| d.info.key.clone()).collect();
 
-        // Auswahl: gemerkte, sonst erstes echtes Display, sonst virtuell.
+        // Selection: remembered one, otherwise first real display, otherwise virtual.
         let wanted = self
             .settings
             .selected_display
@@ -563,20 +563,20 @@ impl App {
         vis.width as f32 / vis.height.max(1) as f32
     }
 
-    /// Sichtbarer Bereich des gewählten Displays in Design-Ausrichtung (Breite, Höhe).
-    /// Ganzer Bildspeicher in der gewählten Ausrichtung (inklusive verdecktem Rand).
+    /// Visible area of the selected display in design orientation (width, height). Whole image
+    /// buffer in the chosen orientation (including hidden edge).
     fn full_size(&self) -> Option<(u32, u32)> {
         let m = self.current_model()?;
         let d = de_render::design_size(m.framebuffer, self.current_rotation());
         Some((d.width, d.height))
     }
 
-    /// Für welches Display ein Theme gemacht ist (`meta.display`), zwischengespeichert.
+    /// Which display a theme was made for (`meta.display`), cached.
     fn theme_display(&self, id: u64) -> String {
         self.theme_info(id).0
     }
 
-    /// `meta.display` und ob das Theme aus einer TURZX-Datei umgewandelt wurde (Tag `turzx`).
+    /// `meta.display` and whether the theme was converted from a TURZX file (tag `turzx`).
     fn theme_info(&self, id: u64) -> (String, bool) {
         if let Some(d) = self.theme_meta.borrow().get(&id) {
             return d.clone();
@@ -598,8 +598,8 @@ impl App {
         Some((vis.width, vis.height))
     }
 
-    /// Passt der Eintrag aufs gewählte Display? 0 genau, 1 skaliert, 2 passt nicht, -1 unbekannt.
-    /// Dazu die Quellgröße, soweit bekannt.
+    /// Does the entry fit the selected display? 0 exact, 1 scaled, 2 doesn't fit, -1 unknown. Plus
+    /// the source size, as far as known.
     fn item_fit(&self, id: u64) -> (i32, Option<(u32, u32)>) {
         let Some(target) = self.target_size() else {
             return (-1, None);
@@ -607,11 +607,11 @@ impl App {
         let Some(item) = self.library.get(id) else {
             return (-1, None);
         };
-        // Webseiten werden in der Größe des Displays gezeichnet.
+        // Web pages are drawn at the size of the display.
         if item.kind == Kind::Web || item.is_docked() {
             return (0, Some(target));
         }
-        // Themes, die ausdrücklich für dieses Display gemacht sind, passen.
+        // Themes explicitly made for this display fit.
         if item.kind == Kind::Theme
             && let Some(m) = self.current_model()
         {
@@ -623,7 +623,7 @@ impl App {
         let Some(dims) = self.thumbs.get(&id).map(|t| t.dims) else {
             return (-1, None);
         };
-        // Für den ganzen Bildspeicher gemacht (mit verdecktem Rand): wird 1:1 gezeigt.
+        // Made for the whole image store (with hidden border): shown 1:1.
         if let Some(m) = self.current_model() {
             let full = de_render::design_size(
                 m.framebuffer,
@@ -642,8 +642,8 @@ impl App {
         (st, Some(dims))
     }
 
-    /// Ausrichtung des gewählten Displays für Inhalte ohne eigene Größe (quer). Was ein Eintrag
-    /// tatsächlich bekommt, bestimmt seine Größe (siehe [`de_render::rotation_for`]).
+    /// Orientation of the chosen display for content without its own size (landscape). What an
+    /// entry actually gets, determines its size (see [`de_render::rotation_for`]).
     fn current_rotation(&self) -> Rotation {
         match self.current_model() {
             Some(m) => de_render::rotation_for(m.framebuffer, None),
@@ -651,7 +651,7 @@ impl App {
         }
     }
 
-    /// Wie [`Self::current_rotation`], für ein bestimmtes Display.
+    /// Like [`Self::current_rotation`], for a specific display.
     pub(super) fn display_rotation(&self, key: &str) -> Rotation {
         match self.device(key).and_then(|d| d.info.model.clone()) {
             Some(m) => de_render::rotation_for(m.framebuffer, None),
@@ -659,7 +659,7 @@ impl App {
         }
     }
 
-    /// Sichtbare Größe auf dem gewählten Display für Inhalt der Größe `dims`.
+    /// Visible size on the chosen display for content of size `dims`.
     fn target_for(&self, dims: (u32, u32)) -> Option<(u32, u32)> {
         let m = self.current_model()?;
         let rot = de_render::rotation_for(m.framebuffer, Some(dims));
@@ -677,9 +677,9 @@ impl App {
             w.set_tile_aspect(self.design_aspect());
         }
         self.rebuild_tiles();
-        // Kacheln zeigen, was das jetzt gewählte Display zeigen würde.
+        // Tiles show what the currently chosen display would show.
         self.request_all_thumbs();
-        // „Entdecken“: passend-Markierung und „Dein Display“ folgen der Auswahl.
+        // "Discover": fit marker and "Your display" follow the selection.
         self.push_discover();
         self.push_selection();
         self.push_display_settings();
@@ -724,7 +724,7 @@ impl App {
         self.brightness_changed(b as f32);
     }
 
-    // ------------------------------------------------------------------ Bibliothek
+    // ------------------------------------------------------------------ Library
 
     fn fits_filter(&self, id: u64, title: &str) -> bool {
         if self.fav_only && !self.library.get(id).is_some_and(|i| i.favorite) {
@@ -751,8 +751,7 @@ impl App {
         }
     }
 
-    /// Suche der Bibliothek: Name, bei Themes aus „Entdecken“ auch Autor, Stichwörter und
-    /// Kategorien.
+    /// Library search: name, and for themes from "Discover" also author, keywords and categories.
     fn matches_search(&self, id: u64, title: &str) -> bool {
         let mut hay = title.to_lowercase();
         if let Some(e) = self.discover_entry_of(id) {
@@ -769,7 +768,7 @@ impl App {
         hay.contains(&self.search.to_lowercase())
     }
 
-    /// Kategorien, die es unter den Themes der Bibliothek gibt, mit Anzahl.
+    /// Categories that exist among the themes of the library, with count.
     fn push_library_categories(&self) {
         let Some(w) = &self.window else { return };
         let entries: Vec<_> = self
@@ -798,7 +797,7 @@ impl App {
         w.set_lib_cats(ModelRc::new(VecModel::from(cats)));
     }
 
-    /// Enthält die Bibliothek mehr als eine Art (z. B. Themes und Videos)?
+    /// Does the library contain more than one kind (e.g. themes and videos)?
     fn library_mixed(&self) -> bool {
         let mut kinds = self.library.items.iter().map(|i| kind_index(i.kind));
         kinds.next().is_some_and(|k| kinds.any(|x| x != k))
@@ -809,7 +808,7 @@ impl App {
         let title = self.shown_title(item);
         let thumb = self.thumbs.get(&id);
         let key = self.current_key().unwrap_or_default();
-        // Art nur zeigen, wenn die Bibliothek verschiedene Arten enthält.
+        // Show kind only if the library contains different kinds.
         let kind = if self.library_mixed() {
             kind_badge(item.kind)
         } else {
@@ -820,7 +819,7 @@ impl App {
             .1
             .map(|(w, h)| format!("{w} × {h}"))
             .unwrap_or_default();
-        // Aus „Entdecken“: der Autor steht wie dort unter dem Namen.
+        // From "Discover": the author appears there below the name.
         let by = self.discover_author(id);
         let sub = [by.as_str(), kind.as_str(), size.as_str()]
             .into_iter()
@@ -856,7 +855,7 @@ impl App {
             .map(|i| (self.shown_title(i), i.id))
             .filter(|(t, id)| self.fits_filter(*id, t))
             .collect();
-        // Bibliotheksreihenfolge ist die Reihenfolge des Hinzufügens.
+        // Library order is the order of adding.
         if self.sort == 0 {
             items.sort_by_cached_key(|(t, _)| t.to_lowercase());
         }
@@ -867,8 +866,8 @@ impl App {
             .iter()
             .filter_map(|(_, id)| self.tile_for(*id))
             .collect();
-        // Gleiche Kacheln in gleicher Reihenfolge (z. B. nach „Anzeigen“): nur geänderte Zeilen
-        // ersetzen. Ein neues Modell würde die Liste nach oben springen lassen.
+        // Same tiles in the same order (e.g. after "Viewing"): only changed rows are replaced. A
+        // new model would make the list jump to the top.
         let same = tiles.len() == self.tiles.row_count()
             && tiles
                 .iter()
@@ -889,7 +888,7 @@ impl App {
         self.push_checked();
     }
 
-    // ------------------------------------------------------------------ Mehrfachauswahl
+    // ------------------------------------------------------------------ Multi-selection
 
     fn push_checked(&mut self) {
         let lib = &self.library;
@@ -908,7 +907,7 @@ impl App {
         self.push_checked();
     }
 
-    /// Alle gerade sichtbaren Kacheln (nach Suche und Filter) abhaken.
+    /// Tick all currently visible tiles (after search and filter).
     pub fn check_all(&mut self) {
         let ids: Vec<u64> = self.tiles.iter().map(|t| t.id as u64).collect();
         self.checked.extend(ids.iter().copied());
@@ -926,12 +925,12 @@ impl App {
         self.push_checked();
     }
 
-    /// Der ausgewählte Eintrag (Menü der rechten Spalte).
+    /// The selected entry (menu of the right column).
     pub fn delete_targets(&self) -> Vec<u64> {
         self.selected.into_iter().collect()
     }
 
-    /// Titel eines Eintrags (für die Rückfrage).
+    /// Title of an entry (for the confirmation query).
     pub fn item_title(&self, id: u64) -> String {
         self.library
             .get(id)
@@ -939,9 +938,9 @@ impl App {
             .unwrap_or_default()
     }
 
-    /// Dateien, die mit diesen Einträgen gelöscht werden: Bilder, GIFs, Videos und Themes,
-    /// nicht Diashow-Ordner (könnten ganze Bilderordner sein), Webseiten und Fenster. Dateien,
-    /// die ein anderer Eintrag noch benutzt, bleiben.
+    /// Files that are deleted with these entries: images, GIFs, videos and themes, not slideshow
+    /// folders (they could be whole image folders), websites and windows. Files that another entry
+    /// still uses remain.
     fn files_of(&self, ids: &[u64]) -> Vec<PathBuf> {
         let mut out: Vec<PathBuf> = Vec::new();
         for item in self.library.items.iter().filter(|i| ids.contains(&i.id)) {
@@ -963,7 +962,7 @@ impl App {
         out
     }
 
-    /// Einträge löschen: aus der Bibliothek nehmen und ihre Dateien in den Papierkorb legen.
+    /// Delete entries: remove them from the library and put their files in the trash.
     pub fn delete_items(&mut self, ids: Vec<u64>) {
         if ids.is_empty() {
             return;
@@ -1002,11 +1001,11 @@ impl App {
                 return;
             }
         }
-        // Noch nicht sichtbar (z. B. Ausrichtung war unbekannt): Filter neu anwenden.
+        // Not visible yet (e.g. orientation was unknown): reapply the filter.
         self.rebuild_tiles();
     }
 
-    /// Favorit an/aus (privat). Bei Themes aus „Entdecken“ zählt der Server das anonym mit.
+    /// Favorite on/off (private). For themes from "Discover" the server counts it anonymously.
     pub fn toggle_fav(&mut self, id: i32) {
         let Ok(id) = u64::try_from(id) else { return };
         let Some(item) = self.library.items.iter_mut().find(|i| i.id == id) else {
@@ -1119,7 +1118,7 @@ impl App {
         self.select_tile(id);
     }
 
-    /// Webseite oder HTML-Datei hinzufügen (Eingabe aus dem Dialog).
+    /// Add website or HTML file (input from the dialog).
     pub fn add_web(&mut self, input: &str) {
         let url = de_media::web::normalize_url(input);
         let Some(id) = self.library.add_web(&url) else {
@@ -1128,7 +1127,7 @@ impl App {
         self.added(id);
     }
 
-    /// Fensterliste für den Auswahldialog.
+    /// Window list for the selection dialog.
     pub fn refresh_windows(&mut self) {
         self.windows = de_media::window::list_windows();
         if let Some(w) = &self.window {
@@ -1178,7 +1177,7 @@ impl App {
         self.schedule_save();
     }
 
-    /// Festes Programmfenster: Schalter oder Kante für die Maus geändert.
+    /// Fixed program window: switch or edge changed for the mouse.
     pub fn pin_changed(&mut self) {
         let (Some(id), Some(w)) = (self.selected, &self.window) else {
             return;
@@ -1191,7 +1190,7 @@ impl App {
             return;
         };
         if pinned && !item.pinned {
-            // Merken, womit sich das Programm später von selbst starten lässt.
+            // Remember what lets the program start by itself later.
             let list = de_media::window::list_windows();
             let m = de_media::window::WindowMatch::parse(item.address.as_deref().unwrap_or(""));
             if let Some(cmd) = m
@@ -1201,7 +1200,7 @@ impl App {
             {
                 item.launch = Some(cmd);
             }
-            // Flüssig genug zum Bedienen.
+            // Fluid enough to operate.
             item.rate = item.rate.max(15);
         }
         item.pinned = pinned;
@@ -1209,7 +1208,7 @@ impl App {
         self.schedule_save();
         self.push_selection();
         self.request_preview(None);
-        // Läuft es gerade, gleich neu anzeigen.
+        // If it is running, redraw immediately.
         let keys: Vec<String> = self
             .on_display
             .iter()
@@ -1232,7 +1231,7 @@ impl App {
         self.schedule_save();
     }
 
-    /// Eintrag aus der Bibliothek nehmen (Datei bleibt liegen).
+    /// Remove entry from the library (file stays in place).
     pub(crate) fn remove_item(&mut self, id: u64) {
         self.library.remove(id);
         self.share_forget(id);
@@ -1271,7 +1270,7 @@ impl App {
         }
     }
 
-    // ------------------------------------------------------------------ Auswahl & Vorschau
+    // ------------------------------------------------------------------ Selection & preview
 
     pub fn select_tile(&mut self, id: u64) {
         self.selected = Some(id);
@@ -1360,7 +1359,7 @@ impl App {
         self.refresh_thumb(id);
     }
 
-    /// Spiegeln, Bildfilter oder Geschwindigkeit geändert.
+    /// Mirroring, image filter or speed changed.
     pub fn look_changed(&mut self) {
         let (Some(id), Some(w)) = (self.selected, &self.window) else {
             return;
@@ -1393,8 +1392,8 @@ impl App {
         self.refresh_thumb(id);
     }
 
-    /// Eigene Eigenschaft eines Themes in der Bibliothek geändert. Ungültige Werte (etwa eine
-    /// halb getippte Farbe) werden nicht übernommen.
+    /// Custom property of a theme in the library changed. Invalid values (such as a half-typed
+    /// color) are not applied.
     pub fn theme_prop(&mut self, id: &str, value: &str) {
         let Some(sel) = self.selected else { return };
         let Some(item) = self.library.get_mut(sel) else {
@@ -1413,7 +1412,7 @@ impl App {
         } else {
             item.props.insert(id.to_string(), value);
         }
-        // Farbfeld und Reglerwert aktualisieren, ohne das Textfeld neu aufzubauen.
+        // Update color field and slider value without rebuilding the text field.
         if let Some(w) = &self.window {
             let model = w.get_theme_props();
             for i in 0..model.row_count() {
@@ -1477,7 +1476,7 @@ impl App {
         })
     }
 
-    /// Berechnet die Vorschau neu; mit `send_to` geht das Ergebnis auch ans Display.
+    /// Recalculates the preview; with `send_to` the result also goes to the display.
     fn request_preview(&mut self, send_to: Option<String>) {
         let (Some(id), Some(model)) = (self.selected, self.current_model()) else {
             if let Some(w) = &self.window {
@@ -1580,7 +1579,7 @@ impl App {
         }
     }
 
-    // ------------------------------------------------------------------ Anzeigen
+    // ------------------------------------------------------------------ Displays
 
     pub fn show_now(&mut self) {
         let Some(id) = self.selected else { return };
@@ -1595,8 +1594,8 @@ impl App {
         self.request_render(id, model, Some(key));
     }
 
-    /// Testbild in Design-Koordinaten (so, wie man es auf dem Display sieht):
-    /// `0` Lineal, `1` Farben, `10`–`13` Kalibrierung.
+    /// Test image in design coordinates (as one sees it on the display):
+    /// `0` ruler, `1` colors, `10`–`13` calibration.
     pub(super) fn pattern_image(&self, key: &str, pattern: i32) -> Option<image::RgbaImage> {
         let model = self.device(key).and_then(|d| d.info.model.clone())?;
         let rot = self.display_rotation(key);
@@ -1609,7 +1608,7 @@ impl App {
         })
     }
 
-    /// Zeigt ein Testbild auf dem Display und gibt es (in Design-Koordinaten) zurück.
+    /// Shows a test image on the display and returns it (in design coordinates).
     pub fn test_pattern(&mut self, key: &str, pattern: i32) -> Option<image::RgbaImage> {
         let img = self.pattern_image(key, pattern)?;
         let rot = self.display_rotation(key);
@@ -1635,7 +1634,7 @@ impl App {
         let _ = self.engine.send(Cmd::Rescan);
     }
 
-    // ------------------------------------------------------------------ Engine-Ereignisse
+    // ------------------------------------------------------------------ Engine events
 
     pub fn on_engine(&mut self, ev: Event) {
         match ev {
@@ -1673,7 +1672,7 @@ impl App {
                     self.settings.display_mut(&key).last_item = Some(id);
                     self.schedule_save();
                 } else {
-                    // Testbild oder erneutes Senden: Bibliotheksmarke bleibt beim alten Eintrag.
+                    // Test image or re-send: library marker stays on the old entry.
                 }
                 if matches!(self.notice.as_ref().map(|n| n.kind), Some(1) | Some(2)) {
                     self.clear_notice();
@@ -1768,7 +1767,7 @@ impl App {
         self.rebuild_device_cards();
     }
 
-    /// Nach dem Start: das zuletzt gezeigte Bild wieder auf jedes Display bringen.
+    /// After startup: bring the last shown image back to every display.
     fn restore_last_images(&mut self) {
         let candidates: Vec<(String, u64, Model)> = self
             .devices
@@ -1787,7 +1786,7 @@ impl App {
         for (key, id, model) in candidates {
             self.restored.insert(key.clone());
             let brightness = self.settings.display(&key).brightness;
-            // Helligkeit zuerst vormerken; die Engine sendet sie zusammen mit dem Bild.
+            // Mark brightness first; the engine sends it together with the image.
             let _ = self.engine.send(Cmd::Brightness {
                 key: key.clone(),
                 percent: brightness,
@@ -1864,7 +1863,7 @@ impl App {
         self.device_cards.set_vec(cards);
     }
 
-    // ------------------------------------------------------------------ Hinweise
+    // ------------------------------------------------------------------ Notes
 
     fn set_notice(&mut self, n: Notice) {
         self.notice = Some(n);
@@ -1934,21 +1933,21 @@ impl App {
         self.tour_check();
     }
 
-    /// Größe für ein neues Theme: sichtbare Fläche des gewählten Displays in seiner Drehung.
-    /// Größe neuer Themes: der ganze Bildspeicher des gewählten Displays in seiner
-    /// Ausrichtung (so wie die Hersteller-App, inklusive verdecktem Rand).
+    /// Size for a new theme: visible area of the chosen display in its rotation. Size of new
+    /// themes: the whole image memory of the chosen display in its orientation (as in the
+    /// manufacturer app, including the hidden border).
     pub fn editor_canvas_size(&self) -> (u32, u32) {
         self.full_size().unwrap_or((1920, 480))
     }
 
-    /// Katalog-Kennung des gewählten Displays (leer ohne Display).
+    /// Catalog ID of the chosen display (empty without a display).
     pub fn editor_display_id(&self) -> String {
         self.current_model()
             .map(|m| m.id.clone())
             .unwrap_or_default()
     }
 
-    /// Theme aus der Bibliothek im Editor öffnen.
+    /// Open a theme from the library in the editor.
     pub fn edit_selected(&mut self) {
         let Some(item) = self.selected.and_then(|id| self.library.get(id)) else {
             return;
@@ -1968,7 +1967,7 @@ impl App {
         }
     }
 
-    /// Nach dem Speichern: Kachel neu zeichnen und, falls das Theme gerade läuft, neu laden.
+    /// After saving: redraw the tile and, if the theme is currently running, reload it.
     pub fn editor_saved(&mut self, path: &std::path::Path) {
         let ids: Vec<u64> = self
             .library
@@ -2005,15 +2004,15 @@ impl App {
         ));
     }
 
-    /// „Auf Display zeigen“ im Editor: an zeigt das Display den Editor live, jede Änderung
-    /// sofort; aus kommt zurück, was vorher dort war.
+    /// "Show on display" in the editor: on shows the editor live on the display, every change
+    /// immediately; off restores what was there before.
     pub fn editor_show(&mut self) {
         let Some(key) = self.current_key() else {
             return;
         };
         if let Some(old) = self.editor_live.clone() {
             self.editor_live_off();
-            // Das bisher live gezeigte Display bekommt seinen Inhalt zurück.
+            // The display that was shown live gets its content back.
             if let (Some(id), Some(model)) = (
                 self.on_display.get(&old).copied(),
                 self.device(&old).and_then(|d| d.info.model.clone()),
@@ -2050,7 +2049,7 @@ impl App {
         }
     }
 
-    /// Das Display folgt dem Editor nicht mehr (etwas anderes wird gezeigt).
+    /// The display no longer follows the editor (something else is shown).
     pub(super) fn editor_live_off(&mut self) {
         if self.editor_live.take().is_some() {
             self.editor.set_live(false);
@@ -2060,7 +2059,7 @@ impl App {
         }
     }
 
-    // ------------------------------------------------------------------ Konverter
+    // ------------------------------------------------------------------ Converter
 
     pub fn converter_import(&mut self, p: &std::path::Path) {
         self.converter.import(p);
@@ -2077,7 +2076,7 @@ impl App {
         }
     }
 
-    /// Datei in die Bibliothek aufnehmen (oder vorhandenen Eintrag finden) und Kacheln auffrischen.
+    /// Add file to the library (or find existing entry) and refresh tiles.
     pub fn add_to_library(&mut self, path: &std::path::Path) -> Option<u64> {
         let id = self.library.add(path)?;
         if let Some(i) = self.library.get(id) {
@@ -2088,14 +2087,14 @@ impl App {
         Some(id)
     }
 
-    /// Theme für den Export: das im Editor, sonst das in der Bibliothek ausgewählte.
+    /// Theme for export: the one in the editor, otherwise the one selected in the library.
     fn export_item(&self) -> Option<std::path::PathBuf> {
         let item = self.selected.and_then(|id| self.library.get(id))?;
         (item.kind == Kind::Theme).then(|| item.path.clone())
     }
 
-    /// Themes, die man exportieren kann: (Schlüssel, Anzeige). Umgewandeltes, das im Editor,
-    /// dann alle Themes der Bibliothek.
+    /// Themes that can be exported: (key, display). The converted one, the one in the editor, then
+    /// all themes of the library.
     pub fn export_choices(&self) -> Vec<(String, String)> {
         let mut v = Vec::new();
         if let Some(p) = self.converter.converted() {
@@ -2121,8 +2120,8 @@ impl App {
         v
     }
 
-    /// Gewähltes Theme für den Export: das ausdrücklich gewählte, sonst das umgewandelte, das im
-    /// Editor, das in der Bibliothek ausgewählte oder das erste.
+    /// Chosen theme for export: the explicitly chosen one, otherwise the converted one, the one in
+    /// the editor, the one selected in the library, or the first.
     pub fn export_key(&self) -> Option<String> {
         let c = self.export_choices();
         let has = |k: &str| c.iter().any(|x| x.0 == k);
@@ -2142,7 +2141,7 @@ impl App {
         .or_else(|| c.first().map(|x| x.0.clone()))
     }
 
-    /// Theme-Auswahl der Export-Karte füllen.
+    /// Fill the theme selection of the export card.
     fn push_export(&self) {
         let Some(w) = &self.window else { return };
         let c = self.export_choices();
@@ -2228,7 +2227,7 @@ impl App {
         }
     }
 
-    // ------------------------------------------------------------------ Einstellungen
+    // ------------------------------------------------------------------ Settings
 
     pub fn language_changed(&mut self, idx: i32) {
         let lang = i18n::available()
@@ -2310,7 +2309,7 @@ fn pairs(v: &[(String, String)]) -> Vec<(&str, &str)> {
     v.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect()
 }
 
-/// „Wirklich löschen?“ und danach löschen.
+/// "Really delete?" and then delete.
 fn confirm_delete(ids: Vec<u64>) {
     let title = match ids.as_slice() {
         [] => return,
@@ -2331,7 +2330,7 @@ fn confirm_delete(ids: Vec<u64>) {
     });
 }
 
-/// Verbindet die Rückrufe des Fensters mit dem Zustand.
+/// Connects the window's callbacks with the state.
 fn wire(w: &AppWindow) {
     crate::ask::wire(w);
     w.on_select_display(|i| {
@@ -2350,7 +2349,7 @@ fn wire(w: &AppWindow) {
         with_app(|a| a.show_now());
     });
     w.on_add_files(|| {
-        // Dialog ohne gehaltenen Zustand öffnen (er läuft eine eigene Nachrichtenschleife).
+        // Open dialog without held state (it runs its own message loop).
         let files = rfd::FileDialog::new()
             .set_title(t("dialog.add_files"))
             .add_filter(t("dialog.media"), &MEDIA_EXTENSIONS)
@@ -2464,7 +2463,7 @@ fn wire(w: &AppWindow) {
                     a.schedule_save();
                 }
             }
-            // Größere Kacheln brauchen eventuell schärfere Bilder.
+            // Larger tiles may require sharper images.
             a.discover_tile_resized();
         });
     });
@@ -2548,8 +2547,8 @@ fn wire(w: &AppWindow) {
     wire_title_bar(w);
 }
 
-/// Abgerundete Fensterecken wie bei normalen Windows-11-Fenstern. Ohne Windows-Rahmen rundet
-/// Windows sie nicht von selbst; unter Windows 10 bleibt es eckig.
+/// Rounded window corners like normal Windows 11 windows. Without a Windows frame, Windows does not
+/// round them automatically; on Windows 10 it stays square.
 fn round_corners(w: &AppWindow) {
     #[cfg(windows)]
     {
@@ -2563,8 +2562,8 @@ fn round_corners(w: &AppWindow) {
     let _ = w;
 }
 
-/// Eigene Titelleiste: Verschieben und Größe ändern übernimmt Windows (über winit), wie bei
-/// einem normalen Fensterrahmen, also auch Andocken an Bildschirmränder.
+/// Custom title bar: Moving and resizing is handled by Windows (via winit), as with a normal window
+/// frame, so also docking to screen edges.
 fn wire_title_bar(w: &AppWindow) {
     use slint::winit_030::{WinitWindowAccessor, winit::window::ResizeDirection};
     let weak = w.as_weak();
@@ -2607,8 +2606,8 @@ fn wire_title_bar(w: &AppWindow) {
             });
         }
     });
-    // Maximiert über Windows (Win+Pfeil, Andocken oben): Knopfsymbol nachziehen.
-    // Falls das Windows-Fenster beim Zeigen noch nicht bestand: Ecken beim ersten Ereignis runden.
+    // Maximized via Windows (Win+Arrow, docking at the top): Update the button icon. If the Windows
+    // window did not exist yet when showing: Round the corners on the first event.
     #[cfg(windows)]
     let rounded = std::cell::Cell::new(false);
     let weak = w.as_weak();
@@ -2631,7 +2630,7 @@ fn wire_title_bar(w: &AppWindow) {
     });
 }
 
-/// Eigene Eigenschaften eines Themes (leer, wenn es sich nicht laden lässt).
+/// Custom properties of a theme (empty if it cannot be loaded).
 fn theme_props(path: &std::path::Path) -> Vec<de_theme::model::UserProp> {
     de_theme::Package::load_theme_only(path)
         .map(|t| t.properties)

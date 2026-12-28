@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Jede Einstellung, die der Editor anzeigt, muss sich unverändert zurückschreiben lassen.
+//! Every setting displayed by the editor must be writable back unchanged.
 //! `DE_THEME_DIR=… cargo test -p de-theme --test editor_roundtrip -- --ignored --nocapture`
 
 use de_theme::edit::{self, FieldKind};
@@ -32,7 +32,7 @@ fn every_shown_value_can_be_written_back() {
                 .into_iter()
                 .chain(edit::fx_fields(l, &theme.properties, &theme.canvas));
             for f in fields {
-                // Dateien wählt man über den Dialog.
+                // Files are selected via the dialog.
                 if matches!(
                     f.kind,
                     FieldKind::Image | FieldKind::Video | FieldKind::Audio
@@ -42,7 +42,7 @@ fn every_shown_value_can_be_written_back() {
                 let mut t = theme.clone();
                 let what = match edit::set_field(&mut t, Some(i), f.key, &f.value) {
                     Err(e) => format!("{}: {e:?}", f.key),
-                    // Pixelwerte dürfen um Rundungen abweichen, sonst nichts.
+                    // Pixel values may differ due to rounding, nothing else.
                     Ok(()) if !close(&t, &theme) => format!("{}: geändert", f.key),
                     Ok(()) => continue,
                 };
@@ -63,7 +63,7 @@ fn every_shown_value_can_be_written_back() {
     );
 }
 
-/// Gleich bis auf die Rundung der angezeigten Werte (zwei Nachkommastellen).
+/// Identical except for the rounding of the displayed values (two decimal places).
 fn close(a: &de_theme::Theme, b: &de_theme::Theme) -> bool {
     fn walk(a: &serde_json::Value, b: &serde_json::Value) -> bool {
         use serde_json::Value as V;

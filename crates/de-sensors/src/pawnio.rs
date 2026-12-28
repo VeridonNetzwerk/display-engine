@@ -1,20 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! CPU-Temperatur und -Leistung über den PawnIO-Treiber (<https://pawnio.eu>).
+//! CPU temperature and performance via the PawnIO driver (<https://pawnio.eu>).
 //!
-//! PawnIO führt kleine, signierte Module im Kernel aus. Display Engine bettet zwei
-//! unveränderte Module aus dem offiziellen Release ein (siehe `pawnio/README.md`) und ruft nur
-//! deren Lesefunktionen auf:
-//! - AMD Zen (Familie 17h–1Ah), `AMDFamily17`: Temperatur aus SMN `0x59800`, Energiezähler aus
-//!   MSR `0xC0010299`/`0xC001029B`. Formeln wie in LibreHardwareMonitor (`Amd17Cpu.cs`).
-//! - Intel, `IntelMSR`: TjMax aus MSR `0x1A2`, Paket-Temperatur aus `0x1B1`, Energie aus
+//! PawnIO runs small, signed modules in the kernel. Display Engine embeds two unmodified modules
+//! from the official release (see `pawnio/README.md`) and only calls their read functions:
+//! - AMD Zen (family 17h–1Ah), `AMDFamily17`: temperature from SMN `0x59800`, energy counter from
+//!   MSR `0xC0010299`/`0xC001029B`. Formulas as in LibreHardwareMonitor (`Amd17Cpu.cs`).
+//! - Intel, `IntelMSR`: TjMax from MSR `0x1A2`, package temperature from `0x1B1`, energy from
 //!   `0x606`/`0x611`.
-//! - AMD Zen 2/3 zusätzlich die Kernspannung aus der SVI2-Telemetrie (SMN `0x5A000` ff.),
-//!   Adressen und Formel wie in LibreHardwareMonitor (`Amd17Cpu.cs`, MPL-2.0).
-//! - Mainboard-Lüfter über `LpcIO` (Super-I/O), siehe `superio.rs`.
+//! - AMD Zen 2/3 additionally the core voltage from the SVI2 telemetry (SMN `0x5A000` ff.),
+//!   addresses and formula as in LibreHardwareMonitor (`Amd17Cpu.cs`, MPL-2.0).
+//! - Mainboard fans via `LpcIO` (Super-I/O), see `superio.rs`.
 //!
-//! Der Treiber lässt nur Administratoren zu. Ohne Treiber oder ohne Adminrechte fehlen die
-//! Werte einfach. Das Gerät wird einmal geöffnet und offen gehalten; ein Lesen kostet zwei
-//! kurze `DeviceIoControl`-Aufrufe.
+//! The driver only allows administrators. Without the driver or without admin rights the values are
+//! simply missing. The device is opened once and kept open; a read costs two short
+//! `DeviceIoControl` calls.
 
 use std::time::Instant;
 use windows::Win32::Foundation::{
@@ -31,7 +30,7 @@ use windows::core::w;
 const AMD_MODULE: &[u8] = include_bytes!("../pawnio/AMDFamily17.bin");
 const INTEL_MODULE: &[u8] = include_bytes!("../pawnio/IntelMSR.bin");
 
-/// `CTL_CODE(41394, f, METHOD_BUFFERED, FILE_ANY_ACCESS)` aus `PawnIO/ioctl.h`.
+/// `CTL_CODE(41394, f, METHOD_BUFFERED, FILE_ANY_ACCESS)` from `PawnIO/ioctl.h`.
 const fn ctl(f: u32) -> u32 {
     (41394 << 16) | (f << 2)
 }
@@ -41,14 +40,14 @@ const IOCTL_EXECUTE_FN: u32 = ctl(0x841);
 const GENERIC_READ: u32 = 0x8000_0000;
 const GENERIC_WRITE: u32 = 0x4000_0000;
 
-/// Zustand des Treibers, für einen Hinweis in den Einstellungen.
+/// State of the driver, for a hint in the settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
-    /// Treiber nicht installiert.
+    /// Driver not installed.
     Missing,
-    /// Treiber da, aber Display Engine läuft ohne Adminrechte.
+    /// Driver present, but Display Engine runs without admin rights.
     NeedsAdmin,
-    /// Treiber da, aber kein passendes Modul für diese CPU.
+    /// Driver present, but no matching module for this CPU.
     Unsupported,
     Ready,
 }
@@ -63,7 +62,7 @@ impl Drop for Device {
     }
 }
 
-// Ein Handle auf ein Gerät darf von jedem Thread benutzt werden.
+// A handle to a device may be used by every thread.
 unsafe impl Send for Device {}
 
 impl Device {
@@ -104,14 +103,14 @@ impl Device {
         }
     }
 
-    /// Ruft eine Funktion des geladenen Moduls mit einem Eingabewert auf und gibt den ersten
-    /// Ausgabewert zurück.
+    /// Calls a function of the loaded module with an input value and returns the first output
+    /// value.
     pub(crate) fn call1(&self, name: &str, arg: u64) -> Option<u64> {
         self.call(name, &[arg], 1).map(|o| o[0])
     }
 
-    /// Ruft eine Funktion des geladenen Moduls auf. Eingabe: 32 Byte Name (ASCII, mit Nullen
-    /// aufgefüllt), dann die Werte als u64. Liefert genau `outs` Ausgabewerte.
+    /// Calls a function of the loaded module. Input: 32-byte name (ASCII, padded with nulls), then
+    /// the values as u64. Returns exactly `outs` output values.
     pub(crate) fn call(&self, name: &str, args: &[u64], outs: usize) -> Option<Vec<u64>> {
         if name.len() >= 32 || args.len() > 8 || outs > 8 {
             return None;
@@ -141,7 +140,7 @@ impl Device {
     }
 }
 
-/// Hersteller der CPU aus `cpuid`.
+/// CPU manufacturer from `cpuid`.
 fn vendor() -> [u8; 12] {
     #[cfg(target_arch = "x86_64")]
     {
@@ -156,8 +155,7 @@ fn vendor() -> [u8; 12] {
     [0u8; 12]
 }
 
-/// CPU-Familie und -Modell aus `cpuid` (erweiterte Felder eingerechnet, wie bei AMD/Intel
-/// dokumentiert).
+/// CPU family and model from `cpuid` (extended fields included, as documented for AMD/Intel).
 pub(crate) fn family_model() -> (u32, u32) {
     #[cfg(target_arch = "x86_64")]
     {
@@ -176,10 +174,10 @@ pub(crate) fn family_model() -> (u32, u32) {
     (0, 0)
 }
 
-/// SMN-Adresse der Kernspannung (SVI2, Ebene 0) für ein Zen-Modell. Wie in
-/// LibreHardwareMonitor (`Amd17Cpu.cs`): Zen 2 (Modell 0x71) und Zen 3 (0x21) lesen
+/// SMN address of the core voltage (SVI2, level 0) for a Zen model. As in LibreHardwareMonitor
+/// (`Amd17Cpu.cs`): Zen 2 (model 0x71) and Zen 3 (0x21) read
 /// `0x5A010`, Threadripper 3000 (0x31) `0x5A014`, Zen/Zen+ `0x5A00C`. Zen 4/5 (0x61, 0x44)
-/// liefern dort keine brauchbaren Werte (dort ebenfalls abgeschaltet).
+/// do not provide usable values there (also disabled there).
 fn svi_core_addr(family: u32, model: u32) -> Option<u32> {
     const SVI: u32 = 0x0005_A000;
     if !(family == 0x17 || family == 0x19) {
@@ -194,7 +192,7 @@ fn svi_core_addr(family: u32, model: u32) -> Option<u32> {
     }
 }
 
-/// Spannung aus einem SVI2-Telemetriewert: `1,55 V − 6,25 mV × VID` (Bits 23–16).
+/// Voltage from an SVI2 telemetry value: `1.55 V − 6.25 mV × VID` (bits 23–16).
 fn svi_volts(raw: u32) -> f64 {
     1.550 - 0.00625 * ((raw >> 16) & 0xFF) as f64
 }
@@ -205,17 +203,17 @@ enum Kind {
     Intel { tjmax: f64 },
 }
 
-/// Geöffneter Treiber mit geladenem Modul.
+/// Opened driver with loaded module.
 pub struct Cpu {
     dev: Device,
     kind: Kind,
-    /// Joule je Zählerschritt.
+    /// Joules per counter step.
     energy_unit: f64,
     last: Option<(u32, Instant)>,
 }
 
-/// Mutex, den alle Programme mit PCI-Zugriff teilen (LibreHardwareMonitor, HWiNFO usw.).
-/// Das AMD-Modul verlangt ihn für SMN-Lesezugriffe (Index-/Datenregister).
+/// Mutex that all programs with PCI access share (LibreHardwareMonitor, HWiNFO, etc.). The AMD
+/// module requires it for SMN read accesses (index/data register).
 pub(crate) struct PciLock(HANDLE);
 
 impl PciLock {
@@ -223,7 +221,7 @@ impl PciLock {
         Self::named(w!(r"Global\Access_PCI"))
     }
 
-    /// Mutex für den ISA-Bus (Super-I/O); `LpcIO` verlangt ihn.
+    /// Mutex for the ISA bus (Super-I/O); `LpcIO` requires it.
     pub(crate) fn isa() -> Option<Self> {
         Self::named(w!(r"Global\Access_ISABUS.HTP.Method"))
     }
@@ -251,7 +249,7 @@ impl Drop for PciLock {
     }
 }
 
-/// Bekannte Abweichung zwischen Tctl und echter Temperatur (nur ältere Ryzen), wie in
+/// Known deviation between Tctl and the actual temperature (only older Ryzen), as in
 /// LibreHardwareMonitor.
 fn amd_offset(name: &str) -> f64 {
     if ["1600X", "1700X", "1800X"].iter().any(|m| name.contains(m)) {
@@ -266,7 +264,7 @@ fn amd_offset(name: &str) -> f64 {
 }
 
 impl Cpu {
-    /// Öffnet den Treiber und lädt das Modul für diese CPU.
+    /// Opens the driver and loads the module for this CPU.
     pub fn open() -> Result<Self, Status> {
         let dev = Device::open()?;
         let (module, msr_unit, amd) = match &vendor() {
@@ -274,7 +272,7 @@ impl Cpu {
             b"GenuineIntel" => (INTEL_MODULE, 0x606, false),
             _ => return Err(Status::Unsupported),
         };
-        // Das Modul prüft selbst, ob es zur CPU passt (z. B. AMD Familie 17h–1Ah).
+        // The module checks itself whether it matches the CPU (e.g. AMD Family 17h–1Ah).
         if !dev.load(module) {
             return Err(Status::Unsupported);
         }
@@ -305,7 +303,7 @@ impl Cpu {
         })
     }
 
-    /// Temperatur in °C.
+    /// Temperature in °C.
     pub fn temp(&self) -> Option<f64> {
         let t = match self.kind {
             Kind::Amd { offset, .. } => {
@@ -323,7 +321,7 @@ impl Cpu {
         (-20.0..=150.0).contains(&t).then_some(t)
     }
 
-    /// Kernspannung in Volt (nur AMD Zen bis Zen 3, aus der SVI2-Telemetrie).
+    /// Core voltage in volts (only AMD Zen up to Zen 3, from the SVI2 telemetry).
     pub fn voltage(&self) -> Option<f64> {
         let Kind::Amd {
             svi: Some(addr), ..
@@ -336,7 +334,7 @@ impl Cpu {
             let tfn = self.dev.call1("ioctl_read_smn", 0x0005_A008)? as u32;
             (tfn, self.dev.call1("ioctl_read_smn", addr as u64)? as u32)
         };
-        // Bit 0 der TFN-Maske gesetzt: Ebene 0 hat keine Telemetrie.
+        // Bit 0 of the TFN mask set: Level 0 has no telemetry.
         if tfn & 1 != 0 {
             return None;
         }
@@ -344,7 +342,7 @@ impl Cpu {
         (0.2..=2.0).contains(&v).then_some(v)
     }
 
-    /// Leistung des CPU-Pakets in Watt, aus dem Energiezähler. Braucht zwei Aufrufe.
+    /// Power of the CPU package in watts, from the energy counter. Requires two calls.
     pub fn power(&mut self) -> Option<f64> {
         if self.energy_unit <= 0.0 {
             return None;
@@ -358,17 +356,17 @@ impl Cpu {
         let prev = self.last.replace((e, now))?;
         let dt = now.duration_since(prev.1).as_secs_f64();
         if dt < 0.05 {
-            // Zu kurz für einen sinnvollen Wert; alten Stand behalten.
+            // Too short for a meaningful value; keep the old reading.
             self.last = Some(prev);
             return None;
         }
-        // 32-Bit-Zähler läuft über; wrapping_sub rechnet das richtig.
+        // 32-bit counter overflows; wrapping_sub computes it correctly.
         let w = e.wrapping_sub(prev.0) as f64 * self.energy_unit / dt;
         (0.0..=1000.0).contains(&w).then_some(w)
     }
 }
 
-/// Zen-Temperatur aus dem Rohwert von SMN `0x59800` (wie LibreHardwareMonitor).
+/// Zen temperature from the raw value of SMN `0x59800` (as in LibreHardwareMonitor).
 fn zen_temp(raw: u32) -> f64 {
     let mut t = (raw >> 21) as f64 * 0.125;
     if raw & 0x80000 != 0 || raw & 0x30000 == 0x30000 {
@@ -377,7 +375,7 @@ fn zen_temp(raw: u32) -> f64 {
     t
 }
 
-/// Zustand des Treibers, ohne Werte zu lesen.
+/// State of the driver, without reading values.
 pub fn status() -> Status {
     match Cpu::open() {
         Ok(_) => Status::Ready,
@@ -391,17 +389,17 @@ mod tests {
 
     #[test]
     fn zen_formula() {
-        // 45 °C: 45 / 0.125 = 360 → Bits ab 21.
+        // 45 °C: 45 / 0.125 = 360 → bits from 21 on.
         assert_eq!(zen_temp(360 << 21), 45.0);
-        // Mit Offset-Bit: Rohwert 94 °C → 45 °C.
+        // With offset bit: raw value 94 °C → 45 °C.
         assert_eq!(zen_temp((752 << 21) | 0x80000), 45.0);
     }
 
     #[test]
     fn svi2_like_libre_hardware_monitor() {
-        // VID 0x48 = 72 → 1,55 − 0,45 = 1,1 V.
+        // VID 0x48 = 72 → 1.55 − 0.45 = 1.1 V.
         assert!((svi_volts(0x48 << 16) - 1.1).abs() < 1e-9);
-        // Ryzen 7 5700X3D: Familie 19h, Modell 21h.
+        // Ryzen 7 5700X3D: Family 19h, Model 21h.
         assert_eq!(svi_core_addr(0x19, 0x21), Some(0x5A010));
         assert_eq!(svi_core_addr(0x17, 0x71), Some(0x5A010));
         assert_eq!(svi_core_addr(0x17, 0x08), Some(0x5A00C));

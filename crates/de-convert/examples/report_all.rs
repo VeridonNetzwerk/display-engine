@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Wandelt alle Theme-Dateien unter einem Ordner probeweise um und zählt, was angenähert oder
-//! verloren ist (nach Grund). `cargo run -p de-convert --example report_all -- <ordner>`
+//! Converts all theme files under a directory on a trial basis and counts what is approximated or
+//! lost (by reason). `cargo run -p de-convert --example report_all -- <directory>`
 
 use de_convert::report::Status;
 use std::collections::BTreeMap;

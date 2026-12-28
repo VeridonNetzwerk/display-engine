@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Theme-Editor: hält das Theme, das gerade bearbeitet wird, zeichnet es mit Live-Werten und
-//! überträgt Ebenen und Felder ins Fenster. Die eigentliche Bearbeitung steckt in
-//! `de_theme::edit` (getestet ohne Oberfläche).
+//! Theme editor: keeps the theme currently being edited, draws it with live values and transfers
+//! layers and fields into the window. The actual editing is in
+//! `de_theme::edit` (tested without UI).
 
 use crate::{AppWindow, Ed, EdAsset, EdBox, EdField, EdInfo, EdLayer, EdProp, EdSwatch, PickItem};
 use de_theme::arrange;
@@ -18,24 +18,24 @@ use std::time::{Duration, Instant};
 
 mod timeline;
 
-/// Eigene Vorlage (liegt im Repository unter `themes/systemmonitor`).
+/// Custom template (located in the repository under `themes/systemmonitor`).
 const TEMPLATE: &str = include_str!("../../../themes/systemmonitor/theme.json");
 
-/// Breite des Vorschaubilds in `.detheme`.
+/// Width of the preview image in `.detheme`.
 
 #[derive(Clone, Copy, PartialEq)]
 enum Drag {
     None,
     Move,
-    /// Griff an einer Ecke oder Kante: -1 links/oben, 0 keine, 1 rechts/unten.
+    /// Handle at a corner or edge: -1 left/top, 0 none, 1 right/bottom.
     Resize(i32, i32),
-    /// Winkel des Mauszeigers beim Anfassen des Drehgriffs (Grad).
+    /// Angle of the mouse pointer when grabbing the rotation handle (degrees).
     Rotate(f32),
-    /// Auswahlrahmen aufziehen, ab diesem Punkt (Leinwandanteile).
+    /// Draw selection frame, starting from this point (canvas fractions).
     Band(f32, f32),
 }
 
-/// Stand einer gezogenen Ebene beim Anfassen.
+/// State of a dragged layer when grabbed.
 #[derive(Clone, Copy)]
 struct Base {
     index: usize,
@@ -44,7 +44,7 @@ struct Base {
     rotate: f32,
 }
 
-/// Fangweite beim Einrasten in Bildschirm-Pixeln der Leinwand.
+/// Snap distance when snapping to canvas screen pixels.
 const SNAP_TOLERANCE: f32 = 8.0;
 
 #[derive(Default, PartialEq, Eq)]
@@ -60,45 +60,45 @@ enum Picker {
 pub struct Editor {
     renderer: Option<Renderer>,
     path: Option<PathBuf>,
-    /// Nach dem Schließen des Fensters freigegeben, beim Öffnen wieder geladen.
+    /// Released after closing the window, loaded again when opening.
     reopen: Option<PathBuf>,
     dirty: bool,
     sel: Option<usize>,
-    /// Weitere gewählte Ebenen (Mehrfachauswahl) neben `sel`.
+    /// Further selected layers (multiple selection) besides `sel`.
     more: Vec<usize>,
-    /// Wert beim Anfassen eines Zahlenfelds (Ziehen am Namen).
+    /// Value when grabbing a numeric field (dragging on the name).
     scrub: Option<(String, f64)>,
-    /// Zwischenablage für Ebenen.
+    /// Clipboard for layers.
     clip: Vec<de_theme::model::LayerEntry>,
-    /// Gewählte Datei im Ordner „Assets“ (statt einer Ebene)
+    /// Selected file in the "Assets" folder (instead of a layer)
     asset_sel: Option<String>,
     hist: History,
     drag: Drag,
-    /// Display zeigt den Editor live: hierhin geht jeder neue Stand.
+    /// Display shows the editor live: every new state goes here.
     feed: Option<std::sync::Arc<de_ui::theme_src::Feed>>,
-    /// Letztes Bild beim Ziehen und ob seitdem eines ausgelassen wurde.
+    /// Last image while dragging and whether one has been skipped since.
     drag_drawn: Instant,
     drag_pending: bool,
     drag_base: Vec<Base>,
     drag_recorded: bool,
     hub: Option<de_sensors::Hub>,
     values: de_sensors::Readings,
-    /// Alle Sensoren dieses PCs (beim ersten Öffnen der Auswahl gelesen).
+    /// All sensors of this PC (read on first opening of the selection).
     all_sensors: Option<Vec<(String, String)>>,
     fonts: Option<Vec<String>>,
     picker: Picker,
-    /// Gewählter Bereich in der Sensorauswahl (leer: alle)
+    /// Selected range in the sensor selection (empty: all)
     picker_group: String,
     error: String,
     timer: Timer,
-    /// Start der Animationszeit und letztes Lesen der Sensoren.
+    /// Start of animation time and last reading of the sensors.
     started: Instant,
     tl: timeline::Timeline,
     last_read: Option<Instant>,
     videos: de_ui::theme_video::VideoLayers,
 }
 
-/// Takt des Editor-Timers; ohne Animation wird nur einmal pro Sekunde gezeichnet.
+/// Tick of the editor timer; without animation it only draws once per second.
 const TICK_MS: u64 = 50;
 
 impl Default for Editor {
@@ -140,16 +140,16 @@ fn german() -> bool {
     i18n::current() == Lang::De
 }
 
-/// Der Editor zeigt die Leinwand meist größer als ihre Pixel: doppelt so groß zeichnen, damit
-/// Schrift und Kanten scharf bleiben (höchstens 2560 Pixel an der längeren Seite).
-/// Kurzer Blick auf den Stand, für die Aufgaben im Tutorial.
+/// The editor usually shows the canvas larger than its pixels: draw twice as large so that fonts
+/// and edges stay sharp (at most 2560 pixels on the longer side). Quick look at the state, for the
+/// tasks in the tutorial.
 #[derive(Clone, Copy)]
 pub(crate) struct Probe {
     pub layers: usize,
     pub sel: Option<usize>,
-    /// Lage und Größe der gewählten Ebene (x, y, Breite, Höhe).
+    /// Position and size of the selected layer (x, y, width, height).
     pub rect: (f32, f32, f32, f32),
-    /// Gerade wird gezogen.
+    /// Currently being dragged.
     pub busy: bool,
 }
 
@@ -167,7 +167,7 @@ fn sensor_label(id: &str) -> String {
     i18n::sensor_label(id)
 }
 
-/// Art einer Datei im Theme: `image`, `font`, `video`, `audio` oder `file`.
+/// Type of file in the theme: `image`, `font`, `video`, `audio` or `file`.
 pub fn asset_kind(name: &str) -> &'static str {
     let l = name.to_lowercase();
     let ext = l.rsplit_once('.').map_or("", |(_, e)| e);
@@ -184,7 +184,7 @@ pub fn asset_kind(name: &str) -> &'static str {
     }
 }
 
-/// Dateigröße lesbar (B, KB, MB).
+/// File size readable (B, KB, MB).
 pub fn bytes_text(n: usize) -> String {
     if n < 1024 {
         format!("{n} B")
@@ -195,12 +195,12 @@ pub fn bytes_text(n: usize) -> String {
     }
 }
 
-/// Bereiche der Sensorauswahl in Anzeigereihenfolge.
+/// Ranges of the sensor selection in display order.
 pub const SENSOR_GROUPS: [&str; 10] = [
     "cpu", "gpu", "mem", "disk", "net", "fan", "cores", "game", "weather", "system",
 ];
 
-/// Bereich eines Sensors (für die gegliederte Auswahl).
+/// Range of a sensor (for the structured selection).
 pub fn sensor_group(id: &str) -> &'static str {
     if id.starts_with("cpu.core.") {
         "cores"
@@ -225,7 +225,7 @@ pub fn sensor_group(id: &str) -> &'static str {
     }
 }
 
-/// Sortierschlüssel innerhalb eines Bereichs: Nummern der Größe nach (Kern 2 vor Kern 10).
+/// Sort key within a range: numbers by size (core 2 before core 10).
 fn sensor_order(id: &str) -> (String, u32, String) {
     let parts: Vec<&str> = id.split('.').collect();
     match parts.iter().position(|p| p.parse::<u32>().is_ok()) {
@@ -242,8 +242,8 @@ fn kind_label(kind: &str) -> String {
     t(&format!("ed.kind.{kind}"))
 }
 
-/// Ordner für eigene Themes: `Dokumente\Display Engine\Themes`. Mit eigenem
-/// Einstellungsordner (`DISPLAY_ENGINE_CONFIG_DIR`, portabel oder für Tests) liegt er dort.
+/// Folder for custom themes: `Documents\Display Engine\Themes`. With a separate settings folder
+/// (`DISPLAY_ENGINE_CONFIG_DIR`, portable or for tests) it is located there.
 pub fn themes_dir() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("DISPLAY_ENGINE_CONFIG_DIR") {
         return Some(PathBuf::from(p).join("Themes"));
@@ -265,7 +265,7 @@ pub fn themes_dir() -> Option<PathBuf> {
     None
 }
 
-/// Dateiname aus einem Theme-Namen (ohne verbotene Zeichen).
+/// File name from a theme name (without forbidden characters).
 pub fn file_stem_for(name: &str) -> String {
     let s: String = name
         .chars()
@@ -322,7 +322,7 @@ impl Editor {
         self.renderer.as_ref().map(|r| r.package())
     }
 
-    /// Das offene Theme (für den Export).
+    /// The open theme (for the export).
     pub fn package(&self) -> Option<&Package> {
         self.pkg()
     }
@@ -331,7 +331,7 @@ impl Editor {
         self.renderer.as_mut().map(|r| r.package_mut())
     }
 
-    // ------------------------------------------------------------ Laden & Neu
+    // ------------------------------------------------------------ Load & New
 
     fn load(&mut self, pkg: Package, path: Option<PathBuf>, w: Option<&AppWindow>) {
         self.reopen = None;
@@ -351,7 +351,7 @@ impl Editor {
         }
     }
 
-    /// Neues leeres Theme. `display`: Katalog-Kennung des Displays, für das es gemacht ist.
+    /// New empty theme. `display`: catalog ID of the display it is made for.
     pub fn new_blank(&mut self, width: u32, height: u32, display: &str, w: Option<&AppWindow>) {
         let mut theme = edit::blank(width, height, &t("ed.new_name"));
         theme.meta.display = display.into();
@@ -362,8 +362,8 @@ impl Editor {
         self.load(pkg, None, w);
     }
 
-    /// „Gemacht für“: Display merken und die Leinwand auf seinen ganzen Bildspeicher setzen
-    /// (Ausrichtung wie bisher, quer oder hochkant). Ebenen sind Anteile und passen sich an.
+    /// "Made for": remember the display and set the canvas to its full image memory (orientation as
+    /// before, landscape or portrait). Layers are fractions and adapt.
     fn made_for(&mut self, id: &str, w: &AppWindow) {
         let sel = self.sel;
         let Some(p) = self.pkg_mut() else { return };
@@ -399,7 +399,7 @@ impl Editor {
         }
     }
 
-    /// Öffnet `.detheme` oder einen Ordner mit `theme.json`. Gibt den Fehlertext zurück.
+    /// Opens `.detheme` or a folder with `theme.json`. Returns the error text.
     pub fn open(&mut self, path: &Path, w: Option<&AppWindow>) -> Result<(), String> {
         let dir = if path
             .file_name()
@@ -410,20 +410,20 @@ impl Editor {
             path
         };
         let pkg = Package::load(dir).map_err(|e| e.to_string())?;
-        // Ordner-Themes werden beim Speichern zu einer neuen `.detheme`-Datei.
+        // Folder themes are saved into a new `.detheme` file.
         let file = (!dir.is_dir()).then(|| dir.to_path_buf());
         self.load(pkg, file, w);
         Ok(())
     }
 
-    // ------------------------------------------------------------ Speichern
+    // ------------------------------------------------------------ Saving
 
     fn preview_png(&mut self) -> Option<Vec<u8>> {
         let values = self.values.clone();
         let r = self.renderer.as_mut()?;
-        // Die Vorschau steckt in der Datei und wird geteilt: nie das eigene Lied hineinschreiben.
+        // The preview is stored in the file and is shared: never write your own song into it.
         r.set_media(Some(de_sensors::media::NowPlaying::demo()));
-        // Graphen mit Verlauf statt leerer Fläche.
+        // Graphs with a gradient instead of an empty area.
         let sensors = r.sensors();
         de_ui::share_pack::warm(r, &sensors);
         let img = r.redraw(&values, &de_theme::clock::now());
@@ -432,7 +432,7 @@ impl Editor {
         Some(de_theme::preview_png(&img))
     }
 
-    /// Speichert nach `path` (`.detheme`). Ungenutzte Dateien fliegen vorher raus.
+    /// Saves to `path` (`.detheme`). Unused files are removed beforehand.
     pub fn save_to(&mut self, path: &Path, w: Option<&AppWindow>) -> Result<(), String> {
         let preview = self.preview_png();
         let pkg = self.pkg_mut().ok_or_else(|| "kein Theme".to_string())?;
@@ -452,7 +452,7 @@ impl Editor {
         Ok(())
     }
 
-    // ------------------------------------------------------------ Sensoren & Zeichnen
+    // ------------------------------------------------------------ Sensors & drawing
 
     fn read_sensors(&mut self) {
         let Some(r) = &self.renderer else { return };
@@ -463,13 +463,13 @@ impl Editor {
         }
     }
 
-    /// Einmal pro Sekunde, solange der Editor sichtbar ist: Werte lesen und neu zeichnen.
+    /// Once per second, as long as the editor is visible: read values and redraw.
     pub fn tick(&mut self, w: &AppWindow) {
         if w.get_tab() != 4 || self.renderer.is_none() || !w.window().is_visible() {
             return;
         }
         if self.drag != Drag::None {
-            // Beim Ziehen ausgelassenes Bild nachholen.
+            // Catch up on frames skipped while dragging.
             if self.drag_pending {
                 self.redraw(w);
             }
@@ -481,7 +481,7 @@ impl Editor {
         let due = self
             .last_read
             .is_none_or(|t| t.elapsed() >= Duration::from_secs(1));
-        // Angehaltene Zeitleiste: nur die Werte nachführen.
+        // Held timeline: only carry the values forward.
         let animated = !self.tl.open && self.renderer.as_ref().is_some_and(|r| r.animated());
         if !due && !animated {
             return;
@@ -528,7 +528,7 @@ impl Editor {
         let dragging = self.drag != Drag::None;
         if let Some(r) = self.renderer.as_mut() {
             r.set_german(german());
-            // Beim Ziehen ohne Überabtastung: das Bild soll der Maus folgen.
+            // While dragging without oversampling: the image should follow the mouse.
             let scale = if dragging { 1.0 } else { sharp_scale(r.size()) };
             r.set_scale(scale);
             r.set_anim_time(secs);
@@ -543,8 +543,8 @@ impl Editor {
         self.drag_pending = false;
     }
 
-    /// Neu zeichnen beim Ziehen, höchstens 30-mal pro Sekunde: sonst stauen sich die
-    /// Mausbewegungen und das Bild hängt hinterher.
+    /// Redraw while dragging, at most 30 times per second: otherwise the mouse movements pile up
+    /// and the image lags behind.
     fn redraw_dragging(&mut self, w: &AppWindow) {
         if self.drag_drawn.elapsed() < Duration::from_millis(33) {
             self.drag_pending = true;
@@ -553,7 +553,7 @@ impl Editor {
         }
     }
 
-    /// Display live mitführen (`None` beendet das); liefert die Quelle fürs Display.
+    /// Keep the display live (`None` stops it); provides the source for the display.
     pub fn set_live(&mut self, on: bool) -> Option<std::sync::Arc<de_ui::theme_src::Feed>> {
         self.feed = on
             .then(|| self.pkg())
@@ -562,10 +562,10 @@ impl Editor {
         self.feed.clone()
     }
 
-    // ------------------------------------------------------------ Übertragen ins Fenster
+    // ------------------------------------------------------------ Transfer into the window
 
-    /// Fenster geschlossen: Speicher freigeben. Ein gespeichertes Theme wird beim nächsten
-    /// Öffnen neu geladen; ungespeicherte Änderungen bleiben im Speicher.
+    /// Window closed: free memory. A saved theme is reloaded on the next opening; unsaved changes
+    /// stay in memory.
     pub fn suspend(&mut self) {
         self.hub = None;
         self.fonts = None;
@@ -578,8 +578,8 @@ impl Editor {
         }
     }
 
-    /// Änderungen verwerfen: ein gespeichertes Theme wird beim nächsten Anzeigen neu von der
-    /// Platte geladen, ein nie gespeichertes geschlossen.
+    /// Discard changes: a saved theme is reloaded from the disk on the next display, one never
+    /// saved is closed.
     pub fn discard(&mut self) {
         self.reopen = self.path.clone();
         self.renderer = None;
@@ -609,7 +609,7 @@ impl Editor {
         self.redraw(w);
     }
 
-    /// Ordner „Assets“: alle Dateien im Theme, mit Art, Größe und ob sie benutzt werden.
+    /// “Assets” folder: all files in the theme, with type, size and whether they are used.
     fn push_assets(&mut self, w: &AppWindow) {
         let ed = w.global::<Ed>();
         let Some(p) = self.pkg() else {
@@ -650,7 +650,7 @@ impl Editor {
         }
     }
 
-    /// Eigenschaften der gewählten Datei: Vorschau und Angaben.
+    /// Properties of the selected file: preview and details.
     fn push_asset_detail(&self, w: &AppWindow) {
         let ed = w.global::<Ed>();
         let Some((key, bytes, uses)) = self.asset_sel.as_ref().and_then(|k| {
@@ -681,7 +681,7 @@ impl Editor {
                 label: t("ed.asset.dims").into(),
                 value: format!("{} × {} px", img.width(), img.height()).into(),
             });
-            // Vorschau verkleinert, damit große Bilder die Oberfläche nicht bremsen.
+            // Preview downscaled, so large images don't slow down the interface.
             let small = img.thumbnail(640, 640).to_rgba8();
             ed.set_asset_aspect(small.width() as f32 / small.height().max(1) as f32);
             ed.set_asset_image(to_image(&small));
@@ -707,7 +707,7 @@ impl Editor {
         ed.set_asset_sel(key.into());
     }
 
-    /// Datei im Ordner „Assets“ wählen (hebt die Ebenenauswahl auf).
+    /// Select a file in the “Assets” folder (raises the layer selection).
     pub fn select_asset(&mut self, key: &str, w: &AppWindow) {
         if !self.pkg().is_some_and(|p| p.assets.contains_key(key)) {
             return;
@@ -721,7 +721,7 @@ impl Editor {
         self.push_asset_detail(w);
     }
 
-    /// Gewähltes Bild aus „Assets“ als neue Bildebene einfügen.
+    /// Insert the selected image from “Assets” as a new image layer.
     pub fn asset_to_layer(&mut self, w: &AppWindow) {
         let Some(key) = self.asset_sel.clone() else {
             return;
@@ -787,7 +787,7 @@ impl Editor {
             return;
         };
         let (cw, ch) = (p.theme.canvas.width as f32, p.theme.canvas.height as f32);
-        // Oberste Ebene zuerst, wie in Bildprogrammen.
+        // Topmost layer first, as in image programs.
         let rows: Vec<EdLayer> = p
             .theme
             .layers
@@ -976,7 +976,7 @@ impl Editor {
             }
             None => {
                 let mut f = edit::canvas_fields(&theme);
-                // „Gemacht für“ vor Breite und Höhe
+                // “Made for” before width and height
                 let at = f.iter().position(|x| x.key == "width").unwrap_or(f.len());
                 f.insert(at, display_field(&theme));
                 (t("ed.theme_title"), f)
@@ -1008,7 +1008,7 @@ impl Editor {
         ed.set_props(ModelRc::new(VecModel::from(props)));
     }
 
-    /// Eigene Eigenschaft anlegen (`kind`: color, toggle, slider, text).
+    /// Create a custom property (`kind`: color, toggle, slider, text).
     pub fn add_prop(&mut self, kind: &str, w: &AppWindow) {
         let Some(p) = self.pkg_mut() else { return };
         let mut theme = p.theme.clone();
@@ -1041,7 +1041,8 @@ impl Editor {
                 self.hist.record(&before, self.sel, Some("prop"));
                 self.error.clear();
                 self.changed(w);
-                // Text und Zahlen beim Tippen nicht neu aufbauen (Cursor bliebe sonst nicht stehen).
+                // Don't rebuild text and numbers while typing (otherwise the cursor wouldn't stay
+                // put).
                 if refresh {
                     self.push_fields(w);
                 }
@@ -1057,8 +1058,8 @@ impl Editor {
         }
     }
 
-    /// Rahmen einer Ebene im Editor: bei Text dort, wo die Schrift wirklich steht (mit etwas
-    /// Luft), sonst das Rechteck der Ebene.
+    /// Frame of a layer in the editor: for text, where the font actually sits (with some padding),
+    /// otherwise the rectangle of the layer.
     fn shown_rect(&self, i: usize) -> Option<de_theme::model::Rect> {
         let l = self.pkg()?.theme.layers.get(i)?;
         let base = edit::rect_of(&self.seen(l));
@@ -1075,7 +1076,7 @@ impl Editor {
         })
     }
 
-    /// Oberste Ebene unter dem Punkt (Text nur, wo seine Schrift steht).
+    /// Topmost layer under the point (text only where its font sits).
     fn layer_at(&self, fx: f32, fy: f32) -> Option<usize> {
         let n = self.pkg()?.theme.layers.len();
         (0..n).rev().find(|&i| {
@@ -1084,7 +1085,7 @@ impl Editor {
         })
     }
 
-    /// Alle gewählten Ebenen in Zeichenreihenfolge.
+    /// All selected layers in drawing order.
     fn selection(&self) -> Vec<usize> {
         let n = self.pkg().map_or(0, |p| p.theme.layers.len());
         let mut v: Vec<usize> = self.sel.iter().chain(&self.more).copied().collect();
@@ -1111,7 +1112,7 @@ impl Editor {
 
     fn push_sel(&self, w: &AppWindow) {
         let ed = w.global::<Ed>();
-        // Der Rahmen unter der Maus gilt nur bis zur nächsten Änderung.
+        // The frame under the mouse only applies until the next change.
         ed.set_hover_on(false);
         let rect = self.sel.and_then(|i| self.shown_rect(i));
         match rect {
@@ -1145,7 +1146,7 @@ impl Editor {
         self.push_timeline(w);
     }
 
-    /// Nur die Auswahl neu übertragen (ohne Änderung am Theme).
+    /// Only re-transfer the selection (without changing the theme).
     fn reselected(&mut self, w: &AppWindow) {
         self.asset_sel = None;
         w.global::<Ed>().set_asset_sel("".into());
@@ -1158,7 +1159,7 @@ impl Editor {
         self.push_timeline(w);
     }
 
-    // ------------------------------------------------------------ Bearbeiten
+    // ------------------------------------------------------------ Editing
 
     pub fn select(&mut self, idx: i32, w: &AppWindow) {
         let n = self.pkg().map_or(0, |p| p.theme.layers.len());
@@ -1167,7 +1168,7 @@ impl Editor {
         self.reselected(w);
     }
 
-    /// Strg/Umschalt + Klick: Ebene zur Auswahl dazunehmen oder wieder herausnehmen.
+    /// Ctrl/Shift + click: add or remove a layer from the selection.
     pub fn toggle(&mut self, idx: i32, w: &AppWindow) {
         let Ok(i) = usize::try_from(idx) else { return };
         let mut all = self.selection();
@@ -1218,15 +1219,15 @@ impl Editor {
             }
             return;
         }
-        // Die Auswahl bleibt gegriffen, wenn der Punkt in ihr liegt (auch wenn eine andere
-        // Ebene darüber liegt). So lassen sich verdeckte und mehrere Ebenen verschieben.
+        // The selection stays grabbed if the point lies within it (even if another layer lies above
+        // it). This lets you move hidden and multiple layers.
         let inside = self.selection().into_iter().any(|i| {
             self.shown_rect(i)
                 .is_some_and(|r| fx >= r.x && fx <= r.x + r.w && fy >= r.y && fy <= r.y + r.h)
         });
         if !inside {
             self.select(hit.map_or(-1, |i| i as i32), w);
-            // Auf dem Hintergrundbild zieht man einen Auswahlrahmen auf, statt es zu verschieben.
+            // On the background image, drag a selection frame instead of moving it.
             let background = hit.is_none_or(|i| {
                 self.pkg().is_some_and(|p| {
                     let r = edit::rect_of(&p.theme.layers[i]);
@@ -1248,7 +1249,7 @@ impl Editor {
         self.drag_recorded = false;
     }
 
-    /// Winkel des Punkts um die Mitte der gewählten Ebene: 0 oben, im Uhrzeigersinn.
+    /// Angle of the point around the center of the chosen layer: 0 at the top, clockwise.
     fn angle_at(&self, fx: f32, fy: f32) -> Option<f32> {
         let p = self.pkg()?;
         let r = edit::rect_of(p.theme.layers.get(self.sel?)?);
@@ -1266,7 +1267,7 @@ impl Editor {
         }
     }
 
-    /// Vor der ersten Änderung eines Zugs den Stand für „Rückgängig“ festhalten.
+    /// Before the first change of a track, record the state for "Undo".
     fn record_drag(&mut self) {
         if !self.drag_recorded {
             self.record();
@@ -1339,14 +1340,14 @@ impl Editor {
             .filter(|(i, l)| !l.fx.hidden && !bases.iter().any(|b| b.index == *i))
             .map(|(_, l)| edit::rect_of(l))
             .collect();
-        // Fangweite in Leinwand-Pixeln, unabhängig vom Zoom gleich weit auf dem Bildschirm.
+        // Grab radius in canvas pixels, the same distance on screen regardless of zoom.
         let tolerance = SNAP_TOLERANCE / view_scale.max(0.05);
         let px = |v: f32, extent: f32| (v * extent).round() / extent;
         let mut guides = arrange::Snap::default();
         let new: Vec<(Base, Rect)> = match mode {
             Drag::Move => {
                 let (mut dx, mut dy) = (dx, dy);
-                // Umschalt: nur waagerecht oder senkrecht.
+                // Shift: only horizontal or vertical.
                 if shift {
                     if (dx * cw).abs() >= (dy * ch).abs() {
                         dy = 0.0;
@@ -1414,7 +1415,7 @@ impl Editor {
                 continue;
             };
             *edit::rect_mut(l) = r;
-            // Eckgriff: die Schrift wächst mit, wie man es vom Skalieren erwartet.
+            // Corner handle: the text grows along with it, as expected from scaling.
             if scale_font && let Some(size) = b.font {
                 edit::set_font_size(l, (size * r.h / b.rect.h.max(1e-4)).clamp(0.005, 1.0));
             }
@@ -1434,7 +1435,7 @@ impl Editor {
         {
             let b = ed.get_band();
             let n = self.pkg().map_or(0, |p| p.theme.layers.len());
-            // Alles, was ganz im Rahmen liegt.
+            // Everything that lies entirely inside the frame.
             let inside: Vec<usize> = (0..n)
                 .filter(|&i| {
                     self.shown_rect(i).is_some_and(|r| {
@@ -1464,7 +1465,7 @@ impl Editor {
         }
     }
 
-    /// Rahmen um die Ebene unter dem Mauszeiger.
+    /// Frame around the layer under the mouse pointer.
     pub fn hover(&mut self, fx: f32, fy: f32, w: &AppWindow) {
         let ed = w.global::<Ed>();
         let hit = self
@@ -1510,7 +1511,7 @@ impl Editor {
         let mut theme = p.theme.clone();
         match edit::set_field(&mut theme, sel, key, value) {
             Ok(()) => {
-                // Mehrfachauswahl: dieselbe Einstellung bei allen, die sie kennen.
+                // Multi-selection: the same setting for all of them that support it.
                 if key != "fx_name" {
                     for i in all.into_iter().filter(|&i| Some(i) != sel) {
                         let _ = edit::set_field(&mut theme, Some(i), key, value);
@@ -1524,7 +1525,7 @@ impl Editor {
                     self.push_header(w);
                 }
                 if matches!(key, "font" | "sensor" | "src") {
-                    // Neuer Sensor: Wert gleich lesen, damit die Vorschau stimmt.
+                    // New sensor: read the value immediately so the preview is correct.
                     self.read_sensors();
                 }
                 self.changed(w);
@@ -1546,9 +1547,9 @@ impl Editor {
         }
     }
 
-    // ------------------------------------------------------------ Farbwähler, Zahlen ziehen
+    // ------------------------------------------------------------ Color picker, dragging numbers
 
-    /// Farbwähler für ein Feld öffnen.
+    /// Open the color picker for a field.
     pub fn color_open(&mut self, key: &str, value: &str, w: &AppWindow) {
         let [r, g, b, a] = parse_color(value).unwrap_or([255, 255, 255, 255]);
         let (h, s, v) = rgb_to_hsv(r, g, b);
@@ -1563,7 +1564,7 @@ impl Editor {
         ed.set_cp_open(true);
     }
 
-    /// Farben, die das Theme schon verwendet (höchstens 16).
+    /// Colors the theme already uses (at most 16).
     fn used_colors(&self) -> Vec<EdSwatch> {
         let Some(p) = self.pkg() else {
             return Vec::new();
@@ -1592,7 +1593,7 @@ impl Editor {
             .collect()
     }
 
-    /// Neue Farbe aus dem Farbwähler (Regler oder Feld gezogen).
+    /// New color from the color picker (slider or field dragged).
     pub fn color_move(&mut self, w: &AppWindow) {
         let ed = w.global::<Ed>();
         let [r, g, b] = hsv_to_rgb(ed.get_cp_h(), ed.get_cp_s(), ed.get_cp_v());
@@ -1608,8 +1609,8 @@ impl Editor {
         self.refresh_rows(w);
     }
 
-    /// Werte in den vorhandenen Eigenschaftszeilen nachziehen, ohne sie neu aufzubauen (sonst
-    /// verlöre die Zeile unter der Maus ihren Griff).
+    /// Update the values in the existing property rows without rebuilding them (otherwise the row
+    /// under the mouse would lose its handle).
     fn refresh_rows(&mut self, w: &AppWindow) {
         let Some(p) = self.pkg() else { return };
         let theme = p.theme.clone();
@@ -1637,7 +1638,7 @@ impl Editor {
         self.scrub = value.map(|v| (key.to_string(), v));
     }
 
-    /// `steps`: waagerechter Weg seit dem Anfassen.
+    /// `steps`: horizontal distance since grabbing.
     pub fn scrub_to(&mut self, steps: f32, w: &AppWindow) {
         let Some((key, base)) = self.scrub.clone() else {
             return;
@@ -1646,7 +1647,7 @@ impl Editor {
         let v = base + f64::from(steps.round()) * step;
         let v = (v * 10.0).round() / 10.0;
         self.field(&key, &v.to_string(), false, w);
-        // Am Anschlag einfach stehen bleiben, ohne Fehlermeldung.
+        // Simply stop at the limit, without an error message.
         if !self.error.is_empty() {
             self.error.clear();
             self.push_header(w);
@@ -1689,7 +1690,7 @@ impl Editor {
         p.theme.layers.extend(layers);
         let n = p.theme.layers.len();
         self.read_sensors();
-        // Alle Teile eines Bausteins bleiben gewählt, so lässt er sich gleich verschieben.
+        // All parts of a block stay selected, so it can be moved right away.
         self.set_selection((n - count..n).collect());
         self.changed(w);
         self.reselected(w);
@@ -1719,7 +1720,7 @@ impl Editor {
         }
     }
 
-    /// Neues 3D-Objekt aus einer OBJ- oder STL-Datei.
+    /// New 3D object from an OBJ or STL file.
     pub fn add_model(&mut self, name: &str, bytes: Vec<u8>, w: &AppWindow) {
         if let Err(e) = de_theme::mesh::load(name, &bytes) {
             self.error = model_error(&e);
@@ -1744,8 +1745,8 @@ impl Editor {
         }
     }
 
-    /// Neue Bild- oder Schriftdatei für das Feld `key` der gewählten Ebene.
-    /// Art der gewählten Ebene (`image`, `video`, …).
+    /// New image or font file for the `key` field of the chosen layer. Type of the chosen layer
+    /// (`image`, `video`, …).
     pub fn selected_kind(&self) -> Option<&'static str> {
         let p = self.pkg()?;
         Some(edit::kind_of(p.theme.layers.get(self.sel?)?))
@@ -1825,7 +1826,7 @@ impl Editor {
         }
     }
 
-    /// Befehl aus Menüband, Kontextmenü oder Tastatur.
+    /// Command from the ribbon, context menu, or keyboard.
     pub fn command(&mut self, cmd: &str, w: &AppWindow) {
         if self.pkg().is_none() {
             return;
@@ -1876,7 +1877,7 @@ impl Editor {
             }
             "up" | "down" => {
                 let up = cmd == "up";
-                // Von der Kante her, sonst tauschen gewählte Nachbarn die Plätze.
+                // From the edge; otherwise selected neighbors swap places.
                 let mut order = all.clone();
                 if up {
                     order.reverse();
@@ -1949,7 +1950,7 @@ impl Editor {
         self.push_fields(w);
     }
 
-    /// Ebene im Explorer an eine andere Stelle ziehen.
+    /// Drag a layer in the explorer to another position.
     pub fn move_layer(&mut self, from: i32, to: i32, w: &AppWindow) {
         let n = self.pkg().map_or(0, |p| p.theme.layers.len()) as i32;
         let to = to.clamp(0, (n - 1).max(0));
@@ -1965,7 +1966,7 @@ impl Editor {
         self.push_fields(w);
     }
 
-    /// Augen-Knopf im Explorer.
+    /// Eye button in the explorer.
     pub fn toggle_hidden(&mut self, idx: i32, w: &AppWindow) {
         let Ok(i) = usize::try_from(idx) else { return };
         self.record();
@@ -2011,7 +2012,7 @@ impl Editor {
         self.push_fields(w);
     }
 
-    // ------------------------------------------------------------ Auswahllisten
+    // ------------------------------------------------------------ Selection lists
 
     pub fn pick(&mut self, key: &str, w: &AppWindow) -> bool {
         let ed = w.global::<Ed>();
@@ -2035,7 +2036,7 @@ impl Editor {
                 } else {
                     Picker::Needle
                 };
-                // Alle Werte einmal lesen, damit die Liste zeigt, was der PC gerade misst.
+                // Read all values once so the list shows what the PC is currently measuring.
                 let ids = self.sensor_ids();
                 if let Some(hub) = self.hub.as_mut() {
                     let all = hub.read(&ids);
@@ -2082,7 +2083,7 @@ impl Editor {
                     .filter(|(id, l)| hit(id) || hit(l))
                     .cloned()
                     .collect();
-                // Bereiche mit Anzahl (für die Leiste links)
+                // Ranges with count (for the bar on the left)
                 let groups: Vec<PickItem> = SENSOR_GROUPS
                     .iter()
                     .filter_map(|g| {
@@ -2101,7 +2102,7 @@ impl Editor {
                 w.global::<Ed>()
                     .set_picker_groups(ModelRc::new(VecModel::from(groups)));
                 let mut v = Vec::new();
-                // Zeiger: auch „keine“ und die Uhrzeiger.
+                // Pointer: also "none" and the clock hands.
                 if self.picker == Picker::Needle && group.is_empty() {
                     let fixed = std::iter::once((edit::NO_LINK, t("ed.link.none"))).chain(
                         de_theme::model::CLOCK_NEEDLES
@@ -2232,7 +2233,7 @@ impl Editor {
             .set_picker_items(ModelRc::new(VecModel::from(items)));
     }
 
-    /// Bereich in der Sensorauswahl wählen (leer: alle).
+    /// Choose a range in the sensor selection (empty: all).
     pub fn picker_set_group(&mut self, group: &str, w: &AppWindow) {
         self.picker_group = group.to_string();
         w.global::<Ed>().set_picker_group(group.into());
@@ -2240,12 +2241,12 @@ impl Editor {
         self.picker_filter(&q, w);
     }
 
-    /// Ist die offene Auswahlliste die für Bilder?
+    /// Is the open selection list the one for images?
     pub fn picking_image(&self) -> bool {
         self.picker == Picker::Image
     }
 
-    /// Wert aus der Auswahlliste übernehmen. `false`, wenn eine Datei gewählt werden soll.
+    /// Take the value from the selection list. `false` if a file should be chosen.
     pub fn picker_choose(&mut self, value: &str, w: &AppWindow) -> bool {
         if value == "__file__" {
             return false;
@@ -2263,7 +2264,7 @@ impl Editor {
     }
 }
 
-// ------------------------------------------------------------------ Dialoge & Rückrufe
+// ------------------------------------------------------------------ Dialogs & callbacks
 
 #[cfg(test)]
 pub(crate) mod probe {
@@ -2296,7 +2297,7 @@ pub(crate) mod probe {
     }
 }
 
-/// RGB (0–255) → Farbton, Sättigung, Helligkeit (je 0–1).
+/// RGB (0–255) → hue, saturation, brightness (each 0–1).
 fn rgb_to_hsv(r: u8, g: u8, b: u8) -> (f32, f32, f32) {
     let [r, g, b] = [r, g, b].map(|c| f32::from(c) / 255.0);
     let max = r.max(g).max(b);
@@ -2323,13 +2324,13 @@ fn hsv_to_rgb(h: f32, s: f32, v: f32) -> [u8; 3] {
     [x(5.0), x(3.0), x(1.0)]
 }
 
-/// Name eines Uhrzeigers („clock.minute“ → „Uhr: Minute“).
+/// Name of a clock hand (`clock.minute` → `Clock: minute`).
 fn needle_label(id: &str) -> String {
     t(&format!("ed.needle.{}", id.trim_start_matches("clock.")))
 }
 
 fn with_ed<R>(f: impl FnOnce(&mut Editor, &AppWindow) -> R) -> Option<R> {
-    // Bedienproben laufen ohne die ganze App: dort steht der Editor hier.
+    // Control demos run without the whole app: the editor stands here.
     #[cfg(test)]
     if probe::active() {
         return probe::with(f);
@@ -2341,7 +2342,7 @@ fn with_ed<R>(f: impl FnOnce(&mut Editor, &AppWindow) -> R) -> Option<R> {
     .flatten()
 }
 
-/// Speichern-Dialog. Gibt den gewählten Pfad zurück (immer mit `.detheme`).
+/// Save dialog. Returns the chosen path (always with `.detheme`).
 fn ask_save_path(name: &str, current: Option<&Path>) -> Option<PathBuf> {
     let mut d = rfd::FileDialog::new()
         .set_title(t("dialog.save_theme"))
@@ -2366,8 +2367,8 @@ fn ask_save_path(name: &str, current: Option<&Path>) -> Option<PathBuf> {
     )
 }
 
-/// Speichert; ohne Datei (oder mit `force_dialog`) fragt ein Dialog nach dem Ort.
-/// `true`, wenn gespeichert wurde.
+/// Saves; without a file (or with `force_dialog`) a dialog asks for the location.
+/// `true` if it was saved.
 fn save(force_dialog: bool) -> bool {
     let Some((name, path)) =
         crate::app::with_app(|a| (a.editor.name(), a.editor.path().map(Path::to_path_buf)))
@@ -2400,8 +2401,7 @@ fn save(force_dialog: bool) -> bool {
     .unwrap_or(false)
 }
 
-/// Vor Neu/Öffnen/Beenden: bei ungespeicherten Änderungen fragen und erst dann weitermachen.
-/// „Abbrechen“ tut nichts.
+/// Before New/Open/Quit: ask about unsaved changes and only then continue. "Cancel" does nothing.
 pub fn confirm_discard(then: impl FnOnce() + 'static) {
     let dirty = crate::app::with_app(|a| a.editor.dirty().then(|| a.editor.name())).flatten();
     let Some(name) = dirty else {
@@ -2423,7 +2423,7 @@ pub fn confirm_discard(then: impl FnOnce() + 'static) {
         |i| match i {
             0 if save(false) => then(),
             1 => {
-                // Wie bei Word: „Nicht speichern“ wirft die Änderungen wirklich weg.
+                // As in Word: "Don't save" really discards the changes.
                 crate::app::with_app(|a| {
                     a.editor.discard();
                     if let Some(w) = a.window.as_ref() {
@@ -2474,7 +2474,7 @@ fn pick_model() -> Option<(String, Vec<u8>)> {
     )
 }
 
-/// Meldung zu einer 3D-Datei, die sich nicht übernehmen lässt.
+/// Message about a 3D file that cannot be applied.
 fn model_error(e: &str) -> String {
     if e == "size" || e.contains("Dreiecke") {
         t("ed.err.model_big")
@@ -2626,7 +2626,7 @@ pub fn wire(w: &AppWindow) {
     });
     ed.on_command(|cmd| {
         with_ed(|e, w| {
-            // Ausrichten ändert nur die Lage, der Rest baut die Ebenenliste um.
+            // Aligning only changes the position; the rest rebuilds the layer list.
             if cmd == "fill" || cmd.starts_with("align-") || cmd.starts_with("dist-") {
                 e.posed(w, |e, w| e.command(&cmd, w));
             } else {
@@ -2680,7 +2680,7 @@ pub fn wire(w: &AppWindow) {
                 }
                 return;
             }
-            // Bilder: erst die Bilder im Theme anbieten, dann eine neue Datei.
+            // Images: first offer the images in the theme, then a new file.
         }
         with_ed(|e, w| e.pick(&key, w));
     });
@@ -2712,13 +2712,13 @@ pub fn wire(w: &AppWindow) {
     });
 }
 
-/// Eingebauter Gerätekatalog (einmal gelesen).
+/// Built-in device catalog (read once).
 fn catalog() -> &'static de_devices::catalog::Catalog {
     static C: std::sync::OnceLock<de_devices::catalog::Catalog> = std::sync::OnceLock::new();
     C.get_or_init(de_devices::catalog::Catalog::builtin)
 }
 
-/// Auswahl „Gemacht für“: kein bestimmtes Display oder eines aus dem Katalog.
+/// Selection "Made for": no specific display or one from the catalog.
 fn display_field(theme: &de_theme::Theme) -> Field {
     let mut options: Vec<String> = vec![edit::NO_LINK.into()];
     options.extend(catalog().models().iter().map(|m| m.id.clone()));
@@ -2751,7 +2751,7 @@ fn display_label(id: &str) -> String {
     }
 }
 
-/// Anzeigename einer eigenen Eigenschaft (Name oder Kennung).
+/// Display name of a custom property (name or identifier).
 fn prop_title(p: &de_theme::model::UserProp) -> String {
     if p.label.trim().is_empty() {
         p.id.clone()

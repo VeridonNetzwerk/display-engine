@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Was gerade läuft (Spotify, Browser, Mediaplayer …), aus der Mediensteuerung von Windows.
-//! Nur lesend. Gefragt wird erst, wenn ein Theme etwas davon zeigt, und nur solange es das tut.
+//! What is currently playing (Spotify, browser, media player …), from Windows' media controls.
+//! Read-only. Only queried when a theme shows something from it, and only as long as it does.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -11,17 +11,17 @@ pub struct NowPlaying {
     pub artist: String,
     pub album: String,
     pub playing: bool,
-    /// Sekunden; 0 = unbekannt (z. B. Livestream).
+    /// Seconds; 0 = unknown (e.g. livestream).
     pub duration: f64,
-    /// Sekunden zum Zeitpunkt `at`.
+    /// Seconds at the point in time `at`.
     pub position: f64,
     pub at: Option<Instant>,
-    /// Coverbild wie vom Programm geliefert (PNG oder JPEG).
+    /// Cover image as supplied by the program (PNG or JPEG).
     pub cover: Option<Arc<Vec<u8>>>,
 }
 
 impl NowPlaying {
-    /// Beispielstück für Vorschaubilder, die andere zu sehen bekommen.
+    /// Example track for thumbnails that others get to see.
     pub fn demo() -> Self {
         Self {
             title: "Song Title".into(),
@@ -33,7 +33,7 @@ impl NowPlaying {
         }
     }
 
-    /// Stelle im Stück, während der Wiedergabe fortgeschrieben.
+    /// Position in the track, updated while playback continues.
     pub fn position_at(&self, now: Instant) -> f64 {
         let mut p = self.position;
         if self.playing
@@ -47,12 +47,12 @@ impl NowPlaying {
         p.max(0.0)
     }
 
-    /// Fortschritt in Prozent, `None` ohne bekannte Länge.
+    /// Progress in percent, `None` if the length is unknown.
     pub fn progress(&self, now: Instant) -> Option<f64> {
         (self.duration > 0.0).then(|| self.position_at(now) / self.duration * 100.0)
     }
 
-    /// Text für `{media.…}` in Theme-Texten.
+    /// Text for `{media.…}` in theme texts.
     pub fn text(&self, key: &str, now: Instant) -> Option<String> {
         Some(match key {
             "media.title" if self.title.is_empty() => "–".into(),
@@ -66,7 +66,7 @@ impl NowPlaying {
     }
 }
 
-/// Die Platzhalter, die Theme-Texte nutzen können.
+/// The placeholders that theme texts can use.
 pub const TEXT_KEYS: [&str; 5] = [
     "media.title",
     "media.artist",
@@ -75,7 +75,7 @@ pub const TEXT_KEYS: [&str; 5] = [
     "media.duration",
 ];
 
-/// 83 → „1:23“, ab einer Stunde „1:01:23“.
+/// 83 → "1:23", from one hour on "1:01:23".
 pub fn clock(secs: f64) -> String {
     let s = secs.max(0.0) as u64;
     if s >= 3600 {
@@ -106,14 +106,14 @@ static STATE: Mutex<State> = Mutex::new(State {
     running: false,
 });
 
-/// So lange nach der letzten Frage läuft der Abruf weiter.
+/// For this long after the last query, retrieval keeps running.
 const IDLE: Duration = Duration::from_secs(10);
 
 fn state() -> std::sync::MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Letzter Stand. Startet bei Bedarf den Abruf im Hintergrund; der erste Aufruf ist noch leer.
+/// Latest state. Starts retrieval in the background if needed; the first call is still empty.
 pub fn current() -> NowPlaying {
     let mut s = state();
     s.wanted = Some(Instant::now());
@@ -170,9 +170,9 @@ mod win {
     };
     use windows::Storage::Streams::{DataReader, IRandomAccessStreamReference};
 
-    /// Größer ist kein Cover.
+    /// Larger is no cover.
     const MAX_COVER: u64 = 8 << 20;
-    /// Sekunden zwischen 1601 (Windows-Zeit) und 1970.
+    /// Seconds between 1601 (Windows time) and 1970.
     const EPOCH: f64 = 11_644_473_600.0;
 
     pub fn manager() -> windows::core::Result<Manager> {
@@ -195,7 +195,8 @@ mod win {
             let start = secs(t.StartTime()?.Duration);
             n.duration = (secs(t.EndTime()?.Duration) - start).max(0.0);
             n.position = (secs(t.Position()?.Duration) - start).max(0.0);
-            // Windows meldet die Stelle nur gelegentlich; seitdem lief das Stück weiter.
+            // Windows reports the position only occasionally; the track has been playing since
+            // then.
             let updated = secs(t.LastUpdatedTime()?.UniversalTime) - EPOCH;
             let now = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -204,7 +205,7 @@ mod win {
                 n.position += now - updated;
             }
         }
-        // Das Cover kommt manchmal erst etwas nach dem Titel; bis dahin erneut versuchen.
+        // The cover sometimes arrives a bit after the title; try again until then.
         n.cover = if n.title == last.title && n.album == last.album && last.cover.is_some() {
             last.cover.clone()
         } else {
@@ -261,7 +262,7 @@ mod tests {
         assert_eq!(clock(3683.0), "1:01:23");
     }
 
-    /// Von Hand: zeigt, ob Windows gerade etwas meldet (nur Längen, keine Namen).
+    /// Manually: shows whether Windows is currently reporting anything (only lengths, no names).
     #[test]
     #[ignore]
     fn live() {

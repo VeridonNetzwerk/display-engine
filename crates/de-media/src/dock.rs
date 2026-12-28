@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Programmfenster fest auf ein Display legen (siehe docs/design/2026-12-23-feste-apps.md).
+//! Dock a program window firmly onto a display (see docs/design/2026-12-23-feste-apps.md).
 //!
-//! Das Fenster liegt in der Ecke unten rechts des Bildschirms, nur ein Pixel ragt herein, fast
-//! durchsichtig und für die Maus durchlässig. Ganz außerhalb würden Chromium-Programme das
-//! Zeichnen anhalten. Alte Lage und Stil stehen als Eigenschaften am Fenster selbst, damit es
-//! sich auch nach einem Absturz zurücklegen lässt.
+//! The window sits in the bottom-right corner of the screen, only one pixel protruding into it,
+//! almost ctransparent and transparent to the mouse. Fully outside, Chromium programs would stop
+//! rendering. The old position and style are stored as properties on the window itself, so it can
+//! also be put back after a crash.
 
 use crate::cursor::{self, Edge};
 use crate::window::{WindowMatch, capture_handle, list_windows};
@@ -12,15 +12,15 @@ use crate::{Frame, FrameSource, MediaError};
 use image::RgbaImage;
 use std::time::{Duration, Instant};
 
-/// Bildabstand, solange der Mauszeiger auf dem Display ist.
+/// Image refresh interval, as long as the mouse pointer is on the display.
 const POINTER_INTERVAL: Duration = Duration::from_millis(33);
-/// So oft wird das Programm höchstens gestartet, wenn sein Fenster fehlt.
+/// How often the program is started at most when its window is missing.
 const LAUNCH_TRIES: u32 = 2;
 const LAUNCH_WAIT: Duration = Duration::from_secs(25);
 
 static STOPPED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Legt ein Fenster fest auf ein Display und liefert sein Bild samt Mauszeiger.
+/// Docks a window firmly onto a display and returns its image together with the mouse pointer.
 pub struct DockSource {
     target: WindowMatch,
     size: (u32, u32),
@@ -61,10 +61,11 @@ impl DockSource {
         }
     }
 
-    /// Fenster suchen; fehlt es, das Programm starten.
+    /// Look for the window; if it is missing, start the program.
     fn search(&mut self) {
         let list = list_windows();
-        // Nur dasselbe Programm: Ein fremdes Fenster mit gleichem Titel darf nicht verschwinden.
+        // Only the same program: a foreign window with the same title must not be made to
+        // disappear.
         let found = self
             .target
             .find(&list)
@@ -104,7 +105,7 @@ impl FrameSource for DockSource {
             self.search();
         }
         let Some(h) = self.handle else {
-            // Programm nicht offen: dunkles Bild, bis sein Fenster (wieder) da ist.
+            // Program not open: dark image, until its window is (again) there.
             return Ok(Frame {
                 image: RgbaImage::from_pixel(
                     self.size.0.max(1),
@@ -144,31 +145,31 @@ impl FrameSource for DockSource {
     }
 }
 
-/// Fenster dorthin zurücklegen, wo es vor dem Andocken war.
+/// Move the window back to where it was before docking.
 pub fn restore(h: isize) {
     imp::restore(h);
 }
 
-/// Alle angedockten Fenster zurücklegen (beim Beenden und nach einem Absturz).
+/// Move all docked windows back (on exit and after a crash).
 pub fn restore_all() {
     imp::restore_all();
 }
 
-/// Beim Beenden: alles zurücklegen und nichts mehr andocken.
+/// On exit: move everything back and dock nothing more.
 pub fn shutdown() {
     STOPPED.store(true, std::sync::atomic::Ordering::SeqCst);
-    // Ein gerade laufendes Andocken abwarten.
+    // Wait for a docking currently in progress.
     std::thread::sleep(Duration::from_millis(60));
     restore_all();
 }
 
-/// Womit sich das Programm eines Fensters wieder starten lässt: Kennung einer Store-App
-/// (`shell:AppsFolder\…`) oder der volle Pfad der Programmdatei.
+/// What the program of a window can be restarted with: identifier of a Store app
+/// (`shell:AppsFolder\…`) or the full path of the program file.
 pub fn launch_target(h: isize) -> Option<String> {
     imp::launch_target(h)
 }
 
-/// Startet ein Programm über den Explorer, also ohne die Adminrechte von Display Engine.
+/// Starts a program via Explorer, thus without the admin rights of Display Engine.
 pub fn launch(cmd: &str) {
     if cmd.trim().is_empty() || cmd.contains('"') {
         return;
@@ -176,7 +177,7 @@ pub fn launch(cmd: &str) {
     let _ = std::process::Command::new("explorer.exe").arg(cmd).spawn();
 }
 
-/// Beim Ziehen über Display und zurück: Maus trifft das Fenster (`true`) oder geht hindurch.
+/// When dragging over the display and back: mouse hits the window (`true`) or passes through.
 pub(crate) fn hit_testable(h: isize, on: bool) {
     imp::hit_testable(h, on);
 }
@@ -197,7 +198,7 @@ mod imp {
     const POS: PCWSTR = w!("DisplayEngine.Dock.Pos");
     const SIZE: PCWSTR = w!("DisplayEngine.Dock.Size");
     const STYLE: PCWSTR = w!("DisplayEngine.Dock.Style");
-    /// Bit in `STYLE`: Das Fenster war maximiert.
+    /// Bit in `STYLE`: The window was maximized.
     const WAS_MAX: usize = 1 << 40;
 
     fn hwnd(h: isize) -> HWND {
@@ -234,7 +235,8 @@ mod imp {
         true.into()
     }
 
-    /// Letzter Bildpunkt unten rechts am rechten Bildschirm. Von dort ragt das Fenster nur ins Leere.
+    /// Last image point at the bottom right of the right screen. From there the window only
+    /// protrudes into empty space.
     fn corner() -> (i32, i32) {
         let mut best: Option<RECT> = None;
         unsafe {
@@ -248,7 +250,7 @@ mod imp {
         best.map_or((0, 0), |r| (r.right - 1, r.bottom - 1))
     }
 
-    /// Andocken (beim ersten Mal) und Lage und Größe halten.
+    /// Dock (the first time) and keep position and size.
     pub fn place(h: isize, size: (u32, u32)) {
         let h = hwnd(h);
         unsafe {
@@ -287,7 +289,7 @@ mod imp {
             );
             let moved = (o.left, o.top) != (x, y);
             let sized = (c.right, c.bottom) != (size.0 as i32, size.1 as i32);
-            // Programme mit Mindestgröße nehmen die Größe nicht an: nicht bei jedem Bild neu.
+            // Programs with a minimum size do not accept the size: not on every image anew.
             let asked = GetPropW(h, w!("DisplayEngine.Dock.Asked")).0 as usize;
             let ask = pack(want.0, want.1);
             if moved || (sized && asked != ask) {

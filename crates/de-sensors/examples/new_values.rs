@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Zeigt Lautstärke, freien RAM, Laufwerkstemperaturen und Namen dieses PCs.
+//! Shows volume, free RAM, drive temperatures and the name of this PC.
 fn main() {
     let mut h = de_sensors::Hub::new();
     println!("PawnIO: {:?}", de_sensors::cpu_driver());

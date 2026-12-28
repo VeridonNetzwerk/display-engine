@@ -39,7 +39,7 @@ fn every_new_layer_is_valid_and_on_canvas() {
     }
     edit::add_image(&mut p, "Foto.png", png(400, 200)).unwrap();
     p.validate().expect("alle neuen Ebenen gültig");
-    // Bild behält sein Seitenverhältnis (in Pixeln).
+    // Image keeps its aspect ratio (in pixels).
     let r = edit::rect_of(p.theme.layers.last().unwrap());
     let ratio = (r.w * 1920.0) / (r.h * 462.0);
     assert!((ratio - 2.0).abs() < 0.01, "{ratio}");
@@ -73,7 +73,7 @@ fn fields_show_pixels_and_write_back_fractions() {
     let r = edit::rect_of(&p.theme.layers[0]);
     assert_eq!(r.x, 0.5);
     assert!((r.h - 0.1).abs() < 1e-6);
-    // Farbe ohne # wird angenommen und klein geschrieben.
+    // Color without # is assumed and written in lowercase.
     edit::set_field(&mut p.theme, Some(0), "color", "FFAA00").unwrap();
     assert!(matches!(&*p.theme.layers[0], Layer::Rect { color, .. } if color == "#ffaa00"));
 }
@@ -129,7 +129,7 @@ fn every_field_round_trips() {
     for i in 0..p.theme.layers.len() {
         let fields = edit::layer_fields(&p.theme.layers[i], &p.theme.canvas, &sensors);
         for f in fields {
-            // Den angezeigten Wert wieder einsetzen: muss gehen und nichts verschieben.
+            // Reinsert the displayed value: must work and must not shift anything.
             let before = p.theme.clone();
             edit::set_field(&mut p.theme, Some(i), f.key, &f.value)
                 .unwrap_or_else(|e| panic!("{} {}: {e:?}", i, f.key));
@@ -187,25 +187,25 @@ fn moving_snaps_and_stays_reachable() {
         w: 0.2,
         h: 0.2,
     };
-    // 5 px vor dem linken Rand → rastet auf 0 ein.
+    // 5 px before the left edge → snaps to 0.
     let r = edit::moved(base, -0.095, 0.0, &c, true);
     assert_eq!(r.x, 0.0);
-    // Ohne Einrasten bleibt es bei 5 px.
+    // Without snapping it stays at 5 px.
     let r = edit::moved(base, -0.095, 0.0, &c, false);
     assert!((r.x * 1000.0 - 5.0).abs() < 0.01);
-    // Mitte: Ebene 200 px breit, Mitte bei 503 px → rastet auf 500 ein.
+    // Center: layer 200 px wide, center at 503 px → snaps to 500.
     let r = edit::moved(base, 0.303, 0.0, &c, true);
     assert!(
         (r.x * 1000.0 + 100.0 - 500.0).abs() < 0.01,
         "{}",
         r.x * 1000.0
     );
-    // Weit hinaus geschoben: ein Stück bleibt sichtbar.
+    // Pushed far out: a piece remains visible.
     let r = edit::moved(base, 5.0, 5.0, &c, true);
     assert!(r.x < 1.0 && r.y < 1.0);
     let r = edit::moved(base, -5.0, -5.0, &c, true);
     assert!(r.x + r.w > 0.0 && r.y + r.h > 0.0);
-    // Größe: nie kleiner als 4 px, rechte Kante rastet am Rand ein.
+    // Size: never smaller than 4 px, right edge snaps at the edge.
     let r = edit::resized(base, -1.0, -1.0, &c, true);
     assert!((r.w * 1000.0 - 4.0).abs() < 0.01 && (r.h * 500.0 - 4.0).abs() < 0.01);
     let r = edit::resized(base, 0.695, 0.0, &c, true);
@@ -313,7 +313,7 @@ fn asset_uses_counts_layers_and_existing_asset_becomes_layer() {
     let uses = edit::asset_uses(&p);
     assert_eq!(uses.get(&a), Some(&2), "zwei Ebenen zeigen dasselbe Bild");
     assert_eq!(uses.len(), 1);
-    // Seitenverhältnis des Bildes (2:1) bleibt in Pixeln erhalten.
+    // Aspect ratio of the image (2:1) is preserved in pixels.
     let r = edit::rect_of(&p.theme.layers[i]);
     let (w, h) = (r.w * 1920.0, r.h * 462.0);
     assert!((w / h - 2.0).abs() < 0.01, "{w} × {h}");
@@ -357,13 +357,13 @@ fn fork_copies_theme_and_names_the_original() {
     let z = zip::ZipArchive::new(std::fs::File::open(&dst).unwrap()).unwrap();
     assert!(z.file_names().any(|n| n == "preview.png"));
     assert!(z.file_names().any(|n| n == "preview.gif"));
-    // Fork eines Forks ohne neues Vorbild: das alte bleibt.
+    // Fork of a fork without a new template: the old one remains.
     de_theme::fork(&dst, &dst2, "Noch einer", None).unwrap();
     let g = Package::load(&dst2).unwrap();
     assert_eq!(g.theme.meta.fork_of, Some(parent));
-    // Nie überschreiben.
+    // Never overwrite.
     assert!(de_theme::fork(&src, &dst, "x", None).is_err());
-    // Ohne Vorbild bleibt das Feld weg (ältere Versionen lesen die Datei weiter).
+    // Without a template the field is omitted (older versions still read the file).
     let json = serde_json::to_string(&p.theme).unwrap();
     assert!(!json.contains("fork_of"));
 }

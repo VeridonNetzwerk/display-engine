@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Webseiten und lokale HTML-Dateien über WebView2 (in Windows 11 eingebaut).
+//! Web pages and local HTML files via WebView2 (built into Windows 11).
 //!
-//! Ein eigener Thread hält ein unsichtbares WebView2 in Displaygröße und fotografiert es im
-//! eingestellten Takt ab (`CapturePreview`). Der Browser selbst läuft in eigenen
-//! `msedgewebview2.exe`-Prozessen. Seine Daten liegen in
+//! A dedicated thread keeps an invisible WebView2 at display size and photographs it at the
+//! configured interval (`CapturePreview`). The browser itself runs in separate
+//! `msedgewebview2.exe` processes. Its data is stored in
 //! `%LOCALAPPDATA%\Display Engine\WebView2`.
 //!
-//! Läuft Display Engine mit Adminrechten, liegt das alles in einem Hilfsprozess ohne
-//! Adminrechte (siehe [`crate::web_helper`]).
+//! If Display Engine runs with admin rights, all of this lives in a helper process without admin
+//! rights (see [`crate::web_helper`]).
 
 use crate::{Frame, FrameSource, MediaError};
 use image::RgbaImage;
@@ -15,7 +15,7 @@ use std::path::Path;
 use std::sync::mpsc::{Receiver, sync_channel};
 use std::time::Duration;
 
-/// Macht aus einer Eingabe eine Adresse: `https://…`, `file:///…` oder ein Dateipfad.
+/// Turns an input into an address: `https://…`, `file:///…` or a file path.
 pub fn normalize_url(input: &str) -> String {
     let s = input.trim();
     let lower = s.to_ascii_lowercase();
@@ -36,7 +36,7 @@ pub struct WebSource {
 }
 
 impl WebSource {
-    /// Startet den Browser-Thread. `size` ist die Seitengröße in Pixeln.
+    /// Starts the browser thread. `size` is the page size in pixels.
     pub fn open(url: &str, size: (u32, u32), interval: Duration) -> Result<Self, MediaError> {
         let (tx, rx) = sync_channel(1);
         let url = normalize_url(url);
@@ -59,7 +59,7 @@ impl FrameSource for WebSource {
         match self.rx.recv() {
             Ok(Ok(image)) => Ok(Frame {
                 image,
-                // Der Browser-Thread hält den Takt; hier nur sofort weiter.
+                // The browser thread keeps the pace; here just continue immediately.
                 delay: crate::MIN_DELAY,
             }),
             Ok(Err(e)) => Err(MediaError::Unreadable(e)),
@@ -68,10 +68,10 @@ impl FrameSource for WebSource {
     }
 }
 
-/// Ziel für Bilder und Fehler des Browsers. Gibt `false` zurück, wenn niemand mehr zuhört.
+/// Target for images and errors of the browser. Returns `false` when nobody is listening anymore.
 pub type Sink<'a> = &'a mut dyn FnMut(Result<RgbaImage, String>) -> bool;
 
-/// Lässt den Browser in diesem Thread laufen, bis `sink` `false` meldet.
+/// Lets the browser run in this thread until `sink` reports `false`.
 pub fn run_browser(url: &str, size: (u32, u32), interval: Duration, sink: Sink) {
     imp::run(url, size, interval, sink)
 }
@@ -133,7 +133,7 @@ mod imp {
             };
             RegisterClassW(&class);
             let (w, h) = (size.0.max(16) as i32, size.1.max(16) as i32);
-            // Sichtbar, aber weit außerhalb des Bildschirms: Ein verstecktes WebView zeichnet nicht.
+            // Visible, but far outside the screen: a hidden WebView does not render.
             let hwnd = CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                 w!("DisplayEngineWeb"),
@@ -211,7 +211,7 @@ mod imp {
                 let _ = settings.SetIsStatusBarEnabled(false);
                 let _ = settings.SetAreDevToolsEnabled(false);
             }
-            // Erstes Bild erst nach dem Laden (höchstens 10 s warten).
+            // First image only after loading (wait at most 10 s).
             let loaded = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
             let flag = loaded.clone();
             let handler = NavigationCompletedEventHandler::create(Box::new(move |_, _| {
@@ -234,10 +234,10 @@ mod imp {
             }
             let _ = webview.remove_NavigationCompleted(token);
 
-            // Kurz Zeit zum Zeichnen lassen.
+            // Give it a short time to render.
             let mut next = Instant::now() + Duration::from_millis(150);
             loop {
-                // Nachrichten abarbeiten, bis das nächste Bild fällig ist.
+                // Process messages until the next image is due.
                 let mut msg = MSG::default();
                 while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
                     let _ = TranslateMessage(&msg);

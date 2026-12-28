@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Programmfenster spiegeln: Inhalt eines Fensters regelmäßig abfotografieren.
+//! Mirror program window: regularly take a screenshot of the contents of a window.
 //!
-//! Benutzt `PrintWindow` mit `PW_RENDERFULLCONTENT` (GDI, ohne Grafikkarten-Treiber im Prozess).
-//! Das Fenster darf verdeckt sein; minimiert liefert Windows keinen Inhalt, dann bleibt das
-//! letzte Bild stehen. Fenster werden über Programmname und Titel wiedergefunden, weil sich
-//! Fenster-Handles bei jedem Programmstart ändern.
+//! Uses `PrintWindow` with `PW_RENDERFULLCONTENT` (GDI, without graphics card drivers in the
+//! process). The window may be obscured; when minimized Windows provides no content, then the last
+//! image remains. Windows are re-found by program name and title, because window handles change on
+//! every program start.
 
 use crate::{Frame, FrameSource, MediaError};
 use image::RgbaImage;
 use std::time::Duration;
 
-/// Ein sichtbares Fenster zur Auswahl.
+/// A visible window for selection.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowInfo {
     pub handle: isize,
     pub title: String,
-    /// Programmdatei ohne Pfad, z. B. `notepad.exe`.
+    /// Program file without path, e. g. `notepad.exe`.
     pub exe: String,
 }
 
-/// Woran ein Fenster wiedererkannt wird.
+/// What a window is recognized by.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowMatch {
     pub exe: String,
@@ -27,7 +27,7 @@ pub struct WindowMatch {
 }
 
 impl WindowMatch {
-    /// Gespeicherte Form `programm.exe|Titel`.
+    /// Stored form `programm.exe|title`.
     pub fn parse(s: &str) -> Self {
         match s.split_once('|') {
             Some((exe, title)) => Self {
@@ -45,8 +45,8 @@ impl WindowMatch {
         format!("{}|{}", self.exe, self.title)
     }
 
-    /// Bestes passendes Fenster: gleicher Titel und gleiches Programm, sonst gleiches Programm,
-    /// sonst gleicher Titel.
+    /// Best matching window: same title and same program, otherwise same program, otherwise same
+    /// title.
     pub fn find<'a>(&self, list: &'a [WindowInfo]) -> Option<&'a WindowInfo> {
         let same_exe =
             |w: &&WindowInfo| !self.exe.is_empty() && w.exe.eq_ignore_ascii_case(&self.exe);
@@ -102,12 +102,12 @@ impl FrameSource for WindowSource {
     }
 }
 
-/// Alle sichtbaren, normalen Fenster mit Titel (ohne die von Display Engine selbst).
+/// All visible, normal windows with a title (excluding those of Display Engine itself).
 pub fn list_windows() -> Vec<WindowInfo> {
     imp::list()
 }
 
-/// Inhalt eines Fensters direkt über sein Handle (für Tests und Vorschauen).
+/// Contents of a window directly via its handle (for tests and previews).
 pub fn capture_handle(handle: isize) -> Option<RgbaImage> {
     imp::capture(handle)
 }
@@ -127,7 +127,7 @@ mod imp {
     use windows::Win32::UI::WindowsAndMessaging::*;
     use windows::core::{BOOL, PWSTR};
 
-    /// `PW_RENDERFULLCONTENT`: auch DirectX-/Browser-Inhalte (ab Windows 8.1).
+    /// `PW_RENDERFULLCONTENT`: also DirectX/browser content (from Windows 8.1).
     const PW_RENDERFULLCONTENT: u32 = 2;
 
     fn hwnd(h: isize) -> HWND {
@@ -214,9 +214,9 @@ mod imp {
         out
     }
 
-    /// Inhalt des Fensters (Client-Bereich) als RGBA; `None` bei minimiert oder Fehler.
-    /// Erst über den Compositor (auch DirectX- und Browser-Inhalte); kommt dabei nur Schwarz,
-    /// fragt Display Engine das Fenster auf dem klassischen Weg (`WM_PRINT`).
+    /// Contents of the window (client area) as RGBA; `None` when minimized or on error. First via
+    /// the compositor (also DirectX and browser content); if only black results, Display Engine
+    /// queries the window the classic way (`WM_PRINT`).
     pub fn capture(h: isize) -> Option<RgbaImage> {
         let h = hwnd(h);
         unsafe {
@@ -249,7 +249,7 @@ mod imp {
             .all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0)
     }
 
-    /// Ein `PrintWindow`-Aufruf in ein 32-Bit-Bild (BGRX, oben zuerst).
+    /// A `PrintWindow` call into a 32-bit image (BGRX, top first).
     unsafe fn print(h: HWND, w: i32, ht: i32, flags: u32) -> Option<Vec<u8>> {
         unsafe {
             let screen = GetDC(None);

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Aufbau von `theme.json` (Format `detheme`, Version 1).
+//! Structure of `theme.json` (format `detheme`, version 1).
 //!
-//! Positionen und Größen sind Anteile der Leinwand (0–1), Schriftgrößen Anteile der
-//! Leinwandhöhe. So passt ein Theme auch auf Displays mit anderer Auflösung.
+//! Positions and sizes are fractions of the canvas (0–1), font sizes are fractions of the canvas
+//! height. This way a theme also fits displays with a different resolution.
 
 use serde::{Deserialize, Serialize};
 
@@ -18,20 +18,20 @@ pub struct Theme {
     pub canvas: Canvas,
     #[serde(default)]
     pub layers: Vec<LayerEntry>,
-    /// Eigene Eigenschaften, die der Nutzer in der Bibliothek einstellen kann
-    /// (wie die Benutzereigenschaften in Wallpaper Engine).
+    /// Custom properties that the user can set in the library (like the user properties in
+    /// Wallpaper Engine).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub properties: Vec<UserProp>,
-    /// Ton, der läuft, solange das Theme angezeigt wird (über die Lautsprecher des PCs).
+    /// Sound that plays while the theme is displayed (via the PC's speakers).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio: Option<ThemeAudio>,
 }
 
-/// Ton eines Themes: Datei in `assets/` (MP3, WAV, M4A, AAC, WMA, FLAC, OGG), läuft in Schleife.
+/// Sound of a theme: file in `assets/` (MP3, WAV, M4A, AAC, WMA, FLAC, OGG), plays in a loop.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ThemeAudio {
     pub src: String,
-    /// Lautstärke dieser Datei, 0–1 (zusätzlich zur Lautstärke in den Einstellungen).
+    /// Volume of this file, 0–1 (in addition to the volume in the settings).
     #[serde(default = "full_volume")]
     pub volume: f32,
 }
@@ -40,8 +40,8 @@ fn full_volume() -> f32 {
     1.0
 }
 
-/// Eine Ebene samt allgemeinen Einstellungen (Name, Sichtbarkeit, Deckkraft, Animation,
-/// Verknüpfungen). Verhält sich überall wie die [`Layer`] selbst.
+/// A layer plus general settings (name, visibility, opacity, animation, links). Behaves everywhere
+/// like the [`Layer`] itself.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LayerEntry {
     #[serde(flatten)]
@@ -60,7 +60,7 @@ impl From<Layer> for LayerEntry {
 }
 
 impl LayerEntry {
-    /// Lage und Größe der Ebene (Anteile der Leinwand).
+    /// Position and size of the layer (fractions of the canvas).
     pub fn layer_rect(&self) -> Rect {
         match &self.layer {
             Layer::Rect { rect, .. }
@@ -93,28 +93,28 @@ impl std::ops::DerefMut for LayerEntry {
     }
 }
 
-/// Bewegung einer Ebene. Eine je Ebene, damit es übersichtlich bleibt.
+/// Movement of a layer. One per layer, so it stays clear.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Anim {
     #[default]
     None,
-    /// Deckkraft schwillt an und ab.
+    /// Opacity swells up and down.
     Pulse,
-    /// An und aus.
+    /// On and off.
     Blink,
-    /// Dreht sich um die Mitte.
+    /// Rotates around the center.
     Spin,
-    /// Läuft nach links durch (Laufschrift), taucht rechts wieder auf.
+    /// Runs through to the left (marquee), reappears on the right.
     ScrollLeft,
     ScrollRight,
     ScrollUp,
     ScrollDown,
-    /// Zittert um `amount` Pixel.
+    /// Trembles by `amount` pixels.
     Shake,
-    /// Schwebt sanft auf und ab.
+    /// Floats gently up and down.
     Float,
-    /// Wächst und schrumpft.
+    /// Grows and shrinks.
     Breathe,
 }
 
@@ -154,60 +154,61 @@ impl Anim {
     }
 }
 
-/// Allgemeine Einstellungen einer Ebene.
+/// General settings of a layer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Fx {
-    /// Name in der Ebenenliste (leer = Art der Ebene).
+    /// Name in the layer list (empty = type of the layer).
     pub name: String,
     pub hidden: bool,
     /// 0–1.
     pub opacity: f32,
-    /// Feste Drehung in Grad (im Uhrzeigersinn).
+    /// Fixed rotation in degrees (clockwise).
     pub rotate: f32,
     pub anim: Anim,
-    /// Sekunden für einen Durchlauf.
+    /// Seconds for one pass.
     pub period: f32,
-    /// Stärke: Pixel bei Bewegung, Anteil bei Pulsieren/Atmen.
+    /// Strength: pixels for movement, fraction for pulsing/breathing.
     pub amount: f32,
-    /// Nur zeigen, wenn diese Ja/Nein-Eigenschaft an ist.
+    /// Only show when this yes/no property is on.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub show_if: String,
-    /// Hauptfarbe aus dieser Farb-Eigenschaft.
+    /// Main color from this color property.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub color_from: String,
-    /// Text aus dieser Text-Eigenschaft (nur Textebenen).
+    /// Text from this text property (text layers only).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub text_from: String,
-    /// Deckkraft aus dieser Regler-Eigenschaft (Wert zwischen min und max → 0–1).
+    /// Opacity from this slider property (value between min and max → 0–1).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub opacity_from: String,
-    /// Balken und Ringe in so vielen Abschnitten mit Lücken (0 = durchgehend).
+    /// Bars and rings in this many segments with gaps (0 = continuous).
     #[serde(skip_serializing_if = "is_zero_u32")]
     pub segments: u32,
-    /// Balken füllt von rechts bzw. von oben.
+    /// Bar fills from the right or from the top.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub reverse: bool,
-    /// Ringe mit geraden statt runden Enden.
+    /// Rings with straight instead of round ends.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub square: bool,
-    /// Sensorwert links mit Leerzeichen auf so viele Zeichen auffüllen (0 = nicht), wie
-    /// turing-smart-screen es tut („ 42%“).
+    /// Sensor value on the left, padded with spaces to this many characters (0 = none), as
+    /// turing-smart-screen does it (" 42%").
     #[serde(skip_serializing_if = "is_zero_u32")]
     pub pad: u32,
-    /// Verlauf: Farbe der Fläche unter der Linie (leer: Linienfarbe, durchscheinend).
+    /// Gradient: color of the area under the line (empty: line color, translucent).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub fill: String,
-    /// Verlauf: Rahmenfarbe (leer: kein Rahmen) und Rahmenbreite als Anteil der Leinwandhöhe.
+    /// Gradient: border color (empty: no border) and border width as a fraction of the canvas
+    /// height.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub border: String,
     #[serde(skip_serializing_if = "is_zero_f32")]
     pub border_width: f32,
-    /// Verlauf: Linienbreite als Anteil der Leinwandhöhe (0: Standard).
+    /// Gradient: line width as a fraction of the canvas height (0: default).
     #[serde(skip_serializing_if = "is_zero_f32")]
     pub line_width: f32,
-    /// Zeiger: zusätzliche Drehung aus diesem Sensor. Ein Wert zwischen `rotate_min` und
-    /// `rotate_max` dreht um 0 bis `rotate_sweep` Grad (im Uhrzeigersinn) um die Mitte der Ebene.
+    /// Pointer: additional rotation from this sensor. A value between `rotate_min` and
+    /// `rotate_max` rotates by 0 to `rotate_sweep` degrees (clockwise) around the center of the layer.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub rotate_from: String,
     #[serde(skip_serializing_if = "is_zero_f64")]
@@ -216,7 +217,7 @@ pub struct Fx {
     pub rotate_max: f64,
     #[serde(skip_serializing_if = "is_zero_f32")]
     pub rotate_sweep: f32,
-    /// Schlüsselbilder auf der Zeitleiste, nach Zeit sortiert.
+    /// Keyframes on the timeline, sorted by time.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub keys: Vec<crate::anim::Key>,
 }
@@ -273,13 +274,13 @@ impl Fx {
         *self == Fx::default()
     }
 
-    /// Braucht laufende Neuzeichnung (Animation).
+    /// Requires continuous redrawing (animation).
     pub fn animated(&self) -> bool {
         (self.anim != Anim::None || self.keys.len() > 1) && !self.hidden
     }
 }
 
-/// Art einer eigenen Eigenschaft.
+/// Type of a custom property.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PropKind {
@@ -289,7 +290,7 @@ pub enum PropKind {
     Text { value: String },
 }
 
-/// Eigene Eigenschaft: `id` ist der interne Name, `label` steht in der Bibliothek.
+/// Custom property: `id` is the internal name, `label` is shown in the library.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UserProp {
     pub id: String,
@@ -299,7 +300,7 @@ pub struct UserProp {
 }
 
 impl UserProp {
-    /// Standardwert als Text (so wird er auch in der Bibliothek gespeichert).
+    /// Default value as text (this is how it is stored in the library too).
     pub fn default_text(&self) -> String {
         match &self.kind {
             PropKind::Color { value } | PropKind::Text { value } => value.clone(),
@@ -317,29 +318,27 @@ pub struct Meta {
     /// SPDX-Kennung, z. B. `CC-BY-4.0`.
     pub license: String,
     pub tags: Vec<String>,
-    /// Display, für das das Theme gemacht ist (Kennung aus dem Katalog, z. B.
-    /// `turzx-9.2-usb`). Leer: nur die Größe der Leinwand zählt.
+    /// Display the theme is made for (identifier from the catalog, e.g.
+    /// `turzx-9.2-usb`). Empty: only the canvas size counts.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub display: String,
-    /// Aus welchem fremden Format das Theme umgewandelt wurde, z. B. `TURZX (.turtheme)`.
-    /// Leer: in Display Engine gemacht. Beim Teilen fragt Display Engine dann nach dem
-    /// ursprünglichen Urheber.
+    /// Which foreign format the theme was converted from, e.g. `TURZX (.turtheme)`. Empty: made in
+    /// Display Engine. When sharing, Display Engine then asks for the original author.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub origin: String,
-    /// Eigene Version („Fork“) eines Themes aus „Entdecken“: welches Theme das Vorbild ist.
-    /// Beim Teilen zeigt „Entdecken“ dann „Fork von …“ mit Verweis auf das Original.
+    /// Own version ("fork") of a theme from "Discover": which theme is the source.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fork_of: Option<ForkOf>,
 }
 
-/// Vorbild eines Forks (siehe [`Meta::fork_of`]).
+/// Source of a fork (see [`Meta::fork_of`]).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ForkOf {
-    /// Kennung in „Entdecken“ (leer: Vorbild war nicht geteilt).
+    /// Identifier in "Discover" (empty: source was not shared).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub id: String,
-    /// Name und Urheber des Vorbilds, wie sie beim Forken bekannt waren.
+    /// Name and author of the source, as known when forking.
     pub name: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub author: String,
@@ -348,15 +347,15 @@ pub struct ForkOf {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Canvas {
-    /// Referenzgröße in Pixeln (meist die des Displays, für das das Theme gemacht ist).
+    /// Reference size in pixels (usually that of the display the theme is made for).
     pub width: u32,
     pub height: u32,
     #[serde(default = "black")]
     pub background: String,
-    /// Neu zeichnen alle … Millisekunden (Uhr mit Sekunden: 1000).
+    /// Redraw all … milliseconds (clock with seconds: 1000).
     #[serde(default = "second")]
     pub refresh_ms: u32,
-    /// Länge der Zeitleiste in Sekunden; die Schlüsselbilder laufen in Schleife.
+    /// Length of the timeline in seconds; the keyframes loop.
     #[serde(default = "four", skip_serializing_if = "is_four")]
     pub duration: f32,
 }
@@ -374,7 +373,7 @@ fn second() -> u32 {
     1000
 }
 
-/// Rechteck in Leinwandanteilen.
+/// Rectangle in canvas proportions.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rect {
@@ -396,26 +395,26 @@ pub enum Align {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TextStyle {
-    /// Schriftfamilie aus Windows (`Segoe UI`) oder eine Datei im Theme (`assets/x.ttf`).
+    /// Font family from Windows (`Segoe UI`) or a file in the theme (`assets/x.ttf`).
     #[serde(default = "segoe")]
     pub font: String,
     #[serde(default)]
     pub bold: bool,
-    /// Anteil der Leinwandhöhe.
+    /// Share of the canvas height.
     pub size: f32,
     #[serde(default = "white")]
     pub color: String,
     #[serde(default)]
     pub align: Align,
-    /// Wie Windows GDI+ `DrawString` setzen (Themes aus der TURZX-App): Das Rechteck hängt
-    /// links/mittig/rechts und oben am GDI+-Zeilenkasten, der Text wird nicht verkleinert.
+    /// How Windows GDI+ `DrawString` works (themes from the TURZX app): the rectangle is anchored
+    /// left/center/right and at the top of the GDI+ line box, the text is not scaled down.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub gdi: bool,
-    /// Farbverlauf von `color` nach dieser Farbe (leer = einfarbig), über den Textkasten.
+    /// Color gradient from `color` to this color (empty = solid color), over the text box.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub gradient: String,
-    /// Richtung des Verlaufs: 0 waagerecht (links → rechts), 1 senkrecht (oben → unten),
-    /// 2 diagonal (links oben → rechts unten), 3 diagonal (rechts oben → links unten).
+    /// Direction of the gradient: 0 horizontal (left → right), 1 vertical (top → bottom), 2
+    /// diagonal (top left → bottom right), 3 diagonal (top right → bottom left).
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     pub gradient_dir: u8,
 }
@@ -431,28 +430,28 @@ fn white() -> String {
     "#ffffff".into()
 }
 
-/// Wie ein Sensorwert als Text erscheint. Feste Muster, keine freien Format-Strings.
+/// How a sensor value appears as text. Fixed patterns, no free format strings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ValueFormat {
-    /// Wert mit Einheit, passend skaliert (`63 °C`, `2,5 MB/s`).
+    /// Value with unit, scaled appropriately (`63 °C`, `2.5 MB/s`).
     #[default]
     ValueUnit,
-    /// Nur die Zahl, gerundet.
+    /// Just the number, rounded.
     Value,
-    /// Bytes als ganze Megabyte, ohne Einheit (für Hintergründe mit aufgemalter Einheit).
+    /// Bytes as whole megabytes, without unit (for backgrounds with a painted-in unit).
     Mb,
-    /// Bytes als Gigabyte mit einer Nachkommastelle, ohne Einheit.
+    /// Bytes as gigabytes with one decimal place, without unit.
     Gb,
-    /// MHz als GHz mit einer Nachkommastelle, ohne Einheit.
+    /// MHz as GHz with one decimal place, without unit.
     Ghz,
-    /// Bytes/s als ganze KB/s, ohne Einheit.
+    /// Bytes/s as whole KB/s, without unit.
     KbS,
-    /// Bytes/s als MB/s mit einer Nachkommastelle, ohne Einheit.
+    /// Bytes/s as MB/s with one decimal place, without unit.
     MbS,
-    /// Zahl mit zwei Nachkommastellen (z. B. Spannung in Volt).
+    /// Number with two decimal places (e.g. voltage in volts).
     Value2,
-    /// Bytes als ganze Gigabyte, ohne Einheit.
+    /// Bytes as whole gigabytes, without unit.
     Gb0,
 }
 
@@ -469,7 +468,7 @@ impl ValueFormat {
         ValueFormat::Gb0,
     ];
 
-    /// Name wie in `theme.json`.
+    /// Name as in `theme.json`.
     pub fn key(self) -> &'static str {
         match self {
             ValueFormat::ValueUnit => "value_unit",
@@ -488,8 +487,8 @@ impl ValueFormat {
         Self::ALL.into_iter().find(|f| f.key() == k)
     }
 
-    /// Datenrate mit angehängtem „KB/s“: ab 1 MB/s ganze MB/s, wie es die TURZX-App schreibt
-    /// („888KB/s“, „1MB/s“). `None`: gilt für diese Ausgabe nicht.
+    /// Data rate with appended "KB/s": from 1 MB/s whole MB/s, as the TURZX app writes it
+    /// ("888KB/s", "1MB/s"). `None`: does not apply to this output.
     pub fn rate(self, v: f64, suffix: &str) -> Option<(String, String)> {
         const MB: f64 = 1024.0 * 1024.0;
         let rest = suffix.trim_start().strip_prefix("KB/s")?;
@@ -503,7 +502,7 @@ impl ValueFormat {
         ))
     }
 
-    /// Wert als Text. `unit_text` formatiert mit Einheit (nur für `ValueUnit`).
+    /// Value as text. `unit_text` formats with unit (only for `ValueUnit`).
     pub fn apply(self, v: f64, de: bool, unit_text: impl FnOnce() -> String) -> String {
         let num = |v: f64, digits: usize| {
             let s = format!("{v:.digits$}");
@@ -524,7 +523,7 @@ impl ValueFormat {
     }
 }
 
-/// Feste Uhr- und Datumsmuster.
+/// Fixed clock and date patterns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ClockFormat {
@@ -533,55 +532,55 @@ pub enum ClockFormat {
     Time,
     /// 14:05:09
     TimeSeconds,
-    /// Montag, 29. November
+    /// Monday, November 29
     DateLong,
-    /// 29.11.2026 (DE) bzw. 2026-11-29 (EN)
+    /// 29.11.2026 (DE) or 2026-11-29 (EN)
     DateShort,
-    /// Montag
+    /// Monday
     Weekday,
-    /// 2026-11-29 (in jeder Sprache)
+    /// 2026-11-29 (in every language)
     DateIso,
-    /// Mo (DE) bzw. Mon (EN)
+    /// Mo (DE) or Mon (EN)
     WeekdayShort,
-    /// Mon (immer Englisch, wie „Day_en“ in TURZX-Themes)
+    /// Mon (always English, like "Day_en" in TURZX themes)
     WeekdayShortEn,
     /// 2026
     Year,
-    /// 11 (Monat, zweistellig)
+    /// 11 (month, two digits)
     Month,
-    /// 29 (Tag, zweistellig)
+    /// 29 (day, two digits)
     Day,
-    /// 14 (Stunde, zweistellig)
+    /// 14 (hour, two digits)
     Hour,
-    /// 05 (Minute, zweistellig)
+    /// 05 (minute, two digits)
     Minute,
-    /// 02 (Stunde im 12-Stunden-Takt, zweistellig; wie „h_12“ in TURZX-Themes)
+    /// 02 (hour in 12-hour format, two digits; like "h_12" in TURZX themes)
     Hour12,
-    /// 09 (Sekunde, zweistellig)
+    /// 09 (second, two digits)
     Second,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Layer {
-    /// Gefüllte Fläche, wahlweise mit runden Ecken.
+    /// Filled area, optionally with rounded corners.
     Rect {
         rect: Rect,
         color: String,
-        /// Eckenradius als Anteil der Leinwandhöhe.
+        /// Corner radius as a fraction of the canvas height.
         #[serde(default)]
         radius: f32,
     },
-    /// Bild aus dem Theme (`assets/…`).
+    /// Image from the theme (`assets/…`).
     Image {
         rect: Rect,
         src: String,
-        /// `true`: füllen und beschneiden, `false`: ganz zeigen.
+        /// `true`: fill and crop, `false`: show in full.
         #[serde(default)]
         cover: bool,
     },
-    /// Video aus dem Theme (`assets/…`, MP4 u. a.), läuft in Schleife. `poster` ist ein Bild,
-    /// das gezeigt wird, solange (oder wo) das Video nicht abgespielt werden kann.
+    /// Video from the theme (`assets/…`, MP4 etc.), played in a loop. `poster` is an image shown
+    /// while (or wherever) the video cannot be played.
     Video {
         rect: Rect,
         src: String,
@@ -589,12 +588,12 @@ pub enum Layer {
         cover: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         poster: Option<String>,
-        /// Ausschnitt des Videos (Anteile des Videobilds), der gezeigt wird. Gilt nur für das
-        /// Video, nicht für `poster` (das ist schon der fertige Ausschnitt).
+        /// Crop of the video (fractions of the video image) that is shown. Applies only to the
+        /// video, not to `poster` (that is already the finished crop).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         crop: Option<Rect>,
-        /// Drehung des Videobilds im Uhrzeigersinn (0, 90, 180, 270), nach `crop`. Für Videos,
-        /// die hochkant gespeichert sind, aber quer gezeigt werden (und umgekehrt).
+        /// Rotation of the video image clockwise (0, 90, 180, 270), after `crop`. For videos stored
+        /// in portrait but shown in landscape (and vice versa).
         #[serde(default, skip_serializing_if = "is_zero_u16")]
         rotate: u16,
     },
@@ -629,7 +628,7 @@ pub enum Layer {
         #[serde(default)]
         vertical: bool,
     },
-    /// Kreisbogen um die Mitte von `rect`.
+    /// Arc around the center of `rect`.
     Ring {
         rect: Rect,
         sensor: String,
@@ -640,15 +639,15 @@ pub enum Layer {
         color: String,
         #[serde(default = "track")]
         background: String,
-        /// Dicke als Anteil der Leinwandhöhe.
+        /// Thickness as a fraction of the canvas height.
         thickness: f32,
-        /// Start in Grad (0 = oben, im Uhrzeigersinn) und Umfang in Grad.
+        /// Start in degrees (0 = top, clockwise) and extent in degrees.
         #[serde(default = "start")]
         start: f32,
         #[serde(default = "sweep")]
         sweep: f32,
     },
-    /// Verlauf der letzten Werte als Linie mit Fläche.
+    /// Trend of the last values as a line with area.
     Graph {
         rect: Rect,
         sensor: String,
@@ -657,7 +656,7 @@ pub enum Layer {
         #[serde(default = "hundred")]
         max: f64,
         color: String,
-        /// Anzahl Punkte (bei 1 Bild/s = Sekunden).
+        /// Number of points (at 1 image/s = seconds).
         #[serde(default = "sixty")]
         points: u32,
     },
@@ -667,55 +666,55 @@ pub enum Layer {
         format: ClockFormat,
         style: TextStyle,
     },
-    /// Coverbild des Stücks, das gerade läuft (Spotify, Browser …).
+    /// Cover image of the track currently playing (Spotify, browser …).
     Cover {
         rect: Rect,
-        /// Eckenradius als Anteil der Leinwandhöhe.
+        /// Corner radius as a fraction of the canvas height.
         #[serde(default)]
         radius: f32,
     },
-    /// Balken, die zu dem ausschlagen, was gerade zu hören ist.
+    /// Bars that react to what is currently being listened to.
     Visualizer {
         rect: Rect,
         color: String,
         #[serde(default = "bars")]
         bars: u32,
-        /// Wie die Balken reagieren: leer = wie in den Einstellungen, sonst `soft`,
-        /// `direct` oder `hard`.
+        /// How the bars react: empty = as in the settings, otherwise `soft`,
+        /// `direct` or `hard`.
         #[serde(default, skip_serializing_if = "String::is_empty")]
         response: String,
     },
-    /// Fallende Teilchen als fertiger Effekt: Regen, Schnee oder Blätter.
+    /// Falling particles as a finished effect: rain, snow or leaves.
     Particles {
         rect: Rect,
-        /// `rain`, `snow` oder `leaves`.
+        /// `rain`, `snow` or `leaves`.
         effect: String,
         color: String,
         #[serde(default = "amount")]
         amount: u32,
-        /// Tempo und Größe in Prozent.
+        /// Speed and size in percent.
         #[serde(default = "percent")]
         speed: u32,
         #[serde(default = "percent")]
         size: u32,
     },
-    /// 3D-Objekt, zu einem flachen Bild gezeichnet.
+    /// 3D object, drawn to a flat image.
     Model {
         rect: Rect,
-        /// `builtin:cube` u. a. oder eine OBJ-/STL-Datei in `assets/`.
+        /// `builtin:cube` etc. or an OBJ/STL file in `assets/`.
         src: String,
         color: String,
-        /// Neigung, Drehung um die Hochachse und in der Bildebene, in Grad.
+        /// Tilt, rotation about the vertical axis and in the image plane, in degrees.
         #[serde(default)]
         rx: f32,
         #[serde(default)]
         ry: f32,
         #[serde(default)]
         rz: f32,
-        /// Sekunden für eine Umdrehung um die Hochachse (0 = steht still).
+        /// Seconds for one revolution about the vertical axis (0 = stands still).
         #[serde(default, skip_serializing_if = "is_zero_f32")]
         spin: f32,
-        /// Nur das Kantennetz zeichnen.
+        /// Draw only the edge network.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         wire: bool,
     },
@@ -733,10 +732,10 @@ fn start() -> f32 {
 fn sweep() -> f32 {
     270.0
 }
-/// Arten von [`Layer::Particles`].
+/// Types of [`Layer::Particles`].
 pub const EFFECTS: [&str; 3] = ["rain", "snow", "leaves"];
 
-/// Auswahl im Editor für die Reaktion des Equalizers; `eq_auto` wird leer gespeichert.
+/// Selection in the editor for the equalizer's reaction; `eq_auto` is stored as empty.
 pub const RESPONSES: [&str; 4] = ["eq_auto", "eq_soft", "eq_direct", "eq_hard"];
 
 fn amount() -> u32 {
@@ -749,9 +748,9 @@ fn bars() -> u32 {
     24
 }
 
-/// Farbe aus dem Coverbild des laufenden Stücks (Wert für `Fx::color_from`).
+/// Color from the cover image of the currently playing track (value for `Fx::color_from`).
 pub const COVER_COLOR: &str = "media.cover";
-/// Feste Bedingungen für `Fx::show_if` neben den eigenen Ja/Nein-Eigenschaften.
+/// Fixed conditions for `Fx::show_if` in addition to its own yes/no properties.
 pub const SHOW_IF_BUILTIN: [&str; 2] = ["media.playing", "mic.muted"];
 
 fn sixty() -> u32 {
@@ -759,7 +758,7 @@ fn sixty() -> u32 {
 }
 
 impl Layer {
-    /// Zeigt etwas vom laufenden Stück (Cover oder `{media.…}`).
+    /// Shows something from the currently playing track (cover or `{media.…}`).
     pub fn is_media(&self) -> bool {
         match self {
             Layer::Cover { .. } | Layer::Visualizer { .. } => true,
@@ -768,7 +767,7 @@ impl Layer {
         }
     }
 
-    /// Sensor, den diese Ebene braucht.
+    /// Sensor that this layer needs.
     pub fn sensor(&self) -> Option<&str> {
         match self {
             Layer::Sensor { sensor, .. }
@@ -780,7 +779,7 @@ impl Layer {
     }
 }
 
-/// Farbe aus `#rrggbb` oder `#rrggbbaa`.
+/// Color from `#rrggbb` or `#rrggbbaa`.
 pub fn parse_color(s: &str) -> Option<[u8; 4]> {
     let h = s.strip_prefix('#')?;
     if !h.is_ascii() {
@@ -798,8 +797,8 @@ fn is_zero_u16(v: &u16) -> bool {
     *v == 0
 }
 
-/// Uhrzeiger: Pseudo-Sensoren für `Fx::rotate_from`, die aus der Uhrzeit kommen. Stunde 0–12,
-/// Minute und Sekunde 0–60; Stunde und Minute laufen stufenlos mit.
+/// Clock hands: pseudo-sensors for `Fx::rotate_from` derived from the time of day. Hour 0–12,
+/// minute and second 0–60; hour and minute move continuously.
 pub const CLOCK_NEEDLES: [&str; 4] = [
     "clock.hour12",
     "clock.hour24",
@@ -807,7 +806,7 @@ pub const CLOCK_NEEDLES: [&str; 4] = [
     "clock.second",
 ];
 
-/// Wert eines Uhrzeigers, `None` bei anderen Kennungen.
+/// Value of a clock hand, `None` for other identifiers.
 pub fn clock_needle(id: &str, t: &crate::clock::LocalTime) -> Option<f64> {
     let s = t.second as f64;
     let m = t.minute as f64 + s / 60.0;

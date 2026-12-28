@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Gemeinsame Daten von Display Engine: Einstellungen, Bibliothek, Profile,
-//! Zustimmungen und die Verbindung zwischen `de.exe` und dem Programm.
+//! Shared data from Display Engine: settings, library, profiles, consents and the connection
+//! between `de.exe` and the program.
 //!
-//! Alles liegt als TOML im Einstellungsordner (`%APPDATA%\Display Engine`). Dateien werden
-//! erst in eine Zwischendatei geschrieben und dann umbenannt, damit ein Absturz nichts zerstört.
+//! Everything is stored as TOML in the settings directory (`%APPDATA%\Display Engine`). Files are
+//! first written to an intermediate file and then renamed, so that a crash does not destroy
+//! anything.
 
 pub mod autostart;
 pub mod consent;

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Farbausgleich je Display mit Standard je Modell. Die Korrektur passiert in der Software,
-//! bevor ein Bild gesendet wird; die Displays melden keine eigenen Farbwerte.
+//! Per-display color balance with per-model defaults. The correction happens in software, before an
+//! image is sent; the displays do not report their own color values.
 
 use super::*;
 use crate::Cc;
 use de_core::settings::ColorCorrection;
 
-/// Laufende Kalibrierung: Display und Zustand von vorher (zum Abbrechen).
+/// Ongoing calibration: display and state from before (to cancel).
 pub struct Calib {
     key: String,
     prev_color: Option<ColorCorrection>,
@@ -14,7 +14,7 @@ pub struct Calib {
     step: i32,
 }
 
-/// Prozentwerte in den Faktor für die Bildkorrektur umrechnen.
+/// Convert percentage values into the factor for the image correction.
 pub fn fix_of(c: ColorCorrection) -> de_render::ColorFix {
     let t = warmth_gain(c.warmth);
     de_render::ColorFix {
@@ -34,8 +34,8 @@ pub fn fix_of(c: ColorCorrection) -> de_render::ColorFix {
     }
 }
 
-/// Faktoren je Kanal für die Farbwärme. Nur abschwächen, nie verstärken: So bleibt Weiß
-/// unbeschnitten. Wärmer = weniger Blau (und etwas Grün), kühler = weniger Rot.
+/// Per-channel factors for color warmth. Only attenuate, never amplify: this keeps white uncut.
+/// Warmer = less blue (and a little green), cooler = less red.
 pub fn warmth_gain(warmth: u16) -> [f32; 3] {
     let w = (warmth as f32 - 100.0) / 100.0;
     if w >= 0.0 {
@@ -52,14 +52,14 @@ impl App {
             .map(|m| m.id.clone())
     }
 
-    /// Farbausgleich, der für ein Display gilt.
+    /// Color balance that applies to one display.
     pub(super) fn fix_for(&self, key: &str) -> de_render::ColorFix {
         let model = self.model_id_of(key);
         fix_of(self.settings.color_for(key, model.as_deref()))
     }
 
-    /// Ausgleich, der für ein Display gilt, an die Engine geben. Vorschau und Kacheln des
-    /// gewählten Displays zeigen ihn mit.
+    /// Hand the balance that applies to one display to the engine. Preview and tiles of the
+    /// selected display show it too.
     pub(super) fn send_color(&self, key: &str) {
         let _ = self.engine.send(Cmd::Color {
             key: key.to_string(),
@@ -70,14 +70,14 @@ impl App {
         }
     }
 
-    /// Für alle bekannten Displays senden (nach jeder Geräteliste).
+    /// Send to all known displays (after each device list).
     pub(super) fn send_all_colors(&self) {
         for d in &self.devices {
             self.send_color(&d.info.key);
         }
     }
 
-    /// Werte des gewählten Displays in den Dialog schreiben.
+    /// Write the values of the selected display into the dialog.
     pub(super) fn push_color(&self) {
         let Some(w) = &self.window else { return };
         let g = w.global::<Cc>();
@@ -142,11 +142,11 @@ impl App {
         self.schedule_save();
         self.send_color(&key);
         self.push_color();
-        // Große Vorschau mit neuem Farbausgleich (schickt nichts ans Display).
+        // Large preview with the new color balance (sends nothing to the display).
         self.request_preview(None);
     }
 
-    /// Schritt der Kalibrierung zeigen (1 Einleitung, 2–5 mit Testbild auf dem Display).
+    /// Show the calibration step (1 introduction, 2–5 with a test image on the display).
     fn calib_go(&mut self, step: i32) {
         let step = step.clamp(1, 5);
         if self.calib.is_none() {
@@ -187,15 +187,15 @@ impl App {
         }
     }
 
-    /// Testbild der Kalibrierung klein für das Fenster. Direkt in kleiner Größe gezeichnet:
-    /// Verkleinert man das große Bild, bleiben von den feinen Linien nur die weißen übrig.
+    /// Small calibration test image for the window. Drawn directly at small size: if the large
+    /// image is downscaled, only the white lines remain of the fine lines.
     fn calib_preview(&self, key: &str, kind: u32) -> Option<image::RgbaImage> {
         use de_devices::catalog::{Rect, Size};
         let model = self.device(key).and_then(|d| d.info.model.clone())?;
         let rot = self.display_rotation(key);
         let design = de_render::design_size(model.framebuffer, rot);
         let vis = de_render::visible_in_design(model.visible, model.framebuffer, rot);
-        // Etwa so groß, wie die Vorschau im Fenster ist (580 × 120).
+        // About as large as the preview in the window is (580 × 120).
         let f = (580.0 / design.width as f32)
             .min(120.0 / design.height as f32)
             .min(1.0);
@@ -217,7 +217,7 @@ impl App {
         Some(de_render::patterns::calibration(small, svis, kind))
     }
 
-    /// Kalibrierung beenden; mit `keep == false` gelten wieder die Werte von vorher.
+    /// End the calibration; with `keep == false` the values from before apply again.
     fn calib_end(&mut self, keep: bool) {
         let Some(c) = self.calib.take() else { return };
         if !keep {
@@ -245,11 +245,11 @@ impl App {
         self.schedule_save();
         self.send_color(&key);
         self.push_color();
-        // Große Vorschau mit neuem Farbausgleich (schickt nichts ans Display).
+        // Large preview with the new color balance (sends nothing to the display).
         self.request_preview(None);
     }
 
-    /// Aktuelle Werte als Standard für das Modell; das Display folgt danach dem Standard.
+    /// Current values as the default for the model; the display then follows the default.
     fn color_save_default(&mut self) {
         let Some(key) = self.current_key() else {
             return;

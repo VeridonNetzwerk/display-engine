@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Laden und sicheres Speichern von TOML-Dateien.
+//! Loading and safely saving TOML files.
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -11,14 +11,15 @@ pub enum StoreError {
     Write { path: PathBuf, message: String },
 }
 
-/// Ergebnis des Ladens. `recovered` nennt die Sicherung, falls die Datei kaputt war.
+/// Result of loading. `recovered` names the backup, if the file was corrupt.
 pub struct Loaded<T> {
     pub value: T,
     pub recovered: Option<PathBuf>,
 }
 
-/// Lädt `path`. Fehlt die Datei, gibt es die Vorgabe. Ist sie kaputt, wird sie als
-/// `<name>.kaputt.toml` beiseitegelegt (nie gelöscht) und die Vorgabe geliefert.
+/// Loads `path`. If the file is missing, the default is returned. If it is corrupt, it is moved
+/// aside as
+/// `<name>.kaputt.toml` (never deleted) and the default is returned.
 pub(crate) fn load<T: DeserializeOwned + Default>(path: &Path) -> Loaded<T> {
     let Ok(text) = std::fs::read_to_string(path) else {
         return Loaded {

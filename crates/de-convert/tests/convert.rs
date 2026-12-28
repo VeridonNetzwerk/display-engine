@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Import und Export mit selbst gebauten Dateien (keine fremden Dateien im Repository).
+//! Import and export with self-built files (no foreign files in the repository).
 
 use de_convert::nrbf::build::W;
 use de_convert::{ConvertError, Status};
@@ -26,7 +26,7 @@ fn tmp(name: &str) -> PathBuf {
 const LIB: i32 = 2;
 const DRAWING: i32 = 3;
 
-/// Baut eine kleine `.turtheme` nach der Formatbeschreibung (TURZX V3.07).
+/// Builds a small `.turtheme` following the format specification (TURZX V3.07).
 struct T {
     w: W,
     next: i32,
@@ -101,7 +101,7 @@ impl T {
             .class(aid, "UsbMonitorL.TextAlignment", &[("index", 0, 8)], LIB);
         self.w.i32(align);
     }
-    /// Text/Data-Element: GraphItem mit m_data und fontConfig.
+    /// Text/data element: GraphItem with m_data and fontConfig.
     fn text(&mut self, id: i32, kind: &str, x: i32, y: i32, data: &str, value: &str) {
         self.w.class(
             id,
@@ -162,13 +162,13 @@ fn turtheme(extra_class: Option<&str>) -> Vec<u8> {
         .s("System.Collections.Generic.List`1[[UsbMonitorL.GraphItem]]");
     t.w.i32(2).s("_items").s("_size").u8(5).u8(0).u8(8);
     t.w.reference(12).i32(7);
-    // Feld mit 8 Plätzen, 7 belegt
+    // Field with 8 slots, 7 occupied
     t.w.u8(0x10).i32(12).i32(8);
     for id in 20..27 {
         t.w.reference(id);
     }
     t.w.null();
-    // 20: Hintergrundbild
+    // 20: Background image
     t.w.class(
         20,
         "UsbMonitorL.GraphImage",
@@ -186,13 +186,13 @@ fn turtheme(extra_class: Option<&str>) -> Vec<u8> {
     t.string(r"D:\Bilder\hintergrund.png");
     t.string("Image");
     t.w.i32(0).i32(0);
-    // 21: fester Text
+    // 21: Fixed text
     t.text(21, "Text", 100, 50, "StaticText", "Hallo");
-    // 22: CPU-Last mit Einheit
+    // 22: CPU load with unit
     t.text(22, "Data", 100, 120, "CPULOAD", "88");
-    // 23: CPU-Temperatur → verloren
+    // 23: CPU temperature → lost
     t.text(23, "Data", 100, 190, "CPUTEMP", "88");
-    // 24: Balken GPU-Last
+    // 24: GPU load bar
     t.w.class(
         24,
         "UsbMonitorL.GraphStatuBar",
@@ -216,7 +216,7 @@ fn turtheme(extra_class: Option<&str>) -> Vec<u8> {
     t.string("StatuBar");
     t.w.i32(600).i32(100);
     t.m_data("GPULOAD", "50", false);
-    // 25: Ring RAM-Last
+    // 25: RAM load ring
     t.w.class(
         25,
         "UsbMonitorL.GraphArchBar",
@@ -241,14 +241,14 @@ fn turtheme(extra_class: Option<&str>) -> Vec<u8> {
     t.string("ArchBar");
     t.w.i32(1000).i32(100);
     t.m_data("RAMLOAD", "50", false);
-    // 26: Uhrzeit mit Sekunden
+    // 26: Time with seconds
     t.text(26, "Data", 1500, 100, "TIME", "12:00:00");
     if let Some(c) = extra_class {
         t.w.class(90, c, &[("x", 0, 8)], LIB);
         t.w.i32(1);
     }
     let mut b = t.w.end();
-    // Wie im Original: Nullen hinter dem Ende.
+    // As in the original: zeros after the end.
     b.extend_from_slice(&[0u8; 4096]);
     b
 }
@@ -262,7 +262,7 @@ fn turtheme_imports_with_report() {
     let t = &i.package.theme;
     assert_eq!((t.canvas.width, t.canvas.height), (1920, 480));
     assert_eq!(t.meta.name, "Probe");
-    // Kein Pfad vom Autor-PC im Ergebnis
+    // No path from the author's PC in the result
     let json = serde_json_like(&i.package);
     assert!(
         !json.contains("Autor") && !json.contains("Bilder"),
@@ -289,7 +289,7 @@ fn turtheme_imports_with_report() {
             assert_eq!(sensor, "cpu.load");
             assert_eq!(*format, ValueFormat::Value);
             assert_eq!(suffix, "%", "ShowUnit hängt das Zeichen wie im Original an");
-            // 24 pt = 32 px bei 96 dpi
+            // 24 pt = 32 px at 96 dpi
             assert!((style.size * 480.0 - 32.0).abs() < 0.01);
             assert_eq!(style.color, "#ffffff");
         }
@@ -324,9 +324,9 @@ fn turtheme_imports_with_report() {
             assert_eq!(*sweep, 270.0);
             assert_eq!(color, "#ff0000");
             assert_eq!(background, "#d3d3d3", "LightGray");
-            // Breite auf ungerade aufgerundet: 21 px
+            // Width rounded up to odd: 21 px
             assert!((thickness * 480.0 - 21.0).abs() < 0.01);
-            // Mitte bleibt bei posX + Durchmesser/2
+            // Center stays at posX + diameter/2
             assert!(((rect.x + rect.w / 2.0) * 1920.0 - 1100.0).abs() < 0.01);
         }
         l => panic!("{l:?}"),
@@ -349,7 +349,7 @@ fn turtheme_imports_with_report() {
     assert!(i.report.counts().0 >= 3);
 }
 
-/// Grob: alle Texte des Pakets aneinander (für die Pfad-Prüfung).
+/// Rough: all texts of the package concatenated (for the path check).
 fn serde_json_like(p: &de_theme::Package) -> String {
     format!("{:?}{:?}", p.theme, p.assets.keys().collect::<Vec<_>>())
 }
@@ -363,12 +363,12 @@ fn turtheme_with_foreign_class_is_rejected() {
         de_convert::import(&f).unwrap_err(),
         ConvertError::UnknownClass("System.Windows.Data.ObjectDataProvider".into())
     );
-    // Kaputte Datei: abgeschnitten
+    // Broken file: truncated
     let mut b = turtheme(None);
     b.truncate(300);
     std::fs::write(&f, b).unwrap();
     assert!(matches!(de_convert::import(&f), Err(ConvertError::Nrbf(_))));
-    // Gar kein NRBF
+    // No NRBF at all
     std::fs::write(&f, b"PK\x03\x04 kein theme").unwrap();
     assert!(de_convert::import(&f).is_err());
 }
@@ -393,7 +393,7 @@ fn data_file() -> Vec<u8> {
     w.class(10, "System.Drawing.Bitmap", &[("Data", 7, 2)], 2);
     w.reference(11);
     w.bytes(11, &png(480, 320, [0, 0, 80]));
-    // barList: List mit einem Balken
+    // barList: list with one bar
     w.class(
         20,
         "System.Collections.Generic.List`1[[Lcd.TBar]]",
@@ -421,7 +421,7 @@ fn data_file() -> Vec<u8> {
         .i32(200)
         .i32(150)
         .i32(0);
-    // tipList: ein fester Text
+    // tipList: one fixed text
     w.class(
         30,
         "System.Collections.Generic.List`1[[Lcd.TTip]]",
@@ -469,7 +469,7 @@ fn data_theme_imports() {
     match &*t.layers[2] {
         Layer::Bar { rect, sensor, .. } => {
             assert_eq!(sensor, "cpu.load");
-            // ohne Höhe: 13 px wie im Original
+            // without height: 13 px as in the original
             assert!((rect.h * 320.0 - 13.0).abs() < 0.01);
         }
         l => panic!("{l:?}"),
@@ -589,8 +589,8 @@ fn turing_yaml_imports() {
         .iter()
         .map(|l| de_theme::edit::kind_of(l))
         .collect();
-    // Bild, Text, CPU-Text, Balken, (Feld), CPU-Temperatur, Ring, (Feld hinter der Uhr), Uhr,
-    // (Feld), Wetter-Temperatur
+    // Image, text, CPU text, bar, (field), CPU temperature, ring, (field behind the clock), clock,
+    // (field), weather temperature
     assert_eq!(
         kinds,
         [
@@ -624,7 +624,7 @@ fn turing_yaml_imports() {
         "SHOW: False wird nicht gemeldet"
     );
     match &*t.layers[10] {
-        // Mit WIDTH ist X der linke Rand des Kastens, ANCHOR r richtet darin rechts aus.
+        // With WIDTH, X is the left edge of the box, ANCHOR r aligns to the right inside it.
         Layer::Sensor { rect, style, .. } => {
             assert_eq!((rect.x * 480.0).round(), 270.0);
             assert_eq!((rect.w * 480.0).round(), 200.0);
@@ -634,7 +634,7 @@ fn turing_yaml_imports() {
     }
     match &*t.layers[6] {
         Layer::Ring { start, sweep, .. } => {
-            // PIL 120° (vier Uhr) → bei uns 210°, Umfang 300°
+            // PIL 120° (four o'clock) → 210° for us, circumference 300°
             assert_eq!(*start, 210.0);
             assert_eq!(*sweep, 300.0);
         }
@@ -661,7 +661,7 @@ fn turing_export_round_trips() {
     let yaml = std::fs::read_to_string(out.join("theme.yaml")).unwrap();
     assert!(yaml.contains("DISPLAY_SIZE: '3.5\"'"), "{yaml}");
     assert!(yaml.contains("DISPLAY_ORIENTATION: landscape"));
-    // Wieder einlesen: dieselben Werte kommen heraus.
+    // Reading it in again: the same values come out.
     let back = de_convert::import(&out).unwrap();
     let sensors = |t: &de_theme::Theme| {
         let mut v: Vec<String> = t
@@ -705,7 +705,7 @@ fn export_reports_duplicates_and_unknown_values() {
         txt.contains("only once") && txt.contains("no such value"),
         "{txt}"
     );
-    // 1920×462 passt am besten auf 8,8″ quer
+    // 1920×462 fits best on 8.8″ landscape
     let yaml = std::fs::read_to_string(out.join("theme.yaml")).unwrap();
     assert!(
         yaml.contains("'8.8\"'") && yaml.contains("landscape"),
@@ -738,7 +738,7 @@ fn turzx_export_reads_back() {
         "nur der Verlauf geht verloren: {}",
         r.to_text(true)
     );
-    // Nur Klassen aus echten TURZX-Themes; unser Leser nimmt die Datei an.
+    // Only classes from real TURZX themes; our reader accepts the file.
     assert_eq!(de_convert::detect(&out), Some(de_convert::Format::Turtheme));
     let back = de_convert::import(&out).unwrap();
     let t = &back.package.theme;
@@ -755,19 +755,19 @@ fn turzx_export_reads_back() {
             _ => "other",
         })
         .collect();
-    // Unten Bild (Hintergrund, Fläche, Text), dann die lebenden Teile, oben wieder ein Bild.
+    // Image at the bottom (background, area, text), then the live parts, an image again at the top.
     assert_eq!(
         kinds,
         ["image", "sensor", "clock", "bar", "ring", "image"],
         "{}",
         back.report.to_text(true)
     );
-    // Falsche Größe wird abgelehnt.
+    // Wrong size is rejected.
     p.theme.canvas.width = 1000;
     assert!(de_convert::export_turzx(&p, &tmp("turzx2").join("x.turtheme")).is_err());
 }
 
-/// Kleines Theme mit allen Ebenenarten und einem Bild.
+/// Small theme with all layer types and one image.
 fn all_kinds() -> de_theme::Package {
     let mut p = de_theme::Package {
         theme: de_theme::edit::blank(800, 480, "Alles"),
@@ -820,7 +820,7 @@ fn kinds(t: &de_theme::model::Theme) -> Vec<&'static str> {
         .collect()
 }
 
-/// Zwei Rechtecke sind (in Pixeln) fast gleich.
+/// Two rectangles are (in pixels) almost identical.
 fn near(a: &de_theme::model::Rect, b: &de_theme::model::Rect, w: f32, h: f32) -> bool {
     (a.x - b.x).abs() * w < 1.5
         && (a.y - b.y).abs() * h < 1.5
@@ -851,7 +851,7 @@ fn libre_panel_export_reads_back() {
         t.canvas.background
     );
     assert_eq!(kinds(t), kinds(&p.theme), "{}", back.report.to_text(true));
-    // Lage der nicht-Text-Ebenen bleibt auf den Pixel genau, Ringwinkel und Sensoren auch.
+    // Position of the non-text layers stays pixel-exact, ring angles and sensors too.
     for (a, b) in p.theme.layers.iter().zip(&t.layers) {
         match (&a.layer, &b.layer) {
             (
@@ -954,7 +954,7 @@ fn bezel_export_reads_back() {
                     rect: rb, text: y, ..
                 },
             ) => {
-                // Bezels Import legt eine Zeile in die Mitte des Rahmens: gleiche Mitte.
+                // Bezel import places a line in the middle of the frame: same center.
                 let mid = |r: &de_theme::model::Rect| (r.y + r.h / 2.0) * 480.0;
                 assert!((mid(ra) - mid(rb)).abs() < 1.5 && (ra.x - rb.x).abs() * 800.0 < 1.5);
                 assert_eq!(x, y);
@@ -962,7 +962,7 @@ fn bezel_export_reads_back() {
             _ => {}
         }
     }
-    // Pflichtfelder laut Bezel: schema 1, orientation, id als Zahl.
+    // Mandatory fields per the bezel: schema 1, orientation, id as a number.
     let f = std::fs::File::open(&out).unwrap();
     let mut z = zip::ZipArchive::new(f).unwrap();
     let mut s = String::new();
@@ -1041,8 +1041,8 @@ STATS:
             _ => None,
         })
         .collect();
-    // PERCENT_TEXT ist der Prozentwert, TEXT die belegten GB; Einheiten und Auffüllen auf
-    // `min_size` Zeichen wie in stats.py (MIN_SIZE im Theme gilt für Texte).
+    // PERCENT_TEXT is the percentage value, TEXT the occupied GB; units and padding to
+    // `min_size` characters as in stats.py (MIN_SIZE in the theme applies to texts).
     let s = |a: &str, b: &str, n: u32| (a.to_string(), b.to_string(), n);
     assert_eq!(
         got,
@@ -1055,7 +1055,7 @@ STATS:
             s("disk.C.used", " G", 5),
         ]
     );
-    // Gegen den Uhrzeigersinn: vom Start (0° = 3 Uhr → bei uns 90°) aus rückwärts, 90° weit.
+    // Counterclockwise: backwards from the start (0° = 3 o'clock → 90° for us), 90° wide.
     let ring = i
         .package
         .theme

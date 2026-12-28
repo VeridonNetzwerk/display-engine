@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! GPU-Werte für alle Hersteller über Windows selbst, wie im Task-Manager:
-//! - DXGI: welche GPU die Haupt-GPU ist (die mit dem meisten eigenen VRAM) und ihr VRAM.
-//! - D3DKMT (`KMTQAITYPE_ADAPTERPERFDATA`, `KMTQAITYPE_NODEPERFDATA`, ab WDDM 2.4):
-//!   Temperatur, Lüfterdrehzahl und Takt der 3D-Engine.
+//! GPU values for all vendors via Windows itself, as in the Task Manager:
+//! - DXGI: which GPU is the main GPU (the one with the most dedicated VRAM) and its VRAM.
+//! - D3DKMT (`KMTQAITYPE_ADAPTERPERFDATA`, `KMTQAITYPE_NODEPERFDATA`, from WDDM 2.4):
+//!   temperature, fan speed and clock of the 3D engine.
 //!
-//! Das kostet kaum Speicher, anders als die Bibliotheken der GPU-Hersteller.
+//! This costs hardly any memory, unlike the GPU vendors' libraries.
 
 use windows::Wdk::Graphics::Direct3D::*;
 use windows::Win32::Foundation::LUID;
@@ -13,13 +13,13 @@ use windows::Win32::Graphics::Dxgi::*;
 pub struct MainGpu {
     pub luid: LUID,
     pub vram_total: u64,
-    /// D3DKMT-Handle der Haupt-GPU (falls Windows die Leistungsdaten liefert).
+    /// D3DKMT handle of the main GPU (if Windows provides the performance data).
     handle: Option<u32>,
-    /// Alle geöffneten Handles, um sie wieder zu schließen.
+    /// All open handles, so they can be closed again.
     open: Vec<u32>,
 }
 
-// Nur Zahlen-Handles, die allein dieser Struktur gehören.
+// Only numeric handles that belong to this structure alone.
 unsafe impl Send for MainGpu {}
 
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -60,7 +60,7 @@ impl MainGpu {
         })
     }
 
-    /// `luid_0x00000000_0x0000d1a2` – so heißt die GPU in den Leistungsindikatoren.
+    /// `luid_0x00000000_0x0000d1a2` – this is how the GPU is named in the performance counters.
     pub fn pdh_tag(&self) -> String {
         format!(
             "luid_0x{:08x}_0x{:08x}",
@@ -77,7 +77,7 @@ impl MainGpu {
         unsafe {
             let mut a = D3DKMT_ADAPTER_PERFDATA::default();
             if query(h, KMTQAITYPE_ADAPTERPERFDATA, &mut a) {
-                // Zehntel Grad Celsius; 0 heißt „liefert der Treiber nicht“.
+                // Tenths of a degree Celsius; 0 means "not provided by the driver".
                 if a.Temperature > 0 {
                     p.temp = Some(a.Temperature as f64 / 10.0);
                 }
@@ -85,7 +85,7 @@ impl MainGpu {
                     p.fan_rpm = Some(a.FanRPM as f64);
                 }
             }
-            // Knoten 0 ist die 3D-Engine.
+            // Node 0 is the 3D engine.
             let mut n = D3DKMT_NODE_PERFDATA::default();
             if query(h, KMTQAITYPE_NODEPERFDATA, &mut n) && n.Frequency > 0 {
                 p.clock = Some(n.Frequency as f64 / 1_000_000.0);
@@ -116,8 +116,8 @@ impl Drop for MainGpu {
     }
 }
 
-/// Echte (keine Software-)GPU mit dem meisten eigenen VRAM: (LUID, VRAM in Bytes).
-/// Name der Haupt-GPU, wie der Treiber ihn meldet (z. B. „NVIDIA GeForce RTX 3080 Ti“).
+/// Real (not software) GPU with the most dedicated VRAM: (LUID, VRAM in bytes). Name of the main
+/// GPU, as reported by the driver (e.g. "NVIDIA GeForce RTX 3080 Ti").
 pub fn main_name() -> Option<String> {
     unsafe {
         let f: IDXGIFactory1 = CreateDXGIFactory1().ok()?;

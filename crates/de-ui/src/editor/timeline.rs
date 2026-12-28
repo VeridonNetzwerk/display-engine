@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Zeitleiste des Editors. Solange sie offen ist, zeigt der Editor die Ebenen so, wie sie zur
-//! gewählten Zeit aussehen; mit „Aufnahme“ wird jede Änderung an Lage, Größe, Drehung oder
-//! Deckkraft zu einem Schlüsselbild.
+//! Editor timeline. While it is open, the editor shows the layers as they look at the given time;
+//! with "Record" every change to position, size, rotation or opacity becomes a keyframe.
 
 use super::*;
 use crate::EdTrack;
 use de_theme::anim::{self, Ease};
 use de_theme::model::LayerEntry;
 
-/// Schlüsselbilder liegen auf diesem Raster (Sekunden).
+/// Keyframes snap to this grid (seconds).
 const STEP: f32 = 0.05;
 
 #[derive(Default)]
@@ -17,9 +16,9 @@ pub(super) struct Timeline {
     pub record: bool,
     pub time: f32,
     pub playing: bool,
-    /// Zeitpunkt, zu dem das Abspielen bei 0 begonnen hätte.
+    /// The time at which playback would have started at 0.
     from: Option<Instant>,
-    /// Die unveränderten Ebenen, solange gerade an den gezeigten gearbeitet wird.
+    /// The unchanged layers, as long as work is currently being done on the ones shown.
     pub base: Option<Vec<LayerEntry>>,
 }
 
@@ -28,12 +27,12 @@ fn snap(t: f32, max: f32) -> f32 {
 }
 
 impl Editor {
-    /// Aufnahme: Änderungen werden zu Schlüsselbildern.
+    /// Record: changes become keyframes.
     pub(super) fn recording(&self) -> bool {
         self.tl.open && self.tl.record
     }
 
-    /// Die Ebene, wie sie gerade zu sehen ist.
+    /// The layer as it currently appears.
     pub(super) fn seen(&self, l: &LayerEntry) -> LayerEntry {
         if self.tl.open {
             anim::pose(l, self.tl.time)
@@ -42,7 +41,7 @@ impl Editor {
         }
     }
 
-    /// Uhr für Animationen: bei offener Zeitleiste die gewählte Zeit.
+    /// Clock for animations: with the timeline open, the chosen time.
     pub(super) fn preview_secs(&self) -> f64 {
         if self.tl.open {
             self.tl.time as f64
@@ -51,7 +50,7 @@ impl Editor {
         }
     }
 
-    /// Stand für „Rückgängig“ festhalten (nie den gerade gezeigten Zwischenstand).
+    /// Pin the state for "Undo" (never the intermediate state currently shown).
     pub(super) fn history(
         &mut self,
         mut before: de_theme::Theme,
@@ -66,9 +65,9 @@ impl Editor {
         self.hist.record(&before, sel, key);
     }
 
-    /// Führt eine Änderung an Lage oder Aussehen so aus, wie man sie sieht: bei offener
-    /// Zeitleiste an den Ebenen zur gewählten Zeit, danach zurückgerechnet. `f` darf keine
-    /// Ebenen hinzufügen, löschen oder umsortieren.
+    /// Carries out a change to position or appearance as one sees it: with the timeline open, on
+    /// the layers at the chosen time, then back-computed. `f` must not add, delete or reorder
+    /// layers.
     pub fn posed(&mut self, w: &AppWindow, f: impl FnOnce(&mut Self, &AppWindow)) {
         if !self.tl.open || self.tl.base.is_some() || self.pkg().is_none() {
             return f(self, w);
@@ -98,7 +97,7 @@ impl Editor {
         self.pkg().map_or(4.0, |p| p.theme.canvas.duration)
     }
 
-    /// Nach einem Zeitwechsel: Bild, Rahmen und Werte neu zeigen.
+    /// After a time change: show the image, frame and values anew.
     fn tl_show(&mut self, w: &AppWindow) {
         self.redraw(w);
         self.push_sel(w);
@@ -132,7 +131,7 @@ impl Editor {
         }
     }
 
-    /// Nächstes Bild beim Abspielen. `false`: es läuft nicht.
+    /// Next frame during playback. `false`: it does not run.
     pub(super) fn tl_step(&mut self, w: &AppWindow) -> bool {
         if !self.tl.open || !self.tl.playing {
             return false;
@@ -156,7 +155,7 @@ impl Editor {
         self.tl_show(w);
     }
 
-    /// Eine Änderung an den Schlüsselbildern der gewählten Ebenen, mit „Rückgängig“.
+    /// A change to the keyframes of the chosen layers, with "Undo".
     fn edit_keys(
         &mut self,
         layers: Vec<usize>,
@@ -209,7 +208,7 @@ impl Editor {
         });
     }
 
-    /// Schlüsselbild auf der Leiste verschieben; die Zeit geht mit.
+    /// Move a keyframe on the bar; the time moves with it.
     pub fn tl_move_key(&mut self, layer: i32, from: f32, to: f32, w: &AppWindow) {
         let Ok(layer) = usize::try_from(layer) else {
             return;
@@ -244,7 +243,7 @@ impl Editor {
             return;
         };
         let Some(p) = self.pkg() else { return };
-        // Schlüsselbilder hinter dem neuen Ende bleiben erhalten.
+        // Keyframes beyond the new end are kept.
         if p.theme.canvas.duration == v {
             return;
         }
@@ -273,7 +272,7 @@ impl Editor {
             return;
         };
         let selected = self.selection();
-        // Oberste Ebene zuerst, wie im Explorer: alles Animierte und die Auswahl.
+        // Topmost layer first, as in the explorer: everything animated and the selection.
         let tracks: Vec<EdTrack> = p
             .theme
             .layers

@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `bench`: rendert im Takt auf ein virtuelles Display und misst den eigenen Prozess.
+//! `bench`: renders in sync to a virtual display and measures its own process.
 //!
-//! CPU-% ist der Anteil am **ganzen PC**: CPU-Zeit / (Wandzeit × logische Kerne).
-//! Gerendert wird bei jedem Takt neu (schlechtester Fall; die Engine rendert später nur
-//! bei Änderungen).
+//! CPU-% is the share of the **whole PC**: CPU time / (wall time × logical cores). Rendering is
+//! redone fresh on every tick (worst case; the engine only renders later on changes).
 
 use crate::cli::BenchArgs;
 use crate::errors::{AppError, AppResult};
@@ -63,11 +62,11 @@ pub fn run(args: BenchArgs) -> AppResult<()> {
             None => compose(&src, model.framebuffer, model.visible, &p),
         };
         if animated && args.encode {
-            // Animationen gehen immer als JPEG (wie `show_frame`).
+            // Animations are always sent as JPEG (like `show_frame`).
             let w = encode::jpeg_width(model.jpeg_width, model.framebuffer.width);
             encode::jpeg(&frame, w).map_err(|e| AppError::Runtime(e.to_string()))?;
         } else if args.encode {
-            // Gleiche Kodierung wie beim Senden an ein TURZX-Display.
+            // Same encoding as when sending to a TURZX display.
             let png = encode::png_rgba(&frame).map_err(|e| AppError::Runtime(e.to_string()))?;
             if png.len() > encode::MAX_PAYLOAD {
                 let w = encode::jpeg_width(model.jpeg_width, model.framebuffer.width);
@@ -161,7 +160,7 @@ mod proc {
 
     pub fn private_bytes() -> AppResult<u64> {
         let mut c = PROCESS_MEMORY_COUNTERS_EX::default();
-        // SAFETY: Zeiger auf eine korrekt große Struktur, Pseudo-Handle des eigenen Prozesses.
+        // SAFETY: pointer to a correctly sized structure, pseudo-handle of its own process.
         unsafe {
             GetProcessMemoryInfo(
                 GetCurrentProcess(),
@@ -180,7 +179,7 @@ mod proc {
             FILETIME::default(),
             FILETIME::default(),
         );
-        // SAFETY: gültige Ausgabezeiger, Pseudo-Handle des eigenen Prozesses.
+        // SAFETY: valid output pointer, pseudo-handle of its own process.
         unsafe { GetProcessTimes(GetCurrentProcess(), &mut a, &mut b, &mut k, &mut u) }
             .map_err(|e| AppError::Runtime(format!("CPU-Zeit nicht lesbar: {e}")))?;
         let t = |f: FILETIME| ((f.dwHighDateTime as u64) << 32) | f.dwLowDateTime as u64;

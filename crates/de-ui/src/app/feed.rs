@@ -1,26 +1,26 @@
-//! Reihenfolge „Für dich“ in „Entdecken“: Geschmack (was man hat, gemerkt und bewertet hat),
-//! Beliebtheit, Neuheit, etwas Zufall und eine Mischung, damit nicht fünfmal das Gleiche
-//! nebeneinander steht. Alles wird nur auf diesem PC berechnet.
+//! Order of "For you" in "Discover": taste (what you have, bookmarked and rated), popularity,
+//! novelty, some randomness and a mix, so that the same thing doesn't appear five times in a row.
+//! Everything is computed only on this PC.
 
 use std::collections::HashMap;
 
 use de_ui::store::{Entry, detail_values, wilson};
 use de_ui::terms;
 
-/// Was die Reihenfolge über ein Theme und den Nutzer weiß.
+/// What the order knows about a theme and the user.
 #[derive(Default, Clone, Copy)]
 pub(super) struct Signals {
-    /// Eigene Haltung: > 0 installiert, gemerkt oder gemocht, < 0 abgelehnt.
+    /// Own stance: > 0 installed, bookmarked or liked, < 0 rejected.
     pub taste: f32,
     pub installed: bool,
-    /// Passt zum gewählten Display.
+    /// Fits the selected display.
     pub fits: bool,
     pub up: u32,
     pub down: u32,
     pub downloads: u64,
 }
 
-/// (Merkmal, Gewicht) eines Themes.
+/// (Feature, weight) of a theme.
 fn features(e: &Entry) -> Vec<(String, f32)> {
     let mut v = Vec::new();
     for (k, val) in &e.details {
@@ -43,7 +43,7 @@ fn features(e: &Entry) -> Vec<(String, f32)> {
     v
 }
 
-/// Gleichmäßig verteilter Wert in 0..1 aus Kennung und Startwert (FNV-1a).
+/// Evenly distributed value in 0..1 from identifier and seed value (FNV-1a).
 fn jitter(id: &str, seed: u64) -> f32 {
     let mut h = 0xcbf2_9ce4_8422_2325u64 ^ seed.wrapping_mul(0x9e37_79b9_7f4a_7c15);
     for b in id.bytes() {
@@ -52,10 +52,10 @@ fn jitter(id: &str, seed: u64) -> f32 {
     (h >> 40) as f32 / (1u64 << 24) as f32
 }
 
-/// Theme mit Signalen und Merkmalen.
+/// Theme with signals and features.
 type Candidate<'a> = (&'a Entry, Signals, Vec<(String, f32)>);
 
-/// Platz jedes Themes (0 = ganz oben).
+/// Rank of each theme (0 = at the very top).
 pub(super) fn rank(
     entries: &[Entry],
     signals: impl Fn(&Entry) -> Signals,
@@ -93,7 +93,7 @@ pub(super) fn rank(
                 (s.downloads as f32).ln_1p() / (most as f32).ln_1p()
             };
             let quality = 0.6 * wilson(s.up, s.down) as f32 + 0.4 * loads;
-            // Position nach Datum; gleiche Daten zählen gleich.
+            // Position by date; equal dates count as equal.
             let older = newest.partition_point(|d| *d > e.added.as_str()) as f32;
             let fresh = (1.0 - older / count).powi(2);
             let mut score = quality + 1.6 * affinity + 0.8 * fresh + 0.7 * jitter(&e.id, seed);
@@ -111,7 +111,7 @@ pub(super) fn rank(
         .collect();
     open.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
 
-    // Mischen: wer den zuletzt gezeigten ähnelt, rutscht etwas nach hinten.
+    // Shuffle: whoever resembles the last shown one slips a bit toward the back.
     let alike = |a: &[(String, f32)], b: &[(String, f32)]| -> f32 {
         a.iter()
             .filter(|x| b.iter().any(|y| y.0 == x.0))
@@ -122,7 +122,7 @@ pub(super) fn rank(
     let mut picked: Vec<usize> = Vec::with_capacity(open.len());
     while !open.is_empty() {
         let recent = &picked[picked.len().saturating_sub(3)..];
-        // Nur unter den besten Übrigen wählen: schnell, und Gutes geht nicht verloren.
+        // Choose only among the best remaining: fast, and nothing good gets lost.
         let best = open
             .iter()
             .take(40)
@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn similar_themes_are_spread_out() {
-        // Vier gleiche sind beliebter als die vier anderen, trotzdem wird gemischt.
+        // Four identical ones are more popular than the four others, but it still gets shuffled.
         let all: Vec<Entry> = (0..8)
             .map(|i| {
                 let a = if i < 4 { "Naruto" } else { "Frieren" };

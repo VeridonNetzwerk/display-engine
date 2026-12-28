@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! TURZX-Themes: `.turtheme` (aktuelle TURZX-App) und `.data` (alte 3,5″-Themes).
+//! TURZX themes: `.turtheme` (current TURZX app) and `.data` (old 3.5″ themes).
 //!
-//! Beide sind NRBF-Dateien. Gelesen wird mit dem eigenen Leser aus [`crate::nrbf`]; nur
-//! erwartete Klassen werden angenommen. Pfade vom PC des Theme-Autors, alte Messwerte und
-//! das Vorschaubild werden nicht übernommen.
+//! Both are NRBF files. They are read with the project's own reader from [`crate::nrbf`]; only
+//! expected classes are accepted. Paths from the theme author's PC, old measured values and the
+//! preview image are not carried over.
 
 use crate::colors;
 use crate::common::{Builder, range_of, value_format};
@@ -11,7 +11,7 @@ use crate::nrbf::{self, Graph, Object, Value};
 use crate::{ConvertError, Imported};
 use de_theme::model::{Align, ClockFormat, Layer, Rect, ValueFormat};
 
-/// Klassen, die in TURZX-Dateien vorkommen dürfen. `ns` ist der Namensraum der Wurzel.
+/// Classes that may occur in TURZX files. `ns` is the namespace of the root.
 fn allowed(class: &str, ns: &str) -> bool {
     let generic = |prefix: &str| class.starts_with(prefix);
     (class.starts_with(ns) && class[ns.len()..].starts_with('.'))
@@ -34,8 +34,8 @@ fn check_classes(g: &Graph, root_class: &str) -> Result<(), ConvertError> {
     Ok(())
 }
 
-/// Farbe nach den Regeln von `System.Drawing.Color` (`state`).
-/// `None`: nicht gesetzt (Color.Empty). Zweiter Wert: Systemfarbe ersetzt.
+/// Color according to the rules of `System.Drawing.Color` (`state`).
+/// `None`: not set (Color.Empty). Second value: system color replaced.
 fn color(g: &Graph, o: &Object, name: &str) -> Option<([u8; 4], bool)> {
     let c = g.obj(o, name)?;
     let state = g.int(c, "state").unwrap_or(0);
@@ -55,7 +55,7 @@ fn color(g: &Graph, o: &Object, name: &str) -> Option<([u8; 4], bool)> {
         let n = g.str(c, "name")?;
         return colors::named(n).map(|[r, gg, b]| ([r, gg, b, 255], false));
     }
-    // Alte Dateien (.data) setzen `state` nicht immer: dann zählt value, sonst knownColor.
+    // Old files (.data) do not always set `state`: then value counts, otherwise knownColor.
     if value != 0 {
         return Some((argb(value), false));
     }
@@ -86,9 +86,9 @@ fn color_or(
     }
 }
 
-// ---------------------------------------------------------------------------- Sensoren
+// ---------------------------------------------------------------------------- Sensors
 
-/// Was aus einer TURZX-Datenquelle wird.
+/// What is taken from a TURZX data source.
 enum Bind {
     Sensor(&'static str, Option<(&'static str, &'static str)>),
     Clock(ClockFormat, Option<(&'static str, &'static str)>),
@@ -115,14 +115,14 @@ const DRIVE_TEMPS: [&str; 8] = [
     "drive.7.temp",
 ];
 
-/// Namen dieses PCs als Text (`{cpu.name}` usw. setzt der Renderer ein). Zweiter Wert:
-/// Schreibweise weicht vom Original ab.
+/// Names of this PC as text (`{cpu.name}` etc. is set by the renderer). Second value: spelling
+/// differs from the original.
 fn system_text_token(name: &str) -> Option<(&'static str, bool)> {
     match name {
         "CPUMODEL" => Some(("{cpu.name}", false)),
         "GPUMODEL" => Some(("{gpu.name}", true)),
         "RAMMODEL" => Some(("{mem.name}", true)),
-        // „Sonnig zu bewölkt 20° Nordostwind“ im Original; hier Wetter von Open-Meteo.
+        // "Sunny to cloudy 20° northeast wind" in the original; here weather from Open-Meteo.
         "Weather" | "WEATHER" => Some(("{weather.text}", true)),
         _ => None,
     }
@@ -133,7 +133,7 @@ const BOARD_FAN_GUESS: (&str, &str) = (
     "board header assumed (changeable in the editor); Nuvoton NCT6798D only",
 );
 
-/// `.turtheme`: DataName (+ SubName) laut TURZX-Datenliste.
+/// `.turtheme`: data name (+ sub name) according to the TURZX data list.
 fn bind_turtheme(name: &str, sub: &str) -> Bind {
     use Bind::*;
     match name {
@@ -156,9 +156,9 @@ fn bind_turtheme(name: &str, sub: &str) -> Bind {
                 "board fan 2 (the CPU header on ASUS); Nuvoton NCT6798D only",
             )),
         ),
-        // Welcher Anschluss am Mainboard das ist, steht nicht in der Datei: angenommen wie
-        // bei ASUS mit NCT6798D (1 = Gehäuse 1, 2 = CPU, 3 = Gehäuse 2, 4 = Gehäuse 3,
-        // 6 = Pumpe). Im Editor lässt sich der Lüfter umstellen.
+        // Which connector on the motherboard this is is not in the file: assumed as with ASUS with
+        // NCT6798D (1 = chassis 1, 2 = CPU, 3 = chassis 2, 4 = chassis 3, 6 = pump). In the editor
+        // the fan can be reassigned.
         "CASEFAN1" => Sensor("board.fan.1", Some(BOARD_FAN_GUESS)),
         "CASEFAN2" => Sensor("board.fan.3", Some(BOARD_FAN_GUESS)),
         "CASEFAN3" => Sensor("board.fan.4", Some(BOARD_FAN_GUESS)),
@@ -181,7 +181,7 @@ fn bind_turtheme(name: &str, sub: &str) -> Bind {
         "RAMLOAD" => Sensor("mem.load", None),
         "RAM" | "RAM_GB" => Sensor("mem.used", Some(UNIT_DIFF)),
         "RAMTOTAL" | "RAMTOTAL_GB" => Sensor("mem.total", Some(UNIT_DIFF)),
-        // Ganze KB/s wie in allen Beispielwerten der TURZX-Themes („888KB/s“).
+        // Whole KB/s as in all example values of the TURZX themes ("888KB/s").
         "UPSPEED" => Sensor("net.up", None),
         "DOWNDSPEED" => Sensor("net.down", None),
         "RAMVALID" => Sensor(
@@ -199,7 +199,7 @@ fn bind_turtheme(name: &str, sub: &str) -> Bind {
             ),
             _ => Lost(NO_SENSOR.0, NO_SENSOR.1),
         },
-        // Belegung eines Laufwerks; die Nummer sagt nicht, welcher Buchstabe gemeint ist.
+        // Usage of a drive; the number does not say which letter is meant.
         "HDDUSED" => match sub.trim() {
             d if d.len() == 1 && d.chars().all(|c| c.is_ascii_alphabetic()) => Sensor(
                 drive_load(d),
@@ -229,7 +229,7 @@ fn bind_turtheme(name: &str, sub: &str) -> Bind {
         "TIME" => match sub {
             "h:m:s" => Clock(ClockFormat::TimeSeconds, None),
             "h:m" | "hm" | "HHmm" | "" => Clock(ClockFormat::Time, None),
-            // Einzelteile: Stunde (12/24), Minute, Sekunde. Der Doppelpunkt ist ein eigener Text.
+            // Individual parts: hour (12/24), minute, second. The colon is a separate text.
             "h" | "H" | "HH" | "h_24" => Clock(ClockFormat::Hour, None),
             "h_12" | "hh" => Clock(ClockFormat::Hour12, None),
             "m" | "mm" => Clock(ClockFormat::Minute, None),
@@ -282,8 +282,8 @@ fn bind_turtheme(name: &str, sub: &str) -> Bind {
     }
 }
 
-/// Zahlenformat und Einheitenzeichen wie in der TURZX-App (`ShowUnit` hängt es an).
-/// Dritter Wert `false`: Original schreibt anders (z. B. zwei Nachkommastellen).
+/// Number format and unit symbols as in the TURZX app (`ShowUnit` appends it). Third value `false`:
+/// original writes differently (e.g. two decimal places).
 fn turtheme_format(name: &str, sensor: &str) -> (ValueFormat, &'static str, bool) {
     match name {
         "CPUCLOCK" | "GPUCLOCK" => (ValueFormat::Value, "M", true),
@@ -339,7 +339,7 @@ fn drive_load(d: &str) -> &'static str {
     L[(c - b'A') as usize]
 }
 
-/// `.data`: Eintragsnamen der alten 3,5″-Themes.
+/// `.data`: entry names of the old 3.5″ themes.
 fn bind_data(name: &str) -> Bind {
     use Bind::*;
     match name {
@@ -381,7 +381,7 @@ fn bind_data(name: &str) -> Bind {
                 "first drive (number 0 in Windows) assumed",
             )),
         ),
-        // So geschrieben in den Dateien der Hersteller-App.
+        // Written this way in the files of the manufacturer app.
         "VulomeLoad" | "Volume" => Sensor("audio.volume", None),
         "GpuRamLoad" => Sensor("gpu.vram.load", None),
         _ => Lost(NO_SENSOR.0, NO_SENSOR.1),
@@ -396,19 +396,18 @@ fn reason(r: Option<(&str, &str)>, why: &mut Vec<(String, String)>) {
 
 // ---------------------------------------------------------------------------- .turtheme
 
-/// Sucht das Hintergrundvideo eines `.turtheme`. Die Datei nennt Pfade auf dem PC, auf dem
-/// das Theme gespeichert wurde (`videoPath` usw.), dazu den Namen auf dem Display
-/// (`videoTargetPath`). Gesucht wird nur nach Videodateien (MP4, M4V, MOV, WMV, AVI, MKV) mit
-/// diesen Namen,
-/// - neben der Theme-Datei,
-/// - in den genannten Ordnern, aber nur auf lokalen Laufwerken (keine Netzwerkpfade),
-/// - im Ordner `video\<größe>` der Hersteller-App, wenn die Theme-Datei in `theme\<größe>` liegt.
+/// Searches for the background video of a `.turtheme`. The file names paths on the PC on which the
+/// theme was saved (`videoPath` etc.), plus the name on the display (`videoTargetPath`). Only video
+/// files (MP4, M4V, MOV, WMV, AVI, MKV) with these names are searched for,
+/// - next to the theme file,
+/// - in the folders mentioned, but only on local drives (no network paths),
+/// - in the folder `video\<size>` of the manufacturer app, if the theme file is in `theme\<size>`.
 ///
-/// Rohe `.h264`-Ströme der Hersteller-App lassen sich nicht abspielen und zählen nicht.
+/// Raw `.h264` streams of the manufacturer app cannot be played and do not count.
 pub fn find_video(names: &[&str], theme_file: &std::path::Path) -> Option<std::path::PathBuf> {
     use std::path::{Path, PathBuf};
     let base = |s: &str| -> String { s.rsplit(['/', '\\']).next().unwrap_or(s).to_string() };
-    // Lokaler, absoluter Ordner ohne „..“ (z. B. `C:\TURZX\video\4801920`).
+    // Local, absolute folder without ".." (e.g. `C:\TURZX\video\4801920`).
     let local_dir = |s: &str| -> Option<PathBuf> {
         let s = s.replace('/', "\\");
         let (dir, _) = s.rsplit_once('\\')?;
@@ -422,7 +421,7 @@ pub fn find_video(names: &[&str], theme_file: &std::path::Path) -> Option<std::p
     let mut files: Vec<String> = Vec::new();
     for n in names {
         let f = base(n);
-        // Hersteller-Rohdatei `X.mp4.h264` → `X.mp4`
+        // Manufacturer raw file `X.mp4.h264` → `X.mp4`
         let f = f.strip_suffix(".h264").map(str::to_string).unwrap_or(f);
         if de_theme::package::is_video_name(&f) && !files.contains(&f) {
             files.push(f);
@@ -445,7 +444,7 @@ pub fn find_video(names: &[&str], theme_file: &std::path::Path) -> Option<std::p
         {
             add(app.join("video").join(size), &mut dirs);
         }
-        // Geteilte Ordner: Paket\theme\x.turtheme neben Paket\video\x.mp4
+        // Shared folder: package\theme\x.turtheme next to package\video\x.mp4
         for base in [Some(d), d.parent()].into_iter().flatten() {
             for sub in ["video", "videos"] {
                 add(base.join(sub), &mut dirs);
@@ -466,8 +465,8 @@ pub fn find_video(names: &[&str], theme_file: &std::path::Path) -> Option<std::p
             }
         }
     }
-    // Umbenannt: liegt neben dem Theme genau ein Video, ist es das gesuchte
-    // (`_180` ist die um 180° gedrehte Fassung der Hersteller-App).
+    // Renamed: if exactly one video lies next to the theme, it is the one being looked for (`_180`
+    // is the version rotated by 180° from the manufacturer app).
     let near = theme_file.parent()?;
     let mut near_dirs = vec![near.to_path_buf(), near.join("video")];
     if near
@@ -501,8 +500,8 @@ pub fn import_turtheme(bytes: &[u8], file_stem: &str) -> Result<Imported, Conver
     import_turtheme_at(bytes, file_stem, None)
 }
 
-/// Wie [`import_turtheme`]. Mit dem Pfad der Datei wird zusätzlich das Hintergrundvideo
-/// gesucht und ins Theme gepackt (siehe [`find_video`]).
+/// As [`import_turtheme`]. The file path is additionally used to look for the background video and
+/// pack it into the theme (see [`find_video`]).
 pub fn import_turtheme_at(
     bytes: &[u8],
     file_stem: &str,
@@ -511,7 +510,8 @@ pub fn import_turtheme_at(
     import_turtheme_full(bytes, file_stem, path, None)
 }
 
-/// Wie [`import_turtheme_at`], mit einem selbst gewählten Hintergrundvideo (statt es zu suchen).
+/// As [`import_turtheme_at`], with a background video of your own choosing (instead of searching
+/// for it).
 pub fn import_turtheme_full(
     bytes: &[u8],
     file_stem: &str,
@@ -537,7 +537,7 @@ pub fn import_turtheme_full(
         .to_string();
     let mut b = Builder::new(w as u32, h as u32, &name);
     b.pkg.theme.meta.tags = vec!["turzx".into()];
-    // Schriften, die nicht installiert sind, liegen oft im Ordner der Hersteller-App.
+    // Fonts that are not installed often lie in the folder of the manufacturer app.
     if let Some(app) = path.and_then(crate::vendor::app_dir) {
         b.font_dirs.push(app.join("fonts"));
     }
@@ -616,7 +616,7 @@ pub fn import_turtheme_full(
     for (i, item) in list.iter().enumerate() {
         turtheme_item(&g, &mut b, i, item, &mut video);
     }
-    // Kein Element hat das Video übernommen: als unterste Ebene über die ganze Fläche.
+    // No element has taken over the video: as the bottom layer across the whole surface.
     if let Some((src, size)) = video {
         let target = (b.w, b.h);
         let rotate = turn_video(&mut b, size, target);
@@ -646,8 +646,8 @@ pub fn import_turtheme_full(
     })
 }
 
-/// Drehung für das Hintergrundvideo, damit es in derselben Ausrichtung läuft wie das Theme.
-/// Steht im Bericht, wenn gedreht wird.
+/// Rotation for the background video, so that it runs in the same orientation as the theme.
+/// Reported in the report when it is rotated.
 fn turn_video(b: &mut Builder, size: Option<(u32, u32)>, target: (f32, f32)) -> u16 {
     let rotate = size.map_or(0, |s| crate::vendor::video_rotation(s, target));
     if rotate != 0 {
@@ -728,7 +728,7 @@ fn turtheme_item(
                 && let Some((v, size)) = video.take()
             {
                 let crop = video_crop(g, item);
-                // Gedreht wird der Ausschnitt; seine Größe zählt.
+                // The crop is rotated; its size counts.
                 let cut = match (size, &crop) {
                     (Some((vw, vh)), Some(c)) => Some((
                         (c.w * vw as f32).round() as u32,
@@ -785,9 +785,9 @@ fn turtheme_item(
                 2 => Align::Right,
                 _ => Align::Left,
             };
-            // Farbverlauf: GrDirection 1–4 = GDI+-Verlaufsart + 1 (waagerecht, senkrecht,
-            // diagonal, diagonal rückwärts), von `color` nach `GrColor` über den Textkasten.
-            // Diagonal (3) ist am Vorschaubild nachgemessen, die anderen sind abgeleitet.
+            // Color gradient: GrDirection 1–4 = GDI+ gradient type + 1 (horizontal, vertical,
+            // diagonal, diagonal backwards), from `color` to `GrColor` across the text box.
+            // Diagonal (3) was measured on the preview image, the others are derived.
             let mut gradient: Option<([u8; 4], u8)> = None;
             if let Some(f) = font {
                 if g.float(f, "interval").unwrap_or(0.0).abs() > 0.01 {
@@ -869,8 +869,8 @@ fn turtheme_item(
                     if !exact {
                         reason(Some(UNIT_DIFF), &mut why);
                     }
-                    // Datenraten zeigt die TURZX-App immer mit Einheit, auch bei `ShowUnit` = nein
-                    // (gespeicherte Texte „0KB/s“ in mehreren Themes).
+                    // The TURZX app always shows data rates with a unit, even when `ShowUnit` = no
+                    // (stored texts "0KB/s" in several themes).
                     let suffix = if show_unit || format == ValueFormat::KbS {
                         unit.to_string()
                     } else {
@@ -913,8 +913,8 @@ fn turtheme_item(
                 2 | 3 => (b.rect(x, y, thick, len), true),
                 _ => (b.rect(x, y, len, thick), false),
             };
-            // Nachgemessen am Vorschaubild: 0 füllt von links, 3 von unten. 1 und 2 (von
-            // rechts bzw. oben) sind nur abgeleitet.
+            // Measured on the preview image: 0 fills from the left, 3 from the bottom. 1 and 2
+            // (from the right or from the top) are only derived.
             let mut fx = de_theme::model::Fx {
                 reverse: matches!(dir, 1 | 2) != revert,
                 ..Default::default()
@@ -926,7 +926,7 @@ fn turtheme_item(
                 ));
             }
             if g.bool(item, "useSubsection").unwrap_or(true) {
-                // Streifen alle 8 Pixel (6 hell, 2 Lücke), gemessen am Vorschaubild.
+                // Strips every 8 pixels (6 bright, 2 gap), measured on the preview image.
                 fx.segments = ((len / 8.0).round() as u32).clamp(2, 200);
             }
             if g.bool(item, "useGradient") == Some(true) {
@@ -975,7 +975,7 @@ fn turtheme_item(
                 .clamp(1.0, 360.0) as f32;
             let mut fx = de_theme::model::Fx::default();
             if g.bool(item, "useBlock").unwrap_or(true) {
-                // Ein Block je 20° (16° hell, 4° Lücke), gemessen am Vorschaubild.
+                // A block every 20° (16° bright, 4° gap), measured on the preview image.
                 fx.segments = ((sweep / 20.0).round() as u32).clamp(2, 72);
             }
             fx.square = g.bool(item, "round") != Some(true);
@@ -1034,7 +1034,7 @@ fn turtheme_item(
                 fx.line_width = lw / b.h;
             }
             let points = ((cw / col).round() as u32).clamp(2, 3600);
-            // Datenraten stehen im Original in KB/s, unsere Sensoren in Byte/s.
+            // Data rates are given in KB/s in the original, in our sensors in byte/s.
             let scale = match de_sensors::unit_of(sensor) {
                 Some(de_sensors::Unit::BytesPerSec) => 1024.0,
                 _ => 1.0,
@@ -1063,11 +1063,11 @@ fn turtheme_item(
     }
 }
 
-/// Sensor für Balken, Ringe und Verläufe; bei Uhr-Daten oder unbekannten Werten verloren.
-/// Ausschnitt, den die Hersteller-App beim Umwandeln aus dem Video schneidet (`crop.rect`,
-/// in Pixeln des Quellvideos `SWith` × `SHeight`). Bei `potritMode` steht er im hochkant
-/// gedrehten Video (um 90° im Uhrzeigersinn). Nachgemessen am Video, das die Hersteller-App
-/// daraus gemacht hat. `None`: ganzes Video oder ungültige Angaben.
+/// Sensor for bars, rings and gradients; lost for clock data or unknown values. Crop that the
+/// manufacturer app cuts out when converting from the video (`crop.rect`, in pixels of the source
+/// video `SWith` × `SHeight`). With `potritMode` it is in the portrait rotated video (rotated 90°
+/// clockwise). Measured on the video that the manufacturer app made from it. `None`: whole video or
+/// invalid specifications.
 fn video_crop(g: &Graph, item: &Object) -> Option<de_theme::model::Rect> {
     let sw = g.int(item, "SWith")? as f32;
     let sh = g.int(item, "SHeight")? as f32;
@@ -1081,7 +1081,8 @@ fn video_crop(g: &Graph, item: &Object) -> Option<de_theme::model::Rect> {
     if sw <= 0.0 || sh <= 0.0 || w <= 0.0 || h <= 0.0 {
         return None;
     }
-    // Hochkant: x/Breite laufen über die Höhe des Videos (von unten), y/Höhe über die Breite.
+    // Portrait: x/width run over the height of the video (from the bottom), y/height over the
+    // width.
     let (cx, cy, cw, ch) = if g.bool(item, "potritMode") == Some(true) {
         (y, sh - (x + w), h, w)
     } else {
@@ -1100,16 +1101,16 @@ fn video_crop(g: &Graph, item: &Object) -> Option<de_theme::model::Rect> {
     (!whole).then_some(c)
 }
 
-/// Zeiger mit Bild („Clock“): Das Bild steht mit `posX/posY` (in Bildschirmpixeln) relativ zum
-/// Drehpunkt `centerX/centerY`. Es ist schon in Bildschirmgröße gespeichert (`zoom_rate` gilt
-/// nur im Editor des Herstellers: beim ROG-Theme 0,48, Bild 20 × 167, Drehpunkt 138 px unter der
-/// Spitze – passt ungezoomt zur Nadel im Vorschaubild). `angle` ist der Winkel beim
-/// kleinsten Wert (0 = oben, im Uhrzeigersinn), `endAngle` der Umfang bis zum größten Wert –
-/// abgelesen an der Analoguhr aus turzx_screen_themes (0/360) und der ROG-Tachonadel (235/250,
-/// passt zur Skala im gespeicherten Vorschaubild).
+/// Pointer with image ("Clock"): The image is positioned via `posX/posY` (in screen pixels)
+/// relative to the pivot `centerX/centerY`. It is already stored at screen size (`zoom_rate`
+/// applies only in the manufacturer's editor: for the ROG theme 0.48, image 20 × 167, pivot 138 px
+/// below the tip – fits unzoomed to the needle in the preview image). `angle` is the angle at the
+/// smallest value (0 = top, clockwise), `endAngle` the sweep to the largest value – read off the
+/// analog clock from turzx_screen_themes (0/360) and the ROG tachometer needle (235/250, matches
+/// the scale in the stored preview image).
 ///
-/// Display Engine dreht Ebenen um ihre Mitte. Deshalb wird das Bild in eine durchsichtige Fläche
-/// gesetzt, deren Mitte der Drehpunkt ist.
+/// The display engine rotates layers around their center. Therefore the image is placed in a
+/// transparent area whose center is the pivot.
 fn needle(
     g: &Graph,
     b: &mut Builder,
@@ -1120,7 +1121,7 @@ fn needle(
     element: &str,
 ) {
     let mut why: Vec<(String, String)> = Vec::new();
-    // Uhrzeiger: `TIME` mit `h_12`/`h_24`/`h`, `m` oder `s`.
+    // Clock hand: `TIME` with `h_12`/`h_24`/`h`, `m` or `s`.
     let hand = if matches!(bind_turtheme(data_name, sub), Bind::Clock(..)) {
         match sub {
             "h_12" | "h" => Some(("clock.hour12", 12.0)),
@@ -1176,7 +1177,7 @@ fn needle(
             "moved pivot not taken over".into(),
         ));
     }
-    // Abstand vom Drehpunkt zur weitesten Bildecke.
+    // Distance from the pivot to the farthest image corner.
     let (iw, ih) = (img.width() as f32, img.height() as f32);
     let (ox, oy) = (px, py);
     let r = [(ox, oy), (ox + iw, oy), (ox, oy + ih), (ox + iw, oy + ih)]
@@ -1327,7 +1328,7 @@ pub fn import_data(bytes: &[u8], file_stem: &str) -> Result<Imported, ConvertErr
         "Text may sit a few pixels off because Windows GDI+ lays out text slightly differently.",
     );
 
-    // 1. Hintergrund
+    // 1. Background
     match b.image("hintergrund.png", back) {
         Some((src, iw, ih)) => {
             let rect = b.rect(0.0, 0.0, iw as f32, ih as f32);
@@ -1340,7 +1341,7 @@ pub fn import_data(bytes: &[u8], file_stem: &str) -> Result<Imported, ConvertErr
         }
         None => return Err(ConvertError::NoBackground),
     }
-    // 2. OSD-Ebene
+    // 2. OSD layer
     let osd = if g.bool(root, "useOsdWithFontBack") == Some(true) {
         g.bitmap(root, "osdWithFontBack")
             .or_else(|| g.bitmap(root, "osdImg"))
@@ -1364,7 +1365,7 @@ pub fn import_data(bytes: &[u8], file_stem: &str) -> Result<Imported, ConvertErr
         }
     }
     let mut why = Vec::new();
-    // 3. Feste Texte (tips), mittig im Kasten
+    // 3. Fixed texts (tips), centered in the box
     for (i, tip) in list_of(&g, root, "tipList").iter().enumerate() {
         let element = format!("Text {}", i + 1);
         let text = g.str(tip, "content").unwrap_or("").to_string();
@@ -1387,7 +1388,7 @@ pub fn import_data(bytes: &[u8], file_stem: &str) -> Result<Imported, ConvertErr
         b.push(Layer::Text { rect, text, style });
         b.result(&element, std::mem::take(&mut why));
     }
-    // 4. Werte der Gruppen
+    // 4. Values of the groups
     for group in list_of(&g, root, "groupList") {
         if g.bool(group, "enabled") == Some(false) {
             continue;
@@ -1396,7 +1397,7 @@ pub fn import_data(bytes: &[u8], file_stem: &str) -> Result<Imported, ConvertErr
             data_item(&g, &mut b, item);
         }
     }
-    // 5. Ringe
+    // 5. Rings
     for arc in list_of(&g, root, "archList") {
         let name = g.str(arc, "itemName").unwrap_or("?").to_string();
         let element = format!("Ring {name}");
@@ -1441,7 +1442,7 @@ pub fn import_data(bytes: &[u8], file_stem: &str) -> Result<Imported, ConvertErr
         });
         b.result(&element, std::mem::take(&mut why));
     }
-    // 6. Balken
+    // 6. Bars
     for bar in list_of(&g, root, "barList") {
         let name = g.str(bar, "itemName").unwrap_or("?").to_string();
         let element = format!("Balken {name}");
@@ -1535,15 +1536,15 @@ fn data_item(g: &Graph, b: &mut Builder, item: &Object) {
     let x = g.int(item, "posX").unwrap_or(0) as f32;
     let y = g.int(item, "posY").unwrap_or(0) as f32;
     let px = size.max(6.0);
-    // Zeichenzelle aus der Datei: Ziffern füllen ihre Höhe `H` (Arial-Ziffern sind 0,716 Em
-    // hoch, das passt zu size). Unser Text sitzt senkrecht mittig im Rechteck, also genau
-    // in der Zelle.
+    // Character cell from the file: digits fill their height `H` (Arial digits are 0.716 em tall,
+    // which matches size). Our text sits vertically centered in the rectangle, i.e. exactly in the
+    // cell.
     let cell_h = font
         .and_then(|f| g.int(f, "H"))
         .filter(|h| *h > 0)
         .map_or(px * 0.716, |h| h as f32);
     let numeric = !long && interval > 0 && len > 0;
-    // Zahlen stehen rechtsbündig in `strLen` Zellen („xx846“: zwei leere Zellen vorn).
+    // Numbers are right-aligned in `strLen` cells ("xx846": two empty cells at the front).
     let align = if numeric { Align::Right } else { Align::Left };
     let style = b.style("Arial", true, px, col, align, &mut why);
     let rect = if numeric {
@@ -1554,8 +1555,8 @@ fn data_item(g: &Graph, b: &mut Builder, item: &Object) {
             ..b.text_rect(x, y, px, Align::Left, 1.2)
         }
     };
-    // Arial-Ziffern sind 0,556 Em breit; weicht die Zellbreite deutlich ab, stehen die Ziffern
-    // enger oder weiter als im Original.
+    // Arial digits are 0.556 em wide; if the cell width deviates significantly, the digits stand
+    // more closely or more widely than in the original.
     if numeric && (interval as f32 - px * 0.556).abs() > 1.5 {
         why.push((
             "Ziffern in normalem Abstand statt in festen Zellen".into(),
@@ -1563,7 +1564,7 @@ fn data_item(g: &Graph, b: &mut Builder, item: &Object) {
         ));
     }
     if let Some((token, _)) = system_text_token(&name) {
-        // Wetter (und Namen) als Text; lange Texte stehen links.
+        // Weather (and names) as text; long texts are left-aligned.
         let mut style = style;
         style.align = Align::Left;
         why.push((
@@ -1581,7 +1582,7 @@ fn data_item(g: &Graph, b: &mut Builder, item: &Object) {
     }
     match bind_data(&name) {
         Bind::Sensor(s, r) => {
-            // Zahlen wie das Original: Einheit steht auf dem Hintergrund.
+            // Numbers like the original: the unit sits on the background.
             let format = match name.as_str() {
                 "CpuFreq" => ValueFormat::Ghz,
                 "RamValue" | "GpuRam" => ValueFormat::Mb,
@@ -1612,7 +1613,7 @@ fn data_item(g: &Graph, b: &mut Builder, item: &Object) {
             b.result(&element, why);
         }
         Bind::Lost(de, en) => {
-            // Eigene Felder zeigen beim Hersteller ihren gespeicherten Text.
+            // Own fields show the manufacturer's stored text.
             let text = g.str(item, "valueStr").unwrap_or("").trim().to_string();
             if (name.starts_with("Custom") || name.starts_with("userDefine")) && !text.is_empty() {
                 let mut style = style;
@@ -1641,12 +1642,12 @@ mod video_tests {
         std::fs::write(&theme, b"x").unwrap();
         std::fs::write(video_dir.join("Clip_1920x480.mp4"), b"mp4").unwrap();
         std::fs::write(video_dir.join("Roh_123.h264"), b"h264").unwrap();
-        // Name vom Display, Ordner aus der Ordnerstruktur der Hersteller-App
+        // Name from the display, folder from the folder structure of the manufacturer app
         assert_eq!(
             find_video(&["/mnt/UDISK/video/Clip_1920x480.mp4"], &theme),
             Some(video_dir.join("Clip_1920x480.mp4"))
         );
-        // rohe .h264 zählen nicht, Netzwerkpfade werden nicht angefasst
+        // raw .h264 files are not counted, network paths are not touched
         assert_eq!(find_video(&["Roh_123.h264"], &theme), None);
         assert_eq!(find_video(&[r"\server\share\x.mp4"], &theme), None);
         let _ = std::fs::remove_dir_all(&root);

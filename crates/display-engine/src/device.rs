@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Echte Displays finden, Zustimmung prüfen, verbinden.
+//! Find real displays, check consent, connect.
 
 use crate::errors::{AppError, AppResult};
 use de_core::consent::Consent;
@@ -17,7 +17,7 @@ pub fn list() -> AppResult<Vec<Found>> {
         .map_err(|e| AppError::Runtime(format!("USB-Geräte lassen sich nicht auflisten: {e}")))
 }
 
-/// Wählt ein Gerät: `auto` = das einzige passende, sonst Seriennummer oder `vid:pid`.
+/// Selects a device: `auto` = the only matching one, otherwise serial number or `vid:pid`.
 pub fn select(key: &str) -> AppResult<Found> {
     let all = list()?;
     let known: Vec<&Found> = all.iter().filter(|f| f.model.is_some()).collect();
@@ -52,7 +52,7 @@ pub fn select(key: &str) -> AppResult<Found> {
     Ok(chosen)
 }
 
-/// Prüft die Zustimmung bei ungeprüften Modellen. `allow` speichert sie dauerhaft.
+/// Checks consent for unverified models. `allow` stores it permanently.
 pub fn check_consent(f: &Found, allow: bool) -> AppResult<()> {
     let model = f.model.as_ref().expect("von select geprüft");
     if model.status != Status::Ungeprueft {
@@ -79,7 +79,7 @@ pub fn check_consent(f: &Found, allow: bool) -> AppResult<()> {
 
 pub fn connect(f: &Found) -> AppResult<RealDisplay> {
     let model = f.model.clone().expect("von select geprüft");
-    // Nur das TURZX-Protokoll: anderen Geräten darf die Begrüßung nicht geschickt werden.
+    // Only the TURZX protocol: the greeting must not be sent to other devices.
     if model.family != Family::TurzxUsb {
         return Err(AppError::Runtime(format!(
             "{} {} lässt sich nur in der App benutzen.",

@@ -1,26 +1,27 @@
-# Feste Apps und Mauszeiger auf dem Display
+# Fixed Apps and Mouse Pointer on the Display
 
-**Ziel:** Ein Programm (z. B. Claude) liegt fest auf dem kleinen Display, startet mit dem PC und
-lässt sich mit Maus und Tastatur bedienen. Windows kennt dafür keinen zusätzlichen Bildschirm,
-es gibt dort also auch keine Taskleiste.
+**Goal:** A program (e.g. Claude) sits fixed on the small display, starts with the PC and
+can be operated with mouse and keyboard. Windows knows no additional screen for this,
+so there is also no taskbar there.
 
-**Wege:** (a) virtueller Bildschirm mit Treiber, (b) Fenster am Bildschirmrand parken und
-spiegeln. Gewählt: (b), weil Windows das Display nicht als Bildschirm sehen soll und kein
-signierter Treiber nötig ist.
+**Approaches:** (a) virtual screen with a driver, (b) park a window at the screen edge and
+mirror it. Chosen: (b), because Windows should not see the display as a screen and no
+signed driver is needed.
 
-## Ablauf
-- Eintrag „Programmfenster“ mit Schalter „Anheften“ (`pinned`), Startbefehl
-  (`launch`) und Kante für den Mauszeiger (`edge`).
-- `dock.rs`: Das Fenster bekommt die Größe des Displays und liegt in der Ecke unten rechts des
-  Bildschirms, ein Pixel ragt herein, fast durchsichtig und für die Maus durchlässig. Ganz außerhalb halten
-  Chromium-Programme (auch Electron) das Zeichnen an; das wurde ausprobiert.
-- Alte Lage und Fensterstil stehen als Eigenschaften am Fenster selbst. So lässt es sich auch nach
-  einem Absturz zurücklegen (beim Start und Beenden von Display Engine).
-- `cursor.rs`: Drückt man die Maus über die gewählte Kante, geht sie aufs Display. Bewegung, Tasten
-  und Rad gehen als Nachrichten ans Fenster, ein Klick gibt ihm den Tastaturfokus. Zurück geht es über dieselbe Kante.
-- Sicherheit: Liefert die Bildquelle 3 s nichts mehr, wird die Maus freigegeben. In Spielen
-  (Maus eingesperrt oder versteckt) wechselt sie nicht.
+## Procedure
+- Entry "Program window" with switch "Pin" (`pinned`), launch command
+  (`launch`) and edge for the mouse pointer (`edge`).
+- `dock.rs`: The window gets the size of the display and sits in the bottom-right corner of the
+  screen, one pixel protruding into it, nearly transparent and permeable for the mouse. Keeping it
+  entirely outside makes Chromium programs (including Electron) stop drawing; that was tested.
+- Old position and window style are stored as properties on the window itself. That way it can also be
+  moved back after a crash (at start and shutdown of Display Engine).
+- `cursor.rs`: If you press the mouse over the chosen edge, it goes onto the display. Movement, buttons
+  and wheel are sent as messages to the window, a click gives it keyboard focus. Going back happens over the same edge.
+- Safety: If the image source delivers nothing for 3 s, the mouse is released. In games
+  (mouse captured or hidden) it does not switch.
 
-## Grenzen
-- Auswahllisten und Rechtsklick-Menüs sind oft eigene Fenster und fehlen dann auf dem Display.
-- Programme mit Mindestgröße werden verkleinert gezeigt.
+## Limits
+- Selection lists and right-click menus are often separate windows and are then missing on the display.
+- Programs with a minimum size are shown scaled down.
+

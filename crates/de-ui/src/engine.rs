@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Engine: besitzt alle Displays, sendet Bilder, verbindet nach Ab- und Anstecken neu.
+//! Engine: owns all displays, sends images, reconnects after unplugging and plugging in.
 //!
-//! Läuft in einem eigenen Thread. Die Oberfläche schickt `Cmd`s und bekommt `Event`s.
-//! Verbunden wird erst beim ersten Senden; Geräte außerhalb des Katalogs werden nie geöffnet,
-//! ungeprüfte Modelle nur nach Zustimmung.
+//! Runs in its own thread. The UI sends `Cmd`s and receives `Event`s. Connection is only
+//! established on the first send; devices outside the catalog are never opened, unverified models
+//! only after consent.
 
 use de_core::consent::Consent;
 use de_devices::catalog::{Model, Status};
@@ -16,14 +16,14 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 pub const SCAN_INTERVAL: Duration = Duration::from_secs(2);
-/// Suchabstand, wenn niemand zuschaut (Fenster zu) und kein Display auf Wiederkehr wartet.
-/// Spart dauerhaft Rechenzeit (eine Suche kostet einige Millisekunden).
+/// Search interval when nobody is watching (window closed) and no display is waiting to resume.
+/// Saves compute time permanently (a search costs a few milliseconds).
 pub const SCAN_INTERVAL_IDLE: Duration = Duration::from_secs(10);
-/// Ab diesem Bildabstand braucht es den feinen Windows-Zeitgeber nicht (Sensor-Themes,
-/// Diashows). Der feine Zeitgeber kostet systemweit Strom.
+/// From this image interval the fine Windows timer is not needed (sensor themes, slideshows). The
+/// fine timer costs system-wide power.
 const FINE_TIMER_BELOW: Duration = Duration::from_millis(100);
 
-/// Ein gefundenes Gerät (oder das virtuelle Display).
+/// A found device (or the virtual display).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceInfo {
     pub key: String,
@@ -33,7 +33,7 @@ pub struct DeviceInfo {
     pub is_virtual: bool,
 }
 
-/// Was die Oberfläche über ein Gerät weiß.
+/// What the UI knows about a device.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceState {
     pub info: DeviceInfo,
@@ -45,26 +45,27 @@ pub struct DeviceState {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FailKind {
-    /// Modell ungeprüft, Nutzer hat noch nicht zugestimmt.
+    /// Model unverified, user has not yet consented.
     NeedsConsent,
-    /// Gerät steht nicht im Katalog – wird nie beschrieben.
+    /// Device is not in the catalog – never described.
     Unsupported,
-    /// Gerät ist nicht (mehr) angeschlossen.
+    /// Device is not (longer) connected.
     Missing,
-    /// Öffnen nicht möglich, meist weil die Hersteller-App läuft.
+    /// Opening not possible, usually because the manufacturer app is running.
     Busy,
-    /// Senden fehlgeschlagen.
+    /// Send failed.
     Send,
-    /// GIF oder Video lässt sich nicht (weiter) lesen.
+    /// GIF or video cannot be (further) read.
     Media,
 }
 
-/// Eine laufende Animation: liefert fertige Bilder in Bildspeicher-Größe und wie lange
-/// jedes stehen bleibt. Läuft im Engine-Thread.
+/// A running animation: delivers finished images at image-buffer size and how long each one stays.
+/// Runs in the engine thread.
 pub trait Animation: Send {
     fn next(&mut self) -> Result<(RgbaImage, Duration), String>;
 
-    /// Zeigt etwas, das sofort sichtbar sein muss (Equalizer): nichts im Voraus rendern oder kodieren.
+    /// Shows something that must be visible immediately (equalizer): nothing rendered or encoded in
+    /// advance.
     fn live(&self) -> bool {
         false
     }
@@ -94,7 +95,7 @@ pub enum Cmd {
         key: String,
         frame: RgbaImage,
     },
-    /// Spielt eine Animation ab, bis ein anderes Bild oder eine andere Animation kommt.
+    /// Plays an animation until another image or another animation arrives.
     Play {
         key: String,
         anim: Box<dyn Animation>,
@@ -103,9 +104,9 @@ pub enum Cmd {
         key: String,
         percent: u8,
     },
-    /// Höchstens so viele Bilder pro Sekunde an jedes Display (5–60).
+    /// At most this many images per second to each display (5–60).
     MaxFps(u32),
-    /// Farbausgleich für ein Display (wird auf jedes Bild angewendet, bevor es gesendet wird).
+    /// Color balance for a display (applied to every image before it is sent).
     Color {
         key: String,
         fix: de_render::ColorFix,
@@ -113,10 +114,10 @@ pub enum Cmd {
     Grant {
         key: String,
     },
-    /// Neue Liste virtueller Displays (Modell-IDs); danach wird neu gesucht.
+    /// New list of virtual displays (model IDs); afterwards a new search is performed.
     SetVirtual(Vec<String>),
-    /// Das Fenster ist offen (`true`) oder zu. Mit offenem Fenster wird öfter nach Geräten
-    /// gesucht und auf laufende Hersteller-Programme geprüft.
+    /// The window is open (`true`) or closed. With the window open, devices are searched more often
+    /// and running manufacturer programs are checked.
     Watch(bool),
     Rescan,
     Quit,
@@ -132,12 +133,12 @@ pub struct Opened {
     pub firmware: Option<String>,
 }
 
-/// Zugang zur Hardware. Tests ersetzen ihn durch virtuelle Geräte.
+/// Access to hardware. Tests replace it with virtual devices.
 pub trait Backend: Send + 'static {
     fn scan(&mut self) -> Vec<DeviceInfo>;
     fn open(&mut self, info: &DeviceInfo) -> Result<Opened, OpenError>;
     fn vendor_apps(&mut self) -> Vec<String>;
-    /// Virtuelle Displays ändern. Backends ohne virtuelle Displays ignorieren das.
+    /// Change virtual displays. Backends without virtual displays ignore this.
     fn set_virtual(&mut self, _models: Vec<String>) {}
 }
 
@@ -145,37 +146,37 @@ struct Slot {
     info: DeviceInfo,
     present: bool,
     conn: Option<Opened>,
-    /// Letztes gesendetes Bild – wird nach dem Wiederanstecken erneut gesendet.
+    /// Last sent image – is sent again after reconnecting.
     frame: Option<RgbaImage>,
     brightness: Option<u8>,
     color: Option<de_render::ColorFix>,
     anim: Option<Box<dyn Animation>>,
-    /// Wann das nächste Animationsbild fällig ist.
+    /// When the next animation image is due.
     due: Option<Instant>,
-    /// Zeitmessung der gesendeten Bilder (nur mit `DE_FRAME_LOG`).
+    /// Timing measurement of sent images (only with `DE_FRAME_LOG`).
     stats: FrameStats,
-    /// Kodiert Animationsbilder in einem eigenen Thread (falls das Display das kann).
+    /// Encodes animation images in its own thread (if the display can do that).
     pipe: Option<Pipe>,
-    /// Abstand zum nächsten Animationsbild (zuletzt).
+    /// Interval to the next animation image (last one).
     step: Duration,
 }
 
-/// Ergebnis des Kodier-Threads: das Bild (für erneutes Senden) und die kodierten Daten.
+/// Result of the encoding thread: the image (for re-sending) and the encoded data.
 type Encoded = (
     RgbaImage,
     Result<Vec<u8>, de_devices::display::DisplayError>,
 );
 
-/// Kodier-Thread für ein Display: Während ein Bild über USB geht, wird das nächste schon
-/// kodiert. Bei schnellen Animationen ist dadurch ein Bild unterwegs; bei langsamen (Sensoren,
-/// Diashow) wird sofort gesendet.
+/// Encoding thread for a display: while one image goes over USB, the next one is already being
+/// encoded. With fast animations this keeps one image in transit; with slow ones (sensors,
+/// slideshow) it is sent immediately.
 struct Pipe {
     tx: std::sync::mpsc::SyncSender<(RgbaImage, Option<de_render::ColorFix>)>,
     rx: Receiver<Encoded>,
     in_flight: u32,
 }
 
-/// Ab diesem Bildabstand lohnt das Vorauskodieren nicht (und würde nur verzögern).
+/// From this image interval pre-encoding is not worthwhile (and would only delay).
 const PIPE_MAX_DELAY: Duration = Duration::from_millis(100);
 
 impl Pipe {
@@ -207,8 +208,8 @@ impl Pipe {
         })
     }
 
-    /// Bild abgeben. Zurück kommen die Bilder, die jetzt gesendet werden sollen (bei
-    /// `overlap` das vorige, sonst dieses).
+    /// Deliver image. The images that are to be sent now come back (with
+    /// `overlap` the previous one, otherwise this one).
     fn push(
         &mut self,
         img: RgbaImage,
@@ -235,9 +236,9 @@ impl Pipe {
 static ENCODE_US: AtomicU64 = AtomicU64::new(0);
 static ENCODE_SIZE: AtomicU64 = AtomicU64::new(0);
 
-/// Zeiten je gesendetem Bild. Mit der Umgebungsvariable `DE_FRAME_LOG=<datei>` schreibt die
-/// Engine alle 5 s eine Zeile dorthin: Bilder/s, Warten auf das nächste Bild, Senden
-/// (JPEG + USB) und der Abstand zwischen zwei Bildern (Mittel und größter Wert).
+/// Times per sent image. With the environment variable `DE_FRAME_LOG=<file>` the engine writes a
+/// line there every 5 s: images/s, waiting for the next image, sending (JPEG + USB) and the
+/// interval between two images (mean and largest value).
 #[derive(Default)]
 struct FrameStats {
     since: Option<Instant>,
@@ -255,7 +256,8 @@ impl FrameStats {
     }
 
     fn record(&mut self, key: &str, wait: Duration, send: Duration, now: Instant) {
-        // Messen ohne Neustart: Gibt es die Datei `messung` im Einstellungsordner, wird dorthin geschrieben.
+        // Measure without restarting: if the file `messung` exists in the settings folder, it is
+        // written there.
         let flag = || {
             de_core::paths::config_dir()
                 .map(|d| d.join("messung"))
@@ -306,7 +308,7 @@ impl FrameStats {
     }
 }
 
-/// Feiner Windows-Zeitgeber (1 ms), solange eingeschaltet.
+/// Fine Windows timer (1 ms), as long as it is enabled.
 #[derive(Default)]
 struct FineTimer(bool);
 
@@ -334,14 +336,14 @@ impl Drop for FineTimer {
     }
 }
 
-/// Nächster Termin: im Takt bleiben, aber nie in der Vergangenheit (zu spät: sofort weiter,
-/// statt eine ganze Bildzeit zu warten).
+/// Next deadline: stay on the beat, but never in the past (too late: continue immediately, instead
+/// of waiting a whole image period).
 fn next_due(due: Option<Instant>, now: Instant, delay: Duration) -> Instant {
     let next = due.unwrap_or(now) + delay;
     next.max(Instant::now().max(now))
 }
 
-/// Spielraum beim Begrenzen der Bildrate.
+/// Leeway when limiting the image rate.
 const SLACK: Duration = Duration::from_millis(2);
 
 pub struct Engine<B: Backend> {
@@ -351,9 +353,9 @@ pub struct Engine<B: Backend> {
     consent_dir: Option<PathBuf>,
     vendor_apps: Vec<String>,
     last_report: Option<Event>,
-    /// Kürzester Abstand zwischen zwei Bildern an ein Display (Bildraten-Grenze).
+    /// Shortest interval between two images to a display (image-rate limit).
     min_interval: Duration,
-    /// Fenster offen: öfter suchen.
+    /// Window open: search more often.
     watching: bool,
 }
 
@@ -371,7 +373,7 @@ impl<B: Backend> Engine<B> {
         }
     }
 
-    /// Abstand bis zur nächsten Gerätesuche.
+    /// Interval until the next device search.
     fn scan_interval(&self) -> Duration {
         let waiting = self
             .slots
@@ -384,14 +386,14 @@ impl<B: Backend> Engine<B> {
         }
     }
 
-    /// Läuft eine schnelle Animation (feiner Zeitgeber nötig)?
+    /// Is a fast animation running (fine timer needed)?
     fn needs_fine_timer(&self) -> bool {
         self.slots
             .values()
             .any(|s| s.conn.is_some() && s.anim.is_some() && s.step < FINE_TIMER_BELOW)
     }
 
-    /// Endlosschleife für den Engine-Thread.
+    /// Endless loop for the engine thread.
     pub fn run(mut self, rx: Receiver<Cmd>, emit: impl Fn(Event)) {
         for e in self.scan() {
             emit(e);
@@ -399,8 +401,8 @@ impl<B: Backend> Engine<B> {
         let mut next_scan = Instant::now() + self.scan_interval();
         let mut fine_timer = FineTimer::default();
         loop {
-            // Während schneller Animationen: Windows-Zeitgeber auf 1 ms (sonst 15,6 ms Stufen,
-            // die bei 30 Bildern/s sichtbar ruckeln). Bei Sensor-Themes im Sekundentakt nicht.
+            // During fast animations: Windows timer to 1 ms (otherwise 15.6 ms steps, which stutter
+            // visibly at 30 images/s). Not for sensor themes at one-second intervals.
             fine_timer.set(self.needs_fine_timer());
             let deadline = self.next_due().map_or(next_scan, |d| d.min(next_scan));
             let wait = deadline.saturating_duration_since(Instant::now());
@@ -409,14 +411,14 @@ impl<B: Backend> Engine<B> {
                 Ok(cmd) => self.handle(cmd),
                 Err(RecvTimeoutError::Timeout) => Vec::new(),
             };
-            // Auch bei vielen Befehlen hintereinander (Helligkeitsregler) laufen Suche und
-            // Animationen weiter.
+            // Search and animations keep running even with many commands in a row (brightness
+            // control).
             let now = Instant::now();
             if now >= next_scan {
                 events.extend(self.scan());
                 next_scan = now + self.scan_interval();
             } else {
-                // Fenster geöffnet oder Display verloren: nicht länger als nötig warten.
+                // Window opened or display lost: don't wait longer than necessary.
                 next_scan = next_scan.min(now + self.scan_interval());
             }
             events.extend(self.tick(now));
@@ -426,7 +428,7 @@ impl<B: Backend> Engine<B> {
         }
     }
 
-    /// Bearbeitet einen Befehl und liefert die entstandenen Ereignisse.
+    /// Processes a command and returns the resulting events.
     pub fn handle(&mut self, cmd: Cmd) -> Vec<Event> {
         match cmd {
             Cmd::Show { key, frame } => self.show(&key, frame),
@@ -474,11 +476,11 @@ impl<B: Backend> Engine<B> {
         }
     }
 
-    /// Fragt die Geräteliste ab, trennt verschwundene Geräte und verbindet wiederkehrende neu.
+    /// Queries the device list, detaches vanished devices and reconnects returning ones.
     pub fn scan(&mut self) -> Vec<Event> {
         let found = self.backend.scan();
-        // Hersteller-Programme sieht man nur im Fenster; ohne Fenster nur prüfen, wenn ein
-        // Display nicht verbunden ist (dann erklären sie, warum).
+        // Vendor programs are only visible in the window; without a window only check when a
+        // display is not connected (then they explain why).
         if self.watching || self.slots.values().any(|s| s.present && s.conn.is_none()) {
             self.vendor_apps = self.backend.vendor_apps();
         }
@@ -570,7 +572,7 @@ impl<B: Backend> Engine<B> {
         ev
     }
 
-    /// Wann das nächste Animationsbild fällig ist (über alle Displays).
+    /// When the next animation image is due (across all displays).
     pub fn next_due(&self) -> Option<Instant> {
         self.slots
             .values()
@@ -579,7 +581,7 @@ impl<B: Backend> Engine<B> {
             .min()
     }
 
-    /// Sendet alle fälligen Animationsbilder. Ohne Verbindung pausiert eine Animation.
+    /// Sends all due animation images. Without a connection an animation pauses.
     pub fn tick(&mut self, now: Instant) -> Vec<Event> {
         let keys: Vec<String> = self
             .slots
@@ -603,12 +605,12 @@ impl<B: Backend> Engine<B> {
         ev
     }
 
-    /// Holt das nächste Bild der Animation und sendet es. `None` = alles gut.
+    /// Fetches the next image of the animation and sends it. `None` = all fine.
     fn advance(&mut self, key: &str, now: Instant) -> Option<Event> {
         let slot = self.slots.get_mut(key)?;
         let anim = slot.anim.as_mut()?;
-        // Bildrate begrenzen: Bilder überspringen, bis die Mindestzeit erreicht ist (so läuft
-        // ein Video nicht langsamer, es zeigt nur weniger Bilder).
+        // Limit the image rate: skip images until the minimum interval is reached (so a video
+        // doesn't run slower, it just shows fewer images).
         let min = self.min_interval;
         let t_wait = Instant::now();
         let mut got: Option<(RgbaImage, Duration)> = None;
@@ -618,8 +620,8 @@ impl<B: Backend> Engine<B> {
                 Ok((img, d)) => {
                     total += d;
                     got = Some((img, total));
-                    // Etwas Spielraum: 33 ms bei 30 Bildern/s (33,3 ms) zählt als genug,
-                    // sonst fiele jedes zweite Bild weg.
+                    // Some leeway: 33 ms at 30 images/s (33.3 ms) counts as enough, otherwise every
+                    // second image would be dropped.
                     if total + SLACK >= min {
                         break;
                     }
@@ -635,8 +637,8 @@ impl<B: Backend> Engine<B> {
         let (img, delay) = got?;
         let live = anim.live();
         slot.step = delay;
-        // Unverändertes Bild (Sensorwerte gleich geblieben): nicht neu kodieren und senden.
-        // Nur ohne Bild in der Kodier-Warteschlange, sonst bliebe dort ein anderes stehen.
+        // Unchanged image (sensor values stayed the same): don't re-encode and send. Only without
+        // an image in the encode queue, otherwise another one would stay there.
         let pipe_idle = slot.pipe.as_ref().is_none_or(|p| p.in_flight == 0);
         if pipe_idle && slot.conn.is_some() && slot.frame.as_ref() == Some(&img) {
             slot.due = Some(next_due(slot.due, now, delay));
@@ -670,7 +672,7 @@ impl<B: Backend> Engine<B> {
         };
         slot.stats
             .record(key, waited, t_send.elapsed(), Instant::now());
-        // Takt halten; ist das Senden zu langsam, wird übersprungen statt nachgeholt.
+        // Keep the beat; if sending is too slow, it is skipped instead of catching up.
         slot.due = Some(next_due(slot.due, now, delay));
         match sent {
             Ok(()) => None,
@@ -682,8 +684,8 @@ impl<B: Backend> Engine<B> {
         }
     }
 
-    /// Farbausgleich merken und das letzte Bild neu senden (ohne Animation: sonst kommt das
-    /// nächste Bild ohnehin gleich).
+    /// Remember the color balance and resend the last image (without animation: otherwise the next
+    /// image comes anyway right away).
     fn color(&mut self, key: &str, fix: de_render::ColorFix) -> Vec<Event> {
         let Some(slot) = self.slots.get_mut(key) else {
             return Vec::new();
@@ -707,7 +709,7 @@ impl<B: Backend> Engine<B> {
             return vec![fail(key, FailKind::Missing, String::new())];
         };
         slot.brightness = Some(percent);
-        // Ohne gesendetes Bild wird nur vorgemerkt; verbunden wird erst beim Anzeigen.
+        // Without a sent image it is only queued; connecting happens only when displaying.
         if slot.conn.is_none() {
             return Vec::new();
         }
@@ -748,7 +750,7 @@ impl<B: Backend> Engine<B> {
         }
     }
 
-    /// Sendet Helligkeit (falls gesetzt) und letztes Bild über die bestehende Verbindung.
+    /// Sends brightness (if set) and the last image over the existing connection.
     fn resend(&mut self, key: &str) -> Result<(), Event> {
         let slot = self.slots.get_mut(key).expect("Slot existiert");
         let conn = slot.conn.as_mut().expect("verbunden");
@@ -768,7 +770,7 @@ impl<B: Backend> Engine<B> {
         })
     }
 
-    /// Meldet die Geräteliste, wenn sie sich geändert hat (oder `force`).
+    /// Reports the device list when it has changed (or `force`).
     fn report(&mut self, force: bool) -> Vec<Event> {
         let devices = self
             .slots
@@ -794,7 +796,7 @@ impl<B: Backend> Engine<B> {
     }
 }
 
-/// Bild mit Farbausgleich (ohne Ausgleich unverändert, ohne Kopie).
+/// Image with color correction (unchanged without correction, without copy).
 fn corrected(img: &RgbaImage, fix: Option<de_render::ColorFix>) -> std::borrow::Cow<'_, RgbaImage> {
     match fix {
         Some(f) if !f.is_identity() => {

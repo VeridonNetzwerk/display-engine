@@ -1,148 +1,147 @@
-# Phase 4 – Sensoren und Themes
+# Phase 4 – Sensors and Themes
 
-Stand: 2026-11-29. **An dein Display habe ich nichts gesendet.** Alles lief gegen das virtuelle
-Display und mit den Sensoren dieses PCs.
+Status: 2026-11-29. **I haven't sent anything to your display.** Everything ran against the
+virtual display and with the sensors of this PC.
 
-Alle drei Teile sind fertig: Sensoren, das eigene Theme-Format mit Live-Werten und der
-Theme-Editor.
+All three parts are done: sensors, the own theme format with live values and the
+theme editor.
 
-## Was jetzt geht
+## What works now
 
-- **Sensoren, selbst ausgelesen** (ohne Dienst, ohne Zusatzprogramm):
-  - CPU-Last gesamt und je Kern, CPU-Takt, RAM, Laufzeit, Netz ↓/↑, Laufwerke.
-  - GPU-Last, VRAM, GPU-Temperatur, GPU-Takt und Lüfterdrehzahl für alle Hersteller, so wie
-    der Task-Manager sie liest.
-  - Bei NVIDIA zusätzlich Lüfter in % und Leistung in Watt aus dem Treiber.
-  - Gelesen wird nur, was ein laufendes Theme braucht.
-  - Alle Namen und Quellen: [docs/formats/detheme.md](../formats/detheme.md#sensoren).
-- **CPU-Temperatur fehlt noch.** Dafür braucht es den Treiber PawnIO, und dessen Lizenz,
-  Installation und Signatur sind noch nicht geprüft. Ich baue das erst, wenn das geklärt ist.
-- **Eigenes Theme-Format `.detheme`:**
-  - Ein ZIP mit `theme.json` und `assets/`, beschrieben in [detheme.md](../formats/detheme.md),
-    dazu ein JSON-Schema für andere Programme.
-  - Ebenen: Fläche, Bild, Text, Sensorwert, Balken, Ring, Verlauf und Uhr.
-  - Positionen relativ zur Leinwand, Schriften aus Windows oder aus dem Theme.
-  - Reine Daten: keine Skripte, keine Pfade nach außen, Größengrenzen. Fremde oder gefährliche
-    Einträge im ZIP (`../`) werden ignoriert und nie entpackt (mit Test).
-- **Beispiel-Theme „Systemmonitor“** für das 9,2" (1920×462), eigene Gestaltung:
-  CPU- und GPU-Ring, große Uhr mit Datum, RAM- und VRAM-Balken, Netz-Verlauf.
-  Liegt in `themes/systemmonitor/`.
-- **In der App:** „Dateien hinzufügen“ nimmt jetzt auch `.detheme`. Themes haben das Abzeichen
-  THEME und laufen wie Videos weiter, bis du etwas anderes zeigst. Sie werden jede Sekunde neu
-  gezeichnet. Einpassen, Drehung und Vordergrund gelten wie bei Bildern.
-- **Kommandozeile:**
-  - `de sensors` listet alle Sensoren dieses PCs mit Wert, `--watch` jede Sekunde neu.
-  - `de theme check|pack|render` prüft ein Theme, packt einen Ordner zu `.detheme` und zeichnet
-    es als PNG.
-- **Theme-Editor** (Reiter „Editor“, Teil 3):
-  - Start mit der Vorlage „Systemmonitor“, leer in der Größe des gewählten Displays oder mit
-    einem vorhandenen `.detheme`. Aus der Bibliothek: Theme wählen → „Im Editor bearbeiten“.
-  - Leinwand mit Live-Werten (jede Sekunde neu). Ebene anklicken wählt sie, Ziehen verschiebt,
-    die Ecke unten rechts ändert die Größe. Ränder und Mitte rasten ein (abschaltbar).
-  - Tasten: Pfeile 1 Pixel (mit Umschalt 10), Entf löscht, Strg+D kopiert, Strg+Z/Strg+Y,
-    Strg+S speichert.
-  - Ebenenliste (oberste zuerst) mit Hoch/Runter, Kopie, Löschen. Acht Ebenenarten zum
-    Hinzufügen, Bilder werden ins Theme übernommen.
-  - Eigenschaften je Ebene: Lage und Größe in Pixeln, Farben (mit Vorschlägen), Text, Schrift
-    (alle Windows-Schriften oder eine eigene Datei), Sensor (Liste mit den aktuellen Werten dieses
-    PCs), Bereich, Uhrmuster, Ausrichtung. Falsche Eingaben werden nicht übernommen, eine rote
-    Zeile sagt warum.
-  - **Auf Display zeigen** speichert (ohne Dialog in `Dokumente\Display Engine\Themes`, falls
-    noch keine Datei da ist), nimmt das Theme in die Bibliothek auf und zeigt es an. Läuft das
-    Theme schon auf dem Display, lädt Speichern es dort neu.
-  - Bei ungespeicherten Änderungen fragt Display Engine vor Neu, Öffnen und Beenden.
-- **Tests:** 125 automatische Tests (vorher 112), Clippy ohne Warnungen.
+- **Sensors, read directly** (without service, without additional program):
+  - Total CPU load and per core, CPU clock, RAM, uptime, network ↓/↑, drives.
+  - GPU load, VRAM, GPU temperature, GPU clock and fan speed for all manufacturers, just as
+    the task manager reads them.
+  - For NVIDIA additionally fan speed in % and power in watts from the driver.
+  - Only what a running theme needs is read.
+  - All names and sources: [docs/formats/detheme.md](../formats/detheme.md#sensoren).
+- **CPU temperature is still missing.** That requires the PawnIO driver, and its license,
+  installation and signature haven't been checked yet. I'll build that only once that's settled.
+- **Own theme format `.detheme`:**
+  - A ZIP with `theme.json` and `assets/`, described in [detheme.md](../formats/detheme.md),
+    plus a JSON schema for other programs.
+  - Layers: surface, image, text, sensor value, bar, ring, gradient and clock.
+  - Positions relative to the canvas, fonts from Windows or from the theme.
+  - Pure data: no scripts, no paths going outside, size limits. Foreign or dangerous
+    entries in the ZIP (`../`) are ignored and never extracted (with test).
+- **Example theme "Systemmonitor"** for the 9.2" (1920×462), own design:
+  CPU and GPU ring, large clock with date, RAM and VRAM bars, network gradient.
+  Located in `themes/systemmonitor/`.
+- **In the app:** "Add files" now also accepts `.detheme`. Themes have the badge
+  THEME and keep running like videos until you show something else. They are redrawn every second. Fitting, rotation and foreground apply as with images.
+- **Command line:**
+  - `de sensors` lists all sensors of this PC with value, `--watch` refreshes every second.
+  - `de theme check|pack|render` checks a theme, packs a folder into `.detheme` and renders
+    it as PNG.
+- **Theme editor** (tab "Editor", part 3):
+  - Start with the template "Systemmonitor", empty at the size of the chosen display or with
+    an existing `.detheme`. From the library: choose theme → "Edit in editor".
+  - Canvas with live values (refreshed every second). Clicking a layer selects it, dragging moves it,
+    the bottom-right corner changes the size. Edges and center snap (can be turned off).
+  - Keys: arrows 1 pixel (with shift 10), Del deletes, Ctrl+D duplicates, Ctrl+Z/Ctrl+Y,
+    Ctrl+S saves.
+  - Layer list (topmost first) with up/down, duplicate, delete. Eight layer types to
+    add, images are copied into the theme.
+  - Properties per layer: position and size in pixels, colors (with suggestions), text, font
+    (all Windows fonts or a custom file), sensor (list with the current values of this
+    PC), range, clock pattern, alignment. Invalid input isn't applied, a red
+    line says why.
+  - **Show on display** saves (without dialog in `Documents\Display Engine\Themes`, if
+    no file exists yet), adds the theme to the library and shows it. If the
+    theme is already running on the display, Save reloads it there.
+  - For unsaved changes Display Engine asks before New, Open and Quit.
+- **Tests:** 125 automated tests (previously 112), Clippy without warnings.
 
-## Messung
+## Measurement
 
-Release-Build, virtuelles Display, „Systemmonitor“ läuft (1 Bild/s), je 20 s:
+Release build, virtual display, "Systemmonitor" running (1 frame/s), 20 s each:
 
-| Zustand | RAM | CPU | Ziel aus dem Entwurf |
+| State | RAM | CPU | Target from the design |
 |---|---|---|---|
-| Fenster offen | 45 MB | 0,04 % | – |
-| Nur Infobereich | 36 MB | 0,04 % | ≤ 40 MB, ≤ 0,5 % |
+| Window open | 45 MB | 0.04 % | – |
+| Info area only | 36 MB | 0.04 % | ≤ 40 MB, ≤ 0.5 % |
 
-Mit offenem Editor braucht das Programm 56–74 MB. Nach dem Schließen des Fensters gibt der
-Editor seinen Speicher frei: 36,6 MB und 0,07 % CPU im Infobereich, das Theme läuft weiter.
+With the editor open the program needs 56–74 MB. After closing the window the
+editor frees its memory: 36.6 MB and 0.07 % CPU in the info area, the theme keeps running.
 
-Ein Bild zeichnen dauert 2,2 ms. Alle Sensoren dieses PCs jede Sekunde auslesen
-(`de sensors --watch`) kostet 0,03 % CPU.
+Drawing one frame takes 2.2 ms. Reading all sensors of this PC every second
+(`de sensors --watch`) costs 0.03 % CPU.
 
-**Was ich unterwegs geändert habe, weil die Zahlen nicht passten:**
-- Mit der ersten Schriftbibliothek (fontdue) lag das Theme bei 142 MB, denn sie bereitet beim
-  Laden alle 5395 Zeichen von Segoe UI vor (21 MB je Schriftschnitt). Jetzt nutze ich `ab_glyph`,
-  das Zeichen erst beim Zeichnen liest.
-- NVIDIAs Bibliothek NVML kostet 21 MB. Temperatur und Takt kommen jetzt direkt von Windows
-  (1,9 MB). NVML lädt nur noch, wenn ein Theme Lüfter in % oder Watt anzeigt.
+**What I changed along the way, because the numbers didn't add up:**
+- With the first font library (fontdue) the theme was at 142 MB, because it prepares
+  all 5395 glyphs of Segoe UI when loading (21 MB per font style). I now use `ab_glyph`,
+  which reads glyphs only when drawing.
+- NVIDIA's library NVML costs 21 MB. Temperature and clock now come directly from Windows
+  (1.9 MB). NVML is only loaded when a theme shows fans in % or watts.
 
 ## Screenshots
 
 | | |
 |---|---|
-| „Systemmonitor“ mit den echten Werten dieses PCs (`de theme render`) | ![](../screenshots/phase-4/systemmonitor.png) |
-| In der App: Theme auf dem virtuellen 9,2" | ![](../screenshots/phase-4/app-theme.png) |
-| Editor: GPU-Wert gewählt, Eigenschaften rechts | ![](../screenshots/phase-4/editor.png) |
-| Editor: Sensor wählen, mit den Werten dieses PCs | ![](../screenshots/phase-4/editor-sensor.png) |
+| "Systemmonitor" with the real values of this PC (`de theme render`) | ![](../screenshots/phase-4/systemmonitor.png) |
+| In the app: theme on the virtual 9.2" | ![](../screenshots/phase-4/app-theme.png) |
+| Editor: GPU value selected, properties on the right | ![](../screenshots/phase-4/editor.png) |
+| Editor: select sensor, with the values of this PC | ![](../screenshots/phase-4/editor-sensor.png) |
 
-## Testschritte für dich (9,2")
+## Test steps for you (9.2")
 
-Vorher: Hersteller-App beenden, auch im Infobereich.
+Before: quit the manufacturer app, including in the info area.
 
-1. **Bauen:** `cargo build --release`.
-2. **Sensoren:** in einer Konsole `target\release\de.exe sensors`.
-   **Erwartet:** eine Liste mit CPU, Kernen, RAM, Netz, Laufwerken und GPU-Werten.
-   **Bitte vergleiche drei Werte mit dem Task-Manager:** CPU-Last, GPU-Temperatur und
-   GPU-Auslastung. Kleine Abweichungen sind normal, weil die Zeitpunkte nicht gleich sind.
-   Mit Adminrechten (Display Engine startet immer so) sollte es gleich aussehen. Bitte sag mir,
-   falls ein Wert fehlt.
-3. **Theme packen:** `target\release\de.exe theme pack themes\systemmonitor Systemmonitor.detheme`.
-   **Erwartet:** „Gespeichert: Systemmonitor.detheme“.
-4. **Theme in der App:** `display-engine.exe` starten → „Dateien hinzufügen“ → Dateityp
-   „Themes (.detheme)“ → `Systemmonitor.detheme` → Kachel anklicken → „Anzeigen“.
-   **Erwartet:**
-   - Auf dem Display stehen CPU- und GPU-Ring, Uhr, Datum, RAM, VRAM und Netz.
-   - Die Werte ändern sich jede Sekunde, die Uhr springt zur vollen Minute.
-5. **Last erzeugen:** ein Spiel oder ein Video starten.
-   **Erwartet:** GPU-Ring und Temperatur steigen.
-6. **Fenster schließen** (X).
-   **Erwartet:** Das Theme läuft weiter.
-7. **Neustart:** Infobereich → Beenden, neu starten.
-   **Erwartet:** Das Theme läuft kurz nach dem Start wieder.
-8. **Kaputtes Theme:** in `themes\systemmonitor\theme.json` bei einer Ebene `"cpu.load"` in
-   `"cpu.lsat"` ändern, dann `de.exe theme check themes\systemmonitor`.
-   **Erwartet:** „Ebene …: unbekannter Sensor „cpu.lsat““. Danach die Änderung zurücknehmen.
-9. **Editor:** Reiter „Editor“ → „Mit Vorlage starten“.
-   **Erwartet:** Das Systemmonitor-Theme mit den Werten dieses PCs, die Uhr läuft.
-10. **Verschieben:** den CPU-Ring anklicken und ziehen, dann an der Ecke unten rechts größer
-    ziehen. Mit Strg+Z zurück.
-    **Erwartet:** Rahmen und Bild folgen der Maus, Strg+Z stellt den alten Stand her.
-11. **Eigene Ebene:** „+ Sensorwert“ → rechts bei „Sensor“ die Liste öffnen → „GPU-Temperatur“.
-    Größe auf 80 px, Farbe auf ein Orange aus den Vorschlägen.
-    **Erwartet:** Die Temperatur erscheint in der Mitte, groß und orange.
-12. **Auf dein Display:** „Auf Display zeigen“.
-    **Erwartet:** Dein 9,2" zeigt genau das Theme aus dem Editor. Die Datei liegt in
-    `Dokumente\Display Engine\Themes`. Bitte sag mir, ob Lage und Schriftgröße auf dem echten
-    Display so aussehen wie im Editor.
-13. **Ungespeichert beenden:** etwas verschieben, dann Infobereich → Beenden.
-    **Erwartet:** Frage „Änderungen speichern?“. „Abbrechen“ lässt das Programm laufen, „Nein“
-    beendet ohne Speichern, „Ja“ speichert vorher.
+1. **Build:** `cargo build --release`.
+2. **Sensors:** in a console `target\release\de.exe sensors`.
+   **Expected:** a list with CPU, cores, RAM, network, drives and GPU values.
+   **Please compare three values with the Task Manager:** CPU load, GPU temperature and
+   GPU utilization. Small deviations are normal, because the points in time are not identical.
+   With admin rights (Display Engine always starts this way) it should look the same. Please tell me
+   if a value is missing.
+3. **Pack theme:** `target\release\de.exe theme pack themes\systemmonitor Systemmonitor.detheme`.
+   **Expected:** "Saved: Systemmonitor.detheme".
+4. **Theme in the app:** start `display-engine.exe` → "Add files" → file type
+   "Themes (.detheme)" → `Systemmonitor.detheme` → click the tile → "Display".
+   **Expected:**
+   - On the display there are the CPU and GPU rings, clock, date, RAM, VRAM and network.
+   - The values change every second, the clock jumps to the full minute.
+5. **Generate load:** start a game or a video.
+   **Expected:** GPU ring and temperature rise.
+6. **Close window** (X).
+   **Expected:** The theme keeps running.
+7. **Restart:** notification area → Exit, restart.
+   **Expected:** The theme runs again shortly after startup.
+8. **Broken theme:** in `themes\systemmonitor\theme.json` change `"cpu.load"` to
+   `"cpu.lsat"` on one layer, then `de.exe theme check themes\systemmonitor`.
+   **Expected:** "Layer …: unknown sensor "cpu.lsat"". Then undo the change.
+9. **Editor:** tab "Editor" → "Start from template".
+   **Expected:** The Systemmonitor theme with the values of this PC, the clock runs.
+10. **Move:** click and drag the CPU ring, then enlarge it by dragging at the bottom right
+    corner. Undo with Ctrl+Z.
+    **Expected:** Frame and image follow the mouse, Ctrl+Z restores the old state.
+11. **Own layer:** "+ Sensor value" → on the right open the list at "Sensor" → "GPU temperature".
+    Set size to 80 px, color to an orange from the suggestions.
+    **Expected:** The temperature appears in the middle, large and orange.
+12. **On your display:** "Show on display".
+    **Expected:** Your 9.2" shows exactly the theme from the editor. The file is located in
+    `Documents\Display Engine\Themes`. Please tell me whether position and font size on the real
+    display look like in the editor.
+13. **Exit unsaved:** move something, then notification area → Exit.
+    **Expected:** Question "Save changes?". "Cancel" keeps the program running, "No"
+    exits without saving, "Yes" saves beforehand.
 
-## Was ich selbst geprüft habe und was nicht
+## What I have verified myself and what I have not
 
-- **Geprüft:**
-  - Alle Sensoren auf diesem PC (Ryzen 7 5700X3D, RTX 5060 Ti). Die GPU-Temperatur von Windows
-    stimmte mit der von NVIDIA überein (32,1 °C gegen 32 °C).
-  - Das Theme in der App per Screenshot und mit Messung.
-  - Editor: Vorlage laden, Ebene wählen und ziehen, Uhr hinzufügen, Sensor über die Liste
-    wechseln, „Auf Display zeigen“ (gespeichert, in der Bibliothek, auf dem virtuellen Display),
-    „Im Editor bearbeiten“ aus der Bibliothek, Speicher nach dem Schließen.
-  - Laden, Prüfen und Speichern von Themes mit Tests, auch absichtlich kaputte ZIP-Dateien.
-- **Nicht geprüft:**
-  - Ich habe ohne Adminrechte getestet. Ob Windows mit Adminrechten andere Werte liefert,
-    zeigt Schritt 2.
-  - Lüfterdrehzahl: Windows meldete hier keine (die Lüfter standen still). Ob sie unter Last
-    kommt, ist offen.
-  - AMD- und Intel-GPUs konnte ich nicht testen.
-  - Wie das Theme auf dem echten 9,2" aussieht, sind deine Schritte oben.
-  - Im Editor nicht von Hand durchgeklickt: Bild- und Schriftdatei wählen (die Logik dahinter
-    ist getestet, der Windows-Dialog nicht), Speichern unter, Rückfrage beim Beenden.
+- **Verified:**
+  - All sensors on this PC (Ryzen 7 5700X3D, RTX 5060 Ti). The GPU temperature from Windows
+    matched the one from NVIDIA (32.1 °C vs. 32 °C).
+  - The theme in the app via screenshot and with measurement.
+  - Editor: load template, select and drag layer, add clock, switch sensor via the list,
+    "Show on display" (saved, in the library, on the virtual display),
+    "Edit in editor" from the library, storage after closing.
+  - Loading, checking and saving themes with tests, including deliberately broken ZIP files.
+- **Not verified:**
+  - I tested without admin rights. Whether Windows returns different values with admin rights
+    is shown in step 2.
+  - Fan speed: Windows reported none here (the fans were stationary). Whether it appears
+    under load is open.
+  - I could not test AMD and Intel GPUs.
+  - How the theme looks on the real 9.2" is covered by your steps above.
+  - Not clicked through by hand in the editor: select image and font file (the logic behind
+    it is tested, the Windows dialog is not), Save as, confirmation prompt on exit.

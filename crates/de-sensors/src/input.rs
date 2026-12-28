@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Eingaben pro Minute (`input.apm`): gedrückte Tasten und Maustasten, wie „APM“ bei TURZX.
+//! Inputs per minute (`input.apm`): pressed keys and mouse buttons, like "APM" in TURZX.
 //!
-//! Zählt nur, *dass* etwas gedrückt wurde. Welche Taste, wird nicht gespeichert (nur, ob sie
-//! gerade unten ist, damit gehaltene Tasten nicht mehrfach zählen). Die Hooks laufen nur,
-//! solange ein Theme den Wert zeigt, in einem eigenen Thread mit Nachrichtenschleife.
+//! Counts only *that* something was pressed. Which key is not stored (only whether it is currently
+//! down, so held keys are not counted multiple times). The hooks run only as long as a theme
+//! displays the value, in a separate thread with a message loop.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -18,7 +18,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 static COUNT: AtomicU64 = AtomicU64::new(0);
-/// Tasten, die gerade unten sind (je ein Bit pro virtueller Taste).
+/// Keys that are currently down (one bit per virtual key).
 static DOWN: [AtomicU64; 4] = [
     AtomicU64::new(0),
     AtomicU64::new(0),
@@ -26,7 +26,7 @@ static DOWN: [AtomicU64; 4] = [
     AtomicU64::new(0),
 ];
 
-/// Ob eine Taste neu gedrückt wurde (nicht Wiederholung beim Halten). Merkt den Zustand.
+/// Whether a key was newly pressed (not repetition when held). Remembers the state.
 fn key_event(vk: u32, down: bool) -> bool {
     let (w, bit) = ((vk as usize / 64) % 4, 1u64 << (vk % 64));
     if down {
@@ -39,7 +39,7 @@ fn key_event(vk: u32, down: bool) -> bool {
 
 unsafe extern "system" fn keyboard(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     if code >= 0 {
-        // SAFETY: Bei WH_KEYBOARD_LL zeigt lParam auf ein KBDLLHOOKSTRUCT.
+        // SAFETY: With WH_KEYBOARD_LL, lParam points to a KBDLLHOOKSTRUCT.
         let k = unsafe { &*(l.0 as *const KBDLLHOOKSTRUCT) };
         let msg = w.0 as u32;
         let down = msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN;
@@ -48,7 +48,7 @@ unsafe extern "system" fn keyboard(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
             COUNT.fetch_add(1, Ordering::Relaxed);
         }
     }
-    // SAFETY: Weiterreichen an die nächsten Hooks, wie vorgeschrieben.
+    // SAFETY: Pass on to the next hooks, as required.
     unsafe { CallNextHookEx(None, code, w, l) }
 }
 
@@ -66,11 +66,11 @@ unsafe extern "system" fn mouse(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
             COUNT.fetch_add(1, Ordering::Relaxed);
         }
     }
-    // SAFETY: wie oben.
+    // SAFETY: as above.
     unsafe { CallNextHookEx(None, code, w, l) }
 }
 
-/// Laufende Zählung. Beim Verwerfen werden die Hooks entfernt.
+/// Ongoing count. When discarded, the hooks are removed.
 pub struct Apm {
     thread: u32,
     samples: VecDeque<(Instant, u64)>,
@@ -82,8 +82,8 @@ impl Apm {
         std::thread::Builder::new()
             .name("de-apm".into())
             .spawn(move || {
-                // SAFETY: Hooks dieses Threads; die Rückrufe sind `extern "system"` und
-                // tun nichts außer zählen.
+                // SAFETY: Hooks of this thread; the callbacks are `extern "system"` and do nothing
+                // except counting.
                 let hooks: Vec<HHOOK> = unsafe {
                     [
                         SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard), None, 0),
@@ -93,11 +93,11 @@ impl Apm {
                 .into_iter()
                 .flatten()
                 .collect();
-                // SAFETY: Ohne Argumente.
+                // SAFETY: Without arguments.
                 let id = unsafe { GetCurrentThreadId() };
                 let _ = tx.send((!hooks.is_empty()).then_some(id));
                 let mut m = MSG::default();
-                // SAFETY: Nachrichtenschleife dieses Threads; endet mit WM_QUIT.
+                // SAFETY: Message loop of this thread; ends with WM_QUIT.
                 unsafe {
                     while GetMessageW(&mut m, None, 0, 0).as_bool() {
                         let _ = TranslateMessage(&m);
@@ -116,8 +116,8 @@ impl Apm {
         })
     }
 
-    /// Eingaben pro Minute über die letzten 60 s (hochgerechnet, solange weniger Zeit
-    /// vergangen ist; in den ersten 5 s noch kein Wert).
+    /// Inputs per minute over the last 60 s (extrapolated, as long as less time has passed; no
+    /// value yet in the first 5 s).
     pub fn read(&mut self) -> Option<f64> {
         let now = Instant::now();
         self.samples.push_back((now, COUNT.load(Ordering::Relaxed)));
@@ -146,7 +146,7 @@ fn apm(first: Option<(Instant, u64)>, last: (Instant, u64)) -> Option<f64> {
 
 impl Drop for Apm {
     fn drop(&mut self) {
-        // SAFETY: Beendet die Nachrichtenschleife des eigenen Threads.
+        // SAFETY: Terminates the message loop of the separate thread.
         let _ = unsafe { PostThreadMessageW(self.thread, WM_QUIT, WPARAM(0), LPARAM(0)) };
     }
 }

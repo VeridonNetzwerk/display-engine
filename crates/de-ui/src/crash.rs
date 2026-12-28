@@ -1,20 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Absturzprotokoll: bricht das Programm ab, steht danach in `crash.log` im
-//! Einstellungsordner, was passiert ist. Die Datei bleibt auf dem Rechner und wird
-//! nirgends hingeschickt. Harte Abstürze in fremden Bibliotheken (etwa Grafik- oder
-//! Videotreiber) sieht dieser Weg nicht.
+//! Crash log: if the program crashes, what happened is then written to `crash.log` in the settings
+//! folder. The file stays on the computer and is never sent anywhere. Hard crashes in third-party
+//! libraries (e.g. graphics or video drivers) are not visible via this route.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-/// Ältere Einträge fallen weg, sobald die Datei größer wird.
+/// Older entries are dropped once the file grows larger.
 const LIMIT: u64 = 256 * 1024;
 
 pub fn file(dir: &Path) -> PathBuf {
     dir.join("crash").with_extension("log")
 }
 
-/// Hängt jeden Panic an `crash.log` an und ruft danach die bisherige Behandlung auf.
+/// Appends every panic to `crash.log` and then calls the previous handler.
 pub fn install(dir: PathBuf) {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {

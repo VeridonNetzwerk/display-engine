@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! JPEG mit dem Kodierer von Windows (WIC): packt ein Bild etwa 2,5-mal so schnell wie die
-//! reine Rust-Bibliothek, die als Ersatz bleibt.
+//! JPEG using the Windows encoder (WIC): packs an image about 2.5 times faster than the pure Rust
+//! library, which remains as the fallback.
 
 use image::RgbaImage;
 use windows::Win32::Graphics::Imaging::*;
@@ -17,16 +17,15 @@ thread_local! {
 }
 
 fn factory() -> Result<IWICImagingFactory> {
-    // SAFETY: COM-Aufrufe ohne Zeiger von uns. Ist der Thread schon anders eingerichtet,
-    // meldet CoInitializeEx das nur; die Fabrik geht trotzdem.
+    // SAFETY: COM calls without pointers from us. If the thread is already initialized in a
+    // different way, CoInitializeEx only reports that; the factory still proceeds.
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)
     }
 }
 
-/// Die ersten `width` Spalten von `img` (fehlende Spalten schwarz). `None`, wenn Windows
-/// nicht kodieren kann.
+/// The first `width` columns of `img` (missing columns black). `None` if Windows cannot encode.
 pub fn jpeg(img: &RgbaImage, width: u32, quality: u8) -> Option<Vec<u8>> {
     let height = img.height();
     let (stride, iw) = (width as usize * 3, img.width() as usize);
@@ -52,8 +51,8 @@ pub fn jpeg(img: &RgbaImage, width: u32, quality: u8) -> Option<Vec<u8>> {
 }
 
 fn encode(f: &IWICImagingFactory, bgr: &[u8], w: u32, h: u32, quality: u8) -> Result<Vec<u8>> {
-    // SAFETY: Alle Zeiger zeigen auf lokale Werte, die bis zum Ende des Aufrufs leben;
-    // `bgr` hat genau `w`×`h`×3 Bytes.
+    // SAFETY: All pointers point to local values that live until the end of the call;
+    // `bgr` has exactly `w`×`h`×3 bytes.
     unsafe {
         let stream = CreateStreamOnHGlobal(Default::default(), true)?;
         let encoder = f.CreateEncoder(&GUID_ContainerFormatJpeg, std::ptr::null())?;

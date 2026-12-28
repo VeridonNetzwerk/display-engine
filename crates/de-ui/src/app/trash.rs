@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Dateien gelöschter Bibliothekseinträge in den Papierkorb legen (Windows-Shell, wie beim
-//! Löschen im Explorer). Auf Laufwerken ohne Papierkorb (z. B. Netzlaufwerke) löscht Windows
-//! dabei endgültig.
+//! Move files of deleted library entries to the Recycle Bin (Windows shell, as when deleting in
+//! Explorer). On drives without a Recycle Bin (e.g. network drives) Windows then deletes them
+//! permanently.
 
 use std::path::Path;
 
-/// `true`, wenn die Datei danach nicht mehr da ist.
+/// `true` if the file is no longer there afterwards.
 #[cfg(windows)]
 pub(super) fn to_recycle_bin(p: &Path) -> bool {
     use std::os::windows::ffi::OsStrExt;
@@ -14,7 +14,7 @@ pub(super) fn to_recycle_bin(p: &Path) -> bool {
         SHFileOperationW,
     };
     use windows::core::PCWSTR;
-    // Liste von Pfaden, jeder mit Null, am Ende eine zweite Null.
+    // List of paths, each followed by a null, with a second null at the end.
     let mut from: Vec<u16> = p.as_os_str().encode_wide().collect();
     from.extend([0, 0]);
     let mut op = SHFILEOPSTRUCTW {
@@ -34,7 +34,7 @@ pub(super) fn to_recycle_bin(p: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
-    /// Legt eine leere Datei aus dem Temp-Ordner in den Papierkorb; nur von Hand.
+    /// Moves an empty file from the temp folder to the Recycle Bin; only manually.
     #[test]
     #[ignore = "legt eine Datei in den Papierkorb"]
     fn temp_file_goes_to_recycle_bin() {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Compositor von Display Engine.
+//! Composer of the display engine.
 
 mod compose;
 mod layout;

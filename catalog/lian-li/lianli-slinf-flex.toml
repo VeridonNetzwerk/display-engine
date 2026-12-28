@@ -4,7 +4,7 @@ name = "SL Infinity Flex LCD"
 family = "turzx_usb"
 status = "ungeprueft"
 sources = ["https://github.com/sgtaziz/lian-li-linux"]
-notes = "Mit Display Engine noch nie an einem Gerät gelaufen. Braucht den WinUSB-Treiber; L-Connect vorher beenden."
+notes = "Never ran with the Display Engine on a device. Requires the WinUSB driver; close L-Connect beforehand."
 
 [usb]
 vid = 0x1CBE

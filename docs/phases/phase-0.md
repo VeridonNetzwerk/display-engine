@@ -1,59 +1,59 @@
-# Phase 0 – Fundament
+# Phase 0 – Foundation
 
-Stand: 2026-11-28 · **Kein Befehl geht an echte Geräte.** Alles läuft gegen das virtuelle Display.
+Status: 2026-11-28 · **No command is sent to real devices.** Everything runs against the virtual display.
 
-## Was jetzt geht
+## What works now
 
-- **Geräte-Katalog als Daten:** `catalog/turzx/*.toml`, 35 TURZX-USB-Modelle.
-  - Status: 9,2" (0092), 8,8" und 12,3" sind „extern bestätigt“, alle anderen „ungeprüft“.
-  - Jedes Modell nennt seine Quellen.
-  - Ein neues Modell braucht nur eine neue Datei.
-- **Compositor** mit Einpassen (füllen, ganz zeigen, strecken), Zoom, Versatz, Drehung
-  (0/90/180/270) und Rahmen-Maske (verdeckter Bereich bleibt schwarz).
-- **Virtuelles Display:** Fenster in Design-Ausrichtung, Helligkeit simuliert, verdeckter
-  Bereich schraffiert.
-- **Kommandozeile:** `models`, `show`, `bench`; deutsche Fehlermeldungen; Exit-Code 2 bei
-  Bedienfehlern, 1 bei Laufzeitfehlern.
-- **Messung:** `bench`, Ergebnis in [measurements.md](../measurements.md). 8,6 MB RAM und
-  0,18 % CPU, Ziel erfüllt.
-- **Tests:** 25 automatische Tests (`cargo test`), Clippy ohne Warnungen.
+- **Device catalog as data:** `catalog/turzx/*.toml`, 35 TURZX-USB models.
+  - Status: 9.2" (0092), 8.8" and 12.3" are "externally confirmed", all others "unverified".
+  - Every model names its sources.
+  - A new model only needs a new file.
+- **Compositor** with fit modes (fill, show whole, stretch), zoom, offset, rotation
+  (0/90/180/270) and frame mask (hidden area stays black).
+- **Virtual display:** window in design orientation, brightness simulated, hidden
+  area hatched.
+- **Command line:** `models`, `show`, `bench`; German error messages; exit code 2 for
+  usage errors, 1 for runtime errors.
+- **Measurement:** `bench`, result in [measurements.md](../measurements.md). 8.6 MB RAM and
+  0.18 % CPU, target met.
+- **Tests:** 25 automated tests (`cargo test`), Clippy without warnings.
 
 ## Screenshots
 
 | | |
 |---|---|
-| 9,2" quer (`--rotate 90`), füllen; oben der verdeckte 18-px-Streifen | ![](../screenshots/phase-0/quer-fuellen.png) |
-| 9,2" hochkant, ganz zeigen, Helligkeit 60 %; rechts der verdeckte Streifen | ![](../screenshots/phase-0/hoch-einpassen-60.png) |
-| 12,3" quer (`--rotate 270`), Zoom 150 %, Versatz −200/40 | ![](../screenshots/phase-0/quer-zoom-versatz.png) |
+| 9.2" landscape (`--rotate 90`), fill; at the top the hidden 18-px strip | ![](../screenshots/phase-0/quer-fuellen.png) |
+| 9.2" portrait, show whole, brightness 60 %; on the right the hidden strip | ![](../screenshots/phase-0/hoch-einpassen-60.png) |
+| 12.3" landscape (`--rotate 270`), zoom 150 %, offset −200/40 | ![](../screenshots/phase-0/quer-zoom-versatz.png) |
 
-## Testschritte für dich
+## Test steps for you
 
-Diese Phase spricht dein 9,2" noch **nicht** an. Die Schritte prüfen nur das Programm.
+This phase does **not** talk to your 9.2" yet. The steps only check the program.
 
-1. Im Projektordner bauen:
+1. Build in the project folder:
    `cargo build --release`
-2. Modelle anzeigen:
+2. Show models:
    `target\release\display-engine.exe models`
-   **Erwartet:** eine Liste mit 35 Zeilen, darunter `turzx-9.2-usb … 480×1920  extern bestätigt`.
-3. Ein beliebiges Foto quer anzeigen:
+   **Expected:** a list with 35 lines, including `turzx-9.2-usb … 480×1920  extern bestätigt`.
+3. Show any photo in landscape:
    `target\release\display-engine.exe show C:\Pfad\zu\foto.jpg --virtual turzx-9.2-usb --rotate 90`
-   **Erwartet:** Ein breites Fenster zeigt das Foto, oben ein schmaler schraffierter Streifen.
-   Esc schließt das Fenster.
-4. Dasselbe mit `--fit contain --brightness 40`.
-   **Erwartet:** Das ganze Foto ist zu sehen, mit schwarzem Rand, und es ist sichtbar dunkler.
-5. Einen Fehler ausprobieren:
+   **Expected:** a wide window shows the photo, at the top a narrow hatched strip.
+   Esc closes the window.
+4. The same with `--fit contain --brightness 40`.
+   **Expected:** the whole photo is visible, with a black border, and it is visibly darker.
+5. Try an error:
    `target\release\display-engine.exe show gibtsnicht.png --virtual turzx-9.2`
-   **Erwartet:** zuerst „Bilddatei … nicht gefunden.“ Mit vorhandenem Bild dann „Unbekanntes
-   Modell … Meinten Sie: turzx-9.2-usb …?“.
-6. Messen:
+   **Expected:** first "Bilddatei … nicht gefunden." With an existing image then "Unbekanntes
+   Modell … Meinten Sie: turzx-9.2-usb …?".
+6. Measure:
    `target\release\display-engine.exe bench C:\Pfad\zu\foto.jpg --virtual turzx-9.2-usb --seconds 30 --warmup 5`
-   **Erwartet:** RAM unter 35 MB, CPU unter 0,2 % des PCs.
+   **Expected:** RAM under 35 MB, CPU under 0.2 % of the PC.
 
-## Offen und ungeprüft
+## Open and unverified
 
-- Der verdeckte Streifen (18 px) und die JPEG-Breite (464) beim 9,2" stammen aus
-  libre-panel. Gemessen wird in Phase 1 an deinem Gerät.
-- Der Compositor rendert ein unverändertes Bild noch jedes Mal neu. Rendern nur bei
-  Änderungen kommt mit der Engine in Phase 1/2.
-- Fehlermeldungen des Argument-Parsers (clap) sind noch englisch. Die Übersetzung kommt in
+- The hidden strip (18 px) and the JPEG width (464) at 9.2" come from
+  libre-panel. Measurement is done in Phase 1 on your device.
+- The compositor still re-renders an unchanged image every time. Rendering only on
+  changes comes with the engine in Phase 1/2.
+- Error messages from the argument parser (clap) are still in English. The translation comes in
   Phase 2.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Ebenen-Einstellungen (Animation, Deckkraft, Verknüpfungen) und eigene Eigenschaften.
+//! Layer settings (animation, opacity, links) and custom properties.
 
 use de_sensors::Readings;
 use de_theme::edit;
@@ -108,7 +108,7 @@ fn toggle_and_color_properties_drive_layers() {
         "Farbe ist keine Ja/Nein-Eigenschaft"
     );
     let mut r = Renderer::new(p.clone(), true);
-    // Standard: an, Farbe #5865f2
+    // Default: on, color #5865f2
     assert_eq!(pixel(&mut r), [0x58, 0x65, 0xf2, 255]);
     r.set_prop_values(HashMap::from([
         (cid.clone(), "#00ff00".to_string()),
@@ -117,7 +117,7 @@ fn toggle_and_color_properties_drive_layers() {
     assert_eq!(pixel(&mut r), [0, 255, 0, 255]);
     r.set_prop_values(HashMap::from([(tid.clone(), "false".to_string())]));
     assert_eq!(pixel(&mut r)[..3], [0, 0, 0]);
-    // Entfernen löst die Verknüpfung
+    // Removing breaks the link
     edit::remove_prop(&mut p.theme, t);
     assert!(p.theme.layers[0].fx.show_if.is_empty());
 }
@@ -147,7 +147,7 @@ fn animated_theme_redraws_fast() {
     p.theme.layers[0].fx.anim = Anim::ScrollLeft;
     let mut r = Renderer::new(p, true);
     assert_eq!(r.refresh_ms(), de_theme::render::ANIM_MS);
-    // Laufschrift: nach einem halben Durchlauf ist die Fläche verschoben, aber lückenlos.
+    // Marquee: after half a cycle the surface is shifted, but seamless.
     r.set_anim_time(1.0);
     assert_eq!(pixel(&mut r)[..3], [255, 0, 0]);
 }
@@ -196,14 +196,14 @@ fn video_layer_draws_frame_or_poster_and_validates() {
     let mut r = Renderer::new(p.clone(), true);
     assert!(r.animated(), "Video-Themes werden laufend neu gezeichnet");
     assert_eq!(r.videos(), vec![(i, "assets/clip.mp4".to_string())]);
-    // ohne Videobild: Standbild
+    // without video image: still image
     assert_eq!(pixel(&mut r), [0, 0, 255, 255]);
     r.set_video_frame(
         i,
         image::RgbaImage::from_pixel(8, 4, image::Rgba([0, 255, 0, 255])),
     );
     assert_eq!(pixel(&mut r), [0, 255, 0, 255]);
-    // Video, das nicht im Theme liegt, ist ein Fehler
+    // A video that is not in the theme is an error
     if let de_theme::Layer::Video { src, .. } = &mut *p.theme.layers[i] {
         *src = "assets/fehlt.mp4".into();
     }
@@ -225,7 +225,7 @@ fn made_for_display_is_stored() {
 fn video_crop_shows_only_the_cut_out() {
     let mut p = pkg_with_rect();
     let i = edit::add_video(&mut p, "clip.mp4", vec![1, 2, 3], None).unwrap();
-    // Ausschnitt: rechte Hälfte des Videos
+    // Crop: right half of the video
     if let de_theme::Layer::Video { crop, .. } = &mut *p.theme.layers[i] {
         *crop = Some(de_theme::model::Rect {
             x: 0.5,
@@ -236,7 +236,7 @@ fn video_crop_shows_only_the_cut_out() {
     }
     assert!(p.validate().is_ok());
     let mut r = Renderer::new(p.clone(), true);
-    // links rot, rechts grün: mit Ausschnitt ist auch die Mitte grün
+    // left red, right green: with cropping the middle is green too
     let mut f = image::RgbaImage::from_pixel(8, 4, image::Rgba([255, 0, 0, 255]));
     for y in 0..4 {
         for x in 4..8 {
@@ -250,7 +250,7 @@ fn video_crop_shows_only_the_cut_out() {
             .0,
         [0, 255, 0, 255]
     );
-    // Ausschnitt außerhalb des Videos ist ein Fehler
+    // A crop outside the video is an error
     if let de_theme::Layer::Video { crop, .. } = &mut *p.theme.layers[i] {
         *crop = Some(de_theme::model::Rect {
             x: 0.8,
@@ -262,8 +262,7 @@ fn video_crop_shows_only_the_cut_out() {
     assert!(p.validate().is_err());
 }
 
-/// Text wird zwischengespeichert: gleiches Bild beim zweiten Mal, neues Bild nach einer
-/// Änderung des Textes.
+/// Text is cached: same image the second time, new image after a change of the text.
 #[test]
 fn cached_text_matches_and_follows_changes() {
     let mut p = pkg_with_rect();

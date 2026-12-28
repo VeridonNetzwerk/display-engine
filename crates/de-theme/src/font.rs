@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Schriften: aus Windows (über die Liste in der Registry) oder aus dem Theme (`assets/…`).
-//! Display Engine liefert selbst keine Schrift mit.
+//! Fonts: from Windows (via the list in the registry) or from the theme (`assets/…`). The Display
+//! Engine does not ship any font itself.
 //!
-//! `ab_glyph` liest Zeichen erst beim Zeichnen aus der Datei. Eine Schrift kostet so etwa
-//! ihre Dateigröße an Speicher (Segoe UI: knapp 1 MB) statt über 20 MB vorbereiteter Zeichen.
+//! `ab_glyph` reads glyphs from the file only when drawing. A font thus costs roughly
+//! its file size in memory (Segoe UI: just under 1 MB) instead of 20 MB of prebuilt glyphs.
 
 use ab_glyph::FontVec as Font;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// Lädt Schriften einmal und behält sie.
+/// Loads fonts once and keeps them.
 #[derive(Default)]
 pub struct FontBook {
     fonts: HashMap<(String, bool), Option<Arc<Font>>>,
-    /// Name (klein, ohne „(TrueType)“) → Datei, aus der Registry.
+    /// Name (short, without "(TrueType)") → file, from the registry.
     system: Option<HashMap<String, PathBuf>>,
 }
 
 impl FontBook {
-    /// Schrift für `family` (fett oder normal). Fällt auf Segoe UI und dann Arial zurück.
+    /// Font for `family` (bold or normal). Falls back to Segoe UI and then Arial.
     pub fn get(
         &mut self,
         family: &str,
@@ -41,7 +41,7 @@ impl FontBook {
         font
     }
 
-    /// Maße der Schrift, die `get` für diese Familie liefert (Anteile der Em-Höhe).
+    /// Metrics of the font that `get` returns for this family (fractions of the em height).
     pub fn metrics(
         &mut self,
         family: &str,
@@ -66,7 +66,7 @@ impl FontBook {
             let bytes = std::fs::read(path).ok()?;
             return parse(&bytes);
         }
-        // Schnitt einer variablen Schrift, z. B. „Bahnschrift SemiBold“ (eine Datei, viele Schnitte).
+        // Cut of a variable font, e.g. "Bahnschrift SemiBold" (one file, many cuts).
         let (base, axes) = instance(family)?;
         let path = map.get(&base.to_lowercase())?;
         let bytes = std::fs::read(path).ok()?;
@@ -85,11 +85,11 @@ impl FontBook {
     }
 }
 
-/// Achse einer variablen Schrift (z. B. `wght`) und ihr Wert.
+/// Axis of a variable font (e.g. `wght`) and its value.
 pub type Axis = ([u8; 4], f32);
 
-/// Grundfamilie und Achsenwerte für einen Schnittnamen wie „Bahnschrift SemiBold Condensed“
-/// (Stärke `wght`, Breite `wdth`). `None`, wenn der Name keinen Schnitt nennt.
+/// Base family and axis values for a cut name like "Bahnschrift SemiBold Condensed" (weight `wght`,
+/// width `wdth`). `None` if the name does not name a cut.
 pub fn instance(name: &str) -> Option<(String, Vec<Axis>)> {
     const WEIGHTS: [(&str, f32); 13] = [
         ("thin", 100.0),
@@ -124,7 +124,7 @@ pub fn instance(name: &str) -> Option<(String, Vec<Axis>)> {
     (!axes.is_empty() && !words.is_empty()).then(|| (words.join(" "), axes))
 }
 
-/// Gibt es diesen Schnitt einer installierten variablen Schrift (z. B. „Bahnschrift SemiBold“)?
+/// Does this cut of an installed variable font exist (e.g. "Bahnschrift SemiBold")?
 pub fn has_instance(name: &str) -> bool {
     let Some((base, _)) = instance(name) else {
         return false;
@@ -143,21 +143,21 @@ pub fn has_instance(name: &str) -> bool {
     })
 }
 
-/// Senkrechte Maße einer Schrift als Anteil der Em-Höhe.
+/// Vertical metrics of a font as a fraction of the em height.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Metrics {
-    /// Oberlänge, wie Display Engine sie beim Zeichnen nutzt.
+    /// Ascender, as the Display Engine uses it when drawing.
     pub ascent: f32,
-    /// Unterlänge (negativ), wie Display Engine sie beim Zeichnen nutzt.
+    /// Descender (negative), as the Display Engine uses it when drawing.
     pub descent: f32,
-    /// Oberlänge, die Windows (GDI+) für den Zeilenkasten nimmt (OS/2 `usWinAscent`).
+    /// Ascender that Windows (GDI+) takes for the line box (OS/2 `usWinAscent`).
     pub win_ascent: f32,
-    /// Unterlänge für den Windows-Zeilenkasten (OS/2 `usWinDescent`, positiv).
+    /// Descender for the Windows line box (OS/2 `usWinDescent`, positive).
     pub win_descent: f32,
 }
 
 impl Metrics {
-    /// Maße aus einer Schriftdatei (bei Sammlungen die erste Schrift, wie beim Laden).
+    /// Metrics from a font file (for collections the first font, as when loading).
     pub fn of(bytes: &[u8]) -> Option<Self> {
         let face = ttf_parser::Face::parse(bytes, 0).ok()?;
         let em = face.units_per_em() as f32;
@@ -185,7 +185,7 @@ impl Metrics {
     }
 }
 
-/// Schriftfamilien, die in Windows installiert sind (sortiert, ohne Schnitte wie „Bold“).
+/// Font families installed in Windows (sorted, without cuts like "Bold").
 pub fn families() -> Vec<String> {
     let mut v: Vec<String> = registry_fonts()
         .into_iter()
@@ -201,8 +201,8 @@ pub fn families() -> Vec<String> {
     v
 }
 
-/// Vollständige Namen installierter Schriften samt Schnitt (z. B. „Yu Gothic Light“), so wie
-/// sie auch in Themes stehen dürfen.
+/// Full names of installed fonts including the cut (e.g. "Yu Gothic Light"), as they may also
+/// appear in themes.
 pub fn full_names() -> Vec<String> {
     let mut v: Vec<String> = registry_fonts()
         .into_iter()
@@ -220,7 +220,7 @@ pub fn full_names() -> Vec<String> {
     v
 }
 
-/// Familienname aus einem Registry-Namen: „Segoe UI Semibold Italic (TrueType)“ → „Segoe UI“.
+/// Family name from a registry name: "Segoe UI Semibold Italic (TrueType)" → "Segoe UI".
 pub fn family_of(name: &str) -> String {
     const STYLES: [&str; 16] = [
         "italic",
@@ -263,7 +263,7 @@ fn system_fonts() -> HashMap<String, PathBuf> {
     registry_fonts()
         .into_iter()
         .flat_map(|(n, p)| {
-            // „Microsoft YaHei & Microsoft YaHei UI (TrueType)“ → beide Namen.
+            // "Microsoft YaHei & Microsoft YaHei UI (TrueType)" → both names.
             let clean = n
                 .trim_end_matches(" (TrueType)")
                 .trim_end_matches(" (OpenType)")
@@ -276,7 +276,7 @@ fn system_fonts() -> HashMap<String, PathBuf> {
         .collect()
 }
 
-/// (Name aus der Registry, Datei). Nutzer-Schriften zuerst, systemweite danach.
+/// (Name from the registry, file). User fonts first, system-wide ones afterwards.
 #[cfg(windows)]
 fn registry_fonts() -> Vec<(String, PathBuf)> {
     use windows::Win32::System::Registry::*;
@@ -284,7 +284,7 @@ fn registry_fonts() -> Vec<(String, PathBuf)> {
     let windir = std::env::var_os("WINDIR").map_or(PathBuf::from(r"C:\Windows"), PathBuf::from);
     let mut out = Vec::new();
     let key = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts";
-    // Nutzer-Schriften zuerst lesen; systemweite überschreiben bei gleichem Namen.
+    // Read user fonts first; system-wide ones override on the same name.
     for root in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
         unsafe {
             let mut h = HKEY::default();
@@ -324,7 +324,7 @@ fn registry_fonts() -> Vec<(String, PathBuf)> {
                     .collect();
                 let file = String::from_utf16_lossy(&wide);
                 let lower = file.to_lowercase();
-                // .ttc: Sammlungen (z. B. Microsoft YaHei); gelesen wird die erste Schrift darin.
+                // .ttc: collections (e.g. Microsoft YaHei); the first font in them is read.
                 if !(lower.ends_with(".ttf") || lower.ends_with(".otf") || lower.ends_with(".ttc"))
                 {
                     continue;
@@ -358,7 +358,7 @@ mod tests {
         assert_eq!(axes, vec![(*b"wdth", 75.0), (*b"wght", 600.0)]);
         assert_eq!(instance("Segoe UI"), None);
         assert_eq!(instance("Bold"), None);
-        // Bahnschrift liegt jedem Windows 10/11 bei.
+        // Bahnschrift ships with every Windows 10/11.
         if system_fonts().contains_key("bahnschrift") {
             assert!(has_instance("Bahnschrift SemiBold"));
             let mut b = FontBook::default();
@@ -372,9 +372,9 @@ mod tests {
         let none = |_: &str| None;
         assert!(b.get("Segoe UI", false, &none).is_some());
         assert!(b.get("Segoe UI", true, &none).is_some());
-        // Unbekannte Familie: Ersatzschrift statt Fehler.
+        // Unknown family: substitute font instead of an error.
         assert!(b.get("Gibt Es Nicht 123", false, &none).is_some());
-        // Schrift aus dem Theme, die fehlt.
+        // Font from the theme that is missing.
         assert!(b.get("assets/fehlt.ttf", false, &none).is_none());
     }
 

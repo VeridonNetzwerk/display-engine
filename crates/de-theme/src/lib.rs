@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Eigenes Theme-Format `.detheme`: ein ZIP mit `theme.json`, `assets/` und `preview.png`.
+//! Custom theme format `.detheme`: a ZIP containing `theme.json`, `assets/` and `preview.png`.
 //!
-//! Das Format ist reine Daten. Es gibt keine Skripte und keine Pfade außerhalb des Themes.
-//! Das JSON-Schema liegt in `docs/formats/detheme-1.schema.json`.
+//! The format is pure data. There are no scripts and no paths outside the theme. The JSON schema is
+//! located in `docs/formats/detheme-1.schema.json`.
 
 pub mod anim;
 pub mod arrange;

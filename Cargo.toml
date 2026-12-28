@@ -18,8 +18,8 @@ tiny-skia = "0.11"
 clap = { version = "4", features = ["derive"] }
 serde_json = "1"
 
-# Auch der Entwickler-Build muss Videos flüssig zeigen: Bibliotheken voll, eigener Code
-# leicht optimiert (sonst etwa 1 Bild/s statt 30).
+# The developer build must also display videos smoothly: libraries full, own code lightly optimized
+# (otherwise about 1 frame/s instead of 30).
 [profile.dev]
 opt-level = 1
 

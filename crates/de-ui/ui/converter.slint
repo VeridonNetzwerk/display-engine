@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Konverter: fremde Themes öffnen, Verlustbericht ansehen, als .detheme speichern oder zeigen.
+// Converter: open external themes, view loss report, save as .detheme or show.
 
 
 import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, Card, Badge, Label, Dropdown } from "theme.slint";
 
 export struct CvEntry {
     element: string,
-    // 0 übernommen, 1 angenähert, 2 verloren
+    // 0 carried over, 1 approximated, 2 lost
     status: int,
     reason: string,
 }
 
 export struct CvFont {
     family: string,
-    // Seite zum Selbst-Laden (dafont), sonst leer
+    // Page for self-loading (dafont), otherwise empty
     page: string,
     state: string,
     ok: bool,
@@ -33,12 +33,12 @@ export global Cv {
     in property <[string]> notes;
     in property <string> error;
     in property <string> saved;
-    // Hintergrundvideo nicht gefunden: Knopf „Video auswählen …“
+    // Background video not found: button "Select video …"
     in property <bool> video-missing;
-    // Nicht installierte Schriften: Name, was daraus wurde; fonts-missing: welche fehlen noch
+    // Fonts not installed: name, what resulted from it; fonts-missing: which ones are still missing
     in property <[CvFont]> fonts;
     in property <bool> fonts-missing;
-    // Export: Name des Themes, das exportiert würde ("" = keins), Auswahl, Formate (Text)
+    // Export: name of the theme that would be exported ("" = none), selection, formats (text)
     in property <string> export-source;
     in property <[string]> export-choices;
     in-out property <int> export-choice: -1;
@@ -54,7 +54,7 @@ export global Cv {
     callback pick-fonts();
     callback pick-font(string);
     callback open-font-page(string);
-    // Seite geöffnet: Theme-Auswahl auffrischen
+    // Page opened: refresh theme selection
     callback opened();
 }
 
@@ -136,8 +136,8 @@ export component ConverterPage inherits Rectangle {
     HorizontalLayout {
         padding: 20px;
         spacing: 16px;
-        // Links: Öffnen, Vorschau, Aktionen – scrollbar, wenn die Liste der Schriften u. a.
-        // nicht mehr ins Fenster passt.
+        // Links: Open, Preview, Actions – scrollable, if the list of fonts and others no longer
+        // fits in the window.
         ScrollView {
             width: 46%;
             VerticalLayout {
@@ -186,7 +186,8 @@ export component ConverterPage inherits Rectangle {
                         color: Pal.muted;
                         font-size: 12px;
                     }
-                    // Höhe nach der Form des Themes (hochkant höher), Breite ist die Spalte
+                    // Height according to the shape of the theme (portrait taller), width is the
+                    // column
                     Rectangle {
                         height: Math.max(160px, Math.min(self.width * Math.max(1, Cv.preview.height) / Math.max(1, Cv.preview.width), 520px));
                         background: #000;
@@ -333,7 +334,7 @@ export component ConverterPage inherits Rectangle {
                 }
                 Card {
                     title: T.tr("cv.export_title", T.rev);
-                    // Welches Theme: einfach auswählen, nichts vorher öffnen.
+                    // Which theme: simply select, nothing to open beforehand.
                     if Cv.export-choices.length == 0: Label {
                         text: T.tr("cv.export_none", T.rev);
                         wrap: word-wrap;
@@ -373,7 +374,7 @@ export component ConverterPage inherits Rectangle {
                 }
             }
         }
-        // Rechts: Bericht
+        // Right: report
         VerticalLayout {
             spacing: 10px;
             if !Cv.has-result: Rectangle {
@@ -437,8 +438,8 @@ export component ConverterPage inherits Rectangle {
                 }
             }
             if Cv.has-result: ScrollView {
-                // Oben anfangen: sonst verteilt sich freier Platz (z. B. bei wenigen
-                // Einträgen oder gefilterter Liste) auf die Hinweise und sie werden riesig.
+                // Start at the top: otherwise free space is distributed (e.g. with few entries or a
+                // filtered list) onto the hints and they become huge.
                 VerticalLayout {
                     spacing: 6px;
                     alignment: start;

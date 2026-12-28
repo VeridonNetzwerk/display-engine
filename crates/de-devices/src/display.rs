@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Gemeinsame Schnittstelle aller Displays (echt und virtuell).
+//! Common interface for all displays (real and virtual).
 
 use crate::catalog::Model;
 use image::RgbaImage;
@@ -23,26 +23,25 @@ pub enum DisplayError {
     Encode(String),
 }
 
-/// Kodiert ein Animationsbild für ein Display. Läuft in einem eigenen Thread, damit das
-/// nächste Bild kodiert wird, während das vorige noch über USB geht.
+/// Encodes an animation image for a display. Runs in its own thread, so that the next image is
+/// encoded while the previous one is still being transferred over USB.
 pub type FrameEncoder =
     std::sync::Arc<dyn Fn(&RgbaImage) -> Result<Vec<u8>, DisplayError> + Send + Sync>;
 
-/// Ein Display nimmt fertige Bilder in Bildspeicher-Größe entgegen.
-/// Treiber kennen weder Themes noch Sensoren.
+/// A display accepts finished images in image-memory size. Drivers know neither themes nor sensors.
 pub trait Display {
     fn model(&self) -> &Model;
     fn show(&mut self, frame: &RgbaImage) -> Result<(), DisplayError>;
-    /// Ein Bild einer Animation: schnell statt verlustfrei. Standard: wie [`Display::show`].
+    /// An image of an animation: fast instead of lossless. Default: like [`Display::show`].
     fn show_frame(&mut self, frame: &RgbaImage) -> Result<(), DisplayError> {
         self.show(frame)
     }
     fn set_brightness(&mut self, percent: u8) -> Result<(), DisplayError>;
-    /// Kodierer für Animationsbilder (`None`: das Display kodiert selbst in `show_frame`).
+    /// Encoder for animation images (`None`: the display encodes itself in `show_frame`).
     fn frame_encoder(&self) -> Option<FrameEncoder> {
         None
     }
-    /// Ein mit [`Display::frame_encoder`] kodiertes Animationsbild senden.
+    /// Send an animation image encoded with [`Display::frame_encoder`].
     fn show_encoded(&mut self, data: &[u8]) -> Result<(), DisplayError> {
         let _ = data;
         Err(DisplayError::Encode(

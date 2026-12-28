@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Zeichnet ein Theme mit aktuellen Sensorwerten in ein Bild in Leinwandgröße.
+//! Draws a theme with current sensor values into an image at canvas size.
 
 use crate::clock::{self, LocalTime};
 use crate::font::FontBook;
@@ -16,70 +16,70 @@ use tiny_skia::{
     Color, FillRule, LineCap, Paint, PathBuilder, Pixmap, PixmapPaint, Stroke, Transform,
 };
 
-/// Größte Bildseite für Bilder im Theme (nach dem Dekodieren).
+/// Largest image side for images in the theme (after decoding).
 const MAX_IMAGE_SIDE: u32 = 4096;
 
 pub struct Renderer {
     pkg: Package,
     fonts: FontBook,
-    /// (Datei, Breite, Höhe, füllen) → fertig skaliertes Bild. So bleibt der Zwischenspeicher
-    /// gültig, wenn der Editor Ebenen umsortiert.
+    /// (file, width, height, fill) → fully scaled image. This keeps the intermediate buffer valid
+    /// when the editor reorders layers.
     images: HashMap<(String, u32, u32, bool), Option<Pixmap>>,
-    /// Aktuelles Bild je Video-Ebene (von außen geliefert, z. B. vom Videodecoder).
+    /// Current image per video layer (supplied from outside, e.g. by the video decoder).
     video_frames: HashMap<usize, image::RgbaImage>,
-    /// Fertig eingepasstes Videobild je Ebene, bis ein neues Bild kommt oder sich Größe,
-    /// Ausschnitt oder Drehung ändern. Spart das Skalieren bei jedem Neuzeichnen.
+    /// Fully fitted video image per layer, until a new image arrives or size, crop or rotation
+    /// change. Saves scaling on every redraw.
     video_scaled: HashMap<usize, (VideoKey, Option<Pixmap>)>,
-    /// Graph-Ebene → letzte Werte.
+    /// Graph layer → last values.
     history: HashMap<usize, VecDeque<f64>>,
-    /// Zeichnen in einem Vielfachen der Leinwandgröße (Editor: schärfer auf großen Bildschirmen).
+    /// Draw at a multiple of the canvas size (editor: sharper on large screens).
     scale: f32,
-    /// Ebene, die gerade gezeichnet wird.
+    /// The layer currently being drawn.
     cur_layer: usize,
-    /// Wo der Text einer Ebene beim letzten Zeichnen tatsächlich lag (Anteile der Leinwand).
+    /// Where a layer's text actually lay during the last draw (fractions of the canvas).
     text_boxes: HashMap<usize, Rect>,
     de: bool,
-    /// Beim Zeichnen einen neuen Verlaufswert aufnehmen (nicht beim Neuzeichnen im Editor).
+    /// Record a new trend value while drawing (not on redraws in the editor).
     advance: bool,
-    /// Sekunden seit Start, für Animationen.
+    /// Seconds since start, for animations.
     anim_t: f64,
-    /// Vom Nutzer gesetzte Werte eigener Eigenschaften (`id` → Text).
+    /// Values set by the user for own properties (`id` → text).
     props: HashMap<String, String>,
-    /// Fertig gerasterter Text je Ebene. Text ändert sich meist nur im Sensortakt, gezeichnet
-    /// wird bei Animationen aber 30-mal pro Sekunde; das Rastern ist der teuerste Teil.
+    /// Fully rasterized text per layer. Text usually only changes on the sensor tick, but is drawn
+    /// 30 times per second during animations; rasterizing is the most expensive part.
     stamps: HashMap<usize, Stamp>,
     sprites: HashMap<usize, Sprite>,
-    /// Weicher Equalizer: Zeit und Pegel des letzten Bildes je Ebene.
+    /// Soft equalizer: time and level of the last image per layer.
     eq: HashMap<usize, (std::time::Instant, [f32; de_sensors::spectrum::BANDS])>,
-    /// Feste Musik-Angaben statt der echten (Vorschaubilder: nie das eigene Lied zeigen).
+    /// Fixed music info instead of the real one (thumbnails: never show your own song).
     media: Option<NowPlaying>,
-    /// Zuletzt zugeschnittenes Cover je Ebene.
+    /// Most recently cropped cover per layer.
     covers: HashMap<usize, (CoverKey, Option<Pixmap>)>,
-    /// Auch Ebenen zeigen, deren feste Bedingung gerade nicht gilt (Editor).
+    /// Also show layers whose fixed condition currently does not hold (editor).
     show_all: bool,
-    /// Hauptfarbe des Covers: (Bild, Farbe).
+    /// Main color of the cover: (image, color).
     accent: (usize, Option<[u8; 3]>),
-    /// Geladene 3D-Objekte je Datei bzw. Form.
+    /// Loaded 3D objects per file or shape.
     meshes: HashMap<String, Option<crate::mesh::Mesh>>,
-    /// Fertiges Bild je 3D-Ebene, bis sich Ansicht, Größe oder Farbe ändern.
+    /// Fully rendered image per 3D layer, until view, size or color change.
     models: HashMap<usize, (ModelKey, Option<Pixmap>)>,
-    /// Neigung und Drehung aus den Schlüsselbildern der Ebene, die gerade gezeichnet wird.
+    /// Tilt and rotation from the layer's key images, for the layer currently being drawn.
     key_angles: (f32, f32),
 }
 
-/// (Datei, Breite, Höhe, Farbe, Netz, Winkel in Zehntelgrad)
+/// (file, width, height, color, network, angle in tenths of a degree)
 type ModelKey = (String, u32, u32, [u8; 4], bool, [i32; 3]);
 
-/// (Bild, Breite, Höhe, Radius)
+/// (image, width, height, radius)
 type CoverKey = (usize, u32, u32, u32);
 
-/// Gerasterter Text einer Ebene: nur der Bereich mit Schrift, vormultipliziert.
+/// Rasterized text of a layer: only the area with glyphs, premultiplied.
 struct Stamp {
     key: StampKey,
     x: i32,
     y: i32,
     img: Option<Pixmap>,
-    /// Textkasten wie beim Rastern gemessen.
+    /// Text box as measured during rasterizing.
     text_box: Option<Rect>,
 }
 
@@ -91,22 +91,21 @@ struct StampKey {
     size: (u32, u32),
 }
 
-/// Ausschnitt einer gedrehten oder bewegten Bild-Ebene. Er ändert sich nie, nur seine Lage;
-/// ohne ihn kostet jedes kleine Bildchen je Bild so viel wie die ganze Fläche.
+/// Crop of a rotated or moved image layer. It never changes, only its position; without it every
+/// tiny image costs as much per image as the whole area.
 struct Sprite {
     key: (String, bool, [u32; 4], (u32, u32)),
     area: tiny_skia::IntRect,
     part: Pixmap,
 }
 
-/// Rechteck um alles Sichtbare, mit zwei Pixeln Rand für die weiche Kante beim Drehen.
-/// `None`: nichts gemalt.
+/// Rectangle around everything visible, with two pixels of margin for the soft edge when rotating.
+/// `None`: nothing painted.
 fn painted(pm: &Pixmap) -> Option<tiny_skia::IntRect> {
     let (w, h) = (pm.width() as usize, pm.height() as usize);
     let (mut x0, mut x1, mut y0, mut y1) = (w, 0, h, 0);
     for (y, row) in pm.data().chunks_exact(w * 4).enumerate() {
-        // Farben sind vormultipliziert: unsichtbar heißt vier Nullen. Leere Zeilen schnell
-        // überspringen.
+        // Colors are premultiplied: invisible means four zeros. Skip empty rows quickly.
         let (blocks, rest) = row.as_chunks::<64>();
         if blocks.iter().all(|b| *b == [0; 64]) && rest.iter().all(|b| *b == 0) {
             continue;
@@ -130,21 +129,21 @@ fn painted(pm: &Pixmap) -> Option<tiny_skia::IntRect> {
     tiny_skia::IntRect::from_xywh(x0 as i32, y0 as i32, (x1 - x0) as u32, (y1 - y0) as u32)
 }
 
-/// Takt bei animierten Themes (30 Bilder/s).
+/// Tick for animated themes (30 images/s).
 pub const ANIM_MS: u32 = 16;
 
-/// Wie ein Equalizer auf den Ton reagiert.
+/// How an equalizer reacts to the sound.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EqStyle {
-    /// Gleitet weich nach oben und unten (Standard).
+    /// Glides smoothly up and down (default).
     Soft,
-    /// Springt sofort hoch, fällt kurz nach.
+    /// Jumps up immediately, falls back shortly after.
     Direct,
-    /// Genau das, was gerade klingt, ohne Nachlauf.
+    /// Exactly what is currently sounding, without trailing.
     Hard,
 }
 
-/// Einstellung des Nutzers für Themes ohne eigene Vorgabe (0 weich, 1 direkt, 2 hart).
+/// User setting for themes without their own default (0 soft, 1 direct, 2 hard).
 static EQ_STYLE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 pub fn set_eq_style(style: u8) {
@@ -164,8 +163,8 @@ fn eq_style(response: &str) -> EqStyle {
     }
 }
 
-/// Pegel weich nachführen (`dt` Sekunden seit dem letzten Bild): hoch zügig, runter träge.
-/// Nachbarbänder gleichen sich leicht an, damit die Balken eine ruhige Welle bilden.
+/// Smooth-follow the level (`dt` seconds since the last frame): fast upward, slow downward.
+/// Neighbouring bands adjust slightly so the bars form a calm wave.
 fn smooth(shown: &mut [f32], raw: &[f32], dt: f32) {
     const RISE: f32 = 0.07;
     const FALL: f32 = 0.28;
@@ -209,17 +208,17 @@ impl Renderer {
         }
     }
 
-    /// Feste Musik-Angaben verwenden; `None`: was wirklich läuft.
+    /// Use fixed music values; `None`: what is actually playing.
     pub fn set_media(&mut self, media: Option<NowPlaying>) {
         self.media = media;
     }
 
-    /// Für den Editor: Ebenen mit „nur wenn Musik läuft“ usw. immer zeigen.
+    /// For the editor: always show layers with "only if music is playing" etc.
     pub fn set_show_all(&mut self, on: bool) {
         self.show_all = on;
     }
 
-    /// Feste Bedingung für `show_if`; bei Beispielwerten und im Editor immer erfüllt.
+    /// Fixed condition for `show_if`; always satisfied for example values and in the editor.
     fn condition(&self, id: &str) -> bool {
         if self.show_all || self.media.is_some() {
             return true;
@@ -255,17 +254,17 @@ impl Renderer {
             .unwrap_or_else(de_sensors::media::current)
     }
 
-    /// Zeit für Animationen in Sekunden.
+    /// Time for animations in seconds.
     pub fn set_anim_time(&mut self, secs: f64) {
         self.anim_t = secs.max(0.0);
     }
 
-    /// Werte eigener Eigenschaften aus der Bibliothek (fehlende nehmen den Standardwert).
+    /// Values of own properties from the library (missing ones take the default value).
     pub fn set_prop_values(&mut self, values: HashMap<String, String>) {
         self.props = values;
     }
 
-    /// Aktueller Wert einer eigenen Eigenschaft als Text.
+    /// Current value of an own property as text.
     pub fn prop_value(&self, id: &str) -> Option<String> {
         let p = self.pkg.theme.properties.iter().find(|p| p.id == id)?;
         Some(
@@ -276,8 +275,8 @@ impl Renderer {
         )
     }
 
-    /// Hat das Theme sichtbare Ebenen mit Animation oder Video? Versteckte zählen nicht,
-    /// sonst würde ein ruhiges Theme 30-mal pro Sekunde neu gezeichnet.
+    /// Does the theme have visible layers with animation or video? Hidden ones don't count,
+    /// otherwise a static theme would be redrawn 30 times per second.
     pub fn animated(&self) -> bool {
         self.pkg.theme.layers.iter().any(|l| {
             self.shown(l)
@@ -290,7 +289,7 @@ impl Renderer {
         })
     }
 
-    /// Video-Ebenen: (Ebene, Datei in `assets/`).
+    /// Video layers: (layer, file in `assets/`).
     pub fn videos(&self) -> Vec<(usize, String)> {
         self.pkg
             .theme
@@ -304,13 +303,13 @@ impl Renderer {
             .collect()
     }
 
-    /// Aktuelles Bild für die Video-Ebene `layer`.
+    /// Current frame for the video layer `layer`.
     pub fn set_video_frame(&mut self, layer: usize, frame: image::RgbaImage) {
         self.video_frames.insert(layer, frame);
         self.video_scaled.remove(&layer);
     }
 
-    /// Alle Videobilder vergessen (z. B. nach Änderungen an den Ebenen).
+    /// Forget all video frames (e.g. after changes to the layers).
     pub fn clear_video_frames(&mut self) {
         self.video_frames.clear();
         self.video_scaled.clear();
@@ -320,8 +319,7 @@ impl Renderer {
         &self.pkg
     }
 
-    /// Zum Bearbeiten (Editor). Skalierte Bilder bleiben zwischengespeichert, solange Datei
-    /// und Größe gleich sind.
+    /// For editing (editor). Scaled frames stay cached as long as file and size are unchanged.
     pub fn package_mut(&mut self) -> &mut Package {
         if self.images.len() > 64 {
             self.images.clear();
@@ -330,7 +328,7 @@ impl Renderer {
             self.meshes.clear();
         }
         self.models.clear();
-        // Schriften können sich geändert haben.
+        // Fonts may have changed.
         self.stamps.clear();
         self.sprites.clear();
         &mut self.pkg
@@ -340,7 +338,7 @@ impl Renderer {
         self.de = german;
     }
 
-    /// Verläufe leeren (z. B. nach dem Öffnen eines anderen Themes).
+    /// Clear gradients (e.g. after opening another theme).
     pub fn clear_history(&mut self) {
         self.history.clear();
     }
@@ -349,8 +347,8 @@ impl Renderer {
         (self.pkg.theme.canvas.width, self.pkg.theme.canvas.height)
     }
 
-    /// In einem Vielfachen der Leinwandgröße zeichnen (1 bis 4). Das Bild ist dann so viel
-    /// größer; Lage und Größen bleiben Anteile der Leinwand.
+    /// Draw at a multiple of the canvas size (1 to 4). The image is then that much larger; position
+    /// and sizes remain fractions of the canvas.
     pub fn set_scale(&mut self, scale: f32) {
         let s = if scale.is_finite() {
             scale.clamp(1.0, 4.0)
@@ -360,12 +358,12 @@ impl Renderer {
         if (s - self.scale).abs() > f32::EPSILON {
             self.scale = s;
             self.video_scaled.clear();
-            // Bilder in der alten Größe braucht es nicht mehr.
+            // Images at the old size are no longer needed.
             self.images.clear();
         }
     }
 
-    /// Größe des gezeichneten Bildes.
+    /// Size of the drawn image.
     fn px_size(&self) -> (u32, u32) {
         let (w, h) = self.size();
         (
@@ -374,19 +372,19 @@ impl Renderer {
         )
     }
 
-    /// Wo der Text der Ebene `i` beim letzten Zeichnen lag (Anteile der Leinwand), wenn sie
-    /// Text ist und ohne Drehung oder Bewegung gezeichnet wurde.
+    /// Where the text of layer `i` was positioned at the last draw (fractions of the canvas), if it
+    /// is text and was drawn without rotation or movement.
     pub fn text_box(&self, i: usize) -> Option<Rect> {
         self.text_boxes.get(&i).copied()
     }
 
-    /// Takt, in dem das Theme neu gezeichnet werden will.
+    /// Beat at which the theme wants to be redrawn.
     pub fn refresh_ms(&self) -> u32 {
         let r = self.pkg.theme.canvas.refresh_ms.clamp(100, 60_000);
         if self.animated() { r.min(ANIM_MS) } else { r }
     }
 
-    /// Alle Sensoren, die das Theme braucht (ohne Doppelte).
+    /// All sensors the theme needs (without duplicates).
     pub fn sensors(&self) -> Vec<String> {
         let mut v: Vec<String> = self
             .pkg
@@ -413,8 +411,8 @@ impl Renderer {
         self.draw_all(values, time)
     }
 
-    /// Wie `render`, nimmt aber keinen neuen Verlaufswert auf. Für den Editor, der bei jeder
-    /// Änderung neu zeichnet.
+    /// Like `render`, but does not take a new gradient value. For the editor, which redraws on
+    /// every change.
     pub fn redraw(&mut self, values: &Readings, time: &LocalTime) -> RgbaImage {
         self.advance = false;
         let img = self.draw_all(values, time);
@@ -428,8 +426,8 @@ impl Renderer {
         pm.fill(color(&self.pkg.theme.canvas.background));
         self.text_boxes.clear();
         self.cover_accent();
-        // Ebenen für die Dauer des Zeichnens herausnehmen statt sie jedes Mal zu kopieren
-        // (beim Zeichnen wird nur über `e` auf sie zugegriffen).
+        // Remove layers for the duration of drawing instead of copying them every time (while
+        // drawing they are only accessed via `e`).
         let layers = std::mem::take(&mut self.pkg.theme.layers);
         for (i, e) in layers.iter().enumerate() {
             if !self.shown(e) {
@@ -463,10 +461,10 @@ impl Renderer {
                     continue;
                 };
                 self.draw(&mut tmp, i, &layer, &e.fx, values, time);
-                // gedreht oder bewegt: der gemessene Kasten passt nicht mehr
+                // rotated or moved: the measured box no longer fits
                 self.text_boxes.remove(&i);
-                // Nur den bemalten Ausschnitt verrechnen: Eine kleine bewegte Ebene kostete
-                // sonst so viel wie ein Bild in voller Größe.
+                // Only account for the painted section: A small moving layer would otherwise cost
+                // as much as a full-size image.
                 let Some(area) = painted(&tmp) else {
                     continue;
                 };
@@ -492,7 +490,7 @@ impl Renderer {
         to_rgba(pm)
     }
 
-    /// Sichtbar? (versteckt oder an eine ausgeschaltete Ja/Nein-Eigenschaft gebunden)
+    /// Visible? (hidden or bound to a switched-off yes/no property)
     fn shown(&self, e: &LayerEntry) -> bool {
         if e.fx.hidden {
             return false;
@@ -506,9 +504,8 @@ impl Renderer {
         true
     }
 
-    /// Ebene mit Farbe und Text aus eigenen Eigenschaften.
-    /// Farbe aus der verknüpften Eigenschaft oder vom Cover (Deckkraft bleibt; Flächen werden
-    /// abgedunkelt, damit Text darauf lesbar ist).
+    /// Layer with color and text from own properties. Color from the linked property or from the
+    /// cover (opacity stays; areas are darkened so text on them is readable).
     fn bound_color(&self, e: &LayerEntry) -> Option<String> {
         if e.fx.color_from != crate::model::COVER_COLOR {
             return self.prop_value(&e.fx.color_from);
@@ -565,11 +562,11 @@ impl Renderer {
         l
     }
 
-    /// Deckkraft und Lage (eine oder zwei Kopien bei Laufschrift) zum aktuellen Zeitpunkt.
-    /// Lage aus den Schlüsselbildern zum aktuellen Zeitpunkt (ohne welche: unverändert).
+    /// Opacity and position (one or two copies for scrolling text) at the current time. Position
+    /// from the key frames at the current time (without them: unchanged).
     fn key_at(&self, e: &LayerEntry) -> crate::anim::Key {
         let d = self.pkg.theme.canvas.duration.max(0.1) as f64;
-        // Die Zeitleiste läuft in Schleife; der allerletzte Moment gehört noch zu ihr.
+        // The timeline runs in a loop; the very last moment still belongs to it.
         let mut t = self.anim_t % d;
         if t == 0.0 && self.anim_t > 0.0 {
             t = d;
@@ -726,7 +723,7 @@ impl Renderer {
             } => {
                 let (x, y, w, h) = self.px(rect);
                 let (iw, ih) = (w.round() as u32, h.round() as u32);
-                // Videobild: einmal je neuem Bild gedreht und skaliert, ohne Kopie gezeichnet.
+                // Video frame: rotated and scaled once per new frame, drawn without a copy.
                 if let Some(f) = self.video_frames.get(&i) {
                     let key: VideoKey = (iw, ih, *cover, crop.map(rect_bits), *rotate);
                     if self.video_scaled.get(&i).is_none_or(|(k, _)| *k != key) {
@@ -900,7 +897,7 @@ impl Renderer {
                     LineCap::Round
                 };
                 if fx.segments > 0 {
-                    // Blöcke mit Lücken; leuchten, so weit der Wert reicht.
+                    // Blocks with gaps; lit up as far as the value reaches.
                     let n = fx.segments.min(360);
                     let step = sweep / n as f32;
                     let gap = step * 0.2;
@@ -998,7 +995,7 @@ impl Renderer {
                         pm.stroke_path(&p, &paint(col), &stroke, Transform::identity(), None);
                     }
                 }
-                // Rahmen um den Verlauf (wie bei TURZX-Diagrammen).
+                // Frame around the curve (as in TURZX diagrams).
                 if !fx.border.is_empty() && fx.border_width > 0.0 {
                     let bw = (fx.border_width * ch).max(1.0);
                     if let Some(r) = tiny_skia::Rect::from_xywh(
@@ -1025,10 +1022,10 @@ impl Renderer {
         }
     }
 
-    /// Eine Zeile Text, senkrecht mittig in `rect`. Zu breiter Text wird kleiner gezeichnet.
-    /// Wie [`Self::text`], aber mit fertig gerastertem Text aus dem Zwischenspeicher, solange
-    /// sich Text, Stil, Lage und Größe nicht ändern. Gleiches Ergebnis: Schrift wird ohnehin
-    /// mit „darüberlegen“ (vormultipliziert) auf die Leinwand gemischt.
+    /// A line of text, vertically centered in `rect`. Text that is too wide is drawn smaller. Like
+    /// [`Self::text`], but with pre-rasterized text from the cache, as long as the text, style,
+    /// position and size do not change. Same result: the font is in any case blended onto the
+    /// canvas by "overlaying" (premultiplied).
     #[allow(clippy::too_many_arguments)]
     fn model(
         &mut self,
@@ -1071,7 +1068,7 @@ impl Renderer {
     fn visualizer(&mut self, pm: &mut Pixmap, rect: &Rect, c: Color, bars: usize, style: EqStyle) {
         let (x, y, w, h) = self.px(rect);
         let all: [f32; de_sensors::spectrum::BANDS] = if self.media.is_some() || self.show_all {
-            // Beispiel für Vorschaubild und Editor.
+            // Example for the preview image and the editor.
             std::array::from_fn(|i| {
                 let t = i as f64 * 0.35 + self.anim_t * 4.0;
                 (0.45 + 0.35 * t.sin() * (t * 0.37).cos()) as f32
@@ -1128,7 +1125,7 @@ impl Renderer {
         s.into()
     }
 
-    /// Cover mittig beschnitten; ohne Cover eine ruhige Fläche mit Notenzeichen.
+    /// Cover cropped in the middle; without a cover, a calm surface with a musical note.
     fn cover(&mut self, pm: &mut Pixmap, layer: usize, rect: &Rect, radius: f32) {
         let (x, y, w, h) = self.px(rect);
         let (iw, ih) = (w.round() as u32, h.round() as u32);
@@ -1155,7 +1152,7 @@ impl Renderer {
             return;
         }
         fill_round(pm, x, y, w, h, r, color("#ffffff1a"));
-        // Notenzeichen aus Formen, damit es ohne Schrift geht.
+        // Musical note made from shapes, so that it works without a font.
         let u = w.min(h) / 10.0;
         let (cx, cy) = (x + w / 2.0, y + h / 2.0);
         let c = color("#ffffff66");
@@ -1246,7 +1243,8 @@ impl Renderer {
         else {
             return;
         };
-        // Zeichen, die die Schrift nicht hat (z. B. Chinesisch in Arial), aus einer Ersatzschrift.
+        // Characters that the font does not have (e.g. Chinese in Arial), taken from a fallback
+        // font.
         let mut fallback: Option<Vec<Arc<FontVec>>> = None;
         let runs: Vec<(Arc<FontVec>, char)> = text
             .chars()
@@ -1268,7 +1266,8 @@ impl Renderer {
                 (f, c)
             })
             .collect();
-        // ab_glyph misst in „Pixel pro Höhe von Ober- bis Unterlänge“; size ist die Em-Höhe.
+        // ab_glyph measures in "pixels per height from ascender to descender"; size is the em
+        // height.
         let mut size = style.size * ch;
         let scale_for =
             |f: &FontVec, size: f32| f.pt_to_px_scale(size * 0.75).unwrap_or(PxScale::from(size));
@@ -1295,9 +1294,9 @@ impl Renderer {
         }
         let sf = font.as_scaled(scale_for(&font, size));
         let (ascent, descent) = (sf.ascent(), sf.descent());
-        // Grundlinie so, dass die Schrift (Ober- bis Unterlänge) mittig sitzt.
+        // Baseline such that the font (ascender to descender) sits centered.
         let mut baseline = y + (h + ascent + descent) / 2.0;
-        // GDI+-Ersatz: 1/6 Em Innenabstand, Grundlinie eine Windows-Oberlänge unter `y`.
+        // GDI+ equivalent: 1/6 em internal padding, baseline one Windows ascender below `y`.
         let pad = if style.gdi { size / 6.0 } else { 0.0 };
         if style.gdi {
             let win =
@@ -1309,7 +1308,7 @@ impl Renderer {
             Align::Center => x + (w - tw) / 2.0,
             Align::Right => x + w - tw - pad,
         };
-        // Farbverlauf über den Textkasten (wie GDI+: Breite mit Innenabstand, Zeilenhöhe).
+        // Color gradient over the text box (as in GDI+: width with padding, line height).
         let grad = parse_color(&style.gradient).map(|c2| {
             let line = if style.gdi {
                 crate::font::Metrics::of(font.as_slice())
@@ -1383,7 +1382,7 @@ impl Renderer {
         }
     }
 
-    /// Gezeichneten Textkasten (Pixel: links, oben, rechts, unten) für die aktuelle Ebene merken.
+    /// Remember the drawn text box (pixels: left, top, right, bottom) for the current layer.
     fn note_text_box(&mut self, b: [f32; 4]) {
         let (cw, ch) = self.px_size();
         let (cw, ch) = (cw as f32, ch as f32);
@@ -1409,15 +1408,15 @@ impl Renderer {
     }
 }
 
-/// Ausschnitt eines Videobilds (Anteile, auf das Bild begrenzt).
-/// Größe, füllen, Ausschnitt (als Bits) und Drehung, für die ein Videobild eingepasst wurde.
+/// Crop of a video frame (fractions, clamped to the image). Size, fill, crop (as bits) and rotation
+/// for which a video frame was fitted.
 type VideoKey = (u32, u32, bool, Option<[u32; 4]>, u16);
 
 fn rect_bits(r: Rect) -> [u32; 4] {
     [r.x.to_bits(), r.y.to_bits(), r.w.to_bits(), r.h.to_bits()]
 }
 
-/// Videobild ausschneiden, drehen (im Uhrzeigersinn) und auf `w`×`h` einpassen.
+/// Cut out a video frame, rotate it (clockwise) and fit it to `w`×`h`.
 fn video_image(
     f: &image::RgbaImage,
     crop: Option<&Rect>,
@@ -1434,7 +1433,7 @@ fn video_image(
         }
         None => f,
     };
-    // Häufigster Fall (gedrehtes Video füllt die Ebene genau): in einem Durchgang drehen.
+    // Most common case (rotated video fills the layer exactly): rotate in a single pass.
     if matches!(rotate, 90 | 270) && (f.height(), f.width()) == (w, h) {
         return rotated_pixmap(f, rotate);
     }
@@ -1447,14 +1446,14 @@ fn video_image(
     scale_rgba(&turned, w, h, cover)
 }
 
-/// Dreht ein Videobild um 90° oder 270° direkt in eine Pixmap (Videos sind deckend, darum
-/// ist Vormultiplizieren nicht nötig; halbdurchsichtige Pixel werden trotzdem umgerechnet).
+/// Rotates a video frame by 90° or 270° directly into a pixmap (videos are opaque, so
+/// premultiplying is not necessary; semi-transparent pixels are still converted).
 fn rotated_pixmap(f: &image::RgbaImage, rotate: u16) -> Option<Pixmap> {
     let (fw, fh) = (f.width() as usize, f.height() as usize);
     let mut pm = Pixmap::new(fh as u32, fw as u32)?;
     let src = f.as_raw().as_chunks::<4>().0;
     let dst = pm.data_mut().as_chunks_mut::<4>().0;
-    // Ziel: Breite fh, Höhe fw.
+    // Target: width fh, height fw.
     for (ty, row) in dst.chunks_exact_mut(fh).enumerate() {
         for (tx, d) in row.iter_mut().enumerate() {
             let (sx, sy) = if rotate == 90 {
@@ -1475,8 +1474,8 @@ fn rotated_pixmap(f: &image::RgbaImage, rotate: u16) -> Option<Pixmap> {
     Some(pm)
 }
 
-/// Setzt `{cpu.name}`, `{gpu.name}` und `{mem.name}` (Namen dieses PCs) in einen Text ein.
-/// Auffälligste Farbe eines Covers, hell genug für dunklen Grund.
+/// Inserts `{cpu.name}`, `{gpu.name}` and `{mem.name}` (names of this PC) into a text. Most
+/// prominent color of a cover, light enough for a dark base.
 fn accent(data: &[u8]) -> Option<[u8; 3]> {
     let img = image::load_from_memory(data)
         .ok()?
@@ -1489,7 +1488,7 @@ fn accent(data: &[u8]) -> Option<[u8; 3]> {
             *p.0.iter().max().unwrap_or(&0) as f32,
             *p.0.iter().min().unwrap_or(&0) as f32,
         );
-        // Kräftige, nicht zu dunkle Farben zählen viel, Grau und Schwarz kaum.
+        // Strong, not too dark colors count a lot, gray and black hardly.
         let weight = ((max - min) / 255.0).powi(2) * (max / 255.0) + 0.001;
         for (s, v) in sum.iter_mut().zip(p.0) {
             *s += v as f32 * weight;
@@ -1504,7 +1503,7 @@ fn accent(data: &[u8]) -> Option<[u8; 3]> {
     Some(rgb.map(|v| v.round() as u8))
 }
 
-/// Ecken eines vormultiplizierten Bilds rund schneiden (geglättet).
+/// Round the corners of a premultiplied image (smoothed).
 fn round_corners(img: &mut Pixmap, r: f32) {
     if r <= 0.0 {
         return;
@@ -1551,7 +1550,7 @@ fn crop_frame(f: &image::RgbaImage, c: &Rect) -> image::RgbaImage {
     image::imageops::crop_imm(f, x, y, w, h).to_image()
 }
 
-/// Ersatzschriften für fehlende Zeichen, in dieser Reihenfolge (alle in Windows enthalten).
+/// Fallback fonts for missing characters, in this order (all included in Windows).
 const FALLBACK: [&str; 5] = [
     "Microsoft YaHei",
     "Yu Gothic",
@@ -1579,7 +1578,8 @@ fn paint(c: Color) -> Paint<'static> {
     p
 }
 
-/// Fester „Zufall“ 0..1 je Teilchen und Zweck: So sieht jedes Bild zur selben Zeit gleich aus.
+/// Fixed "randomness" 0..1 per particle and purpose: this makes every image look the same at the
+/// same time.
 fn noise(i: u32, salt: u32) -> f32 {
     let mut x = i.wrapping_mul(0x9E37_79B1) ^ salt.wrapping_mul(0x85EB_CA6B);
     x ^= x >> 15;
@@ -1588,8 +1588,8 @@ fn noise(i: u32, salt: u32) -> f32 {
     (x % 10_000) as f32 / 10_000.0
 }
 
-/// Regen, Schnee oder Blätter im Rechteck `(x, y, w, h)`. `t` ist die Zeit in Sekunden,
-/// `unit` die Bezugshöhe für die Größe der Teilchen.
+/// Rain, snow or leaves in the rectangle `(x, y, w, h)`. `t` is the time in seconds,
+/// `unit` the reference height for the size of the particles.
 fn particles(
     pm: &mut Pixmap,
     (x, y, w, h): (f32, f32, f32, f32),
@@ -1603,19 +1603,19 @@ fn particles(
         anti_alias: true,
         ..Paint::default()
     };
-    // Anteil der Höhe je Sekunde.
+    // Fraction of the height per second.
     let fall = match effect {
         "rain" => 1.3,
         "snow" => 0.14,
         _ => 0.11,
     };
     for i in 0..amount {
-        // Nahe Teilchen sind größer und schneller.
+        // Nearby particles are larger and faster.
         let near = 0.5 + noise(i, 1) * 0.8;
         let p = (noise(i, 2) as f64 + t * (fall * near) as f64).fract() as f32;
         let sway = (t as f32 * (0.6 + noise(i, 3)) + noise(i, 4) * std::f32::consts::TAU).sin();
         let mut alpha = c.alpha() * (0.45 + 0.55 * (near - 0.5) / 0.8);
-        // Oben ein- und unten ausblenden statt aufzutauchen.
+        // Fade in at the top and out at the bottom instead of popping into view.
         alpha *= (p * 12.0).min((1.0 - p) * 12.0).clamp(0.0, 1.0);
         let mut own = c;
         own.set_alpha(alpha.clamp(0.0, 1.0));
@@ -1650,13 +1650,13 @@ fn particles(
                 }
             }
             _ => {
-                // Blatt: zwei Bögen mit Spitzen, taumelt beim Fallen.
+                // Leaf: two arcs with tips, tumbles while falling.
                 let r = unit * 0.022 * near;
                 path.move_to(-r, 0.0);
                 path.quad_to(0.0, -r * 0.8, r, 0.0);
                 path.quad_to(0.0, r * 0.8, -r, 0.0);
                 path.close();
-                // Leicht verschiedene Töne.
+                // Slightly different tones.
                 let shade = 0.75 + noise(i, 6) * 0.25;
                 if let Some(tone) = Color::from_rgba(
                     own.red() * shade,
@@ -1689,7 +1689,7 @@ fn fill_round(pm: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, c: Color)
             pb.push_rect(rect);
         }
     } else {
-        // Abgerundetes Rechteck aus Viertelkreisen (Kubik-Näherung).
+        // Rounded rectangle made of quarter circles (cubic approximation).
         let k = 0.552_284_8 * r;
         pb.move_to(x + r, y);
         pb.line_to(x + w - r, y);
@@ -1713,7 +1713,7 @@ fn fill_round(pm: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: f32, c: Color)
     }
 }
 
-/// Balken in Abschnitten mit Lücken; die ersten leuchten, so weit der Wert reicht.
+/// Bars in segments with gaps; the first ones light up as far as the value reaches.
 fn bar_segments(
     pm: &mut Pixmap,
     (x, y, w, h): (f32, f32, f32, f32),
@@ -1728,10 +1728,10 @@ fn bar_segments(
     let step = len / n as f32;
     let gap = (step * 0.25).clamp(1.0, 8.0).min(step / 2.0);
     let lit = (f * n as f32).round() as u32;
-    // Hintergrund durchgehend, darauf die leuchtenden Abschnitte.
+    // Continuous background, with the lit segments on top.
     fill_round(pm, x, y, w, h, 0.0, off);
     for k in 0..lit.min(n) {
-        // k = 0 ist der Anfang (unten bzw. links, umgekehrt oben bzw. rechts).
+        // k = 0 is the start (bottom or left, reversed at top or right).
         let from_start = step * k as f32;
         let c = on;
         let (sx, sy, sw, sh) = match (vertical, fx.reverse) {
@@ -1744,7 +1744,7 @@ fn bar_segments(
     }
 }
 
-/// Kreisbogen; Winkel in Grad, 0 = oben, im Uhrzeigersinn, mit wählbaren Enden.
+/// Circular arc; angles in degrees, 0 = top, clockwise, with selectable ends.
 #[allow(clippy::too_many_arguments)]
 fn arc_cap(
     pm: &mut Pixmap,
@@ -1781,8 +1781,8 @@ fn arc_cap(
     }
 }
 
-/// Graustufen-Maske (Glyphe) in Farbe auf die Pixmap mischen (vormultipliziert).
-/// Linearer Farbverlauf über ein Rechteck, Richtungen wie GDI+ `LinearGradientMode`.
+/// Blend a grayscale mask (glyph) in color onto the pixmap (premultiplied). Linear gradient over a
+/// rectangle, directions like GDI+ `LinearGradientMode`.
 struct Gradient {
     x: f32,
     y: f32,
@@ -1817,7 +1817,7 @@ fn blend_mask(pm: &mut Pixmap, gx: i32, gy: i32, w: usize, h: usize, mask: &[u8]
     blend_mask_with(pm, gx, gy, w, h, mask, &|_, _| c);
 }
 
-/// Wie [`blend_mask`], Farbe je Pixel.
+/// Like [`blend_mask`], color per pixel.
 fn blend_mask_with(
     pm: &mut Pixmap,
     gx: i32,
@@ -1859,9 +1859,9 @@ fn blend_mask_with(
     }
 }
 
-/// `src` an ganzzahliger Stelle über `pm` legen (vormultipliziert, „darüber“). Wie
-/// `draw_pixmap` ohne Drehung und mit voller Deckkraft, aber ein Vielfaches schneller:
-/// deckende Pixel werden kopiert, durchsichtige übersprungen.
+/// Place `src` at an integer position over `pm` (premultiplied, "on top"). Like
+/// `draw_pixmap` without rotation and with full opacity, but a multiple faster:
+/// opaque pixels are copied, transparent ones skipped.
 fn blit_over(pm: &mut Pixmap, x: i32, y: i32, src: &Pixmap) {
     let (pw, ph) = (pm.width() as i32, pm.height() as i32);
     let (sw, sh) = (src.width() as i32, src.height() as i32);
@@ -1893,7 +1893,7 @@ fn blit_over(pm: &mut Pixmap, x: i32, y: i32, src: &Pixmap) {
     }
 }
 
-/// Der Bereich mit Inhalt (Deckkraft > 0) als eigenes Bild: (links, oben, Bild).
+/// The area with content (opacity > 0) as a separate image: (left, top, image).
 fn crop_ink(pm: &Pixmap) -> (i32, i32, Option<Pixmap>) {
     let (w, h) = (pm.width() as usize, pm.height() as usize);
     let data = pm.data();
@@ -1940,7 +1940,7 @@ fn scaled_image(bytes: &[u8], w: u32, h: u32, cover: bool) -> Option<Pixmap> {
     scale_rgba(&img, w, h, cover)
 }
 
-/// Bild auf `w`×`h` bringen (ganz zeigen oder füllen) und als Pixmap liefern.
+/// Bring the image onto `w`×`h` (show it whole or fill it) and return it as a pixmap.
 fn scale_rgba(img: &image::RgbaImage, w: u32, h: u32, cover: bool) -> Option<Pixmap> {
     if w == 0 || h == 0 || img.width() == 0 || img.height() == 0 {
         return None;
@@ -1985,7 +1985,7 @@ fn scale_rgba(img: &image::RgbaImage, w: u32, h: u32, cover: bool) -> Option<Pix
 fn to_rgba(pm: Pixmap) -> RgbaImage {
     let (w, h) = (pm.width(), pm.height());
     let mut data = pm.take();
-    // Vormultipliziert → gerade Alpha
+    // Premultiplied → even alpha
     for p in data.as_chunks_mut::<4>().0 {
         let a = p[3] as u32;
         if a != 0 && a != 255 {
@@ -1997,7 +1997,7 @@ fn to_rgba(pm: Pixmap) -> RgbaImage {
     RgbaImage::from_raw(w, h, data).expect("Größe passt")
 }
 
-/// Zeiger: Drehung aus dem Sensorwert (`Fx::rotate_from`), 0 ohne Sensor oder Wert.
+/// Pointer: rotation from the sensor value (`Fx::rotate_from`), 0 without sensor or value.
 fn needle_angle(fx: &Fx, values: &Readings, t: &LocalTime) -> f32 {
     if fx.rotate_from.is_empty() || fx.rotate_max <= fx.rotate_min {
         return 0.0;
@@ -2042,7 +2042,7 @@ mod tests {
     #[test]
     fn blit_over_matches_draw_pixmap() {
         let mut src = Pixmap::new(5, 3).unwrap();
-        // deckend, halb durchsichtig (vormultipliziert), leer
+        // opaque, semi-transparent (premultiplied), empty
         for (i, p) in src.data_mut().as_chunks_mut::<4>().0.iter_mut().enumerate() {
             let v: [u8; 4] = match i % 3 {
                 0 => [200, 30, 10, 255],
@@ -2066,7 +2066,7 @@ mod tests {
         for (x, y) in a.data().iter().zip(b.data()) {
             assert!((*x as i32 - *y as i32).abs() <= 1, "{x} gegen {y}");
         }
-        // teilweise außerhalb: kein Absturz, nur der sichtbare Teil
+        // partially outside: no crash, only the visible part
         blit_over(&mut a, -3, 4, &src);
         blit_over(&mut a, 7, -2, &src);
         blit_over(&mut a, 100, 100, &src);
@@ -2097,10 +2097,10 @@ mod tests {
             to: [200, 200, 200, 255],
             dir,
         };
-        // waagerecht: links dunkel, rechts hell; senkrecht: oben dunkel, unten hell
+        // horizontal: left dark, right bright; vertical: top dark, bottom bright
         assert!(g(0).at(1, 50)[0] < 10 && g(0).at(98, 50)[0] > 190);
         assert!(g(1).at(50, 1)[0] < 10 && g(1).at(50, 98)[0] > 190);
-        // diagonal: links oben dunkel, rechts unten hell; rückwärts: rechts oben dunkel
+        // diagonal: top left dark, bottom right bright; reversed: top right dark
         assert!(g(2).at(1, 1)[0] < 10 && g(2).at(98, 98)[0] > 190);
         assert!(g(3).at(98, 1)[0] < 10 && g(3).at(1, 98)[0] > 190);
     }
@@ -2142,7 +2142,7 @@ mod tests {
         assert_eq!(needle_angle(&fx, &v, &noon), 0.0);
         v.insert("cpu.load".into(), 40.0);
         assert_eq!(needle_angle(&fx, &v, &noon), 100.0);
-        // außerhalb des Bereichs: am Anschlag
+        // outside the area: at the limit
         v.insert("cpu.load".into(), 150.0);
         assert_eq!(needle_angle(&fx, &v, &noon), 250.0);
         v.insert("cpu.load".into(), f64::NAN);

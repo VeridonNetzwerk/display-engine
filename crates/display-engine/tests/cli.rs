@@ -198,7 +198,7 @@ fn testpattern_ruler_marks_last_visible_column() {
     );
     let img = image::open(&out_path).unwrap().to_rgba8();
     assert_eq!(img.dimensions(), (480, 1920));
-    // Sichtbar sind 462 Spalten: dort endet Pink, dahinter ist es weiß.
+    // 462 columns are visible: that is where Pink ends, behind it it is white.
     assert_eq!(img.get_pixel(461, 965).0, [255, 0, 255, 255]);
     assert_eq!(img.get_pixel(479, 965).0, [255, 255, 255, 255]);
 }
@@ -227,7 +227,7 @@ fn testpattern_colors_rotated_puts_red_top_left_of_design() {
     );
     let img = image::open(&out_path).unwrap().to_rgba8();
     assert_eq!(img.dimensions(), (480, 1920));
-    // Design 1920×480, sichtbar ab Zeile 18; Design (5, 23) → Bildspeicher (479-23, 5).
+    // Design 1920×480, visible from row 18; Design (5, 23) → image memory (479-23, 5).
     assert_eq!(img.get_pixel(456, 5).0, [255, 40, 40, 255]);
 }
 

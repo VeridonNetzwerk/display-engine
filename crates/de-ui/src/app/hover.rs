@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Kachel unter der Maus (Bibliothek und „Entdecken“): Das Theme läuft sofort mit
-//! Beispielwerten, die hin und her gehen, statt als Standbild. Nur Themes; Bilder, GIFs und Videos bleiben, wie
-//! sie sind. Nicht installierte Themes aus „Entdecken“ werden dafür wie bei der Live-Vorschau in
-//! den Zwischenordner geladen (mit Prüfsumme). Es läuft immer nur eine Kachel.
+//! Tile under the mouse (library and "Discover"): the theme starts running immediately with sample
+//! values that go back and forth, instead of as a still image. Only themes; images, GIFs and videos
+//! stay as they are. Themes not installed from "Discover" are loaded for this into the intermediate
+//! folder as with the live preview (with checksum). Only one tile is always running.
 
 use super::*;
 use de_core::library::Kind;
@@ -14,14 +14,14 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-/// Jede Kachel bekommt eine Nummer; ältere Fäden hören auf, sobald sie sich ändert.
+/// Each tile gets a number; older threads stop as soon as it changes.
 static HOVER_GEN: AtomicU64 = AtomicU64::new(0);
-/// Höchstens so viele Bilder pro Sekunde.
+/// At most this many images per second.
 const MIN_FRAME: Duration = Duration::from_millis(100);
-/// Sicherheitsgrenze, falls das Verlassen der Kachel nicht ankommt.
+/// Safety limit, in case leaving the tile is not reported.
 const MAX_RUN: Duration = Duration::from_secs(600);
 
-/// Was zur Kachel gehört: Datei (oder Eintrag zum Laden), Eigenschaften, Aussehen.
+/// What belongs to the tile: file (or entry for loading), properties, appearance.
 enum Source {
     Path(PathBuf),
     Download(Box<de_ui::store::Entry>),
@@ -36,12 +36,12 @@ struct Job {
 
 #[derive(Default)]
 pub(super) struct State {
-    /// Kachel, für die gerade Bilder entstehen („lib:<id>“, „dc:<id>“).
+    /// Tile for which images are currently being generated ("lib:<id>", "dc:<id>").
     key: String,
 }
 
 impl App {
-    /// Maus kommt auf eine Kachel (`on`) oder verlässt sie.
+    /// Mouse comes onto a tile (`on`) or leaves it.
     pub(super) fn tile_hover(&mut self, key: String, on: bool) {
         if !on {
             if self.hover.key == key {
@@ -112,7 +112,7 @@ impl App {
         let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
             return;
         };
-        // Fenster versteckt oder anderer Reiter (die Kachel meldet das Verlassen dann nicht).
+        // Window hidden or another tab (the tile then does not report the leaving).
         let tab = if key.starts_with("lib:") { 0 } else { 1 };
         if !w.window().is_visible() || w.get_tab() != tab {
             self.hover_stop();
@@ -126,8 +126,9 @@ impl App {
     }
 }
 
-/// Bild verkleinern wie die Kachelbilder der Bibliothek: nach der kurzen Seite. Nach der langen
-/// bliebe von einem breiten Theme zu wenig Höhe, und die Kachel würde sie grob hochziehen.
+/// Shrink image like the library tile images: according to the short side. According to the long
+/// side there would be too little height from a wide theme, and the tile would stretch it up
+/// roughly.
 fn shrink(img: &image::RgbaImage) -> image::RgbaImage {
     let (w, h) = img.dimensions();
     let scale = (de_ui::media::THUMB_SHORT as f32 / w.min(h).max(1) as f32)
@@ -159,7 +160,7 @@ fn run(run_id: u64, key: String, job: Job) {
         return;
     };
     let mut src = src.with_demo();
-    // Spiegeln und Filter der Bibliothek wie auf dem Kachelbild.
+    // Mirror and filter of the library as on the tile image.
     let look = job.item.as_ref().map(|i| de_ui::anim::look_of(i).0);
     let started = Instant::now();
     while alive() && started.elapsed() < MAX_RUN {

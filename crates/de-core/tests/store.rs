@@ -197,9 +197,9 @@ fn themes_are_shown_whole_unless_chosen_otherwise() {
     assert_eq!(l.get(a).unwrap().kind, Kind::Theme);
     assert_eq!(l.get(a).unwrap().fit, Fit::Contain);
     assert_eq!(l.get(img).unwrap().fit, Fit::Fill);
-    // Alte Bibliothek: Theme mit „Füllen“, nicht selbst gewählt → wird „Einpassen“.
+    // Legacy theme: theme with "Fill", not self-selected → becomes "Fit".
     l.get_mut(a).unwrap().fit = Fit::Fill;
-    // Selbst gewählt bleibt.
+    // Self-selected stays.
     l.get_mut(b).unwrap().fit = Fit::Fill;
     l.get_mut(b).unwrap().fit_chosen = true;
     l.save(&d).unwrap();

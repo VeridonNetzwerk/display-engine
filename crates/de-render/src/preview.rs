@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Vorschau: das Bildspeicher-Bild so, wie man es am Display sieht.
+//! Preview: the image-storage image as it appears on the display.
 
 use crate::{ColorFix, Rotation, framebuffer_to_design, visible_in_design};
 use de_devices::catalog::Model;
 use image::RgbaImage;
 
-/// Bild genau so, wie es am Display zu sehen ist: Design-Ausrichtung, nur der sichtbare
-/// Bereich (der verdeckte Rand fällt weg), mit Farbausgleich und Helligkeit.
+/// The image exactly as it appears on the display: design orientation, only the visible area (the
+/// hidden edge is removed), with color correction and brightness.
 pub fn preview_image(
     model: &Model,
     fb_img: &RgbaImage,

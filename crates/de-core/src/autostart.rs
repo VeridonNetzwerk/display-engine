@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Autostart über eine Aufgabe in der Windows-Aufgabenplanung: „bei Anmeldung, mit höchsten
-//! Rechten“. So startet Display Engine beim Anmelden ohne UAC-Abfrage im Infobereich.
+//! Autostart via a task in the Windows Task Scheduler: "at logon, with highest privileges". This
+//! starts Display Engine at logon in the notification area without a UAC prompt.
 //!
-//! Angelegt und gelöscht wird nur die eigene Aufgabe `Display Engine` des angemeldeten
-//! Nutzers, mit `schtasks.exe` von Windows.
+//! Only the current logged-in user's own task `Display Engine` is created and deleted, using
+//! Windows' `schtasks.exe`.
 
 use std::path::Path;
 
@@ -17,7 +17,7 @@ fn xml_escape(s: &str) -> String {
         .replace('\'', "&apos;")
 }
 
-/// Aufgabe als XML (Schema der Aufgabenplanung 1.2).
+/// Task as XML (Task Scheduler schema 1.2).
 pub fn task_xml(exe: &Path, user: &str) -> String {
     let exe = xml_escape(&exe.display().to_string());
     let user = xml_escape(user);
@@ -70,7 +70,7 @@ pub fn task_xml(exe: &Path, user: &str) -> String {
     )
 }
 
-/// `DOMÄNE\Nutzer` des angemeldeten Nutzers.
+/// `DOMAIN\User` of the logged-in user.
 pub fn current_user() -> Option<String> {
     let user = std::env::var("USERNAME").ok()?;
     Some(match std::env::var("USERDOMAIN") {
@@ -90,7 +90,7 @@ fn schtasks(args: &[&str]) -> Result<String, String> {
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| e.to_string())?;
-    // schtasks schreibt in der OEM-Codepage; für die Meldung reicht eine verlustfreie Annäherung.
+    // schtasks writes in the OEM codepage; for the message a lossless approximation suffices.
     let text = String::from_utf8_lossy(if out.status.success() {
         &out.stdout
     } else {
@@ -105,18 +105,18 @@ fn schtasks(args: &[&str]) -> Result<String, String> {
     }
 }
 
-/// Ist die Aufgabe angelegt? Liest nur.
+/// Is the task created? Read-only.
 #[cfg(windows)]
 pub fn is_enabled() -> bool {
     schtasks(&["/Query", "/TN", TASK_NAME]).is_ok()
 }
 
-/// Legt die Aufgabe an (oder ersetzt sie). Braucht Adminrechte.
+/// Creates the task (or replaces it). Requires admin rights.
 #[cfg(windows)]
 pub fn enable(exe: &Path) -> Result<(), String> {
     let user = current_user().ok_or("Nutzername unbekannt")?;
     let xml = task_xml(exe, &user);
-    // Die Aufgabenplanung erwartet UTF-16 mit BOM.
+    // The Task Scheduler expects UTF-16 with BOM.
     let mut bytes = vec![0xFF, 0xFE];
     for u in xml.encode_utf16() {
         bytes.extend_from_slice(&u.to_le_bytes());
@@ -129,7 +129,7 @@ pub fn enable(exe: &Path) -> Result<(), String> {
     r.map(|_| ())
 }
 
-/// Löscht die Aufgabe. Fehlt sie schon, ist das kein Fehler.
+/// Deletes the task. If it is already missing, that is not an error.
 #[cfg(windows)]
 pub fn disable() -> Result<(), String> {
     if !is_enabled() {

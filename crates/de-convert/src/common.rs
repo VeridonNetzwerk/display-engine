@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Gemeinsame Bausteine der Importe: Pixel in Anteile, Bilder, Schriften, Farben.
+//! Shared building blocks of imports: pixels as fractions, images, fonts, colors.
 
 use crate::report::Report;
 use de_theme::Package;
@@ -8,7 +8,7 @@ use de_theme::model::{Align, Layer, Rect, TextStyle, ValueFormat};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
-/// Größte Bildkante, die übernommen wird.
+/// Largest image edge that is carried over.
 pub(crate) const MAX_IMAGE_SIDE: u32 = 8192;
 
 pub struct Builder {
@@ -17,11 +17,11 @@ pub struct Builder {
     pub w: f32,
     pub h: f32,
     fonts: Option<Vec<String>>,
-    /// Ordner und Dateien mit Schriften, die nicht installiert sein müssen: neben der
-    /// Theme-Datei (auch `font/`, `fonts/`), selbst ausgewählte und die der Hersteller-App.
+    /// Folders and files with fonts that need not be installed: next to the theme file (also
+    /// `font/`, `fonts/`), the ones selected yourself and those of the manufacturer app.
     pub font_dirs: Vec<PathBuf>,
     vendor_fonts: Option<Vec<crate::vendor::FontFile>>,
-    /// Schriftdatei → Asset im Theme (jede Datei nur einmal einpacken).
+    /// Font file → asset in the theme (pack each file only once).
     packed_fonts: HashMap<PathBuf, Option<String>>,
 }
 
@@ -44,9 +44,9 @@ impl Builder {
         }
     }
 
-    /// Schrift aus dem Ordner der Hersteller-App ins Theme packen. Gibt den Asset-Namen zurück.
+    /// Pack the font from the manufacturer app's folder into the theme. Returns the asset name.
     fn vendor_font(&mut self, family: &str, bold: bool) -> Option<String> {
-        // Für genau diese Schrift ausgewählte Datei (auch wenn sie anders heißt).
+        // The file selected for exactly this font (even if it has a different name).
         let chosen = crate::chosen_font(family);
         if chosen.is_none() && self.font_dirs.is_empty() {
             return None;
@@ -80,7 +80,7 @@ impl Builder {
         asset
     }
 
-    /// Pixel-Rechteck in Leinwandanteile.
+    /// Pixel rectangle in canvas fractions.
     pub fn rect(&self, x: f32, y: f32, w: f32, h: f32) -> Rect {
         Rect {
             x: x / self.w,
@@ -90,7 +90,7 @@ impl Builder {
         }
     }
 
-    /// Schriftgröße in Pixeln (Em-Höhe) als Anteil der Leinwandhöhe.
+    /// Font size in pixels (em height) as a fraction of the canvas height.
     pub fn size(&self, px: f32) -> f32 {
         (px / self.h).clamp(0.005, 1.0)
     }
@@ -99,12 +99,12 @@ impl Builder {
         self.pkg.theme.layers.len()
     }
 
-    /// Ebene anhängen, solange die Obergrenze nicht erreicht ist.
+    /// Append a layer as long as the upper limit is not reached.
     pub fn push(&mut self, l: Layer) -> bool {
         self.push_fx(l, de_theme::model::Fx::default())
     }
 
-    /// Wie [`Builder::push`], mit Ebenen-Einstellungen (Abschnitte, Füllrichtung …).
+    /// Like [`Builder::push`], with layer settings (sections, fill direction …).
     pub fn push_fx(&mut self, l: Layer, fx: de_theme::model::Fx) -> bool {
         if self.pkg.theme.layers.len() >= de_theme::package::MAX_LAYERS {
             return false;
@@ -116,7 +116,7 @@ impl Builder {
         true
     }
 
-    /// Bild prüfen (Format, Größe) und als Asset ablegen. Gibt Namen und Pixelgröße zurück.
+    /// Check image (format, size) and store it as an asset. Returns name and pixel size.
     pub fn image(&mut self, name: &str, bytes: &[u8]) -> Option<(String, u32, u32)> {
         let reader = image::ImageReader::new(std::io::Cursor::new(bytes))
             .with_guessed_format()
@@ -125,16 +125,16 @@ impl Builder {
         if w == 0 || h == 0 || w > MAX_IMAGE_SIDE || h > MAX_IMAGE_SIDE {
             return None;
         }
-        // Einmal ganz dekodieren: kaputte Bilder gar nicht erst übernehmen.
+        // Decode fully once: don't carry over broken images at all.
         image::load_from_memory(bytes).ok()?;
         let n = edit::import_asset(&mut self.pkg, name, bytes.to_vec()).ok()?;
         Some((n, w, h))
     }
 
-    /// Schriftfamilie suchen. Fehlt sie auf diesem PC, kommt Segoe UI (Rückgabe `false`).
+    /// Look up a font family. If it is missing on this PC, Segoe UI is used (returns `false`).
     pub fn font(&mut self, family: &str) -> (String, bool) {
         let fams = self.fonts.get_or_insert_with(|| {
-            // Familien („Segoe UI“) und volle Namen mit Schnitt („Yu Gothic Light“).
+            // Families ("Segoe UI") and full names with cut ("Yu Gothic Light").
             let mut v = de_theme::font::families();
             v.extend(de_theme::font::full_names());
             v
@@ -143,15 +143,15 @@ impl Builder {
         if let Some(f) = fams.iter().find(|f| f.eq_ignore_ascii_case(want)) {
             return (f.clone(), true);
         }
-        // Schnitt einer variablen Schrift (z. B. „Bahnschrift SemiBold“).
+        // Cut of a variable font (e.g. "Bahnschrift SemiBold").
         if de_theme::font::has_instance(want) {
             return (want.to_string(), true);
         }
         (self.lookalike(family), false)
     }
 
-    /// Ersatz für eine fehlende Schrift: gleiche Strichstärke und Breite, soweit der Name sie
-    /// verrät („Pro 45 Lt“, „Thin“, „Bold Condensed“). Sonst Segoe UI.
+    /// Substitute for a missing font: same stroke weight and width, as far as the name reveals it
+    /// ("Pro 45 Lt", "Thin", "Bold Condensed"). Otherwise Segoe UI.
     fn lookalike(&mut self, family: &str) -> String {
         let words: Vec<String> = family
             .split(|c: char| !c.is_ascii_alphanumeric())
@@ -159,7 +159,7 @@ impl Builder {
             .map(|w| w.to_ascii_lowercase())
             .collect();
         let has = |list: &[&str]| words.iter().any(|w| list.contains(&w.as_str()));
-        // Helvetica-Ziffern: 25/35 = sehr dünn, 45 = leicht, 55 = normal, 65/75 = fett.
+        // Helvetica digits: 25/35 = very thin, 45 = light, 55 = normal, 65/75 = bold.
         let number = words.iter().find_map(|w| {
             w.parse::<u32>()
                 .ok()
@@ -199,8 +199,8 @@ impl Builder {
         } else if bold {
             &["Segoe UI Bold", "Segoe UI Semibold"]
         } else {
-            // Kantige Anzeigeschriften ohne Stärke im Namen (z. B. „GeForce“): breite, fette
-            // Technik-Schrift statt der runden Segoe UI.
+            // Angular display fonts without weight in the name (e.g. "GeForce"): wide, bold tech
+            // font instead of the rounded Segoe UI.
             const DISPLAY: [&str; 9] = [
                 "geforce", "digital", "lcd", "tech", "orbitron", "agency", "square", "segment",
                 "led",
@@ -224,7 +224,7 @@ impl Builder {
         "Segoe UI".into()
     }
 
-    /// Textstil mit Schriftsuche; meldet eine ersetzte Schrift im Bericht.
+    /// Text style with font lookup; reports a substituted font in the report.
     pub fn style(
         &mut self,
         family: &str,
@@ -265,7 +265,7 @@ impl Builder {
         }
     }
 
-    /// Rechteck für eine Textzeile, die an `x` links/mittig/rechts und oben an `y` hängt.
+    /// Rectangle for a text line that hangs at `x` left/centered/right and at the top at `y`.
     pub fn text_rect(&self, x: f32, y: f32, px: f32, align: Align, line: f32) -> Rect {
         let h = px * line;
         let (left, width) = match align {
@@ -279,7 +279,7 @@ impl Builder {
         self.rect(left, y, width, h)
     }
 
-    /// Element im Bericht eintragen: übernommen oder (mit Gründen) angenähert.
+    /// Register element in the report: carried over or (with reasons) approximated.
     pub fn result(&mut self, element: &str, reasons: Vec<(String, String)>) {
         if reasons.is_empty() {
             self.report.taken(element);
@@ -296,7 +296,7 @@ impl Builder {
     }
 }
 
-/// Chinesische Namen gängiger Schriften auf die Windows-Familiennamen abbilden.
+/// Map common Chinese font names to the Windows family names.
 fn alias(name: &str) -> &str {
     match name.trim() {
         "微软雅黑" => "Microsoft YaHei",
@@ -312,14 +312,14 @@ fn alias(name: &str) -> &str {
     }
 }
 
-/// Zahlenausgabe für einen Sensor. Mit Einheit: unsere Einheit. Ohne Einheit: nur die Zahl
-/// in der Größe, die solche Themes meist auf den Hintergrund malen (MB, KB/s).
-/// Zweiter Wert `false`: weicht vermutlich vom Original ab.
+/// Numeric output for a sensor. With unit: our unit. Without unit: only the number in the size that
+/// such themes usually paint onto the background (MB, KB/s). Second value `false`: presumably
+/// deviates from the original.
 pub fn value_format(sensor: &str, show_unit: bool) -> (ValueFormat, bool) {
     use de_sensors::Unit;
     match de_sensors::unit_of(sensor) {
         _ if show_unit => (ValueFormat::ValueUnit, true),
-        // Laufwerke immer in ganzen Gigabyte („109“), sonst sprengt die Zahl das Feld.
+        // Drives always in whole gigabytes ("109"), otherwise the number overflows the field.
         Some(Unit::Bytes) if sensor.starts_with("disk.") => (ValueFormat::Gb0, true),
         Some(Unit::Bytes) => (ValueFormat::Mb, false),
         Some(Unit::BytesPerSec) => (ValueFormat::KbS, false),
@@ -328,7 +328,7 @@ pub fn value_format(sensor: &str, show_unit: bool) -> (ValueFormat, bool) {
     }
 }
 
-/// Üblicher Wertebereich für Balken und Ringe.
+/// Usual value range for bars and rings.
 pub fn range_of(sensor: &str) -> (f64, f64) {
     use de_sensors::Unit;
     match de_sensors::unit_of(sensor) {

@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Leistungsindikatoren (PDH): CPU-Last je Kern, CPU-Takt, Netz, GPU-Last und VRAM.
+//! Performance indicators (PDH): CPU load per core, CPU clock, network, GPU load, and VRAM.
 //!
-//! Die Zähler sind dieselben, die der Task-Manager zeigt. Englische Namen
-//! (`PdhAddEnglishCounterW`) funktionieren in jeder Windows-Sprache.
+//! The counters are the same ones shown by Task Manager. English names (`PdhAddEnglishCounterW`)
+//! work in every Windows language.
 
 use crate::Readings;
 use std::collections::BTreeMap;
 use windows::Win32::System::Performance::*;
 use windows::core::HSTRING;
 
-/// Welche Gruppen diese Runde gebraucht werden.
+/// Which groups this round needed.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Groups {
     pub cpu: bool,
@@ -21,16 +21,16 @@ pub struct Groups {
 #[derive(Default)]
 pub struct Pdh {
     query: Option<PDH_HQUERY>,
-    /// Pfad → Zähler; `None`, wenn es den Zähler auf diesem PC nicht gibt.
+    /// Path → counter; `None` if the counter does not exist on this PC.
     counters: BTreeMap<&'static str, Option<PDH_HCOUNTER>>,
-    /// Wurde schon einmal gesammelt? Raten brauchen zwei Messungen.
+    /// Has it been collected before? Rates require two measurements.
     primed: bool,
 }
 
-// Die Handles gehören nur dieser Struktur.
+// The handles belong only to this structure.
 unsafe impl Send for Pdh {}
 
-/// `PDH_FMT_DOUBLE | PDH_FMT_NOCAP100` (0x8000 aus pdh.h): Werte über 100 % nicht abschneiden.
+/// `PDH_FMT_DOUBLE | PDH_FMT_NOCAP100` (0x8000 from pdh.h): do not clip values above 100 %.
 const FMT: PDH_FMT = PDH_FMT(PDH_FMT_DOUBLE.0 | 0x0000_8000);
 
 const CPU_TOTAL: &str = r"\Processor Information(_Total)\% Processor Utility";
@@ -72,12 +72,12 @@ impl Pdh {
         let ok = unsafe { PdhAddEnglishCounterW(q, &HSTRING::from(path), 0, &mut c) } == 0;
         let c = ok.then_some(c);
         self.counters.insert(path, c);
-        // Ein neuer Zähler braucht wieder zwei Messungen.
+        // A new counter requires two measurements again.
         self.primed = false;
         c
     }
 
-    /// `gpu_tag`: nur Instanzen dieser GPU zählen (`luid_0x…_0x…`), sonst alle.
+    /// `gpu_tag`: count only instances of this GPU (`luid_0x…_0x…`), otherwise all.
     pub fn collect(&mut self, g: Groups, gpu_tag: Option<&str>, out: &mut Readings) {
         let mut wanted: Vec<&'static str> = Vec::new();
         if g.cpu {
@@ -116,7 +116,7 @@ impl Pdh {
                 .array(CPU_CORES)
                 .into_iter()
                 .filter_map(|(name, v)| {
-                    // Instanzen heißen „Gruppe,Kern“, dazu „_Total“ und „0,_Total“.
+                    // Instances are named "Group,Core", plus "_Total" and "0,_Total".
                     let (a, b) = name.split_once(',')?;
                     Some(((a.parse().ok()?, b.parse().ok()?), v))
                 })
@@ -144,7 +144,8 @@ impl Pdh {
             }
         }
         if g.gpu {
-            // Wie der Task-Manager: je Engine die Summe über alle Prozesse, davon das Maximum.
+            // Same as Task Manager: per engine the sum over all processes, and of those the
+            // maximum.
             let mine = |n: &str| gpu_tag.is_none_or(|t| n.to_ascii_lowercase().contains(t));
             let mut engines: BTreeMap<String, f64> = BTreeMap::new();
             for (name, v) in self.array(GPU_ENGINE).into_iter().filter(|(n, _)| mine(n)) {
@@ -187,7 +188,7 @@ impl Pdh {
             if size == 0 {
                 return Vec::new();
             }
-            // Puffer mit passender Ausrichtung anlegen.
+            // Create a buffer with matching alignment.
             let item = size_of::<PDH_FMT_COUNTERVALUE_ITEM_W>();
             let mut buf: Vec<PDH_FMT_COUNTERVALUE_ITEM_W> =
                 Vec::with_capacity((size as usize).div_ceil(item));
@@ -196,7 +197,7 @@ impl Pdh {
             if r != 0 {
                 return Vec::new();
             }
-            // Nie mehr Einträge als Platz da ist (die Liste kann zwischen den Aufrufen wachsen).
+            // Never more entries than there is room for (the list can grow between calls).
             buf.set_len((count as usize).min(buf.capacity()));
             buf.iter()
                 .filter(|i| i.FmtValue.CStatus == 0)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Misst RAM (private Bytes) und CPU von display-engine.exe: erst mit offenem Fenster,
-# dann nach dem Schließen (nur Infobereich). Aufruf:
-#   powershell -File tools/measure-ui.ps1 -Exe <Pfad> [-Seconds 30] [-Args "--virtual-only"]
+# Measures RAM (private bytes) and CPU of display-engine.exe: first with the window open, then after
+# closing it (notification area only). Invocation:
+#   powershell -File tools/measure-ui.ps1 -Exe <path> [-Seconds 30] [-Args "--virtual-only"]
 param(
     [Parameter(Mandatory)] [string] $Exe,
     [int] $Seconds = 30,

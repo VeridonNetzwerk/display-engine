@@ -128,7 +128,7 @@ fn scan_reports_devices_without_opening_them() {
         matches!(&ev[0], Event::Devices { devices, .. } if devices.len() == 1 && !devices[0].connected)
     );
     assert_eq!(log.lock().unwrap().opens, 0);
-    // Unveränderte Liste wird nicht erneut gemeldet.
+    // Unchanged list is not reported again.
     assert!(e.scan().is_empty());
 }
 
@@ -264,7 +264,7 @@ fn missing_device_reports_missing() {
     assert_eq!(failed_kind(&ev), Some(FailKind::Missing));
 }
 
-/// Zählt 0, 1, 2 … (im roten Kanal), jedes Bild 50 ms; nach `fail_at` Bildern ein Fehler.
+/// Counts 0, 1, 2 … (in the red channel), each image 50 ms; after `fail_at` images an error.
 struct Counter {
     n: u8,
     fail_at: Option<u8>,
@@ -297,13 +297,13 @@ fn play_sends_first_frame_then_frames_when_due() {
     assert_eq!(log.lock().unwrap().frames, vec![0]);
     let due = e.next_due().expect("Animation läuft");
     assert!(due >= t0 + Duration::from_millis(45));
-    // Zu früh: nichts.
+    // Too early: nothing.
     assert!(e.tick(t0).is_empty());
     assert_eq!(log.lock().unwrap().frames, vec![0]);
     e.tick(due);
     e.tick(due + Duration::from_millis(50));
     assert_eq!(log.lock().unwrap().frames, vec![0, 1, 2]);
-    // Weitere Bilder melden kein neues „Gezeigt“.
+    // Further images report no new "Shown".
     assert!(e.tick(due + Duration::from_millis(100)).is_empty());
 }
 
@@ -318,8 +318,8 @@ fn slow_sending_skips_ahead_instead_of_bursting() {
         2,
         "ein Bild pro Takt, kein Nachholen"
     );
-    // Zu spät: das nächste Bild gleich danach, aber nicht schon in der Vergangenheit fällig
-    // (sonst würden verpasste Bilder nachgeholt).
+    // Too late: the next image immediately after, but not already due in the past (otherwise missed
+    // images would be caught up).
     assert!(e.next_due().unwrap() >= late);
     e.tick(late);
     assert_eq!(log.lock().unwrap().frames.len(), 3, "ein Bild je Takt");
@@ -354,7 +354,7 @@ fn animation_pauses_while_unplugged_and_continues_after() {
     log.lock().unwrap().fail_frames = true;
     let ev = e.tick(Instant::now() + Duration::from_secs(1));
     assert_eq!(failed_kind(&ev), Some(FailKind::Send));
-    // Ohne Verbindung wird nicht weiter gesendet und nichts gemeldet.
+    // Without a connection nothing is sent further and nothing is reported.
     assert!(e.tick(Instant::now() + Duration::from_secs(2)).is_empty());
     log.lock().unwrap().fail_frames = false;
     let saved = log.lock().unwrap().present.clone();
@@ -379,8 +379,8 @@ fn play_on_unverified_without_consent_never_opens() {
     assert_eq!(log.lock().unwrap().opens, 0);
 }
 
-/// Mehrere virtuelle Displays mit dem echten Backend (ohne USB): jedes bekommt sein Bild,
-/// und nach dem Entfernen ist eines weg.
+/// Several virtual displays with the real backend (without USB): each gets its image, and after
+/// removal one is gone.
 #[test]
 fn several_virtual_displays_run_side_by_side() {
     use de_ui::backend::UsbBackend;
@@ -428,7 +428,7 @@ fn several_virtual_displays_run_side_by_side() {
             "{k}: {ev:?}"
         );
     }
-    // Ein virtuelles Display entfernen: es verschwindet aus der Liste.
+    // Remove a virtual display: it disappears from the list.
     let ev = e.handle(Cmd::SetVirtual(vec![
         "turzx-9.2-usb".into(),
         "turzx-1.6-usb".into(),
@@ -444,7 +444,7 @@ fn several_virtual_displays_run_side_by_side() {
     assert_eq!(failed_kind(&ev), Some(FailKind::Missing));
 }
 
-/// Bilder alle 33 ms bei einer Grenze von 30 Bildern/s (33,3 ms): kein Bild darf wegfallen.
+/// Images every 33 ms at a limit of 30 images/s (33.3 ms): no image may be dropped.
 struct Every33;
 
 impl Animation for Every33 {
@@ -472,8 +472,8 @@ fn frames_just_under_the_limit_are_not_halved() {
     );
 }
 
-/// Liefert zweimal dasselbe Bild, dann ein anderes (wie ein Sensor-Theme, dessen Werte sich
-/// erst nach einer Weile ändern).
+/// Delivers the same image twice, then a different one (like a sensor theme whose values change
+/// only after a while).
 struct SameThenNew(u8);
 
 impl Animation for SameThenNew {

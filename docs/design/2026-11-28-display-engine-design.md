@@ -1,298 +1,294 @@
-# Display Engine – Entwurf (Architektur, UI, Phasen)
+# Display Engine – Design (Architecture, UI, Phases)
 
-Stand: 2026-11-28 · Status: **Entwurf, wartet auf Freigabe**
+As of: 2026-11-28 · Status: **Design, awaiting approval**
 
-## 1. Worum es geht
+## 1. What it is about
 
-Display Engine ist **ein** Windows-Programm für die kleinen USB-Bildschirme im PC-Gehäuse
-(TURZX, Turing Smart Screen, Thermalright und ähnliche). Es ersetzt die einzelnen
-Hersteller-Apps. Diese Apps sind simpel, und jede hat ihr eigenes Theme-Format und ihren
-eigenen Marktplatz. Display Engine ist quelloffen (GPL-3.0-or-later), läuft ohne Konto und
-ohne Internet und sendet keine Telemetrie.
+Display Engine is **one** Windows program for the small USB screens in the PC case
+(TURZX, Turing Smart Screen, Thermalright and similar). It replaces the individual
+manufacturer apps. These apps are simple, and each has its own theme format and its
+own marketplace. Display Engine is open source (GPL-3.0-or-later), runs without an account and
+without internet and sends no telemetry.
 
-**Ziele**
-- Mindestens alles, was TurzxOpenSource kann: Bilder, Diashow, Video, Hintergrund plus
-  transparenter Vordergrund, lokale HTML-Szenen, Webseiten, Programmfenster, Helligkeit,
-  Drehung, Einpassen, Zoom, Versatz, Wiederverbinden und Kommandozeile.
-- Themes mit Live-Werten (CPU, GPU, RAM, Temperaturen, Netz, Uhr) und ein Editor dafür.
-- Mehrere Displays gleichzeitig, Playlists und Profile.
-- Ein eigenes offenes Theme-Format. Fremde Formate lassen sich importieren und in mehrere
-  Formate exportieren, auch über einen Konverter-Bereich. Verluste beim Umwandeln werden
-  offen angezeigt.
-- Ein Theme kommt mit höchstens drei Klicks aufs Display.
-- Verständliche Leer- und Fehlerzustände. Deutsch und Englisch.
-- Möglichst viele Displays, neue Modelle als Datensatz statt als Code-Umbau.
+**Goals**
+- At least everything TurzxOpenSource can do: images, slideshow, video, background plus
+  transparent foreground, local HTML scenes, websites, program windows, brightness,
+  rotation, fit, zoom, offset, reconnect and command line.
+- Themes with live values (CPU, GPU, RAM, temperatures, network, clock) and an editor for them.
+- Several displays at once, playlists and profiles.
+- A proprietary open theme format. Foreign formats can be imported and exported into several
+  formats, also via a converter section. Losses during conversion are shown openly.
+- A theme reaches the display with at most three clicks.
+- Understandable empty and error states. German and English.
+- As many displays as possible, new models as a data record instead of a code rebuild.
 
-**Nicht-Ziele (vorerst)**
-- macOS. Linux ist kein Ziel, wird aber nicht unnötig verbaut.
-- RGB-Steuerung sowie Lüfter- und Pumpensteuerung, auch wenn manche Displays das können.
-- Ein Online-Katalog. Er kommt später als eigenes Projekt. Fremde Marktplätze werden nie
-  angezapft.
+**Non-goals (for now)**
+- macOS. Linux is not a target, but nothing unnecessary is built in for it.
+- RGB control as well as fan and pump control, even though some displays can do that.
+- An online catalog. It comes later as a separate project. Foreign marketplaces will never
+  be hooked into.
 
-**Anti-Ziele: daran wäre das Projekt gescheitert, auch wenn alles technisch läuft**
-- Ein Gerät wird durch einen Befehl beschädigt, gesperrt oder verändert.
-- Das Programm ist im Hintergrund spürbar, beim RAM, bei der CPU oder durch Ruckler im Spiel.
-- Es liefert Hersteller-Dateien, Logos oder abgegriffene Inhalte aus.
-- Es behauptet, ein Gerät sei geprüft, obwohl das niemand getan hat.
+**Anti-goals: the project would have failed on these, even if everything runs technically**
+- A device is damaged, locked, or altered by a command.
+- The program is noticeable in the background, in RAM, in the CPU, or through stuttering in the game.
+- It outputs manufacturer files, logos, or copyrighted content.
+- It claims a device has been verified, although nobody has done so.
 
-## 2. Rahmen und Entscheidungen
+## 2. Framework and decisions
 
-| Thema | Entscheidung | Von wem |
+| Topic | Decision | By whom |
 |---|---|---|
-| Lizenz | GPL-3.0-or-later. Fremder GPL-Code darf mit Herkunftsangabe übernommen werden. | Nutzer |
-| Sprache | Rust (stable, MSVC-Toolchain). Ausnahmen nur für Windows-APIs über das `windows`-Crate. | Nutzer |
-| Rechte | **Das Programm läuft immer mit Adminrechten.** Grund: CPU-Temperatur, Lüfter usw. sollen ohne Extra-Dienst aus dem Programm selbst kommen. | Nutzer |
-| Plattform | Windows 10 (22H2) und 11, x64. | Claude |
-| Sensor-Dienst | Keiner. Das Programm liest selbst. | Nutzer |
-| Hersteller-Dateien | Werden nie mitgeliefert. Testdaten bleiben lokal und kommen nicht ins Repo. | Nutzer |
-| Befehl 110 (TURZX) | Wird zuerst gemieden. Nur falls das Video sonst schwarz bleibt: ein angekündigter Testschritt am 9,2". | Claude |
-| Testberichte | Als Datei (JSON und Markdown) plus vorausgefülltes GitHub-Issue, das der Nutzer selbst abschickt. | Claude |
+| License | GPL-3.0-or-later. Foreign GPL code may be taken over with attribution. | User |
+| Language | Rust (stable, MSVC toolchain). Exceptions only for Windows APIs via the `windows` crate. | User |
+| Rights | **The program always runs with admin rights.** Reason: CPU temperature, fans, etc. should come from the program itself without an extra service. | User |
+| Platform | Windows 10 (22H2) and 11, x64. | Claude |
+| Sensor service | None. The program reads them itself. | User |
+| Manufacturer files | Never shipped. Test data stays local and does not go into the repo. | User |
+| Command 110 (TURZX) | Avoided first. Only if the video would otherwise stay black: an announced test step at 9.2". | Claude |
+| Test reports | As a file (JSON and Markdown) plus a pre-filled GitHub issue that the user sends themselves. | Claude |
 
-### Was Adminrechte nach sich ziehen
+### What admin rights entail
 
-Sicherheitsregeln, die aus „läuft immer als Admin“ folgen. Die Idee stammt aus libre-panel,
-der Code ist neu.
+Security rules that follow from "always runs as admin". The idea comes from libre-panel,
+the code is new.
 
-1. **Installation nach `Program Files`.** Programmdateien liegen nur dort, wo normale
-   Prozesse nicht schreiben dürfen.
-2. **Autostart** über eine Aufgabe in der Aufgabenplanung („bei Anmeldung, mit höchsten
-   Rechten“). So erscheint beim Anmelden keine UAC-Abfrage. Ein manueller Start fragt
-   einmal per UAC.
-3. **Aus Nutzerordnern wird nichts ausgeführt.** Themes sind reine Daten ohne Skripte und
-   ohne Pfade nach außen. Größenlimits gelten. ffmpeg, falls nötig, kommt nur aus dem
-   Programmordner.
-4. **Webinhalte laufen nicht mit Adminrechten.** HTML-Szenen und Webseiten führen fremdes
-   JavaScript aus. Dafür startet Display Engine einen eigenen **nicht erhöhten**
-   Render-Prozess, gestartet mit dem Token der Explorer-Shell, und nur, solange eine solche
-   Quelle läuft. Das ist kein Dienst, sondern ein Hilfsprozess auf Zeit.
-5. **Kommandozeile:** `de.exe` ist ein kleiner, nicht erhöhter Client. Er redet über eine
-   Named Pipe mit dem laufenden Programm. Die Pipe ist nur für den angemeldeten Nutzer
-   offen. Ohne laufende Instanz startet er das Programm (dann mit UAC).
-6. **Drag & Drop:** Windows blockiert Drag & Drop vom Explorer (nicht erhöht) in Fenster mit
-   Adminrechten (UIPI). Gegenmittel sind Dateiauswahl, „Ordner beobachten“ und der bekannte
-   Workaround mit `ChangeWindowMessageFilterEx`. Ob das mit dem UI-Framework klappt, ist
-   **ungeprüft**. Risiko in Phase 2.
+1. **Installation into `Program Files`.** Program files reside only where normal
+   processes are not allowed to write.
+2. **Autostart** via a task in the Task Scheduler ("at logon, with highest
+   privileges"). This way no UAC prompt appears at logon. A manual start asks
+   once via UAC.
+3. **Nothing is executed from user folders.** Themes are pure data without scripts and
+   without paths to the outside. Size limits apply. ffmpeg, if needed, comes only from the
+   program folder.
+4. **Web content does not run with admin rights.** HTML scenes and websites execute foreign
+   JavaScript. For this, Display Engine starts its own **non-elevated**
+   render process, started with the token of the Explorer shell, and only as long as such
+   a source is running. That is not a service, but a temporary helper process.
+5. **Command line:** `de.exe` is a small, non-elevated client. It talks over a
+   named pipe with the running program. The pipe is open only for the logged-in user.
+   Without a running instance it starts the program (then with UAC).
+6. **Drag & Drop:** Windows blocks drag & drop from Explorer (non-elevated) into windows with
+   admin rights (UIPI). Countermeasures are file selection, "watch folder", and the known
+   workaround with `ChangeWindowMessageFilterEx`. Whether that works with the UI framework is
+   **unverified**. Risk in Phase 2.
 
-## 3. Architektur
+## 3. Architecture
 
-### Prozesse
+### Processes
 
 ```
-display-engine.exe  (Admin, läuft im Hintergrund)
- ├─ Tray (Win32)              – immer da, wenige KB
- ├─ Engine                    – Geräte, Pipelines, Sensoren, Playlists, Profile
- ├─ UI-Fenster (Slint)        – nur solange offen; Schließen gibt den Speicher frei
- └─ Pipe-Server               – für de.exe und den Render-Helfer
+display-engine.exe  (Admin, runs in the background)
+ ├─ Tray (Win32)              – always present, a few KB
+ ├─ Engine                    – devices, pipelines, sensors, playlists, profiles
+ ├─ UI window (Slint)        – only while open; closing frees the memory
+ └─ Pipe server               – for de.exe and the render helper
 
-de-render-helper.exe  (ohne Admin, nur bei HTML/Web)  – WebView2 offscreen, liefert Frames
-de.exe                (ohne Admin)                     – Kommandozeile
+de-render-helper.exe  (without admin, only for HTML/Web)  – WebView2 offscreen, delivers frames
+de.exe                (without admin)                     – command line
 ```
 
-### Bausteine (Cargo-Workspace)
+### Building blocks (Cargo workspace)
 
-| Crate | Aufgabe |
+| Crate | Task |
 |---|---|
-| `de-core` | Datenmodell: Displays, Quellen, Playlists, Profile, Einstellungen (TOML in `%APPDATA%\Display Engine`) |
-| `de-devices` | Geräte-Katalog (Daten), Treiber je Familie, Transporte (WinUSB, Seriell, HID, später SCSI), Hotplug, Wiederverbinden, **Befehls-Allowlist**, virtuelles Display |
-| `de-render` | Compositor: Ebenen, Einpassen, Zoom, Versatz, Drehung, Rahmen-Maske, Neuzeichnen nur bei Änderung (Dirty-Rects), Text und Formen (tiny-skia, Schrift-Rendering) |
-| `de-media` | Bild, GIF, Diashow, Video-Dekodierung und H.264-Kodierung (Media Foundation, ffmpeg nur als Ausweichlösung) |
-| `de-capture` | Programmfenster über Windows.Graphics.Capture; Anbindung an den Render-Helfer |
-| `de-sensors` | Sensoren: Last, RAM, Netz, Uhr (Windows-APIs), GPU (NVML, D3DKMT), CPU-Temperatur und Lüfter über PawnIO (siehe Risiken) |
-| `de-theme` | Eigenes Format `.detheme`: Schema, Validierung, Laden und Speichern |
-| `de-convert` | Import und Export fremder Formate mit **Verlustbericht** |
-| `de-ui` | Slint-Oberfläche, Tray, geführte Tour, Hilfe, Übersetzungen |
+| `de-core` | Data model: displays, sources, playlists, profiles, settings (TOML in `%APPDATA%\Display Engine`) |
+| `de-devices` | Device catalog (data), drivers per family, transports (WinUSB, serial, HID, later SCSI), hotplug, reconnecting, **command allowlist**, virtual display |
+| `de-render` | Compositor: layers, fitting, zoom, offset, rotation, frame mask, redrawing only on change (dirty rects), text and shapes (tiny-skia, font rendering) |
+| `de-media` | Image, GIF, slideshow, video decoding and H.264 encoding (Media Foundation, ffmpeg only as a fallback) |
+| `de-capture` | Program window via Windows.Graphics.Capture; connection to the render helper |
+| `de-sensors` | Sensors: load, RAM, network, clock (Windows APIs), GPU (NVML, D3DKMT), CPU temperature and fans via PawnIO (see risks) |
+| `de-theme` | Own format `.detheme`: schema, validation, loading and saving |
+| `de-convert` | Import and export of foreign formats with **loss report** |
+| `de-ui` | Slint interface, tray, guided tour, help, translations |
 | `de-cli` | `de.exe` |
-| `de-testkit` | Testassistent, Testbilder, Berichte |
+| `de-testkit` | Test assistant, test images, reports |
 
-### Datenfluss je Display
+### Data flow per display
 
 ```
-Quelle(n) ──▶ Compositor ──▶ Encoder (PNG/JPEG/H.264/RGB565) ──▶ Treiber ──▶ Transport
-  ▲  Sensor-Snapshot           │ nur bei Änderung              Allowlist     USB/Seriell
-  └─ Theme / Playlist          └─ Vorschau im UI (gleiches Bild)
+Source(s) ──▶ Compositor ──▶ Encoder (PNG/JPEG/H.264/RGB565) ──▶ Driver ──▶ Transport
+  ▲  Sensor snapshot          │ only on change                 Allowlist    USB/Serial
+  └─ Theme / Playlist         └─ Preview in the UI (same image)
 ```
 
-Die Vorschau im UI zeigt **dasselbe Bild**, das ans Display geht, aus demselben Compositor.
+The preview in the UI shows **the same image** that goes to the display, from the same compositor.
 
-### Geräte: Katalog, Treiber, Sicherheit
+### Devices: catalog, drivers, safety
 
-- **Katalog als Daten:** `catalog/*.toml`, eine Datei je Modell. Sie enthält Hersteller,
-  Name, VID:PID, Treiberfamilie, Bildspeicher-Größe, sichtbaren Bereich, JPEG-Breite,
-  Fähigkeiten (PNG, JPEG, H.264, Helligkeit), Ausrichtung des Panels, **Status** und
-  **Quellen**.
-  - **Status:** `bestätigt` heißt, mit Display Engine am Gerät geprüft. `extern bestätigt`
-    heißt, ein anderes Projekt hat es geprüft, mit Link. `ungeprüft` heißt, es gibt nur
-    Doku oder Aufzeichnungen.
-  - Ein neues Modell einer bekannten Familie braucht nur eine neue TOML-Datei.
-- **Treiber** gibt es je Familie: zuerst TURZX USB (Win207/V1.x), dann Turing seriell
-  Rev. A–D, WeAct, Thermalright (HID, Bulk), BeadaPanel und weitere.
-  - Jeder Treiber kennt nur eine feste Liste von Befehlen als Rust-Enum.
-  - Es gibt **keine Funktion, die beliebige Bytes schickt.**
-  - Firmware-, Datei-, Speicher-, Werkstest- und Konfigurationsbefehle sind gar nicht erst
-    eingebaut.
-  - Beim TURZX ausgeschlossen: 11 (nur als Notfall-Neustart nach Rückfrage), 12, 13, 38–42,
-    98–100, 125, 150, 246, 252, 253, Raw-Kanal.
-- **Zustimmung:** Ein Gerät mit Status `ungeprüft` wird erst beschrieben, wenn der Nutzer
-  zugestimmt hat. Die Zustimmung gilt je Seriennummer und lässt sich zurücknehmen. Vorher
-  wird nur gelesen: die Kennung vom USB-Bus.
-- **Virtuelles Display:** Es ist eine eigene Treiberfamilie für jede Katalog-Größe. Es zeigt
-  das Bild in einem Fenster mit Rahmen-Maske. Zusätzlich lassen sich die **echten**
-  Treiber-Encoder gegen einen Schein-Transport laufen. So wird mitgeschnitten, welche
-  Pakete ans Gerät gingen. Damit sind Tests ohne Hardware möglich.
-- **9,2" (PID 0092):** Bildspeicher 480×1920 für PNG. JPEG wird 464 breit verschickt. Der
-  sichtbare Bereich (etwa 462) wird mit einem Lineal-Testbild am Gerät gemessen und dann
-  in den Katalog eingetragen. Gedreht wird immer am PC, nie mit Befehl 13.
+- **Catalog as data:** `catalog/*.toml`, one file per model. It contains manufacturer,
+  name, VID:PID, driver family, image memory size, visible area, JPEG width,
+  capabilities (PNG, JPEG, H.264, brightness), panel orientation, **status** and
+  **sources**.
+  - **Status:** `confirmed` means verified on the device with the Display Engine. `externally confirmed`
+    means another project has verified it, with a link. `unverified` means there is only
+    documentation or records.
+  - A new model of a known family needs only a new TOML file.
+- **Drivers** exist per family: first TURZX USB (Win207/V1.x), then Turing serial
+  Rev. A–D, WeAct, Thermalright (HID, Bulk), BeadaPanel and others.
+  - Each driver knows only a fixed list of commands as a Rust enum.
+  - There is **no function that sends arbitrary bytes.**
+  - Firmware, file, memory, workshop-test and configuration commands are not built in at all.
+  - Excluded for TURZX: 11 (only as an emergency restart after confirmation), 12, 13, 38–42,
+    98–100, 125, 150, 246, 252, 253, raw channel.
+- **Consent:** A device with status `unverified` is only written to once the user has
+  consented. The consent applies per serial number and can be withdrawn. Before that
+  only reading happens: the identifier from the USB bus.
+- **Virtual display:** It is a separate driver family for each catalog size. It shows
+  the image in a window with a frame mask. In addition, the **real**
+  driver encoders can be run against a fake transport. This records which
+  packets went to the device. This makes tests possible without hardware.
+- **9.2" (PID 0092):** image memory 480×1920 for PNG. JPEG is sent at width 464. The
+  visible area (about 462) is measured on the device with a ruler test image and then
+  entered in the catalog. Rotation is always done on the PC, never with command 13.
 
-### Sensoren (das Programm liest selbst, mit Adminrechten)
+### Sensors (the program reads them itself, with admin rights)
 
-| Wert | Quelle | Status |
+| Value | Source | Status |
 |---|---|---|
-| CPU-Last je Kern, RAM, Uptime | `NtQuerySystemInformation`, `GlobalMemoryStatusEx` | sicher machbar |
-| Netz ↑/↓, Laufwerke belegt/frei | `GetIfTable2`, `GetDiskFreeSpaceEx` | sicher machbar |
-| GPU-Last, VRAM (alle Hersteller) | D3DKMT-Statistik (wie der Task-Manager) | Machbarkeit prüfen |
-| NVIDIA-Temperatur, Takt, Lüfter, Leistung | NVML (wird mit dem Treiber installiert) | machbar |
-| AMD-GPU-Werte | ADLX | später, aufwendig |
-| CPU-Temperatur, -Leistung, -Takt; Mainboard und Lüfter | PawnIO-Treiber und eigene Rust-Anbindung (wie LibreHardwareMonitor) | **zu prüfen:** Lizenz, Installation und Signatur von PawnIO, Aufwand je CPU-Familie. WinRing0 kommt nicht infrage (als verwundbar bekannt). |
-| Laufwerks-Temperaturen | SMART über `DeviceIoControl` | machbar mit Admin |
+| CPU load per core, RAM, uptime | `NtQuerySystemInformation`, `GlobalMemoryStatusEx` | reliably feasible |
+| Network ↑/↓, drives used/free | `GetIfTable2`, `GetDiskFreeSpaceEx` | reliably feasible |
+| GPU load, VRAM (all manufacturers) | D3DKMT statistics (like Task Manager) | feasibility to be checked |
+| NVIDIA temperature, clock, fans, power | NVML (installed with the driver) | feasible |
+| AMD GPU values | ADLX | later, effort-intensive |
+| CPU temperature, power, clock; motherboard and fans | PawnIO driver and own Rust binding (like LibreHardwareMonitor) | **to be checked:** license, installation and signature of PawnIO, effort per CPU family. WinRing0 is out of the question (known to be vulnerable). |
+| Drive temperatures | SMART via `DeviceIoControl` | feasible with admin rights |
 
-Gelesen werden nur Sensoren, die ein aktives Theme braucht, und nur so oft, wie es sie
-braucht. Referenz-PC des Nutzers: Ryzen 7 5700X3D und RTX 5060 Ti. Die ersten
-CPU-Temperaturen kommen also für AMD Zen 3.
+Only sensors that an active theme needs are read, and only as often as it
+needs them. User's reference PC: Ryzen 7 5700X3D and RTX 5060 Ti. The first
+CPU temperatures therefore come from AMD Zen 3.
 
-### Eigenes Theme-Format `.detheme`
+### Own theme format `.detheme`
 
-- **Aufbau:** Ein ZIP mit `theme.json`, `assets/` und `preview.png`. Das Schema ist
-  versioniert und als JSON-Schema im Repo, damit andere Programme es lesen können.
-- **Inhalt:** Metadaten (Name, Autor, Lizenz, Tags), Leinwand (Referenzgröße und
-  Ausrichtung) und eine Ebenenliste. Mögliche Ebenen: Bild, Diashow, Video, HTML-Szene,
-  Webseite, Programmfenster, Text, Sensorwert, Balken, Ring, Graph, Uhr, Form.
-- **Positionen:** Relativ zur Leinwand mit Ankern, damit ein Theme auf andere Größen
-  passen kann.
-- **Sensornamen:** Standardisiert wie `cpu.load`, `gpu.temp`, `net.down`.
-- **Formatierung:** Feste Muster statt freier Format-Strings.
-- **Fremde Inhalte:** Kein Skript, keine absoluten Pfade. HTML-Szenen sind die einzige
-  Ausnahme mit JavaScript und laufen im nicht erhöhten Helfer.
-- **Getrennt vom Theme:** Einstellungen je Display (Helligkeit, Drehung, Einpassen, Zoom,
-  Versatz) liegen beim Display, nicht im Theme.
+- **Structure:** A ZIP with `theme.json`, `assets/` and `preview.png`. The schema is
+  versioned and provided as a JSON schema in the repo, so other programs can read it.
+- **Contents:** Metadata (name, author, license, tags), canvas (reference size and
+  orientation) and a layer list. Possible layers: image, slideshow, video, HTML scene,
+  website, program window, text, sensor value, bar, ring, graph, clock, shape.
+- **Positions:** Relative to the canvas with anchors, so a theme can fit other sizes.
+- **Sensor names:** Standardized like `cpu.load`, `gpu.temp`, `net.down`.
+- **Formatting:** Fixed patterns instead of free format strings.
+- **Foreign content:** No scripts, no absolute paths. HTML scenes are the only
+  exception with JavaScript and run in the non-elevated helper.
+- **Separate from the theme:** Per-display settings (brightness, rotation, fit, zoom,
+  offset) belong to the display, not to the theme.
 
-### Konverter
+### Converter
 
-Jeder Importer und Exporter liefert neben dem Ergebnis einen **Verlustbericht**. Er führt
-jedes Element mit „übernommen“, „angenähert“ oder „verloren“ und einem Grund auf. Die
-Oberfläche zeigt den Bericht vor dem Speichern an.
+Every importer and exporter returns a **loss report** alongside the result. It lists
+every element marked as "carried over", "approximated" or "lost" along with a reason. The
+UI shows the report before saving.
 
-| Format | Import | Export | Phase | Grundlage |
+| Format | Import | Export | Phase | Basis |
 |---|---|---|---|---|
-| TURZX `.turtheme` (MS-NRBF) | ja, **eigener sicherer NRBF-Leser** | später, nur wenn ein Rundlauf geprüft ist | 5 | bezel-Doku, Beispiel-Themes lokal |
-| turing-smart-screen-python (YAML und PNG) | ja | ja | 5 | Repo und Wiki |
-| TURZX 3,5" seriell `.data` | ja | nein | 5 | TurzxOpenSource (MIT) |
-| libre-panel `theme.json`, bezel `.bezeltheme` | ja | prüfen | 7 | deren Doku (GPL) |
-| Thermalright TRCC | prüfen | prüfen | 7 | trcc-linux |
-| AIDA64 / InfoPanel SensorPanel | prüfen | nein | später | InfoPanel |
+| TURZX `.turtheme` (MS-NRBF) | yes, **own safe NRBF reader** | later, only if a round-trip is verified | 5 | bezel docs, example themes locally |
+| turing-smart-screen-python (YAML and PNG) | yes | yes | 5 | repo and wiki |
+| TURZX 3.5" serial `.data` | yes | no | 5 | TurzxOpenSource (MIT) |
+| libre-panel `theme.json`, bezel `.bezeltheme` | yes | verify | 7 | their docs (GPL) |
+| Thermalright TRCC | verify | verify | 7 | trcc-linux |
+| AIDA64 / InfoPanel SensorPanel | verify | no | later | InfoPanel |
 
-`.turtheme` wird nie mit .NET deserialisiert. Der Leser liest nur die bekannten Datensätze,
-mit Größen- und Tiefenlimits, und bricht bei allem Unbekannten mit einer klaren Meldung ab.
+`.turtheme` is never deserialized with .NET. The reader only reads the known records,
+with size and depth limits, and aborts on anything unknown with a clear message.
 
-## 4. Oberfläche
+## 4. UI
 
-Aussehen wie SignalRGB: dunkel, große Vorschauen, kräftiger Akzent, jede Änderung wirkt
-sofort. Aufbau wie Wallpaper Engine. Bedienelemente nach dem Vorbild von SpeedScan Manager:
-Einstellungskarten, Schalter, Auswahlkacheln, Tray-Menü, geführte Tour und eingebaute
-Hilfe. Mockup: `docs/design/ui-entwurf.html`.
+Look like SignalRGB: dark, large previews, strong accent, every change takes effect
+immediately. Structure like Wallpaper Engine. Controls modeled after SpeedScan Manager:
+settings cards, switches, selection tiles, tray menu, guided tour and built-in
+help. Mockup: `docs/design/ui-entwurf.html`.
 
 ```
-┌ Display Engine ─[Bibliothek][Editor][Konverter][Geräte]────────[● 9,2" TURZX ▾]─┐
-│ Filter       │  Kachelraster (Seitenverhältnis des Displays)   │ Vorschau (echt) │
-│ Typ          │  ┌────┐ ┌────┐ ┌────┐ ┌────┐                     │ ┌─────────────┐ │
-│ Passend ✓    │  │    │ │    │ │    │ │ +  │                     │ └─────────────┘ │
-│ Ausrichtung  │  └────┘ └────┘ └────┘ └────┘                     │ Karten: Anzeige,│
-│ Herkunft     │                                                  │ Ebenen, Werte   │
-│ Tags         │                                                  │ [ Anzeigen ]    │
+┌ Display Engine ─[Library][Editor][Converter][Devices]────────[● 9.2" TURZX ▾]─┐
+│ Filter       │  Tile grid (aspect ratio of the display)        │ Preview (live) │
+│ Type         │  ┌────┐ ┌────┐ ┌────┐ ┌────┐                     │ ┌─────────────┐ │
+│ Matching ✓   │  │    │ │    │ │    │ │ +  │                     │ └─────────────┘ │
+│ Orientation  │  └────┘ └────┘ └────┘ └────┘                     │ Cards: Display,│
+│ Source       │                                                  │ Layers, Values │
+│ Tags         │                                                  │ [ Display ]    │
 ├──────────────┴──────────────────────────────────────────────────┴─────────────────┤
-│ ▶ Playlist „Abend“  ◀ ❚❚ ▶  ⏱ 5 min   ☀ 70 %                      [Playlist …]    │
+│ ▶ Playlist "Evening"  ◀ ❚❚ ▶  ⏱ 5 min   ☀ 70 %                      [Playlist …]  │
 └───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Drei Klicks:**
-  1. Display oben rechts wählen. Ist nur eines angeschlossen, ist es schon gewählt.
-  2. Kachel anklicken.
-  3. „Anzeigen“ klicken. Ein Doppelklick auf die Kachel geht direkt.
-- **Reiter:** Bibliothek, Editor, Konverter, Geräte (mit Testassistent und
-  Status-Kennzeichen), Einstellungen über das Zahnrad.
-- **Leerzustände:**
-  - *Kein Display gefunden:* drei Prüfschritte, nämlich Hersteller-App beenden, Kabel
-    prüfen, Gerät in der Liste suchen. Dazu ein Knopf „Virtuelles Display öffnen“.
-  - *Bibliothek leer:* „Bild, Video oder Ordner hinzufügen“ und „Theme importieren“.
-- **Fehlerzustände:** Klartext, was passiert ist, was man tun kann, und ein Knopf dafür.
-  Technische Details sind aufklappbar.
-- **Tray-Menü** wie in SpeedScan Manager:
-  - Kopf mit Name und Display-Status
-  - je Display ein Untermenü (Theme, Helligkeit, Pause)
-  - Bibliothek öffnen, Hilfe, Beenden
-- **Sprachen:** DE und EN als JSON-Dateien, wie in SpeedScan Manager. Alle Texte,
-  Grafiken und Icons sind eigene, keine Assets der Vorbilder.
+- **Three clicks:**
+  1. Select the display in the top right. If only one is connected, it is already selected.
+  2. Click the tile.
+  3. Click "Displays". A double click on the tile goes directly.
+- **Tabs:** Library, Editor, Converter, Devices (with test assistant and
+  status indicator), Settings via the gear icon.
+- **Empty states:**
+  - *No display found:* three check steps, namely quit the manufacturer app, check
+    the cable, look for the device in the list. Plus a button "Open virtual display".
+  - *Library empty:* "Add image, video or folder" and "Import theme".
+- **Error states:** plain text about what happened, what one can do, and a button for it.
+  Technical details are expandable.
+- **Tray menu** as in SpeedScan Manager:
+  - Header with name and display status
+  - a submenu per display (theme, brightness, pause)
+  - Open library, Help, Quit
+- **Languages:** DE and EN as JSON files, as in SpeedScan Manager. All texts,
+  graphics and icons are own, no assets from the models.
 
-**UI-Framework: Slint** (eigene Wahl). Es ist nativ, rendert mit GPU oder in Software und
-hat einen kleinen Speicherbedarf. Mit einer deklarativen Sprache lassen sich eigene
-Bedienelemente sauber bauen, und die Lizenz ist GPL-3.0-kompatibel.
-- *Verworfen:* WebView2/Tauri, weil schon das Fenster etwa 100–200 MB und mehrere Prozesse
-  bräuchte.
-- *Verworfen:* egui, weil das polierte Aussehen dort schwerer zu erreichen ist.
+**UI framework: Slint** (own choice). It is native, renders with GPU or in software and
+has a small memory footprint. With a declarative language, custom controls can be built
+cleanly, and the license is GPL-3.0-compatible.
+- *Rejected:* WebView2/Tauri, because even the window would need about 100–200 MB and
+  several processes.
+- *Rejected:* egui, because the polished look is harder to achieve there.
 
-## 5. Messbare Ziele (Referenz-PC: Ryzen 7 5700X3D, 48 GB)
+## 5. Measurable goals (reference PC: Ryzen 7 5700X3D, 48 GB)
 
-Gemessen wird mit dem eingebauten Befehl `de bench`: Private Bytes und CPU-Zeit über 60 s
-nach 30 s Aufwärmen, Fenster geschlossen, alle Prozesse von Display Engine zusammen.
+Measurement is done with the built-in command `de bench`: private bytes and CPU time over 60 s
+after 30 s of warm-up, window closed, all processes of Display Engine together.
 
-| Zustand | RAM (privat) | CPU (Anteil am ganzen PC) |
+| State | RAM (private) | CPU (share of the whole PC) |
 |---|---|---|
-| Nur Tray, kein Display | ≤ 20 MB | ≤ 0,05 % |
-| 1 Display, Bild oder Diashow | ≤ 35 MB | ≤ 0,2 % |
-| 1 Display, Sensor-Theme, 1 Update/s | ≤ 40 MB | ≤ 0,5 % |
-| 1 Display, Video-Hintergrund 25 fps (9,2") | ≤ 90 MB | ≤ 2 % |
-| HTML-Szene oder Webseite live (mit Helfer) | ≤ 250 MB | ≤ 4 % |
-| UI-Fenster offen | ≤ 150 MB | Leerlauf ≤ 0,5 % |
-| Nach dem Schließen des Fensters | binnen 10 s zurück auf den Hintergrundwert | |
-| Start bis erstes Bild am Display | ≤ 1,5 s | |
+| Tray only, no display | ≤ 20 MB | ≤ 0.05 % |
+| 1 display, image or slideshow | ≤ 35 MB | ≤ 0.2 % |
+| 1 display, sensor theme, 1 update/s | ≤ 40 MB | ≤ 0.5 % |
+| 1 display, video background 25 fps (9.2") | ≤ 90 MB | ≤ 2 % |
+| HTML scene or website live (with helper) | ≤ 250 MB | ≤ 4 % |
+| UI window open | ≤ 150 MB | idle ≤ 0.5 % |
+| After closing the window | back to the background value within 10 s | |
+| Start to first image on the display | ≤ 1.5 s | |
 
-Zum Vergleich: libre-panel 0.9 nennt für den 12,3" mit 25 fps 92–104 MB und 7–33 % eines
-Kerns. Die Ziele sind **Vorgaben, keine Messwerte**. Jede Phase meldet die echten Zahlen.
+For comparison: libre-panel 0.9 states 92–104 MB and 7–33 % of a core for the 12.3" at 25 fps. The targets are **specifications, not measured values**. Every phase reports the real numbers.
 
-## 6. Phasenplan
+## 6. Phase plan
 
-Jede Phase endet mit etwas Lauffähigem, Screenshots der Oberfläche und nummerierten
-Testschritten für dein 9,2".
+Each phase ends with something runnable, screenshots of the interface and numbered
+test steps for your 9.2".
 
-| Phase | Inhalt | Ergebnis |
+| Phase | Content | Result |
 |---|---|---|
-| **0 Fundament** | Rust einrichten, Workspace, Katalog-Format, virtuelles Display, Compositor (Einpassen, Zoom, Versatz, Drehung), `de bench`, CI-Tests | `de show bild.png --virtual 9.2` zeigt das Bild im Fenster mit Rahmen-Maske, mit Messwerten |
-| **1 Erstes echtes Display** | TURZX-USB-Treiber mit Allowlist: Hallo (10), PNG (102), JPEG (101), Helligkeit (14); Wiederverbinden, Hotplug; Testassistent v1 mit Lineal-, Farb- und Ausrichtungsbildern | Bild aufs 9,2"; sichtbare Breite gemessen und eingetragen |
-| **2 Oberfläche** | Slint-Fenster nach Mockup, Tray, Bibliothek mit Kacheln, Filter, Eigenschaften, Display-Auswahl, DE/EN, Leer- und Fehlerzustände | Bild in ≤ 3 Klicks aufs Display |
-| **3 Medien** | Diashow, GIF, Video-Hintergrund (H.264-Ebene) mit transparentem Vordergrund, HTML-Szenen und Webseiten (Helfer ohne Admin), Programmfenster | Alles aus TurzxOpenSource außer Sensoren |
-| **4 Sensoren und Themes** | Sensoren (ohne PawnIO, dann mit PawnIO für Zen 3), `.detheme`, Widgets, Editor | Eigenes Sensor-Theme live am Display |
-| **5 Konverter** | `.turtheme`-, Turing-YAML- und `.data`-Import, Export nach YAML, Konverter-Reiter mit Verlustbericht | Fremd-Themes laufen, Verluste sichtbar |
-| **6 Mehrere Displays** | Mehrere Displays, Playlists, Profile, Autostart, Kommandozeile vollständig | Zwei virtuelle und ein echtes Display parallel |
-| **7 Mehr Hardware** | Turing seriell Rev. A–D, WeAct, Thermalright, BeadaPanel … (alle `ungeprüft`), Testassistent mit Bericht und Issue, geführte Tour, Hilfe | Fremde Nutzer können ihr Gerät prüfen |
-| später | Gemeinsamer Theme-Katalog, AMD-GPU über ADLX, weitere Formate | |
+| **0 Foundation** | Set up Rust, workspace, catalog format, virtual display, compositor (fit, zoom, offset, rotation), `de bench`, CI tests | `de show bild.png --virtual 9.2` shows the image in the window with frame mask, with measured values |
+| **1 First real display** | TURZX-USB driver with allowlist: Hello (10), PNG (102), JPEG (101), brightness (14); reconnect, hotplug; test assistant v1 with ruler, color and orientation images | Image onto the 9.2"; visible width measured and entered |
+| **2 Interface** | Slint window per mockup, tray, library with tiles, filter, properties, display selection, DE/EN, empty and error states | Image onto the display in ≤ 3 clicks |
+| **3 Media** | Slideshow, GIF, video background (H.264 layer) with transparent foreground, HTML scenes and websites (helper without admin), program window | Everything from TurzxOpenSource except sensors |
+| **4 Sensors and themes** | Sensors (without PawnIO, then with PawnIO for Zen 3), `.detheme`, widgets, editor | Own sensor theme live on the display |
+| **5 Converter** | `.turtheme`, Turing YAML and `.data` import, export to YAML, converter tab with loss report | Third-party themes run, losses visible |
+| **6 Multiple displays** | Multiple displays, playlists, profiles, autostart, command line complete | Two virtual and one real display in parallel |
+| **7 More hardware** | Turing serial Rev. A–D, WeAct, Thermalright, BeadaPanel … (all `ungeprüft`), test assistant with report and issue, guided tour, help | Foreign users can check their device |
+| later | Shared theme catalog, AMD GPU via ADLX, further formats | |
 
-## 7. Risiken und offene Punkte
+## 7. Risks and open points
 
-1. **Flüssiges Video am 9,2" ohne Befehl 110.** TurzxOpenSource und libre-panel beschreiben
-   unterschiedliche Startfolgen. Wird in Phase 3 geprüft; 110 nur nach Ankündigung.
-2. **H.264 aus Media Foundation:** Ob der Decoder im Panel diese Streams nimmt (Profil,
-   Annex B, Wertebereich), ist ungeprüft. Ausweichlösung: ffmpeg aus dem Programmordner.
-3. **PawnIO:** Lizenz, Weitergabe und Installation sind zu klären, bevor CPU-Temperaturen
-   eingeplant sind.
-4. **Drag & Drop in ein Admin-Fenster** (siehe 2.6).
-5. **WebView2 offscreen mit Transparenz:** Weg und Kosten werden zu Beginn von Phase 3 mit
-   einem kurzen Versuch geklärt.
-6. **Hersteller-App läuft:** Sie belegt das Gerät exklusiv. Display Engine erkennt das und
-   sagt es im Klartext.
-7. **Thermalright** nutzt teils USB-Massenspeicher (SCSI). Das wird erst in Phase 7 mit
-   Testern angegangen.
+1. **Fluent video at 9.2" without command 110.** TurzxOpenSource and libre-panel describe
+   different startup sequences. Will be checked in phase 3; 110 only after announcement.
+2. **H.264 from Media Foundation:** Whether the decoder in the panel accepts these streams
+   (profile, Annex B, value range) is unverified. Fallback: ffmpeg from the program folder.
+3. **PawnIO:** License, redistribution and installation must be clarified before CPU
+   temperatures are planned.
+4. **Drag & drop into an admin window** (see 2.6).
+5. **WebView2 offscreen with transparency:** Path and cost will be clarified at the start
+   of phase 3 with a short trial.
+6. **Manufacturer app is running:** It occupies the device exclusively. Display Engine
+   detects this and says so in plain text.
+7. **Thermalright** partly uses USB mass storage (SCSI). This will only be tackled in
+   phase 7 with testers.
 
-## 8. Dem Bauenden überlassen
+## 8. Left to the builder
 
-Crate-Auswahl im Detail (USB: `nusb`; Seriell: `serialport`; Bild: `image`, `png`,
-`jpeg-encoder`; Zeichnen: `tiny-skia`; Schrift: `cosmic-text` oder `fontdue`), Ordnerstruktur
-im Repo, Aufbau der Tests, Pipe-Protokoll und Log-Format.
+Crate selection in detail (USB: `nusb`; serial: `serialport`; image: `image`, `png`,
+`jpeg-encoder`; drawing: `tiny-skia`; font: `cosmic-text` or `fontdue`), folder structure
+in the repo, structure of the tests, pipe protocol and log format.

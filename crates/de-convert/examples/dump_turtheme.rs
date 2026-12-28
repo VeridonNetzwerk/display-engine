@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Gibt die Felder einer `.turtheme`-Datei aus (ohne Bilddaten). Nur zum Untersuchen.
+//! Outputs the fields of a `.turtheme` file (without image data). For inspection only.
 //!
-//! `cargo run -p de-convert --example dump_turtheme -- <datei>`
+//! `cargo run -p de-convert --example dump_turtheme -- <file>`
 
 use de_convert::nrbf::{Graph, Value};
 
@@ -41,7 +41,7 @@ fn main() {
     let mut out = String::new();
     show(&g, &Value::Ref(g.root), 0, &mut out);
     print!("{out}");
-    // Optional: Bitmap des ersten Elements („Animation“) und Vorschaubild speichern.
+    // Optional: save the bitmap of the first element ("Animation") and the preview image.
     if let Some(dir) = std::env::args().nth(2) {
         let root = g.root().unwrap();
         if let Some(b) = g.bitmap(root, "themePic") {

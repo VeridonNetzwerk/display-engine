@@ -1,35 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Paketformat der TURZX-USB-Displays (Win207 / „Turing V1.x“).
+//! Packet format of the TURZX USB displays (Win207 / "Turing V1.x").
 //!
-//! Quellen (Fakten, kein übernommener Code):
-//! - TurzxOpenSource `docs/win207-protocol.md` (MIT): Aufbau, Befehlsnummern, Beispiele.
-//! - turing-smart-screen-python `lcd_comm_turing_usb.py` (GPL-3.0): Null-Padding, Schlüssel.
-//! - libre-panel `docs/protocol/turzx-usb.md` (GPL-3.0): ZLP beim Lesen, Echo-Prüfung,
-//!   Byte-für-Byte gegen die Hersteller-App geprüft.
+//! Sources (facts, no copied code):
+//! - TurzxOpenSource `docs/win207-protocol.md` (MIT): structure, command numbers, examples.
+//! - turing-smart-screen-python `lcd_comm_turing_usb.py` (GPL-3.0): null padding, key.
+//! - libre-panel `docs/protocol/turzx-usb.md` (GPL-3.0): ZLP when reading, echo check,
+//!   verified byte-by-byte against the manufacturer app.
 //!
-//! **Sicherheit:** `Command` ist die vollständige Liste dessen, was Display Engine an ein
-//! TURZX-Gerät senden kann. Es gibt bewusst keinen Weg, beliebige Befehlsnummern zu senden.
+//! **Security:** `Command` is the complete list of what Display Engine can send to a
+//! TURZX device. There is deliberately no way to send arbitrary command numbers.
 
 use des::Des;
 use des::cipher::{BlockCipherDecrypt, BlockCipherEncrypt, KeyInit};
 
-/// DES-Schlüssel und IV der Firmware (aus den genannten Quellen).
+/// DES key and IV of the firmware (from the sources mentioned).
 const KEY: [u8; 8] = *b"slv3tuzx";
 const MAGIC: [u8; 2] = [0x1A, 0x6D];
 const TAIL: [u8; 2] = [0xA1, 0x1A];
 pub const PACKET_LEN: usize = 512;
 const PLAIN_LEN: usize = 500;
 
-/// Alle Befehle, die Display Engine an TURZX-Geräte sendet. Nichts sonst.
+/// All commands that Display Engine sends to TURZX devices. Nothing else.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
-    /// 10: Verbindung prüfen; Antwort enthält eine Kennung (z. B. `turzx_0001_0015`).
+    /// 10: Check connection; response contains an identifier (e.g. `turzx_0001_0015`).
     Hello,
-    /// 14: Helligkeit 0–100 %.
+    /// 14: Brightness 0–100 %.
     SetBrightness(u8),
-    /// 101: JPEG in die untere Ebene; Nutzlast folgt dem Paket.
+    /// 101: JPEG to the lower layer; payload follows the packet.
     ShowJpeg { len: u32 },
-    /// 102: RGBA-PNG in die obere Ebene (mit Transparenz); Nutzlast folgt dem Paket.
+    /// 102: RGBA PNG to the upper layer (with transparency); payload follows the packet.
     ShowPng { len: u32 },
 }
 
@@ -54,7 +54,7 @@ pub enum ProtocolError {
     Echo { expected: u8, got: u8 },
 }
 
-/// Die 500 Klartext-Bytes eines Befehls. `ms` = Millisekunden seit lokaler Mitternacht.
+/// The 500 plaintext bytes of a command. `ms` = milliseconds since local midnight.
 pub fn plaintext(cmd: &Command, ms: u32) -> Result<[u8; PLAIN_LEN], ProtocolError> {
     let mut p = [0u8; PLAIN_LEN];
     p[0] = cmd.id();
@@ -75,12 +75,12 @@ pub fn plaintext(cmd: &Command, ms: u32) -> Result<[u8; PLAIN_LEN], ProtocolErro
     Ok(p)
 }
 
-/// Verschlüsseltes 512-Byte-Paket (ohne Nutzlast).
+/// Encrypted 512-byte packet (without payload).
 pub fn packet(cmd: &Command, ms: u32) -> Result<[u8; PACKET_LEN], ProtocolError> {
     let plain = plaintext(cmd, ms)?;
     let mut out = [0u8; PACKET_LEN];
-    out[..PLAIN_LEN].copy_from_slice(&plain); // 500..504 bleibt 0 = Null-Padding
-    let mut prev = KEY; // IV = Schlüssel
+    out[..PLAIN_LEN].copy_from_slice(&plain); // 500..504 remains 0 = null padding
+    let mut prev = KEY; // IV = key
     for block in out[..504].as_chunks_mut::<8>().0 {
         for (b, p) in block.iter_mut().zip(prev.iter()) {
             *b ^= p;
@@ -92,18 +92,18 @@ pub fn packet(cmd: &Command, ms: u32) -> Result<[u8; PACKET_LEN], ProtocolError>
     Ok(out)
 }
 
-/// Ein DES-Block (ECB). Öffentlich für Tests mit bekannten Testvektoren.
+/// A DES block (ECB). Public for tests with known test vectors.
 pub fn des_encrypt_block(key: &[u8; 8], block: &mut [u8; 8]) {
     let cipher = Des::new_from_slice(key).expect("DES-Schlüssel hat 8 Byte");
     cipher.encrypt_block(block.into());
 }
 
-/// Geprüfte Antwort des Displays.
+/// Verified response from the display.
 #[derive(Debug, Clone)]
 pub struct Reply(pub Vec<u8>);
 
 impl Reply {
-    /// Lesbarer Text ab Byte 8 (z. B. Firmware-Kennung), ohne Nullbytes.
+    /// Readable text from byte 8 (e.g. firmware identifier), without null bytes.
     pub fn text_after_8(&self) -> String {
         self.0
             .get(8..)
@@ -116,8 +116,8 @@ impl Reply {
     }
 }
 
-/// Prüft, dass eine Antwort zum gesendeten Befehl gehört (Byte 0 = Befehlsnummer).
-/// Eine passende Antwort heißt „angenommen“, nicht „angezeigt“.
+/// Checks that a response belongs to the command sent (byte 0 = command number). A matching
+/// response means "accepted", not "displayed".
 pub fn check_reply(cmd: &Command, reply: &[u8]) -> Result<Reply, ProtocolError> {
     let first = *reply.first().ok_or(ProtocolError::Empty)?;
     if first != cmd.id() {
@@ -129,7 +129,7 @@ pub fn check_reply(cmd: &Command, reply: &[u8]) -> Result<Reply, ProtocolError> 
     Ok(Reply(reply.to_vec()))
 }
 
-/// Entschlüsselt die 504 Kopf-Bytes eines Pakets (für Tests und Paket-Mitschnitte).
+/// Decrypts the 504 header bytes of a packet (for tests and packet captures).
 pub fn decrypt_for_tests(pk: &[u8]) -> [u8; PLAIN_LEN] {
     let cipher = Des::new_from_slice(&KEY).expect("DES-Schlüssel hat 8 Byte");
     let mut out = [0u8; 504];

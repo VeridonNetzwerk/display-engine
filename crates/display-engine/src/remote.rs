@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Befehle an das laufende Programm über die Named Pipe (siehe `de_core::ipc`).
+//! Commands to the running program via the Named Pipe (see `de_core::ipc`).
 //!
-//! `de.exe` selbst läuft ohne Adminrechte. Läuft das Programm noch nicht, startet ein
-//! steuernder Befehl es im Infobereich (dann fragt Windows einmal per UAC).
+//! `de.exe` itself runs without admin rights. If the program is not yet running, a
+//! controlling command starts it in the notification area (then Windows asks once via UAC).
 
 use crate::cli::{OnOff, ProfileCmd};
 use crate::errors::{AppError, AppResult};
@@ -43,7 +43,7 @@ fn finish(r: Response, json: bool) -> AppResult<()> {
     Ok(())
 }
 
-/// Startet `display-engine.exe` aus demselben Ordner im Infobereich.
+/// Starts `display-engine.exe` from the same folder in the notification area.
 #[cfg(windows)]
 fn launch() -> AppResult<()> {
     use windows::Win32::UI::Shell::ShellExecuteW;
@@ -58,9 +58,8 @@ fn launch() -> AppResult<()> {
                 "{NOT_RUNNING} (display-engine.exe liegt nicht neben de.exe)"
             ))
         })?;
-    // ShellExecute statt Command: nur so fragt Windows nach Adminrechten, wenn das Programm
-    // sie verlangt.
-    // SAFETY: Alle Zeiger zeigen auf gültige, nullterminierte Strings.
+    // ShellExecute instead of Command: only this way does Windows ask for admin rights when the
+    // program requires them. SAFETY: All pointers point to valid, null-terminated strings.
     let r = unsafe {
         ShellExecuteW(
             None,
@@ -93,7 +92,7 @@ pub fn library(json: bool) -> AppResult<()> {
 }
 
 pub fn put(item: String, on: Option<String>) -> AppResult<()> {
-    // Dateipfade gelten im Programm, das woanders gestartet wurde: absolut machen.
+    // File paths are valid in the program that was started elsewhere: make them absolute.
     let p = std::path::Path::new(&item);
     let item = if p.exists() {
         std::path::absolute(p)

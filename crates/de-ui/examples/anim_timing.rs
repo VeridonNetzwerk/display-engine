@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Zeitaufteilung je Animationsbild: Dekodieren, Einpassen, JPEG.
-//! `cargo run --release -p de-ui --example anim_timing -- <video|gif> [bilder]`
+//! Time breakdown per animation frame: decoding, fitting, JPEG.
+//! `cargo run --release -p de-ui --example anim_timing -- <video|gif> [images]`
 
 use de_devices::catalog::Catalog;
 use de_devices::turzx::encode;
@@ -31,7 +31,7 @@ fn main() {
         tj += t.elapsed();
     }
     let ms = |d: Duration| d.as_secs_f64() * 1000.0 / n as f64;
-    // Wie in der App: Dekodieren + Einpassen im Hintergrund, JPEG im Vordergrund.
+    // As in the app: decoding + fitting in the background, JPEG in the foreground.
     use de_ui::engine::Animation;
     let mut anim = de_ui::anim::MediaAnimation::new(
         de_ui::anim::Source::File(path.clone()),

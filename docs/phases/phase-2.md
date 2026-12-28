@@ -1,134 +1,134 @@
-# Phase 2 – Oberfläche
+# Phase 2 – UI
 
-Stand: 2026-11-28 · Das Programm hat ein eigenes Fenster und ein Symbol im Infobereich.
-**Ich habe nichts an dein Display gesendet.** Ich habe es nur in der Geräteliste gelesen.
+As of: 2026-11-28 · The program has its own window and an icon in the notification area.
+**I did not send anything to your display.** I only read it from the device list.
 
-## Was jetzt geht
+## What works now
 
-- **Fenster `display-engine.exe`** im Stil des Entwurfs. Es ist dunkel und hat oben Reiter, links Filter, in der Mitte Kacheln und rechts Vorschau und Einstellungen.
-  - Reiter: Bibliothek, Editor („bald“), Konverter („bald“) und Geräte.
-  - Die Kommandozeile heißt jetzt `de.exe`.
-- **In 3 Klicks aufs Display:**
-  1. Das Display ist schon gewählt, wenn nur eines da ist.
-  2. Kachel anklicken.
-  3. „Anzeigen“ klicken. Ein Doppelklick auf die Kachel geht direkt.
-- **Bibliothek:**
-  - Bilder oder ganze Ordner hinzufügen.
-  - Kacheln im Seitenverhältnis deines Displays.
-  - Suche und Filter Quer/Hoch.
-  - Fehlende Dateien werden als „Datei fehlt“ markiert.
-- **Echte Vorschau:** Es ist genau das Bild, das ans Display geht. Der vom Rahmen verdeckte Streifen ist schraffiert, die Helligkeit wird mit angezeigt.
-- **Je Bild:** Füllen, Ganz zeigen oder Strecken, Zoom, Versatz und Zurücksetzen.
-- **Je Display:** Einbaulage (0/90/180/270°) und Helligkeit, die sofort am Gerät wirkt.
-- **Display-Auswahl oben rechts** mit Status:
-  - grün: bereit
-  - cyan: virtuell
-  - gelb: Hersteller-App belegt es, oder eine Zustimmung fehlt
-- **Geräte-Seite:**
-  - Prüfstatus jedes Modells und Kennung.
-  - Verbunden ja/nein, mit Firmware.
-  - Knöpfe „Lineal zeigen“ und „Farbbild zeigen“.
-  - Zustimmung für ungeprüfte Modelle.
-  - Warnung, wenn die Hersteller-App läuft.
-- **Leer- und Fehlerzustände:**
-  - Leere Bibliothek.
-  - Kein Display, mit 3 Prüfschritten und dem virtuellen Display.
-  - Nichts passt zu den Filtern.
-  - Belegt, getrennt, Senden fehlgeschlagen, Datei fehlt.
+- **Window `display-engine.exe`** in the style of the design. It is dark and has tabs at the top, filters on the left, tiles in the middle and preview and settings on the right.
+  - Tabs: Library, Editor ("soon"), Converter ("soon") and Devices.
+  - The command line is now called `de.exe`.
+- **To the display in 3 clicks:**
+  1. The display is already selected if only one is present.
+  2. Click the tile.
+  3. Click "Show". A double click on the tile goes directly.
+- **Library:**
+  - Add images or whole folders.
+  - Tiles in the aspect ratio of your display.
+  - Search and filters Portrait/Landscape.
+  - Missing files are marked as "File missing".
+- **Real preview:** It is exactly the image that goes to the display. The strip hidden by the frame is hatched, the brightness is shown along with it.
+- **Per image:** Fill, Show all or Stretch, Zoom, Offset and Reset.
+- **Per display:** Installation orientation (0/90/180/270°) and brightness, which takes effect on the device immediately.
+- **Display selection at the top right** with status:
+  - green: ready
+  - cyan: virtual
+  - yellow: manufacturer app is using it, or a consent is missing
+- **Devices page:**
+  - Check status of each model and identifier.
+  - Connected yes/no, with firmware.
+  - Buttons "Show ruler" and "Show color image".
+  - Consent for unverified models.
+  - Warning when the manufacturer app is running.
+- **Empty and error states:**
+  - Empty library.
+  - No display, with 3 check steps and the virtual display.
+  - Nothing matches the filters.
+  - Occupied, disconnected, Send failed, File missing.
 
-  Jeder dieser Zustände sagt im Klartext, was los ist, und hat einen Knopf dafür. Technische Details lassen sich aufklappen.
-- **Wiederverbinden:** Display Engine sucht alle 2 s nach Displays. Nach dem Wiederanstecken kommen Bild und Helligkeit von selbst zurück.
-- **Beim Start** bekommt jedes Display wieder sein letztes Bild, bei ungeprüften Modellen nur mit Zustimmung.
-- **Infobereich:**
-  - Linksklick öffnet das Fenster.
-  - Rechtsklick zeigt ein Menü mit Status, Öffnen, Helligkeit (10–100 %) und Beenden.
-  - Schließen des Fensters gibt es ganz frei. Das Display behält sein Bild.
-- **Nur eine Instanz:** Ein zweiter Start holt das vorhandene Fenster nach vorn.
-- **Sprachen Deutsch und Englisch** über die Einstellungen (Regler-Symbol oben rechts), sofort umgeschaltet.
-  - Die Texte stehen in `crates/de-ui/lang/de.json` und `en.json`.
-  - Ein Test prüft, dass jeder benutzte Text in beiden Sprachen da ist.
-- **Adminrechte:** Der Release-Build fragt beim Start nach Adminrechten, wie gewünscht.
-- **Einstellungen** liegen in `%APPDATA%\Display Engine` (`settings.toml`, `library.toml`, `consent.toml`). Eine kaputte Datei wird beiseitegelegt, nie gelöscht.
-- **Tests:** 63 automatische Tests, Clippy ohne Warnungen.
+  Each of these states states in plain words what is going on, and has a button for it. Technical details can be expanded.
+- **Reconnect:** Display Engine searches for displays every 2 s. After plugging back in, image and brightness return on their own.
+- **At startup** every display gets its last image back again; for unverified models only with consent.
+- **Info area:**
+  - Left click opens the window.
+  - Right click shows a menu with status, open, brightness (10–100 %) and quit.
+  - Closing the window is completely free. The display keeps its image.
+- **Only one instance:** A second start brings the existing window to the front.
+- **Languages German and English** via the settings (slider symbol at top right), switched immediately.
+  - The texts are in `crates/de-ui/lang/de.json` and `en.json`.
+  - A test checks that every text used is present in both languages.
+- **Admin rights:** The release build asks for admin rights at startup, as requested.
+- **Settings** are located in `%APPDATA%\Display Engine` (`settings.toml`, `library.toml`, `consent.toml`). A broken file is moved aside, never deleted.
+- **Tests:** 63 automatic tests, Clippy without warnings.
 
-## Messung (Release, 30 s je Zustand)
+## Measurement (release, 30 s per state)
 
-| Zustand | Ziel | Ergebnis |
+| State | Target | Result |
 |---|---|---|
-| Fenster offen, Leerlauf | ≤ 150 MB, ≤ 0,5 % | **21 MB**, 0,00 % |
-| Fenster geschlossen, nur Infobereich | ≤ 20 MB, ≤ 0,05 % | **12 MB**, 0,00 % |
+| Window open, idle | ≤ 150 MB, ≤ 0.5 % | **21 MB**, 0.00 % |
+| Window closed, info area only | ≤ 20 MB, ≤ 0.05 % | **12 MB**, 0.00 % |
 
-Mit Grafikkarten-Zeichnung (OpenGL) waren es 134 MB und 94 MB. Der Grafiktreiber bleibt auch nach
-dem Schließen im Speicher. Darum zeichnet Display Engine das Fenster jetzt selbst (Software).
-Das reicht für dieses Fenster gut und kostet im Leerlauf keine CPU.
+With graphics card drawing (OpenGL) it was 134 MB and 94 MB. The graphics driver stays in memory even
+after closing. That is why Display Engine now draws the window itself (software).
+That is good enough for this window and costs no CPU when idle.
 
 ## Screenshots
 
 | | |
 |---|---|
-| Bibliothek. Das letzte Bild ist wieder auf dem (virtuellen) Display. Rechts die echte Vorschau mit verdecktem Streifen. | ![](../screenshots/phase-2/bibliothek.png) |
-| Geräte. Dein 9,2" wird erkannt, die Hersteller-App läuft. Oben rechts gelb: „Hersteller-App belegt es“. | ![](../screenshots/phase-2/geraete.png) |
-| Einstellungen | ![](../screenshots/phase-2/einstellungen.png) |
-| Leere Bibliothek | ![](../screenshots/phase-2/leer.png) |
-| Englisch | ![](../screenshots/phase-2/englisch.png) |
+| Library. The last image is again on the (virtual) display. On the right the real preview with a hidden strip. | ![](../screenshots/phase-2/bibliothek.png) |
+| Devices. Your 9.2" is detected, the manufacturer app is running. Yellow at the top right: "Manufacturer app is using it". | ![](../screenshots/phase-2/geraete.png) |
+| Settings | ![](../screenshots/phase-2/einstellungen.png) |
+| Empty library | ![](../screenshots/phase-2/leer.png) |
+| English | ![](../screenshots/phase-2/englisch.png) |
 
-Die Bilder in den Screenshots habe ich selbst erzeugt (Farbverläufe und Formen).
+The images in the screenshots I created myself (color gradients and shapes).
 
-## Testschritte für dich (9,2")
+## Test steps for you (9.2")
 
-1. **Bauen:** `cargo build --release`.
-   Dann `target\release\display-engine.exe` starten.
-   **Erwartet:** Windows fragt nach Adminrechten. Danach öffnet sich das Fenster, und unten rechts im Infobereich ist das Symbol.
-2. **Lass die Hersteller-App erst noch laufen.**
-   **Erwartet:**
-   - Oben rechts steht dein 9,2" mit gelbem Punkt und „Hersteller-App belegt es“.
-   - Auf der Seite **Geräte** steht eine gelbe Warnung.
-3. **Hersteller-App beenden**, auch im Infobereich.
-   **Erwartet:** Nach höchstens 2 Sekunden wird der Punkt grün und es steht „Bereit“ da.
-4. **Bilder hinzufügen:** links auf „Bilder hinzufügen“ und ein paar Fotos wählen.
-   **Erwartet:** Kacheln erscheinen, das erste Bild ist ausgewählt, und rechts ist die Vorschau.
-5. **Drei Klicks:** eine Kachel anklicken, dann „Anzeigen“.
-   **Erwartet:**
-   - Das Bild ist auf dem Display.
-   - Die Kachel trägt „AUF DEM DISPLAY“.
-   - Unten steht „Gezeigt auf TURZX 9,2" USB“.
-6. **Doppelklick** auf eine andere Kachel.
-   **Erwartet:** Sie ist sofort auf dem Display.
-7. **Einbaulage:** unter „Display“ zwischen 90° und 270° wechseln und jeweils „Anzeigen“ klicken.
-   **Erwartet:** Bei einer der beiden steht das Bild richtig herum. Bitte melde mir, welche es bei deinem Einbau ist.
-8. **Helligkeit:** den Regler bewegen.
-   **Erwartet:** Das Display wird sofort dunkler oder heller. Danach auch im Infobereich per Rechtsklick → Helligkeit → 25 % probieren.
-9. **Fenster schließen** (X).
-   **Erwartet:**
-   - Das Display zeigt weiter sein Bild, und das Symbol im Infobereich bleibt.
-   - Im Task-Manager (Details) braucht `display-engine.exe` etwa 12 MB.
-   - Ein Linksklick auf das Symbol öffnet das Fenster wieder.
-10. **Ab- und Anstecken:** das USB-Kabel ziehen und nach ein paar Sekunden wieder einstecken.
-    **Erwartet:** Nach 2–4 s ist das Bild von selbst wieder da.
-11. **Belegt:** die Hersteller-App starten und dann bei Display Engine auf „Anzeigen“ klicken.
-    **Erwartet:** Ein gelber Hinweis „… ist belegt“ mit „Erneut versuchen“. Nach dem Beenden der Hersteller-App klappt „Erneut versuchen“.
-12. **Sprache:** Einstellungen (Regler-Symbol oben rechts) → English.
-    **Erwartet:** Alles ist sofort auf Englisch, auch das Menü im Infobereich.
-13. **Zweiter Start:** `display-engine.exe` noch einmal starten.
-    **Erwartet:** Es kommt kein zweites Symbol. Das vorhandene Fenster kommt nach vorn.
-14. **Neustart:** im Infobereich auf Beenden klicken und das Programm wieder starten.
-    **Erwartet:** Dein letztes Bild ist kurz nach dem Start wieder auf dem Display.
+1. **Build:** `cargo build --release`.
+   Then start `target\release\display-engine.exe`.
+   **Expected:** Windows asks for admin rights. After that the window opens, and the icon is in the notification area at the bottom right.
+2. **Let the manufacturer app keep running first.**
+   **Expected:**
+   - At the top right your 9.2" is shown with a yellow dot and "Manufacturer app is using it".
+   - On the **Devices** page there is a yellow warning.
+3. **Quit the manufacturer app**, including in the notification area.
+   **Expected:** Within at most 2 seconds the dot turns green and it says "Ready".
+4. **Add images:** click "Add images" on the left and select a few photos.
+   **Expected:** Tiles appear, the first image is selected, and the preview is on the right.
+5. **Three clicks:** click a tile, then "Display".
+   **Expected:**
+   - The image is on the display.
+   - The tile reads "ON THE DISPLAY".
+   - At the bottom it says "Shown on TURZX 9.2" USB".
+6. **Double-click** on another tile.
+   **Expected:** It is immediately on the display.
+7. **Mounting orientation:** under "Display" switch between 90° and 270° and click "Display" each time.
+   **Expected:** With one of the two the image is right-side up. Please tell me which one it is for your installation.
+8. **Brightness:** move the slider.
+   **Expected:** The display immediately becomes darker or brighter. Then also try it in the notification area via right-click → Brightness → 25 %.
+9. **Close the window** (X).
+   **Expected:**
+   - The display keeps showing its image, and the icon in the notification area remains.
+   - In the Task Manager (Details) `display-engine.exe` needs about 12 MB.
+   - A left-click on the icon opens the window again.
+10. **Unplug and plug in:** pull the USB cable and plug it back in after a few seconds.
+    **Expected:** After 2–4 s the image is back by itself.
+11. **Occupied:** start the manufacturer app and then click "Display" in Display Engine.
+    **Expected:** A yellow notice "… is occupied" with "Try again". After quitting the manufacturer app "Try again" works.
+12. **Language:** Settings (slider icon at the top right) → English.
+    **Expected:** Everything is immediately in English, including the menu in the notification area.
+13. **Second start:** start `display-engine.exe` once more.
+    **Expected:** No second icon appears. The existing window comes to the front.
+14. **Restart:** click Quit in the notification area and start the program again.
+    **Expected:** Your last image is back on the display shortly after the start.
 
-Falls etwas anders ist, reicht ein Screenshot oder ein Handyfoto und die Nummer des Schritts.
+If something looks different, a screenshot or a phone photo and the step number is enough.
 
-## Was ich selbst geprüft habe und was nicht
+## What I checked myself and what I did not
 
-- **Geprüft:**
-  - Start, Bibliothek, Vorschau, Geräte-Liste, Einstellungen, Leerzustand und Englisch, per Screenshot.
-  - Das letzte Bild kommt beim Start wieder auf das virtuelle Display.
-  - Speicher und CPU (Tabelle oben).
-  - Engine-Logik (Senden, Wiederverbinden, Zustimmung, belegt, unbekanntes Gerät) mit Tests.
-- **Nicht geprüft:**
-  - Durchgeklickt habe ich das Fenster nicht. Ich habe es nur gestartet und abfotografiert.
-  - Alles am echten Display gehört zu deinen Schritten oben.
+- **Checked:**
+  - Start, library, preview, device list, settings, empty state and English, via screenshot.
+  - The last image reappears on the virtual display at startup.
+  - Memory and CPU (table above).
+  - Engine logic (send, reconnect, consent, occupied, unknown device) with tests.
+- **Not checked:**
+  - I did not click through the window. I only started it and photographed it.
+  - Everything on the real display belongs to your steps above.
 
-## Offen
+## Open
 
-- Ziehen und Ablegen von Dateien ins Fenster fehlt noch. Mit Adminrechten blockiert Windows das ohnehin teilweise, dafür gibt es die Knöpfe.
-- Autostart kommt in Phase 6.
-- Der Messwert „Start bis erstes Bild ≤ 1,5 s“ geht nur am echten Gerät (Schritt 14).
+- Dragging and dropping files into the window is still missing. With admin rights Windows blocks that anyway in part; the buttons cover it instead.
+- Autostart comes in phase 6.
+- The measured value "start to first image ≤ 1.5 s" can only be measured on the real device (step 14).

@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Ton aus Themes über die Lautsprecher des PCs (Windows Media Foundation zum Dekodieren,
-//! WASAPI zur Ausgabe). Läuft in Schleife in einem eigenen Thread, bis der `AudioPlayer`
-//! fallen gelassen wird.
+//! Sound from themes through the PC's speakers (Windows Media Foundation for decoding, WASAPI for
+//! output). Runs in a loop in its own thread until the `AudioPlayer` is dropped.
 //!
-//! Lautstärke, Stumm und „stumm, wenn eine andere Anwendung Ton abspielt“ gelten für alle
-//! Player zugleich (siehe [`set_volume`]).
+//! Volume, mute and "mute when another application plays sound" apply to all players at once (see
+//! [`set_volume`]).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -14,14 +13,14 @@ static VOLUME: AtomicU32 = AtomicU32::new(80);
 static MUTED: AtomicBool = AtomicBool::new(false);
 static MUTE_OTHERS: AtomicBool = AtomicBool::new(false);
 
-/// Gemeinsame Lautstärke (0–100), Stumm und „stumm, wenn andere Ton abspielen“.
+/// Shared volume (0–100), mute and "mute when other sound is playing".
 pub fn set_volume(volume: u8, muted: bool, mute_others: bool) {
     VOLUME.store(volume.min(100) as u32, Ordering::Relaxed);
     MUTED.store(muted, Ordering::Relaxed);
     MUTE_OTHERS.store(mute_others, Ordering::Relaxed);
 }
 
-/// Dateiendungen, die als Ton angenommen werden.
+/// File extensions that are treated as sound.
 pub const AUDIO_EXTENSIONS: [&str; 7] = ["mp3", "wav", "m4a", "aac", "wma", "flac", "ogg"];
 
 pub fn is_audio_name(name: &str) -> bool {
@@ -29,7 +28,7 @@ pub fn is_audio_name(name: &str) -> bool {
         .is_some_and(|(_, e)| AUDIO_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
-/// Spielt eine Datei in Schleife ab, solange er lebt.
+/// Plays a file in a loop as long as it lives.
 pub struct AudioPlayer {
     stop: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
@@ -37,7 +36,7 @@ pub struct AudioPlayer {
 }
 
 impl AudioPlayer {
-    /// Startet die Wiedergabe. `gain`: Lautstärke dieser Datei (0–1, zusätzlich zur gemeinsamen).
+    /// Starts playback. `gain`: volume of this file (0–1, in addition to the shared one).
     pub fn start(path: &Path, gain: f32) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let s2 = stop.clone();
@@ -75,13 +74,13 @@ impl Drop for AudioPlayer {
     }
 }
 
-/// Wirksamer Faktor aus gemeinsamer Lautstärke, Stumm und anderen Anwendungen.
+/// Effective factor from shared volume, mute and other applications.
 fn level(others_playing: bool) -> f32 {
     if MUTED.load(Ordering::Relaxed) || (others_playing && MUTE_OTHERS.load(Ordering::Relaxed)) {
         return 0.0;
     }
     let v = VOLUME.load(Ordering::Relaxed) as f32 / 100.0;
-    // etwa gehörrichtig
+    // roughly audible
     v * v
 }
 
@@ -139,7 +138,7 @@ mod imp {
     }
 
     impl Reader {
-        /// Nächster Block Samples (float, verschachtelt) oder `None` am Ende.
+        /// Next block of samples (float, nested) or `None` at the end.
         fn read(&mut self) -> Result<Option<Vec<f32>>, String> {
             loop {
                 let mut flags = 0u32;
@@ -173,8 +172,8 @@ mod imp {
         }
     }
 
-    /// Spielt gerade eine andere Anwendung Ton ab? (aktive Audio-Sitzungen fremder Prozesse,
-    /// ohne Systemklänge)
+    /// Is another application playing sound right now? (active audio sessions of foreign processes,
+    /// excluding system sounds)
     fn others_playing(mgr: &IAudioSessionManager2) -> bool {
         let own = std::process::id();
         unsafe {
@@ -191,7 +190,7 @@ mod imp {
                     continue;
                 };
                 if s2.IsSystemSoundsSession().0 == 0 {
-                    continue; // S_OK heißt: Systemklänge
+                    continue; // S_OK means: System sounds
                 }
                 match s2.GetProcessId() {
                     Ok(pid) if pid != own && pid != 0 => return true,
@@ -222,12 +221,12 @@ mod imp {
                 wBitsPerSample: 32,
                 cbSize: 0,
             };
-            // Windows wandelt Abtastrate und Kanäle selbst in das Format des Geräts um.
+            // Windows converts sample rate and channels itself to the device's format.
             client
                 .Initialize(
                     AUDCLNT_SHAREMODE_SHARED,
                     AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
-                    2_000_000, // 200 ms Puffer
+                    2_000_000, // 200 ms buffer
                     0,
                     &fmt,
                     None,
@@ -269,7 +268,7 @@ mod imp {
                                 empty_loops = 0;
                             }
                             None => {
-                                // Ende: von vorn (leere Datei nicht endlos neu öffnen)
+                                // End: from the start (don't endlessly reopen an empty file)
                                 empty_loops += 1;
                                 if empty_loops > 3 {
                                     return Err("keine Tonspur".into());
@@ -281,7 +280,7 @@ mod imp {
                     }
                     let n = (pending.len() - pos).min(out.len() - written);
                     for k in 0..n {
-                        // Lautstärke weich nachführen, damit Wechsel nicht knacken.
+                        // Follow volume smoothly so that changes don't click.
                         level_now += (target - level_now) * 0.0005;
                         out[written + k] = pending[pos + k] * level_now;
                     }

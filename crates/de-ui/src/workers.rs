@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Hintergrund-Threads: Vorschau/Bild berechnen und Vorschaubilder für Kacheln.
+//! Background threads: compute preview/image and tile thumbnails.
 
 use de_core::library::{Item, Kind};
 use de_devices::catalog::Model;
@@ -16,14 +16,14 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 pub struct RenderJob {
     pub seq: u64,
-    /// Bibliothekseintrag (Kopie zum Zeitpunkt des Auftrags).
+    /// Library entry (copy at the time of the request).
     pub entry: Item,
     pub model: Model,
     pub placement: Placement,
     pub brightness: u8,
-    /// Farbausgleich des Displays (nur für die Vorschau; die Engine wendet ihn beim Senden an).
+    /// Display color balance (preview only; the engine applies it when sending).
     pub color: Option<de_render::ColorFix>,
-    /// Fertiges Bild zusätzlich an dieses Display schicken.
+    /// Send the finished image additionally to this display.
     pub send_to: Option<String>,
 }
 
@@ -33,14 +33,14 @@ pub enum RenderDone {
         item: u64,
         preview: SharedPixelBuffer<Rgba8Pixel>,
         frame: Option<RgbaImage>,
-        /// Statt `frame` bei GIF, Video und Diashow.
+        /// Instead of `frame` for GIF, video and slideshow.
         play: Option<Box<dyn Animation>>,
         send_to: Option<String>,
     },
     Failed {
         item: u64,
         path: PathBuf,
-        /// Der Vordergrund fehlt, nicht der Eintrag selbst.
+        /// The foreground is missing, not the entry itself.
         foreground: bool,
         error: LoadError,
     },
@@ -50,19 +50,19 @@ pub fn to_buffer(img: &RgbaImage) -> SharedPixelBuffer<Rgba8Pixel> {
     SharedPixelBuffer::clone_from_slice(img.as_raw(), img.width(), img.height())
 }
 
-/// Startet den Render-Thread. Ältere, noch wartende Aufträge werden übersprungen;
-/// ein Sendewunsch geht dabei nicht verloren.
+/// Starts the render thread. Older, still waiting requests are skipped; a send request is not lost
+/// in the process.
 pub fn spawn_render(done: impl Fn(RenderDone) + Send + 'static) -> Sender<RenderJob> {
     let (tx, rx): (Sender<RenderJob>, Receiver<RenderJob>) = channel();
     std::thread::Builder::new()
         .name("render".into())
         .spawn(move || {
             let mut cache = Cache::default();
-            // Liegt gerade ein Quellbild im Zwischenspeicher?
+            // Is there currently a source image in the cache?
             let mut cached = false;
             loop {
-                // Nach 5 s ohne Auftrag das zwischengespeicherte Quellbild freigeben; danach
-                // ohne Zeitgrenze warten (kein Aufwachen im Leerlauf).
+                // After 5 s without a request, release the cached source image; afterwards wait
+                // without a time limit (no waking while idle).
                 let next = if cached {
                     rx.recv_timeout(std::time::Duration::from_secs(5))
                 } else {
@@ -79,8 +79,8 @@ pub fn spawn_render(done: impl Fn(RenderDone) + Send + 'static) -> Sender<Render
                     Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
                 };
                 cached = true;
-                // Alle wartenden Aufträge holen: Sendeaufträge werden alle erledigt,
-                // von reinen Vorschauen nur die neueste.
+                // Fetch all waiting requests: send requests are all completed, of pure previews
+                // only the newest one.
                 let mut pending = vec![first];
                 pending.extend(rx.try_iter());
                 let last_preview = pending.iter().rposition(|j| j.send_to.is_none());
@@ -99,7 +99,7 @@ pub fn spawn_render(done: impl Fn(RenderDone) + Send + 'static) -> Sender<Render
     tx
 }
 
-/// Zuletzt benutzte Quelle und Vordergrund, damit Regler flüssig bleiben.
+/// Last used source and foreground, so that sliders stay smooth.
 #[derive(Default)]
 struct Cache {
     src: Option<(SourceKey, Arc<RgbaImage>)>,
@@ -112,8 +112,8 @@ fn render_one(cache: &mut Cache, job: RenderJob, done: &impl Fn(RenderDone)) {
     let e = &job.entry;
     let m = &job.model;
     let size = Layers::new(m.clone(), job.placement, None).content_size();
-    // Webseiten hängen von der Seitengröße ab, alles andere nur von der Quelle.
-    // Fenster ändern sich ständig und werden jedes Mal neu abfotografiert.
+    // Web pages depend on the page size, everything else only on the source. Windows change
+    // constantly and are re-screenshotted every time.
     let key: SourceKey = (
         e.kind,
         e.path.clone(),
@@ -125,7 +125,7 @@ fn render_one(cache: &mut Cache, job: RenderJob, done: &impl Fn(RenderDone)) {
         },
     );
     let src = match &cache.src {
-        // Fenster und Themes ändern sich laufend und werden jedes Mal neu geholt.
+        // Windows and themes change continuously and are fetched anew every time.
         Some((k, img)) if *k == key && !matches!(e.kind, Kind::Window | Kind::Theme) => {
             Ok(img.clone())
         }
@@ -168,11 +168,11 @@ fn render_one(cache: &mut Cache, job: RenderJob, done: &impl Fn(RenderDone)) {
             },
         },
     };
-    // Der Inhalt bestimmt die Ausrichtung: Ein quer angelegtes Theme oder Video läuft quer,
-    // ein hochkantes hochkant. Webseiten werden in der Größe des Displays (quer) gezeichnet.
+    // The content determines the orientation: a landscape theme or video runs landscape, a portrait
+    // one portrait. Web pages are drawn at the size of the display (landscape).
     let mut placement = job.placement;
     if e.is_docked() {
-        // Das Fenster hat die Größe des Displays; andere Größen (Mindestgröße) ganz zeigen.
+        // The window has the size of the display; show other sizes (minimum size) in full.
         placement.fit = de_render::Fit::Contain;
     } else if e.kind != Kind::Web {
         placement.rotation = de_render::rotation_for(m.framebuffer, Some(src.dimensions()));
@@ -204,7 +204,7 @@ fn render_one(cache: &mut Cache, job: RenderJob, done: &impl Fn(RenderDone)) {
     });
 }
 
-/// Was im Fehlerhinweis als „Datei“ genannt wird.
+/// What is called "file" in the error message.
 fn failed_path(e: &Item) -> PathBuf {
     match &e.address {
         Some(a) => PathBuf::from(a),
@@ -217,13 +217,13 @@ pub struct ThumbDone {
     pub result: Result<(SharedPixelBuffer<Rgba8Pixel>, (u32, u32)), LoadError>,
 }
 
-/// Für welches Display ein Kachelbild gerechnet wird.
+/// For which display a tile image is computed.
 #[derive(Clone)]
 pub struct View {
     pub color: Option<de_render::ColorFix>,
 }
 
-/// Auftrag für ein Kachelbild. Mit `view` zeigt es genau das, was dieses Display zeigen würde.
+/// Request for a tile image. With `view` it shows exactly what this display would show.
 pub struct ThumbJob {
     pub item: Item,
     pub view: Option<View>,
@@ -235,7 +235,7 @@ pub fn spawn_thumbs(done: impl Fn(ThumbDone) + Send + 'static) -> Sender<ThumbJo
         .name("thumbs".into())
         .spawn(move || {
             while let Ok(first) = rx.recv() {
-                // Wartende Aufträge zusammenfassen: je Eintrag nur der neueste.
+                // Merge waiting requests: only the newest one per entry.
                 let mut jobs = vec![first];
                 jobs.extend(rx.try_iter());
                 let mut seen = std::collections::HashSet::new();
@@ -261,9 +261,9 @@ pub fn spawn_thumbs(done: impl Fn(ThumbDone) + Send + 'static) -> Sender<ThumbJo
     tx
 }
 
-/// Kachelbild so, wie das Theme auf einem Display in passender Größe aussähe: im eigenen
-/// Seitenverhältnis, ohne die schwarzen Ränder des gerade gewählten Displays. Spiegeln,
-/// Filter und Farbausgleich des Displays gelten trotzdem. Dazu die Originalgröße der Quelle.
+/// Tile image the way the theme would look on a display at a suitable size: in its own aspect
+/// ratio, without the black borders of the currently selected display. Mirroring, filter and
+/// display color balance still apply. Plus the original size of the source.
 fn view_thumb(e: &Item, v: &View) -> Result<(RgbaImage, (u32, u32)), LoadError> {
     let (img, dims) = media::thumbnail(e, 360)?;
     let (look, _) = de_ui::anim::look_of(e);

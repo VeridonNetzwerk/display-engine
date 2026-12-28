@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Virtuelles Display: verhält sich wie ein Gerät, schickt aber nichts über USB.
+//! Virtual display: behaves like a device, but sends nothing over USB.
 
 use crate::catalog::Model;
 use crate::display::{Display, DisplayError, check_size};

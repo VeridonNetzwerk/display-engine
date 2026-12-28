@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Aussehen eines Eintrags: Spiegeln und Bildfilter.
+//! Appearance of an entry: mirroring and image filter.
 //!
-//! Gespiegelt wird die Quelle (vor dem Einpassen), gefiltert das fertige Bild (vor dem
-//! Vordergrund, damit ein Rahmen-PNG seine Farben behält).
+//! The source is mirrored (before fitting), the finished image is filtered (before the foreground,
+//! so that a frame PNG keeps its colors).
 
 use image::RgbaImage;
 use std::borrow::Cow;
@@ -49,7 +49,7 @@ pub struct Look {
 }
 
 impl Look {
-    /// Gespiegelte Quelle; ohne Spiegeln die Quelle selbst.
+    /// Mirrored source; without mirroring the source itself.
     pub fn source<'a>(&self, src: &'a RgbaImage) -> Cow<'a, RgbaImage> {
         match (self.mirror_h, self.mirror_v) {
             (false, false) => Cow::Borrowed(src),
@@ -59,7 +59,7 @@ impl Look {
         }
     }
 
-    /// Wendet den Filter auf ein fertiges Bild an. Durchsichtigkeit bleibt unverändert.
+    /// Applies the filter to a finished image. Transparency remains unchanged.
     pub fn filter_in_place(&self, img: &mut RgbaImage) {
         if self.filter == ImageFilter::None {
             return;
@@ -173,17 +173,17 @@ mod tests {
     }
 }
 
-/// Farbausgleich für ein Display: Verstärkung je Kanal (1.0 = gleich), Sättigung (1.0 =
-/// gleich, 0 = grau), Gamma (1.0 = gleich, größer = heller in den Mitten) und zusätzlich Gamma
-/// je Kanal (wird mit `gamma` multipliziert).
+/// Color correction for a display: per-channel gain (1.0 = unchanged), saturation (1.0 = unchanged,
+/// 0 = gray), gamma (1.0 = unchanged, larger = brighter in the midtones) and additionally gamma per
+/// channel (multiplied with `gamma`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ColorFix {
     pub gain: [f32; 3],
     pub saturation: f32,
     pub gamma: f32,
     pub channel_gamma: [f32; 3],
-    /// Farbton von Rot (−0,3 … 0,3, 0 = unverändert): positiv mischt Blau in Flächen, in
-    /// denen Rot überwiegt, negativ Grün. Neutrale Farben (Weiß, Grau) bleiben unberührt.
+    /// Red hue (−0.3 … 0.3, 0 = unchanged): positive mixes blue into areas in which red
+    /// predominates, negative mixes green. Neutral colors (white, gray) remain unaffected.
     pub red_hue: f32,
 }
 
@@ -204,12 +204,12 @@ impl ColorFix {
         *self == Self::default()
     }
 
-    /// Wendet den Ausgleich auf ein Bild an.
+    /// Applies the correction to an image.
     pub fn apply(&self, img: &mut RgbaImage) {
         if self.is_identity() {
             return;
         }
-        // Gamma und Verstärkung als Tabelle je Kanal.
+        // Gamma and gain as a table per channel.
         let mut lut = [[0u8; 256]; 3];
         for (c, table) in lut.iter_mut().enumerate() {
             for (i, v) in table.iter_mut().enumerate() {
@@ -218,7 +218,7 @@ impl ColorFix {
                 *v = (x * 255.0).round().clamp(0.0, 255.0) as u8;
             }
         }
-        // Ganzzahlen statt Fließkomma: Das läuft für jedes Bild an das Display.
+        // Integers instead of floating point: this runs for every image sent to the display.
         let s = (self.saturation.max(0.0) * 256.0).round() as i32;
         let hue = (self.red_hue * 256.0).round() as i32;
         let plain = lut
@@ -237,7 +237,7 @@ impl ColorFix {
         }
         #[cfg(target_arch = "x86_64")]
         if std::arch::is_x86_feature_detected!("avx2") {
-            // SAFETY: eben geprüft, dass die CPU AVX2 kann.
+            // SAFETY: just verified that the CPU supports AVX2.
             unsafe { recolor_avx2(px, s, hue) };
             return;
         }
@@ -245,12 +245,12 @@ impl ColorFix {
     }
 }
 
-/// Sättigung (`s`) und Rot-Farbton (`hue`), beide in 1/256.
+/// Saturation (`s`) and red hue (`hue`), both in 1/256.
 #[inline(always)]
 fn recolor(px: &mut [[u8; 4]], s: i32, hue: i32) {
     for p in px {
         let (mut r, mut g, mut b) = (i32::from(p[0]), i32::from(p[1]), i32::from(p[2]));
-        // Nur der Anteil, um den Rot die anderen Kanäle übersteigt.
+        // Only the amount by which red exceeds the other channels.
         let excess = (r - g.max(b)).max(0);
         b += (hue.max(0) * excess + 128) >> 8;
         g += ((-hue).max(0) * excess + 128) >> 8;
@@ -263,7 +263,7 @@ fn recolor(px: &mut [[u8; 4]], s: i32, hue: i32) {
     }
 }
 
-/// Dieselbe Rechnung, vom Compiler für AVX2 übersetzt (mehrere Pixel je Befehl).
+/// The same computation, translated by the compiler for AVX2 (several pixels per instruction).
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
 fn recolor_avx2(px: &mut [[u8; 4]], s: i32, hue: i32) {
@@ -323,7 +323,7 @@ mod color_tests {
         let p = img.get_pixel(0, 0).0;
         assert_eq!((p[0], p[2]), (128, 128));
         assert!(p[1] > 128, "Grün heller: {p:?}");
-        // Schwarz und Weiß bleiben.
+        // Black and white remain.
         let mut bw = RgbaImage::from_pixel(1, 1, image::Rgba([255, 255, 255, 255]));
         ColorFix {
             channel_gamma: [0.7, 1.3, 1.0],

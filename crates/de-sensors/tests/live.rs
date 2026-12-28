@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Liest echte Werte dieses PCs. Prüft nur, was es auf jedem Windows-PC gibt.
+//! Reads real values from this PC. Only checks what exists on every Windows PC.
 
 #![cfg(windows)]
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Schreibt ein Testvideo (H.264/MP4) mit wechselnden Farben, zum Messen und Ausprobieren.
+//! Writes a test video (H.264/MP4) with changing colors, for measuring and trying things out.
 //!
-//! `cargo run -p de-media --example make_test_video -- <datei.mp4> [breite höhe fps sekunden]`
+//! `cargo run -p de-media --example make_test_video -- <file.mp4> [width height fps seconds]`
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();

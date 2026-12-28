@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Profile: was jedes Display zeigt (Bibliothekseintrag) und wie hell es ist. Ein Profil
-//! lässt sich von Hand, über die Kommandozeile oder täglich zu einer Uhrzeit anwenden.
+//! Profile: what each display shows (library entry) and how bright it is. A profile can be applied
+//! manually, via the command line, or daily at a given time.
 
 use crate::store::{self, Loaded, StoreError};
 use serde::{Deserialize, Serialize};
@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProfileDisplay {
-    /// Bibliothekseintrag.
+    /// Library entry.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub item: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -21,10 +21,10 @@ pub struct ProfileDisplay {
 #[serde(default)]
 pub struct Profile {
     pub name: String,
-    /// Täglich um diese Uhrzeit anwenden, `HH:MM`.
+    /// Apply daily at this time, `HH:MM`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub at: Option<String>,
-    /// Je Display-Kennung.
+    /// Per display identifier.
     pub displays: BTreeMap<String, ProfileDisplay>,
 }
 
@@ -32,12 +32,12 @@ pub struct Profile {
 #[serde(default)]
 pub struct Profiles {
     pub list: Vec<Profile>,
-    /// Routinen: Profil automatisch nach Zeit oder laufendem Programm.
+    /// Routines: apply a profile automatically by time or running program.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub routines: Vec<crate::routines::Routine>,
 }
 
-/// `HH:MM` (auch `H:MM`) → Minuten seit Mitternacht.
+/// `HH:MM` (also `H:MM`) → minutes since midnight.
 pub fn parse_time(s: &str) -> Option<u32> {
     let (h, m) = s.trim().split_once(':')?;
     let (h, m): (u32, u32) = (h.trim().parse().ok()?, m.trim().parse().ok()?);
@@ -56,7 +56,7 @@ impl Profiles {
     pub fn load(dir: &Path) -> Loaded<Profiles> {
         let mut l: Loaded<Profiles> = store::load(&Self::file(dir));
         for p in &mut l.value.list {
-            // Ungültige Uhrzeiten nicht stillschweigend ausführen.
+            // Do not silently ignore invalid times.
             p.at = p.at.as_deref().and_then(parse_time).map(format_time);
             for d in p.displays.values_mut() {
                 d.brightness = d.brightness.map(|b| b.min(100));
@@ -74,7 +74,7 @@ impl Profiles {
         self.list.iter().position(|p| p.name.to_lowercase() == n)
     }
 
-    /// Speichert ein Profil; gleichnamige werden ersetzt (Uhrzeit bleibt erhalten).
+    /// Stores a profile; entries with the same name are replaced (time is preserved).
     pub fn put(&mut self, mut p: Profile) -> usize {
         match self.find(&p.name) {
             Some(i) => {
@@ -91,8 +91,8 @@ impl Profiles {
         }
     }
 
-    /// Profile, deren Uhrzeit in `(after, now]` liegt (Minuten seit Mitternacht). Über
-    /// Mitternacht hinweg zählt auch der Rest des Vortags. Das letzte gewinnt.
+    /// Profiles whose time lies in `(after, now]` (minutes since midnight). Across midnight, the
+    /// remainder of the previous day also counts. The last one wins.
     pub fn due(&self, after: u32, now: u32) -> Option<usize> {
         let inside = |t: u32| {
             if after <= now {
@@ -107,7 +107,7 @@ impl Profiles {
                 continue;
             };
             if inside(t) {
-                // Abstand rückwärts von `now`: kleinster = zuletzt fällig.
+                // Distance backwards from `now`: smallest = most recently due.
                 let back = (now + 1440 - t) % 1440;
                 if best.is_none_or(|(b, _)| back < b) {
                     best = Some((back, i));
@@ -148,9 +148,9 @@ mod tests {
         p.put(prof("Ohne", None));
         assert_eq!(p.due(419, 420), Some(0));
         assert_eq!(p.due(420, 421), None);
-        // Programm lief nicht von 18 bis 20 Uhr: Abend ist dran.
+        // Program did not run from 18 to 20 o'clock: evening is due.
         assert_eq!(p.due(18 * 60, 20 * 60), Some(1));
-        // Über Mitternacht, beide fällig: das spätere (Morgen) gewinnt.
+        // Across midnight, both due: the later one (morning) wins.
         assert_eq!(p.due(19 * 60, 8 * 60), Some(0));
         assert_eq!(p.due(600, 600), None);
     }

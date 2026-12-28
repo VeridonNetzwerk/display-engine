@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Entwicklerwerkzeug: Elemente einer `.turtheme` mit ihren einfachen Feldern ausgeben.
+//! Developer tool: output the elements of a `.turtheme` with their simple fields.
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let bytes = std::fs::read(&a[1]).unwrap();

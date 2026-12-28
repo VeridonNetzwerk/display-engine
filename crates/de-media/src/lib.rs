@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Bewegte Quellen: animierte GIFs, Videos (Windows Media Foundation) und Diashows.
+//! Animated sources: animated GIFs, videos (Windows Media Foundation) and slideshows.
 //!
-//! Jede Quelle liefert Bild für Bild in ihrer eigenen Größe plus die Zeit bis zum nächsten
-//! Bild. Einpassen und Drehen macht der Compositor; diese Crate kennt keine Displays.
+//! Each source provides image by image in its own size plus the time until the next image. Fitting
+//! and rotation is done by the compositor; this crate knows nothing about displays.
 
 use image::RgbaImage;
 use std::path::{Path, PathBuf};
@@ -30,18 +30,18 @@ pub enum MediaError {
     TooLarge(u32, u32),
 }
 
-/// Längste erlaubte Bildseite.
+/// Longest allowed image side.
 pub const MAX_SIDE: u32 = 16_384;
-/// Kürzeste Zeit zwischen zwei Bildern (begrenzt auf höchstens 50 Bilder/s).
+/// Shortest time between two images (limited to at most 50 images/s).
 pub const MIN_DELAY: Duration = Duration::from_millis(20);
 
 pub struct Frame {
     pub image: RgbaImage,
-    /// Wie lange dieses Bild stehen bleibt.
+    /// How long this image stays on screen.
     pub delay: Duration,
 }
 
-/// Eine Quelle, die endlos Bilder liefert (am Ende beginnt sie von vorn).
+/// A source that provides images endlessly (at the end it starts from the beginning).
 pub trait FrameSource: Send {
     fn next_frame(&mut self) -> Result<Frame, MediaError>;
 }
@@ -65,7 +65,7 @@ pub fn kind_of(path: &Path) -> Option<MediaKind> {
     }
 }
 
-/// Öffnet eine Datei als endlose Quelle (GIF oder Video).
+/// Opens a file as an endless source (GIF or video).
 pub fn open(path: &Path) -> Result<Box<dyn FrameSource>, MediaError> {
     match kind_of(path) {
         Some(MediaKind::Gif) => Ok(Box::new(gif::GifSource::open(path)?)),
@@ -77,7 +77,7 @@ pub fn open(path: &Path) -> Result<Box<dyn FrameSource>, MediaError> {
     }
 }
 
-/// Erstes Bild einer Datei (Bild, GIF oder Video) – für Kacheln und Vorschau.
+/// First image of a file (image, GIF or video) – for tiles and preview.
 pub fn first_frame(path: &Path) -> Result<RgbaImage, MediaError> {
     match kind_of(path) {
         Some(MediaKind::Gif) | Some(MediaKind::Video) => Ok(open(path)?.next_frame()?.image),
@@ -85,7 +85,7 @@ pub fn first_frame(path: &Path) -> Result<RgbaImage, MediaError> {
     }
 }
 
-/// Lädt ein Standbild (PNG/JPEG) mit Größengrenze.
+/// Loads a still image (PNG/JPEG) with a size limit.
 pub fn load_still(path: &Path) -> Result<RgbaImage, MediaError> {
     let mut reader = image::ImageReader::open(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => MediaError::Missing(path.to_path_buf()),

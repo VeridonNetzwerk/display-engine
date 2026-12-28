@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `.detheme`-Datei (ZIP) oder Ordner laden, prüfen und speichern.
+//! Load, validate and save a `.detheme` file (ZIP) or folder.
 //!
-//! Ein Theme ist reine Daten: kein Skript, keine Pfade nach außen. Dateien werden nie auf die
-//! Platte entpackt, sondern nur über ihren Namen im Speicher gelesen. Grenzen schützen vor
-//! übergroßen oder absichtlich kaputten Dateien.
+//! A theme is pure data: no scripts, no paths to the outside. Files are never unpacked to disk,
+//! they are only read from memory by their name. Limits protect against oversized or deliberately
+//! broken files.
 
 use crate::model::{FORMAT, ForkOf, Layer, Theme, VERSION, parse_color};
 use std::collections::BTreeMap;
@@ -43,15 +43,15 @@ pub enum ThemeError {
     Property { id: String, msg: String },
 }
 
-/// Ein geladenes Theme mit seinen Dateien (`assets/…`).
+/// A loaded theme with its files (`assets/…`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Package {
     pub theme: Theme,
     pub assets: BTreeMap<String, Vec<u8>>,
 }
 
-/// Erlaubte Namen im Archiv: `theme.json`, `preview.png`, `preview.gif` (kurze Vorschau-Animation
-/// fürs Teilen), `assets/<name>` ohne Unterordner-Tricks.
+/// Allowed names in the archive: `theme.json`, `preview.png`, `preview.gif` (short preview
+/// animation for sharing), `assets/<name>` without subfolder tricks.
 pub fn safe_name(name: &str) -> bool {
     if name == "theme.json" || name == "preview.png" || name == "preview.gif" {
         return true;
@@ -68,13 +68,12 @@ pub fn safe_name(name: &str) -> bool {
         && !rest.contains("..")
 }
 
-/// Längste Seite des eingebetteten Vorschaubilds. Themes sind höchstens so groß wie die
-/// größten Displays; darüber wird verkleinert.
+/// Longest side of the embedded preview image. Themes are at most as large as the largest displays;
+/// beyond that they are scaled down.
 pub const PREVIEW_MAX: u32 = 1920;
 
-/// Vorschaubild für `preview.png`: in voller Theme-Größe (lange Seite höchstens
-/// [`PREVIEW_MAX`]), damit Bibliothek und „Entdecken“ es scharf zeigen können, ohne das Theme
-/// zu laden.
+/// Preview image for `preview.png`: at full theme size (long side at most [`PREVIEW_MAX`]), so that
+/// the library and "Discover" can show it sharply without loading the theme.
 pub fn preview_png(img: &image::RgbaImage) -> Vec<u8> {
     let (w, h) = img.dimensions();
     let long = w.max(h).max(1);
@@ -96,7 +95,7 @@ pub fn preview_png(img: &image::RgbaImage) -> Vec<u8> {
     out
 }
 
-/// Nur `preview.png` aus einer `.detheme`-Datei (ohne Bilder und Videos zu laden).
+/// Only `preview.png` from a `.detheme` file (without loading images and videos).
 pub fn read_preview(path: &Path) -> Option<Vec<u8>> {
     let f = std::fs::File::open(path).ok()?;
     let mut z = zip::ZipArchive::new(f).ok()?;
@@ -109,7 +108,7 @@ pub fn read_preview(path: &Path) -> Option<Vec<u8>> {
     (buf.len() as u64 <= MAX_FILE_BYTES).then_some(buf)
 }
 
-/// Nur `preview.gif` (kurze Vorschau-Animation) aus einer `.detheme`-Datei.
+/// Only `preview.gif` (short preview animation) from a `.detheme` file.
 fn read_anim(path: &Path) -> Option<Vec<u8>> {
     let f = std::fs::File::open(path).ok()?;
     let mut z = zip::ZipArchive::new(f).ok()?;
@@ -122,10 +121,10 @@ fn read_anim(path: &Path) -> Option<Vec<u8>> {
     (buf.len() as u64 <= MAX_FILE_BYTES).then_some(buf)
 }
 
-/// Eigene Version („Fork“) von `src` als neue Datei `dst` anlegen. Name bekommt `name`,
-/// Urheber wird geleert (das ist jetzt, wer den Fork teilt), `fork_of` nennt das Vorbild.
-/// Hat `src` selbst schon ein Vorbild und `parent` ist `None`, bleibt dieses stehen. Vorschau
-/// und Animation werden mitkopiert. `dst` darf nicht schon existieren.
+/// Create your own version ("fork") of `src` as a new file `dst`. The name gets `name`, the author
+/// is cleared (that is now whoever shares the fork), `fork_of` names the original. If `src` itself
+/// already has an original and `parent` is `None`, that one is kept. Preview and animation are
+/// copied along. `dst` must not already exist.
 pub fn fork(src: &Path, dst: &Path, name: &str, parent: Option<ForkOf>) -> Result<(), ThemeError> {
     if dst.exists() {
         return Err(ThemeError::Io(format!("{} existiert schon", dst.display())));
@@ -141,7 +140,7 @@ pub fn fork(src: &Path, dst: &Path, name: &str, parent: Option<ForkOf>) -> Resul
 }
 
 impl Package {
-    /// Lädt eine `.detheme`-Datei oder einen Ordner mit `theme.json`.
+    /// Loads a `.detheme` file or a folder with `theme.json`.
     pub fn load(path: &Path) -> Result<Self, ThemeError> {
         if !path.exists() {
             return Err(ThemeError::Missing);
@@ -155,8 +154,8 @@ impl Package {
         Self::from_files(files)
     }
 
-    /// Liest nur `theme.json` (ohne Bilder und Videos), etwa für Eigenschaften und Zielgröße.
-    /// Nicht geprüft.
+    /// Reads only `theme.json` (without images and videos), e.g. for properties and target size.
+    /// Not validated.
     pub fn load_theme_only(path: &Path) -> Result<Theme, ThemeError> {
         let json = if path.is_dir() {
             std::fs::read(path.join("theme.json")).map_err(|_| ThemeError::NoJson)?
@@ -191,7 +190,7 @@ impl Package {
         Ok(p)
     }
 
-    /// Prüft Format, Grenzen, Farben, Sensornamen und dass jedes Bild im Theme liegt.
+    /// Checks format, limits, colors, sensor names and that every image lies within the theme.
     pub fn validate(&self) -> Result<(), ThemeError> {
         let t = &self.theme;
         if t.format != FORMAT {
@@ -245,17 +244,17 @@ impl Package {
         Ok(())
     }
 
-    /// Speichert als `.detheme` (ZIP).
+    /// Saves as `.detheme` (ZIP).
     pub fn save(&self, path: &Path) -> Result<(), ThemeError> {
         self.save_with_preview(path, None)
     }
 
-    /// Speichert als `.detheme` mit Vorschaubild (`preview.png`, PNG-Daten).
+    /// Saves as `.detheme` with preview image (`preview.png`, PNG data).
     pub fn save_with_preview(&self, path: &Path, preview: Option<&[u8]>) -> Result<(), ThemeError> {
         self.save_with_previews(path, preview, None)
     }
 
-    /// Wie `save_with_preview`, dazu optional eine kurze Animation (`preview.gif`, GIF-Daten).
+    /// Like `save_with_preview`, plus optionally a short animation (`preview.gif`, GIF data).
     pub fn save_with_previews(
         &self,
         path: &Path,
@@ -280,7 +279,7 @@ impl Package {
                 z.write_all(png).map_err(io)?;
             }
             if let Some(gif) = anim {
-                // GIF ist schon gepackt.
+                // GIF is already packed.
                 let stored = zip::write::SimpleFileOptions::default()
                     .compression_method(zip::CompressionMethod::Stored);
                 z.start_file("preview.gif", stored).map_err(zerr)?;
@@ -482,10 +481,10 @@ fn read_zip(f: std::fs::File) -> Result<BTreeMap<String, Vec<u8>>, ThemeError> {
         }
         let name = e.name().to_string();
         if !safe_name(&name) {
-            // Fremde Dateien (z. B. von einem Packprogramm) werden ignoriert, nie entpackt.
+            // Foreign files (e.g. from a packing program) are ignored, never unpacked.
             continue;
         }
-        // Nicht der Angabe im Archiv trauen: höchstens die Grenze + 1 lesen.
+        // Don't trust the value in the archive: read at most the limit + 1.
         let mut buf = Vec::new();
         (&mut e)
             .take(MAX_FILE_BYTES + 1)
@@ -547,7 +546,7 @@ fn read_dir(dir: &Path) -> Result<BTreeMap<String, Vec<u8>>, ThemeError> {
     Ok(out)
 }
 
-/// Eigene Eigenschaften: Anzahl, eindeutige Kennungen, gültige Standardwerte.
+/// Own properties: count, unique identifiers, valid default values.
 fn check_props(t: &crate::model::Theme) -> Result<(), ThemeError> {
     use crate::model::PropKind;
     if t.properties.len() > crate::edit::MAX_PROPS {
@@ -589,7 +588,7 @@ fn check_props(t: &crate::model::Theme) -> Result<(), ThemeError> {
     Ok(())
 }
 
-/// Ebenen-Einstellungen: Wertebereiche und Verknüpfungen auf passende Eigenschaften.
+/// Layer settings: value ranges and links to matching properties.
 fn check_fx(l: &crate::model::LayerEntry, t: &crate::model::Theme) -> Result<(), String> {
     let fx = &l.fx;
     if fx.keys.len() > crate::anim::MAX_KEYS
@@ -651,11 +650,10 @@ fn check_fx(l: &crate::model::LayerEntry, t: &crate::model::Theme) -> Result<(),
     Ok(())
 }
 
-/// Videoformate, die als Video-Ebene erlaubt sind.
+/// Video formats allowed as a video layer.
 pub const VIDEO_EXTENSIONS: [&str; 6] = ["mp4", "m4v", "mov", "wmv", "avi", "mkv"];
 
-/// Endet der Name auf ein erlaubtes Videoformat?
-/// Dateiendungen für Ton in Themes.
+/// Does the name end in an allowed video format? File extensions for audio in themes.
 pub const AUDIO_EXTENSIONS: [&str; 7] = ["mp3", "wav", "m4a", "aac", "wma", "flac", "ogg"];
 
 pub fn is_audio_name(name: &str) -> bool {

@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Anordnen im Editor: Griffe, Einrasten, Ausrichten und Arbeiten mit mehreren Ebenen.
+//! Arrange in the editor: handles, snapping, alignment, and working with multiple layers.
 
 use crate::edit::{rect_mut, rect_of};
 use crate::model::{Canvas, LayerEntry, Rect, Theme};
 use crate::package::MAX_LAYERS;
 
-/// Kleinste Kantenlänge einer Ebene in Pixeln.
+/// Smallest edge length of a layer in pixels.
 pub const MIN_PX: f32 = 4.0;
 
-/// Zieht die Kanten, an denen der Griff sitzt. `hx`/`hy`: -1 links bzw. oben, 0 keine,
-/// 1 rechts bzw. unten. `keep_aspect` hält bei Eckgriffen das Seitenverhältnis.
+/// Pulls the edges where the handle sits. `hx`/`hy`: -1 left or top, 0 none, 1 right or bottom.
+/// `keep_aspect` preserves the aspect ratio for corner handles.
 pub fn resize_handle(
     base: Rect,
     (hx, hy): (i32, i32),
@@ -34,7 +34,7 @@ pub fn resize_handle(
     }
 }
 
-/// Kleinster Kasten um alle Rechtecke.
+/// Smallest box around all rectangles.
 pub fn bounds(rects: &[Rect]) -> Option<Rect> {
     let first = *rects.first()?;
     let (mut x0, mut y0) = (first.x, first.y);
@@ -53,7 +53,7 @@ pub fn bounds(rects: &[Rect]) -> Option<Rect> {
     })
 }
 
-/// Ergebnis des Einrastens: Verschiebung und die Hilfslinien (Leinwandanteile).
+/// Result of snapping: offset and the guide lines (canvas fractions).
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct Snap {
     pub dx: f32,
@@ -62,8 +62,8 @@ pub struct Snap {
     pub guide_y: Option<f32>,
 }
 
-/// Sucht je Achse die nächste Linie (Leinwandrand, -mitte, Kanten und Mitten der anderen
-/// Ebenen). `edges_x`/`edges_y` sind die Linien des bewegten Kastens, die einrasten dürfen.
+/// Finds the next line per axis (canvas edge, -center, edges and centers of the other layers).
+/// `edges_x`/`edges_y` are the lines of the moved box that may snap.
 pub fn snap_lines(
     edges_x: &[f32],
     edges_y: &[f32],
@@ -101,8 +101,8 @@ pub fn snap_lines(
     }
 }
 
-/// Ausrichten: `left`, `center`, `right`, `top`, `middle`, `bottom`. Eine Ebene allein richtet
-/// sich an der Leinwand aus, mehrere an ihrem gemeinsamen Kasten.
+/// Align: `left`, `center`, `right`, `top`, `middle`, `bottom`. A single layer aligns against the
+/// canvas, several against their common box.
 pub fn align(theme: &mut Theme, sel: &[usize], mode: &str) {
     let rects: Vec<Rect> = sel
         .iter()
@@ -135,7 +135,7 @@ pub fn align(theme: &mut Theme, sel: &[usize], mode: &str) {
     }
 }
 
-/// Gleiche Abstände zwischen mindestens drei Ebenen (`horizontal` oder senkrecht).
+/// Equal spacing between at least three layers (`horizontal` or vertical).
 pub fn distribute(theme: &mut Theme, sel: &[usize], horizontal: bool) {
     let mut v: Vec<(usize, Rect)> = sel
         .iter()
@@ -166,7 +166,7 @@ pub fn distribute(theme: &mut Theme, sel: &[usize], horizontal: bool) {
     }
 }
 
-/// Entfernt die gewählten Ebenen.
+/// Removes the selected layers.
 pub fn remove(theme: &mut Theme, sel: &[usize]) {
     let mut i = 0;
     theme.layers.retain(|_| {
@@ -176,7 +176,7 @@ pub fn remove(theme: &mut Theme, sel: &[usize]) {
     });
 }
 
-/// Kopien der gewählten Ebenen in Zeichenreihenfolge (für die Zwischenablage).
+/// Copies of the selected layers in drawing order (for the clipboard).
 pub fn copy(theme: &Theme, sel: &[usize]) -> Vec<LayerEntry> {
     let mut sel = sel.to_vec();
     sel.sort_unstable();
@@ -185,8 +185,8 @@ pub fn copy(theme: &Theme, sel: &[usize]) -> Vec<LayerEntry> {
         .collect()
 }
 
-/// Fügt Ebenen über `above` (sonst ganz oben) ein, um `offset_px` versetzt. Gibt die neuen
-/// Stellen zurück; was nicht mehr passt, bleibt weg.
+/// Inserts layers above `above` (otherwise at the very top), offset by `offset_px`. Returns the new
+/// positions; what no longer fits is dropped.
 pub fn paste(
     theme: &mut Theme,
     layers: &[LayerEntry],
@@ -208,7 +208,7 @@ pub fn paste(
     out
 }
 
-/// Verschiebt Ebene `from` an die Stelle `to` (Ziehen im Explorer).
+/// Moves layer `from` to position `to` (dragging in the explorer).
 pub fn move_to(theme: &mut Theme, from: usize, to: usize) -> Option<usize> {
     if from >= theme.layers.len() {
         return None;

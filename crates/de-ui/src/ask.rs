@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Rückfragen und Meldungen als eigene Fläche im Fenster. Nichts blockiert: was nach der
-//! Antwort passieren soll, kommt als Funktion mit.
+//! Questions and messages as their own area in the window. Nothing blocks: what should happen after
+//! the answer comes along as a function.
 
 use std::cell::RefCell;
 
@@ -15,8 +15,8 @@ thread_local! {
     static PENDING: RefCell<Option<Then>> = const { RefCell::new(None) };
 }
 
-/// Zeigt die Frage. Der erste Knopf ist der wichtigste; `then` bekommt seine Nummer,
-/// bei Esc oder Klick daneben passiert nichts.
+/// Shows the question. The first button is the most important; `then` gets its number, nothing
+/// happens on Esc or a click next to it.
 pub fn ask(
     w: &AppWindow,
     title: &str,
@@ -35,7 +35,7 @@ pub fn ask(
     g.set_open(true);
 }
 
-/// Meldung mit einem Knopf.
+/// Message with one button.
 pub fn notify(w: &AppWindow, title: &str, text: &str) {
     ask(w, title, text, &[t("tut.ok")], false, |_| {});
 }
@@ -46,7 +46,7 @@ pub fn wire(w: &AppWindow) {
         if let Some(w) = weak.upgrade() {
             w.global::<Ask>().set_open(false);
         }
-        // Erst herausnehmen, dann rufen: die Funktion darf selbst wieder fragen.
+        // Remove it first, then call: the function may itself ask again.
         let then = PENDING.with(|p| p.borrow_mut().take());
         if let (Some(then), Ok(i)) = (then, usize::try_from(i)) {
             then(i);

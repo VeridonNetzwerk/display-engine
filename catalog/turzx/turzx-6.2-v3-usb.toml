@@ -4,7 +4,7 @@ name = "6,2\" V3 USB"
 family = "turzx_usb"
 status = "ungeprueft"
 sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md"]
-notes = "Hersteller-Leinwand weicht laut TurzxOpenSource von der Ausgabegröße ab."
+notes = "According to TurzxOpenSource, the manufacturer's canvas differs from the output size."
 
 [usb]
 vid = 0x1CBE

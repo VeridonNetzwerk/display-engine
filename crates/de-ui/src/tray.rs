@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Symbol im Infobereich mit Menü: Status, Öffnen, Helligkeit, Profile, Beenden.
+//! Icon in the info area with menu: Status, Open, Brightness, Profiles, Quit.
 
 use crate::app::post;
 use de_ui::i18n::t;
@@ -18,7 +18,7 @@ pub struct Tray {
     brightness: Submenu,
     levels: Vec<CheckMenuItem>,
     profiles: Submenu,
-    /// Menüpunkte der Profile, in der Reihenfolge der Liste.
+    /// Profile menu items, in the order of the list.
     profile_items: Mutex<Vec<MenuItem>>,
     profile_ids: Arc<Mutex<Vec<MenuId>>>,
     quit: MenuItem,
@@ -92,7 +92,7 @@ impl Tray {
                 post(|a| a.open_window());
             } else if e.id == ids.1 {
                 let _ = slint::invoke_from_event_loop(|| {
-                    // Ungespeichertes Theme im Editor: erst fragen.
+                    // Unsaved theme in the editor: ask first.
                     crate::editor::confirm_discard(|| {
                         let _ = slint::quit_event_loop();
                     });
@@ -126,7 +126,7 @@ impl Tray {
         })
     }
 
-    /// Profile neu ins Menü schreiben.
+    /// Rewrite profiles into the menu.
     pub fn set_profiles(&self, names: &[String]) {
         let Ok(mut items) = self.profile_items.lock() else {
             return;

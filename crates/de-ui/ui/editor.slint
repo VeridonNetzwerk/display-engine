@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Theme-Editor: Ebenenliste, Leinwand mit Live-Werten, Eigenschaften.
+// Theme editor: layer list, canvas with live values, properties.
 
 import { LineEdit, ComboBox } from "std-widgets.slint";
 import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, Card, Badge, Label, MenuPanel, MenuItem, MenuSeparator } from "theme.slint";
@@ -9,14 +9,14 @@ export struct EdLayer {
     index: int,
     title: string,
     sub: string,
-    // Art (übersetzt) und Schlüssel (text, sensor, clock, …) für das Symbol
+    // Type (translated) and key (text, sensor, clock, …) for the symbol
     kind: string,
     key: string,
     selected: bool,
     hidden: bool,
 }
 
-// Rahmen auf der Leinwand (Anteile)
+// Frame on the canvas (proportions)
 export struct EdBox {
     x: float,
     y: float,
@@ -28,7 +28,7 @@ export struct EdTrack {
     index: int,
     name: string,
     selected: bool,
-    // Zeiten der Schlüsselbilder in Sekunden
+    // Times of the keyframes in seconds
     keys: [float],
 }
 
@@ -40,14 +40,14 @@ export struct EdSwatch {
 export struct EdField {
     key: string,
     label: string,
-    // 0 Text, 1 Zahl, 2 Ja/Nein, 3 Auswahl, 4 Farbe, 5 Bild, 6 Schrift, 7 Sensor
+    // 0 text, 1 number, 2 yes/no, 3 selection, 4 color, 5 image, 6 font, 7 sensor
     kind: int,
     value: string,
     options: [string],
     labels: [string],
     index: int,
     swatch: color,
-    // Anzeige für Schrift/Sensor/Bild
+    // Display for font/sensor/image
     shown: string,
     unit: string,
 }
@@ -56,7 +56,7 @@ export struct EdProp {
     index: int,
     id: string,
     label: string,
-    // 0 Farbe, 1 Ja/Nein, 2 Regler, 3 Text
+    // 0 color, 1 yes/no, 2 slider, 3 text
     kind: int,
     kind-name: string,
     value: string,
@@ -65,7 +65,7 @@ export struct EdProp {
     swatch: color,
 }
 
-// Datei im Ordner „Assets“ (steckt im Theme)
+// File in the "Assets" folder (embedded in the theme)
 export struct EdAsset {
     key: string,
     name: string,
@@ -75,7 +75,7 @@ export struct EdAsset {
     used: bool,
 }
 
-// Angabe in der Dateiansicht (Name | Wert)
+// Entry in the file view (name | value)
 export struct EdInfo {
     label: string,
     value: string,
@@ -85,13 +85,13 @@ export struct PickItem {
     value: string,
     label: string,
     sub: string,
-    // Überschrift eines Bereichs (nicht wählbar)
+    // Heading of a section (not selectable)
     header: bool,
 }
 
 export global Ed {
     in property <bool> has-theme;
-    // Das Display zeigt gerade live, was im Editor steht
+    // The display currently shows live what is set in the editor
     in property <bool> live;
     in property <image> canvas;
     in property <float> aspect: 4.0;
@@ -102,10 +102,10 @@ export global Ed {
     in property <int> sel: -1;
     in property <string> fields-title;
     in property <[EdField]> fields;
-    // Erweitert: Effekte der gewählten Ebene und eigene Eigenschaften des Themes
+    // Advanced: effects of the selected layer and custom properties of the theme
     in property <[EdField]> fx-fields;
     in property <[EdProp]> props;
-    // Ordner „Assets“ und gewählte Datei (leer: keine)
+    // "Assets" folder and selected file (empty: none)
     in property <[EdAsset]> assets;
     in property <string> asset-sel;
     in property <image> asset-image;
@@ -123,7 +123,7 @@ export global Ed {
     in property <bool> can-redo;
     in-out property <bool> snap: true;
     in property <string> size-text;
-    // Mehrfachauswahl, Auswahlrahmen, Maus darüber, Hilfslinien (-1: keine)
+    // Multi-selection, selection frame, mouse over it, guide lines (-1: none)
     in property <int> sel-count;
     in property <[EdBox]> extra;
     in-out property <EdBox> band;
@@ -135,13 +135,13 @@ export global Ed {
     in property <bool> can-paste;
     in property <int> width-px: 1920;
     in property <int> height-px: 480;
-    // Auswahlliste (Schrift, Sensor)
+    // Selection list (font, sensor)
     in-out property <bool> picker-open;
     in property <string> picker-title;
     in property <[PickItem]> picker-items;
     in property <string> picker-current;
     in-out property <string> picker-search;
-    // Bereiche (nur bei Sensoren): value = Schlüssel, label = Name, sub = Anzahl
+    // Sections (only for sensors): value = key, label = name, sub = count
     in property <[PickItem]> picker-groups;
     in property <string> picker-group;
 
@@ -155,7 +155,7 @@ export global Ed {
     callback redo();
     callback add(string);
     callback select(int);
-    // Farbwähler
+    // Color picker
     in-out property <bool> cp-open;
     in-out property <string> cp-key;
     in-out property <float> cp-h;
@@ -166,7 +166,7 @@ export global Ed {
     in property <[EdSwatch]> cp-used;
     callback color-open(string, string);
     callback color-move();
-    // Zeitleiste
+    // Timeline
     in-out property <bool> tl-open;
     in-out property <bool> tl-record;
     in-out property <bool> tl-playing;
@@ -183,12 +183,12 @@ export global Ed {
     callback tl-next-ease();
     callback tl-move-key(int, float, float);
     callback tl-set-duration(string);
-    // Zahl durch Ziehen am Namen ändern
+    // Change number by dragging on the name
     callback scrub-start(string, string);
     callback scrub(float);
     callback select-more(int);
     callback press(float, float, bool);
-    // dx, dy, frei (Alt), Umschalt, Zoom
+    // dx, dy, free (Alt), Shift, zoom
     callback drag(float, float, bool, bool, float);
     callback resize-start(int, int);
     callback rotate-start(float, float);
@@ -212,7 +212,7 @@ export global Ed {
     callback asset-to-layer();
 }
 
-// Farbvorschläge (eigene Auswahl).
+// Color suggestions (custom selection).
 global Swatches {
     out property <[EdSwatch]> list: [
         { c: #ffffff, s: "#ffffff" },
@@ -228,7 +228,7 @@ global Swatches {
     ];
 }
 
-// Symbol zur Art einer Ebene
+// Symbol for the type of a layer
 global Kinds {
     pure public function icon(key: string) -> string {
         return key == "text" ? Icons.k-text : key == "sensor" ? Icons.k-sensor : key == "clock" ? Icons.k-clock : key == "image" ? Icons.image : key == "video" ? Icons.k-video : key == "model" ? Icons.k-model : key == "ring" ? Icons.k-ring : key == "bar" ? Icons.k-bar : key == "graph" ? Icons.k-graph : key == "rect" ? Icons.k-rect : key == "web" ? Icons.k-web : key == "particles" ? Icons.k-snow : Icons.layers;
@@ -241,8 +241,8 @@ global AssetIcons {
     }
 }
 
-// Zeile im Explorer (Baum): Einrückung, Symbol, Name, Art. Ebenenzeilen haben ein Auge,
-// lassen sich mit Doppelklick umbenennen und zum Umsortieren ziehen.
+// Row in the explorer (tree): indentation, symbol, name, type. Layer rows have an eye, can be
+// renamed with a double click and dragged to re-sort.
 component ExplorerRow inherits Rectangle {
     in property <string> icon;
     in property <string> title;
@@ -250,12 +250,12 @@ component ExplorerRow inherits Rectangle {
     in property <int> depth;
     in property <bool> selected;
     in property <bool> root-row;
-    // Ordnerzeile: Pfeil zeigt auf/zu
+    // Folder row: arrow points in/out
     in property <bool> folder;
     in property <bool> open: true;
-    // Blass (z. B. unbenutzte Datei oder versteckte Ebene)
+    // Faded (e.g. unused file or hidden layer)
     in property <bool> faded;
-    // Nur Ebenen
+    // Layers only
     in property <bool> layer;
     in property <bool> hidden;
     in property <bool> renaming;
@@ -269,7 +269,7 @@ component ExplorerRow inherits Rectangle {
     property <int> drop: ta.dragging ? Math.round((ta.mouse-y - ta.pressed-y) / self.height) : 0;
     height: 28px;
     background: selected ? Pal.accent.with-alpha(0.32) : (ta.has-hover || eye.has-hover ? Pal.hover : transparent);
-    // Führungslinien zu den übergeordneten Ordnern
+    // Guide lines to the parent folders
     for d in root.depth: Rectangle {
         x: 8px + d * 14px;
         width: 1px;
@@ -399,7 +399,7 @@ component ExplorerRow inherits Rectangle {
             }
         }
     }
-    // Wohin die gezogene Zeile fällt
+    // Where the dragged row lands
     if root.drop != 0: Rectangle {
         y: root.drop * root.height + (root.drop > 0 ? root.height - 2px : 0px);
         x: 30px;
@@ -409,7 +409,7 @@ component ExplorerRow inherits Rectangle {
     }
 }
 
-// Zeile im Rechtsklick-Menü.
+// Row in the right-click menu.
 component MenuRow inherits Rectangle {
     in property <string> text;
     in property <string> keys;
@@ -457,14 +457,14 @@ component MenuRow inherits Rectangle {
     }
 }
 
-// Rahmen auf der Leinwand (hinter den Griffen).
+// Frame on the canvas (behind the handles).
 component Outline inherits Rectangle {
     in property <color> line;
     border-width: 1px;
     border-color: line;
 }
 
-// Kleiner Symbolknopf für Fensterleisten.
+// Small symbol button for window bars.
 component MiniButton inherits Rectangle {
     in property <string> icon;
     in property <bool> enabled: true;
@@ -490,7 +490,7 @@ component MiniButton inherits Rectangle {
     }
 }
 
-// Großer Knopf im Menüband: Symbol über der Beschriftung.
+// Large button in the ribbon: symbol above the label.
 component RibbonButton inherits Rectangle {
     in property <string> icon;
     in property <string> text;
@@ -534,7 +534,7 @@ component RibbonButton inherits Rectangle {
     }
 }
 
-// Kleiner Knopf im Menüband: Symbol links, Beschriftung rechts (gestapelt).
+// Small button in the ribbon: symbol left, label right (stacked).
 component RibbonSmall inherits Rectangle {
     in property <string> icon;
     in property <string> text;
@@ -574,15 +574,15 @@ component RibbonSmall inherits Rectangle {
     }
 }
 
-// Spalte mit gestapelten kleinen Knöpfen.
+// Column with stacked small buttons.
 component RibbonStack inherits VerticalLayout {
     alignment: start;
     padding-top: 1px;
     spacing: 1px;
 }
 
-// Gruppe im Menüband mit Beschriftung unten und Trennlinie rechts.
-// Meldet dem Tutorial, wo das Element liegt, in dem es steckt.
+// Group in the ribbon with label below and separator line on the right. Reports to the tutorial
+// where the element lies, in which it is embedded.
 component TourSpot inherits Rectangle {
     Timer {
         interval: 50ms;
@@ -629,7 +629,7 @@ component RibbonGroup inherits Rectangle {
     if root.spot: TourSpot { }
 }
 
-// Reiter des Menübands.
+// Tab of the ribbon.
 component RibbonTab inherits Rectangle {
     in property <string> text;
     in property <bool> active;
@@ -657,7 +657,7 @@ component RibbonTab inherits Rectangle {
     }
 }
 
-// Kopfzeile eines Fensters (Explorer, Eigenschaften).
+// Header row of a window (explorer, properties).
 component PanelHeader inherits Rectangle {
     in property <string> text;
     height: 30px;
@@ -679,7 +679,7 @@ component PanelHeader inherits Rectangle {
     }
 }
 
-// Überschrift eines Abschnitts im Eigenschaftenfenster (auf- und zuklappbar).
+// Heading of a section in the properties window (collapsible and expandable).
 component PropSection inherits Rectangle {
     in property <string> text;
     in-out property <bool> open: true;
@@ -711,11 +711,11 @@ component PropSection inherits Rectangle {
     }
 }
 
-// Flache Eingabezelle (ohne großen Rahmen, wie im Eigenschaftenfenster von Roblox Studio).
+// Flat input cell (without a large frame, like in the properties window of Roblox Studio).
 component CellEdit inherits Rectangle {
     in property <string> text;
     in property <string> placeholder;
-    // Mit Feld-Hintergrund (für Karten), sonst nur beim Bearbeiten sichtbar
+    // With field background (for cards), otherwise only visible while editing
     in property <bool> boxed;
     callback edited(string);
     height: 25px;
@@ -748,7 +748,7 @@ component CellEdit inherits Rectangle {
     }
 }
 
-// Ein Schlüsselbild auf der Leiste (Raute, ziehbar).
+// A keyframe on the bar (diamond, draggable).
 component KeyMark inherits Rectangle {
     in property <int> layer;
     in property <float> at;
@@ -792,7 +792,7 @@ component KeyMark inherits Rectangle {
     }
 }
 
-// Zeitleiste: oben Abspielen und Aufnahme, darunter eine Zeile je bewegter Ebene.
+// Timeline: playback and recording on top, below one row per animated layer.
 component TimelinePanel inherits Rectangle {
     private property <length> names: 160px;
     private property <length> track: root.width - root.names - 24px;
@@ -830,7 +830,7 @@ component TimelinePanel inherits Rectangle {
                 vertical-alignment: center;
                 horizontal-alignment: center;
             }
-            // Aufnahme: rot, solange jede Änderung ein Schlüsselbild wird
+            // Recording: red, as long as every change becomes a keyframe
             Rectangle {
                 y: 5px;
                 height: 20px;
@@ -912,7 +912,7 @@ component TimelinePanel inherits Rectangle {
                     dur.restart();
                 }
             }
-            // erst übernehmen, wenn die Eingabe ruht (sonst stört das Tippen von „12“)
+            // only apply when the input settles (otherwise typing "12" interferes)
             dur := Timer {
                 property <string> value;
                 interval: 900ms;
@@ -930,7 +930,7 @@ component TimelinePanel inherits Rectangle {
                 }
             }
         }
-        // Skala mit Abspielzeiger
+        // Scale with playback indicator
         ruler := Rectangle {
             height: 18px;
             background: Pal.bg;
@@ -1018,7 +1018,7 @@ component TimelinePanel inherits Rectangle {
                     }
                 }
             }
-            // Abspielzeiger über den Zeilen
+            // Playback indicator over the rows
             Rectangle {
                 x: root.names + Ed.tl-time / Ed.tl-duration * root.track - 0.5px;
                 width: 1px;
@@ -1035,7 +1035,7 @@ component TimelinePanel inherits Rectangle {
     }
 }
 
-// Kleines Kästchen für Ja/Nein.
+// Small box for yes/no.
 component CheckCell inherits Rectangle {
     in property <bool> checked;
     callback toggled(bool);
@@ -1060,7 +1060,7 @@ component CheckCell inherits Rectangle {
     }
 }
 
-// Flache Auswahlzelle mit aufklappender Liste.
+// Flat selection cell with expandable list.
 component DropCell inherits Rectangle {
     in property <[string]> options;
     in property <int> index;
@@ -1111,7 +1111,7 @@ component DropCell inherits Rectangle {
     }
 }
 
-// Zeile im Eigenschaftenfenster: Name | Wert, mit Rasterlinien.
+// Row in the properties window: name | value, with grid lines.
 component FieldRow inherits VerticalLayout {
     in property <EdField> f;
     HorizontalLayout {
@@ -1128,7 +1128,7 @@ component FieldRow inherits VerticalLayout {
                 vertical-alignment: center;
                 overflow: elide;
             }
-            // Zahlen lassen sich wie in Roblox Studio am Namen ziehen.
+            // Numbers can be dragged by their name, as in Roblox Studio.
             sa := TouchArea {
                 enabled: root.f.kind == 1;
                 mouse-cursor: self.enabled ? MouseCursor.ew-resize : MouseCursor.default;
@@ -1176,7 +1176,7 @@ component FieldRow inherits VerticalLayout {
                     y: (parent.height - self.height) / 2;
                     checked: root.f.value == "true";
                     toggled(b) => {
-                        // neu laden, sonst zeigt der Haken weiter den alten Wert
+                        // reload, otherwise the checkmark keeps showing the old value
                         Ed.field(root.f.key, b ? "true" : "false", true);
                     }
                 }
@@ -1241,7 +1241,7 @@ component FieldRow inherits VerticalLayout {
                     }
                 }
             }
-            // Freiwillige Farben lassen sich wieder entfernen.
+            // Custom colors can be removed again.
             if (root.f.kind == 9 || root.f.key == "gradient" || root.f.key == "fx_fill" || root.f.key == "fx_border") && root.f.value != "": MiniButton {
                 icon: Icons.trash;
                 clicked => {
@@ -1256,7 +1256,7 @@ component FieldRow inherits VerticalLayout {
     }
 }
 
-// Eigene Eigenschaft des Themes (kompakt).
+// Own property of the theme (compact).
 component PropCard inherits Rectangle {
     in property <EdProp> p;
     background: Pal.card2;
@@ -1363,22 +1363,22 @@ component PropCard inherits Rectangle {
 }
 
 export component EditorPage inherits Rectangle {
-    // Reiter des Menübands: 0 Start, 1 Einfügen, 2 Anordnen, 3 Ansicht
+    // Ribbon tabs: 0 Home, 1 Insert, 2 Arrange, 3 View
     property <int> rtab: 0;
     property <bool> open-main: true;
     property <bool> open-fx: true;
     property <bool> open-props: true;
     property <bool> open-assets: true;
     property <bool> open-layers: true;
-    // Ansicht: Zoom (1 = eingepasst) und Verschiebung
+    // View: Zoom (1 = fit) and pan
     property <float> zoom: 1.0;
     property <length> pan-x;
     property <length> pan-y;
-    // Rechtsklick-Menü
+    // Right-click menu
     property <bool> menu-open;
     property <length> menu-x;
     property <length> menu-y;
-    // Ebene, die gerade umbenannt wird (-1: keine)
+    // Layer currently being renamed (-1: none)
     property <int> renaming: -1;
     property <string> zoom-request;
     function open-menu(ax: length, ay: length) {
@@ -1390,7 +1390,7 @@ export component EditorPage inherits Rectangle {
         root.menu-open = false;
         Ed.command(cmd);
     }
-    // Tutorial: den passenden Reiter des Menübands öffnen.
+    // Tutorial: open the matching ribbon tab.
     Timer {
         interval: 50ms;
         running: Hp.tour-open;
@@ -1405,7 +1405,7 @@ export component EditorPage inherits Rectangle {
         }
     }
     VerticalLayout {
-        // ---------- Menüband (wie in Roblox Studio: Reiter, darunter Gruppen) ----------
+        // ---------- Ribbon (as in Roblox Studio: tabs, groups below) ----------
         Rectangle {
             height: 24px;
             background: Pal.bg;
@@ -1450,7 +1450,7 @@ export component EditorPage inherits Rectangle {
                 height: 1px;
                 background: Pal.line;
             }
-            // Passt das Band nicht ins Fenster (kleines Fenster, lange Wörter), lässt es sich schieben.
+            // If the ribbon doesn't fit in the window (small window, long words), it can be panned.
             Flickable {
                 content-width: Math.max(self.width, rib.preferred-width);
                 content-height: self.height;
@@ -2031,7 +2031,7 @@ export component EditorPage inherits Rectangle {
 
         HorizontalLayout {
             vertical-stretch: 1;
-            // ---------- Arbeitsfläche ----------
+            // ---------- Workspace ----------
             keys := FocusScope {
                 horizontal-stretch: 1;
                 key-pressed(e) => {
@@ -2140,7 +2140,7 @@ export component EditorPage inherits Rectangle {
                     return reject;
                 }
                 VerticalLayout {
-                    // Reiter des offenen Themes (Name, ungespeichert, Datei)
+                    // Tabs of the open theme (name, unsaved, file)
                     if Ed.has-theme: Rectangle {
                         height: 27px;
                         background: Pal.bg;
@@ -2149,7 +2149,8 @@ export component EditorPage inherits Rectangle {
                             Rectangle {
                                 width: dtl.preferred-width;
                                 background: Pal.black;
-                                // Leiste oben am Reiter (ohne y stünde sie mittig, quer durch den Namen)
+                                // Bar at the top of the tab (without y it would sit in the middle,
+                                // across the name)
                                 Rectangle {
                                     y: 0;
                                     height: 2px;
@@ -2184,7 +2185,7 @@ export component EditorPage inherits Rectangle {
                             }
                         }
                     }
-                    // Leer: Einstieg
+                    // Empty: start
                     if !Ed.has-theme: Rectangle {
                         vertical-stretch: 1;
                         background: Pal.black;
@@ -2234,7 +2235,7 @@ export component EditorPage inherits Rectangle {
                             }
                         }
                     }
-                    // Leinwand
+                    // Canvas
                     if Ed.has-theme: area := Rectangle {
                         if Hp.tour-key == "e_canvas" || Hp.tour-key == "e_handles": TourSpot { }
                         vertical-stretch: 1;
@@ -2246,9 +2247,9 @@ export component EditorPage inherits Rectangle {
                         property <length> dh: dw / Ed.aspect;
                         property <length> ox: (self.width - dw) / 2 + root.pan-x;
                         property <length> oy: (self.height - dh) / 2 + root.pan-y;
-                        // Bildschirm-Pixel je Leinwand-Pixel
+                        // Screen pixels per canvas pixel
                         property <float> view: (dw / 1px) / Math.max(1, Ed.width-px);
-                        // Auswahl in Bildschirm-Koordinaten
+                        // Selection in screen coordinates
                         property <length> sx: ox + Ed.sel-x * dw;
                         property <length> sy: oy + Ed.sel-y * dh;
                         property <length> sw: Ed.sel-w * dw;
@@ -2284,7 +2285,7 @@ export component EditorPage inherits Rectangle {
                             image-fit: fill;
                             image-rendering: root.zoom > 2 ? ImageRendering.pixelated : ImageRendering.smooth;
                         }
-                        // Maus darüber
+                        // Mouse over it
                         if Ed.hover-on && !cta.pressed: Outline {
                             x: area.ox + Ed.hover.x * area.dw;
                             y: area.oy + Ed.hover.y * area.dh;
@@ -2292,7 +2293,7 @@ export component EditorPage inherits Rectangle {
                             height: Ed.hover.h * area.dh;
                             line: Pal.accent2.with-alpha(0.55);
                         }
-                        // weitere gewählte Ebenen
+                        // further selected layers
                         for b in Ed.extra: Outline {
                             x: area.ox + b.x * area.dw;
                             y: area.oy + b.y * area.dh;
@@ -2300,7 +2301,7 @@ export component EditorPage inherits Rectangle {
                             height: b.h * area.dh;
                             line: Pal.accent2;
                         }
-                        // Hilfslinien beim Einrasten
+                        // Guides while snapping
                         if Ed.guide-x >= 0: Rectangle {
                             x: area.ox + Ed.guide-x * area.dw;
                             y: area.oy;
@@ -2315,7 +2316,7 @@ export component EditorPage inherits Rectangle {
                             height: 1px;
                             background: #ff4fd8;
                         }
-                        // Auswahlrahmen
+                        // Selection frame
                         if Ed.band-on: Rectangle {
                             x: area.ox + Ed.band.x * area.dw;
                             y: area.oy + Ed.band.y * area.dh;
@@ -2325,7 +2326,7 @@ export component EditorPage inherits Rectangle {
                             border-width: 1px;
                             border-color: Pal.accent2;
                         }
-                        // Gewählte Ebene mit Griffen
+                        // Selected layer with handles
                         if Ed.sel >= 0: Outline {
                             x: area.sx;
                             y: area.sy;
@@ -2352,7 +2353,8 @@ export component EditorPage inherits Rectangle {
                             border-color: Pal.black;
                         }
                         for p in [{ fx: 0.0, fy: 0.0 }, { fx: 0.5, fy: 0.0 }, { fx: 1.0, fy: 0.0 }, { fx: 0.0, fy: 0.5 }, { fx: 1.0, fy: 0.5 }, { fx: 0.0, fy: 1.0 }, { fx: 0.5, fy: 1.0 }, { fx: 1.0, fy: 1.0 }]: Rectangle {
-                            // Bei kleinen Ebenen nur die Ecken, sonst verdecken die Griffe alles.
+                            // For small layers only the corners, otherwise the handles cover
+                            // everything.
                             visible: area.handles && (p.fx != 0.5 || area.sw > 36px) && (p.fy != 0.5 || area.sh > 36px);
                             x: area.sx + p.fx * area.sw - 4.5px;
                             y: area.sy + p.fy * area.sh - 4.5px;
@@ -2364,14 +2366,14 @@ export component EditorPage inherits Rectangle {
                             border-color: Pal.black;
                         }
                         cta := TouchArea {
-                            // 0 nichts, 1 Ebene, 2 Größe, 3 Drehen, 4 Ansicht verschieben
+                            // 0 none, 1 layer, 2 size, 3 rotate, 4 pan view
                             property <int> mode;
                             property <int> hx;
                             property <int> hy;
                             property <bool> over-rotate;
                             property <length> start-pan-x;
                             property <length> start-pan-y;
-                            // „pressed-x“ gilt nur für die linke Taste
+                            // "pressed-x" only applies to the left button
                             property <length> grab-x;
                             property <length> grab-y;
                             function probe() {
@@ -2388,7 +2390,7 @@ export component EditorPage inherits Rectangle {
                                 if (self.mouse-x < area.sx - 7px || self.mouse-x > area.sx + area.sw + 7px || self.mouse-y < area.sy - 7px || self.mouse-y > area.sy + area.sh + 7px) {
                                     return;
                                 }
-                                // Bei kleinen Ebenen bleibt innen Platz zum Verschieben.
+                                // For small layers there is room inside to pan.
                                 if (self.mouse-x < area.sx + Math.min(7px, area.sw / 4)) {
                                     self.hx = -1;
                                 } else if (self.mouse-x > area.sx + area.sw - Math.min(7px, area.sw / 4)) {
@@ -2440,7 +2442,8 @@ export component EditorPage inherits Rectangle {
                                 } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
                                     if (ev.button == PointerEventButton.right) {
                                         keys.focus();
-                                        // Rechtsklick auf eine Ebene wählt sie zuerst (außer in der Auswahl).
+                                        // Right-clicking a layer selects it first (unless it is in
+                                        // the selection).
                                         Ed.press((self.mouse-x - area.ox) / area.dw, (self.mouse-y - area.oy) / area.dh, false);
                                         Ed.release();
                                         root.open-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
@@ -2459,7 +2462,7 @@ export component EditorPage inherits Rectangle {
                                     root.pan-x += ev.delta-x;
                                     return accept;
                                 }
-                                // Zum Mauszeiger hin zoomen
+                                // Zoom toward the cursor
                                 area.zoom-to(Math.clamp(root.zoom * (ev.delta-y > 0px ? 1.15 : 1 / 1.15), 0.1, 16), self.mouse-x, self.mouse-y);
                                 return accept;
                             }
@@ -2471,12 +2474,12 @@ export component EditorPage inherits Rectangle {
                         }
                     }
                     if Ed.has-theme && Ed.tl-open: TimelinePanel { }
-                    // Statusleiste
+                    // Status bar
                     if Ed.has-theme: Rectangle {
                         height: 26px;
                         background: Pal.bg;
                         HorizontalLayout {
-                            // Abstand zur runden Ecke der Fläche
+                            // Distance to the rounded corner of the surface
                             padding-left: 18px;
                             padding-right: 8px;
                             spacing: 12px;
@@ -2534,7 +2537,7 @@ export component EditorPage inherits Rectangle {
                 }
             }
 
-            // ---------- rechts: Explorer über Eigenschaften (wie in Roblox Studio) ----------
+            // ---------- right: Explorer over Properties (as in Roblox Studio) ----------
             Rectangle {
                 width: 340px;
                 background: Pal.panel;
@@ -2546,7 +2549,7 @@ export component EditorPage inherits Rectangle {
                 }
                 VerticalLayout {
                     padding-left: 1px;
-                    // Abstand zur runden Ecke der Fläche
+                    // Distance to the rounded corner of the surface
                     padding-bottom: 14px;
                     // Explorer
                     PanelHeader {
@@ -2638,7 +2641,7 @@ export component EditorPage inherits Rectangle {
                                         toggle-eye => {
                                             Ed.toggle-hidden(l.index);
                                         }
-                                        // Die Liste steht andersherum: oben = vorne.
+                                        // The list is reversed: top = front.
                                         dragged(rows) => {
                                             keys.focus();
                                             Ed.move-layer(l.index, l.index - rows);
@@ -2700,7 +2703,7 @@ export component EditorPage inherits Rectangle {
                             }
                         }
                     }
-                    // Eigenschaften
+                    // Properties
                     Rectangle {
                         height: 1px;
                         background: Pal.line;
@@ -2892,7 +2895,7 @@ export component EditorPage inherits Rectangle {
         }
     }
 
-    // ---------- Rechtsklick-Menü ----------
+    // ---------- Right-click menu ----------
     if root.menu-open: TouchArea {
         pointer-event(ev) => {
             if (ev.kind == PointerEventKind.down) {
@@ -3040,7 +3043,7 @@ export component EditorPage inherits Rectangle {
         }
     }
 
-    // ---------- Farbwähler ----------
+    // ---------- Color picker ----------
     if Ed.cp-open: TouchArea {
         pointer-event(ev) => {
             if (ev.kind == PointerEventKind.down) {
@@ -3063,7 +3066,7 @@ export component EditorPage inherits Rectangle {
         cpl := VerticalLayout {
             padding: 12px;
             spacing: 10px;
-            // Sättigung (waagerecht) und Helligkeit (senkrecht)
+            // Saturation (horizontal) and brightness (vertical)
             Rectangle {
                 height: 160px;
                 border-radius: 4px;
@@ -3103,7 +3106,7 @@ export component EditorPage inherits Rectangle {
                     }
                 }
             }
-            // Farbton
+            // Hue
             Rectangle {
                 height: 16px;
                 border-radius: 4px;
@@ -3134,7 +3137,7 @@ export component EditorPage inherits Rectangle {
                     }
                 }
             }
-            // Deckkraft
+            // Opacity
             Rectangle {
                 height: 16px;
                 border-radius: 4px;
@@ -3202,7 +3205,7 @@ export component EditorPage inherits Rectangle {
                 height: row == 1 && Ed.cp-used.length <= 10 ? 0px : 20px;
                 spacing: 4px;
                 alignment: start;
-                // Zeile 0: Farben des Themes, 1: deren Rest, 2: Vorgaben
+                // Row 0: colors of the theme, 1: the rest of them, 2: defaults
                 for c[i] in row < 2 ? Ed.cp-used : Swatches.list: Rectangle {
                     visible: row == 2 ? true : (row == 0 ? i < 10 : i >= 10);
                     width: row == 1 && i < 10 ? 0px : (row == 0 && i >= 10 ? 0px : 20px);
@@ -3222,7 +3225,7 @@ export component EditorPage inherits Rectangle {
         }
     }
 
-    // ---------- Auswahlliste ----------
+    // ---------- Selection list ----------
     if Ed.picker-open: Rectangle {
         background: #000000aa;
         TouchArea {
@@ -3272,7 +3275,7 @@ export component EditorPage inherits Rectangle {
                 HorizontalLayout {
                     vertical-stretch: 1;
                     spacing: 10px;
-                    // Bereiche
+                    // Regions
                     if Ed.picker-groups.length > 0: Rectangle {
                         width: 180px;
                         background: Pal.bg;

@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Routinen: Ein Profil gilt automatisch, solange eine Bedingung erfüllt ist (Zeitfenster an
-//! bestimmten Wochentagen oder ein laufendes Programm). Danach kommt zurück, was vorher lief.
+//! Routines: A profile applies automatically as long as a condition is met (time window on certain
+//! weekdays or a running program). Afterwards, whatever was running before is restored.
 //!
-//! Durchdacht für den Alltag:
-//! - Geprüft wird alle paar Sekunden; Programme nur, wenn eine Routine sie braucht.
-//! - Programm-Routinen gehen vor Zeit-Routinen, sonst gilt die Reihenfolge der Liste.
-//! - Angewendet wird nur beim Wechsel. Ändert man währenddessen selbst etwas, bleibt das so;
-//!   am Ende wird nur zurückgestellt, wo noch der Inhalt der Routine läuft.
-//! - Was vorher lief, steht in den Einstellungen, damit es auch nach einem Neustart
-//!   zurückkommt.
-//! - Ungeprüfte Displays ohne Zustimmung bekommen nichts gesendet (wie beim Start).
+//! Thought through for everyday use:
+//! - Checked every few seconds; programs only when a routine needs them.
+//! - Program routines take precedence over time routines, otherwise the order of the list applies.
+//! - Applied only on change. If you change something yourself in the meantime, it stays that way;
+//!   at the end only what is still running with the routine's content is reset.
+//! - What was running before is stored in the settings, so it also comes back after a restart.
+//! - Unchecked displays without consent get nothing sent (as at startup).
 
 use super::*;
 use crate::{Ro, RoItem};
@@ -17,10 +16,10 @@ use de_core::profiles::{Profile, ProfileDisplay, format_time, parse_time};
 use de_core::routines::{self, EVERY_DAY, Routine, Trigger, When, normalize_exe};
 use std::time::Instant;
 
-/// So oft wird geprüft.
+/// How often it is checked.
 const CHECK_EVERY: Duration = Duration::from_secs(5);
 
-/// Wochentage als Text: „täglich“, „Mo–Fr“, „Sa, So“ …
+/// Weekdays as text: "daily", "Mon–Fri", "Sat, Sun" …
 fn days_text(days: u8) -> String {
     let days = days & EVERY_DAY;
     if days == EVERY_DAY {
@@ -54,7 +53,7 @@ fn when_text(r: &Routine) -> String {
     }
 }
 
-/// Programme mit offenem Fenster (Dateinamen, klein, ohne doppelte).
+/// Programs with an open window (file names, lowercase, without duplicates).
 fn running_programs() -> Vec<String> {
     let mut v: Vec<String> = de_media::window::list_windows()
         .into_iter()
@@ -66,7 +65,7 @@ fn running_programs() -> Vec<String> {
     v
 }
 
-/// Läuft Musik? Kurze Pausen zwischen zwei Stücken zählen noch dazu.
+/// Is music playing? Short pauses between two tracks still count.
 fn music_playing() -> bool {
     use std::sync::Mutex;
     static LAST: Mutex<Option<Instant>> = Mutex::new(None);
@@ -77,19 +76,19 @@ fn music_playing() -> bool {
     last.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(20))
 }
 
-/// Läuft auf dem Display noch, was die Routine gesetzt hat?
+/// Is what the routine set still running on the display?
 fn still_routine_content(now: &DisplaySettingsView, set: &ProfileDisplay) -> bool {
     set.item.is_none_or(|item| now.item == Some(item))
 }
 
-/// Was ein Display laut Einstellungen gerade zeigt.
+/// What a display is currently showing according to the settings.
 #[derive(Debug, Clone, PartialEq)]
 struct DisplaySettingsView {
     item: Option<u64>,
     brightness: u8,
 }
 
-/// Was beim Ende einer Routine für ein Display zurückgestellt wird (`None`: nichts).
+/// What is reset for a display at the end of a routine (`None`: nothing).
 fn restore_plan(
     now: &DisplaySettingsView,
     before: &ProfileDisplay,
@@ -108,8 +107,8 @@ fn restore_plan(
 }
 
 impl App {
-    /// Darf dieses Display automatisch etwas bekommen? (Wie beim Start: ungeprüfte Geräte
-    /// nur mit Zustimmung.)
+    /// May this display automatically receive something? (As at startup: unchecked devices only
+    /// with consent.)
     pub(super) fn can_show(&self, key: &str) -> bool {
         self.device(key).is_some_and(|d| {
             d.info.model.as_ref().is_some_and(|m| {
@@ -126,7 +125,7 @@ impl App {
         }
     }
 
-    /// Aus dem Sekundentakt: höchstens alle `CHECK_EVERY` prüfen.
+    /// From the per-second tick: check at most every `CHECK_EVERY`.
     pub(super) fn routine_tick(&mut self) {
         if self.routine_busy
             || self
@@ -138,7 +137,7 @@ impl App {
         self.routine_check();
     }
 
-    /// Jetzt prüfen (z. B. nach einer Änderung in der Liste).
+    /// Check now (e.g. after a change in the list).
     pub(super) fn routine_check(&mut self) {
         self.routine_checked = Some(Instant::now());
         if !routines::needs_programs(&self.profiles.routines) {
@@ -178,14 +177,13 @@ impl App {
         Some(self.profiles.list[i].clone())
     }
 
-    /// Routine beginnt (oder löst eine andere ab).
+    /// Routine starts (or replaces another one).
     fn routine_start(&mut self, name: &str) {
         let Some(p) = self.routine_profile(name) else {
             return;
         };
         let mut state = self.settings.routine_state.take().unwrap_or_default();
-        // Wechsel: Displays, die die neue Routine nicht betrifft, bekommen ihren alten
-        // Inhalt zurück.
+        // Change: displays that the new routine does not affect get their old content back.
         if !state.name.is_empty() {
             let old = self.routine_profile(&state.name);
             let gone: Vec<String> = state
@@ -220,7 +218,7 @@ impl App {
         self.show_toast(tf("rt.started", &[("name", name), ("profile", &p.name)]));
     }
 
-    /// Keine Routine gilt mehr: vorherigen Inhalt zurück.
+    /// No routine applies anymore: previous content restored.
     fn routine_end(&mut self) {
         let Some(state) = self.settings.routine_state.take() else {
             return;
@@ -252,7 +250,7 @@ impl App {
         }
     }
 
-    // ------------------------------------------------------------------ Liste bearbeiten
+    // ------------------------------------------------------------------ Edit list
 
     pub(super) fn push_routines(&self) {
         let Some(w) = &self.window else { return };
@@ -376,7 +374,7 @@ impl App {
     fn routine_refresh_programs(&mut self) {
         std::thread::spawn(|| {
             let mut v = running_programs();
-            // Eigene und System-Fenster sind keine sinnvolle Wahl.
+            // Own and system windows are not a sensible choice.
             v.retain(|e| {
                 !matches!(
                     e.as_str(),
@@ -451,9 +449,9 @@ mod tests {
     fn manual_changes_are_kept() {
         let before = pd(Some(1), Some(80));
         let set = pd(Some(7), Some(20));
-        // Nutzer hat etwas anderes gewählt und die Helligkeit geändert: nichts zurückstellen.
+        // User has chosen something else and changed the brightness: reset nothing.
         assert_eq!(restore_plan(&view(Some(9), 55), &before, Some(&set)), None);
-        // Nur die Helligkeit selbst geändert: Inhalt zurück, Helligkeit bleibt.
+        // Only the brightness itself changed: restore content, brightness stays.
         assert_eq!(
             restore_plan(&view(Some(7), 55), &before, Some(&set)),
             Some(pd(Some(1), None))

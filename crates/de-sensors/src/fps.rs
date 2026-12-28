@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Bilder/s des Programms im Vordergrund (Spiel-FPS), über Ereignisse von Windows (ETW).
+//! Frames per second of the program in the foreground (game FPS), via Windows events (ETW).
 //!
-//! Gezählt werden die „Present“-Aufrufe, mit denen ein Programm ein fertiges Bild abgibt –
-//! dieselben Ereignisse, die PresentMon (MIT-Lizenz, Intel) auswertet:
-//! - `Microsoft-Windows-DXGI` Ereignis 42 (Present_Start): Direct3D 10/11/12.
-//! - `Microsoft-Windows-D3D9` Ereignis 1 (Present_Start): Direct3D 9.
-//! - `Microsoft-Windows-DxgKrnl` Ereignisse 0xA6 (Blit), 0xA8 (Flip), 0xAC (PresentHistory):
-//!   Ersatz für Programme, die keines der beiden oberen meldet (Vulkan, OpenGL). Nur genutzt,
-//!   wenn ein Prozess keine DXGI-/D3D9-Ereignisse hat, damit nichts doppelt zählt.
+//! The "Present" calls with which a program outputs a finished frame are counted – the same events
+//! that PresentMon (MIT license, Intel) evaluates:
+//! - `Microsoft-Windows-DXGI` event 42 (Present_Start): Direct3D 10/11/12.
+//! - `Microsoft-Windows-D3D9` event 1 (Present_Start): Direct3D 9.
+//! - `Microsoft-Windows-DxgKrnl` events 0xA6 (Blit), 0xA8 (Flip), 0xAC (PresentHistory):
+//!   fallback for programs that report neither of the two above (Vulkan, OpenGL). Only used
+//!   if a process has no DXGI-/D3D9 events, so that nothing is counted twice.
 //!
-//! Die Sitzung läuft nur, solange ein Theme `game.fps` zeigt, und filtert schon im Kernel auf
-//! diese Ereignis-Nummern. Sie braucht Adminrechte (oder die Gruppe „Leistungsprotokollbenutzer“).
+//! The session runs only as long as a theme `game.fps` is displayed, and filters on these event
+//! numbers already in the kernel. It requires admin rights (or the group "Performance Log Users").
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -33,7 +33,7 @@ const DXGI: GUID = GUID::from_u128(0xCA11C036_0102_4A2D_A6AD_F03CFED5D3C9);
 const D3D9: GUID = GUID::from_u128(0x783ACA0A_790E_4D7F_8451_AA850511C6B9);
 const DXGKRNL: GUID = GUID::from_u128(0x802EC45A_1E99_4B83_9920_87C98277BA9D);
 
-/// Zähler je Prozess: (DXGI/D3D9, DxgKrnl).
+/// Counters per process: (DXGI/D3D9, DxgKrnl).
 static COUNTS: Mutex<Option<HashMap<u32, (u32, u32)>>> = Mutex::new(None);
 
 unsafe extern "system" fn on_event(rec: *mut EVENT_RECORD) {
@@ -64,7 +64,7 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
 
-/// Puffer für `EVENT_TRACE_PROPERTIES` mit Platz für den Sitzungsnamen dahinter.
+/// Buffer for `EVENT_TRACE_PROPERTIES` with room for the session name behind it.
 fn properties() -> Vec<u64> {
     let size = size_of::<EVENT_TRACE_PROPERTIES>() + 2 * (SESSION.len() + 1);
     let mut buf = vec![0u64; size.div_ceil(8)];
@@ -72,7 +72,7 @@ fn properties() -> Vec<u64> {
     unsafe {
         (*p).Wnode.BufferSize = size as u32;
         (*p).Wnode.Flags = WNODE_FLAG_TRACED_GUID;
-        (*p).Wnode.ClientContext = 1; // QPC-Zeitstempel
+        (*p).Wnode.ClientContext = 1; // QPC timestamp
         (*p).BufferSize = 64;
         (*p).LogFileMode = EVENT_TRACE_REAL_TIME_MODE;
         (*p).FlushTimer = 1;
@@ -94,7 +94,7 @@ fn stop_session() {
     }
 }
 
-/// Filter „nur diese Ereignis-Nummern“ (`EVENT_FILTER_EVENT_ID`), als Bytes.
+/// Filter "only these event numbers" (`EVENT_FILTER_EVENT_ID`), as bytes.
 fn id_filter(ids: &[u16]) -> Vec<u8> {
     let mut v = vec![1u8, 0]; // FilterIn = TRUE, Reserved
     v.extend((ids.len() as u16).to_le_bytes());
@@ -131,17 +131,17 @@ fn enable(h: CONTROLTRACE_HANDLE, guid: &GUID, keywords: u64, ids: &[u16]) -> bo
     }
 }
 
-/// Laufende Sitzung. Beim Löschen wird sie beendet.
+/// Running session. It is stopped when deleted.
 pub struct Fps {
     trace: PROCESSTRACE_HANDLE,
     last: (Instant, HashMap<u32, (u32, u32)>),
 }
 
-// Die Handles sind nur Zahlen; der Lese-Thread gehört der Sitzung.
+// The handles are just numbers; the read thread belongs to the session.
 unsafe impl Send for Fps {}
 
 impl Fps {
-    /// Startet die Sitzung. `None` ohne Rechte.
+    /// Starts the session. `None` without rights.
     pub fn start() -> Option<Self> {
         let name = wide(SESSION);
         let mut h = CONTROLTRACE_HANDLE::default();
@@ -154,7 +154,7 @@ impl Fps {
             )
         };
         if r == ERROR_ALREADY_EXISTS {
-            // Übrig von einem abgestürzten Lauf.
+            // Left over from a crashed run.
             stop_session();
             buf = properties();
             r = unsafe {
@@ -195,7 +195,7 @@ impl Fps {
         std::thread::Builder::new()
             .name("fps-etw".into())
             .spawn(move || unsafe {
-                // Kehrt zurück, wenn die Sitzung beendet wird.
+                // Returns when the session is stopped.
                 let _ = ProcessTrace(&[t], None, None);
             })
             .ok()?;
@@ -205,8 +205,8 @@ impl Fps {
         })
     }
 
-    /// Bilder/s des Programms im Vordergrund seit dem letzten Aufruf. 0, wenn es keine Bilder
-    /// abgibt (z. B. der Desktop).
+    /// Frames per second of the program in the foreground since the last call. 0 if it outputs no
+    /// frames (e. g. the desktop).
     pub fn read(&mut self) -> Option<f64> {
         let now = Instant::now();
         let counts = COUNTS.lock().ok()?.clone().unwrap_or_default();

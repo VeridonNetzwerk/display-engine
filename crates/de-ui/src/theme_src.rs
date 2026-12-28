@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Ein `.detheme` als Bildquelle: liest die Sensoren, die das Theme braucht, und zeichnet es
-//! im Takt des Themes neu. Animierte Themes zeichnen öfter, lesen die Sensoren aber weiter
-//! nur im Takt des Themes.
+//! A `.detheme` as an image source: reads the sensors the theme needs and redraws it at the theme's
+//! rate. Animated themes draw more often, but still read the sensors only at the theme's rate.
 
 use de_media::{Frame, FrameSource, MediaError};
 use de_theme::model::Theme;
@@ -12,16 +11,16 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// Ein Sensor-Leser für das ganze Programm. Die erste Messung öffnet die Quellen (Windows-
-/// Leistungsindikatoren, Grafikkarte) und dauert eine halbe Sekunde; danach sind es wenige
-/// Millisekunden. Vorschau, Kacheln und Displays teilen ihn sich deshalb.
+/// A sensor reader for the whole program. The first measurement opens the sources (Windows
+/// performance counters, graphics card) and takes half a second; afterwards it takes a few
+/// milliseconds. Preview, tiles and displays therefore share it.
 fn hub() -> &'static Mutex<de_sensors::Hub> {
     static HUB: OnceLock<Mutex<de_sensors::Hub>> = OnceLock::new();
     HUB.get_or_init(|| Mutex::new(de_sensors::Hub::new()))
 }
 
-/// Liest `ids` mit dem gemeinsamen Leser. Beim ersten Mal für einen Sensor zweimal mit kurzem
-/// Abstand, damit Raten (Last, Netz) gleich einen Wert haben.
+/// Reads `ids` with the shared reader. The first time, twice per sensor with a short interval, so
+/// that rates (load, network) have the same value.
 fn read_shared(ids: &[String]) -> de_sensors::Readings {
     static SEEN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
     let seen = SEEN.get_or_init(Default::default);
@@ -47,14 +46,15 @@ pub struct ThemeSource {
     last_read: Option<Instant>,
     values: de_sensors::Readings,
     videos: crate::theme_video::VideoLayers,
-    /// Ton des Themes (nur auf einem Display, nicht für Vorschaubilder).
+    /// Sound of the theme (only on a display, not for preview images).
     audio: Option<de_media::audio::AudioPlayer>,
-    /// Vorschau in der App: Beispielwerte, die hin und her gehen, statt Messwerten dieses PCs.
+    /// Preview in the app: example values that go back and forth, instead of measured values of
+    /// this PC.
     demo: bool,
 }
 
 impl ThemeSource {
-    /// `props`: Werte eigener Eigenschaften aus der Bibliothek.
+    /// `props`: values of custom properties from the library.
     pub fn open(path: &Path, props: &BTreeMap<String, String>) -> Result<Self, MediaError> {
         let pkg = Package::load(path).map_err(|e| match e {
             de_theme::ThemeError::Missing => MediaError::Missing(path.to_path_buf()),
@@ -63,7 +63,7 @@ impl ThemeSource {
         Ok(Self::from_package(pkg, props))
     }
 
-    /// Wie [`Self::open`] für ein Theme, das schon im Speicher liegt (Editor).
+    /// Like [`Self::open`] for a theme that is already in memory (editor).
     pub fn from_package(pkg: Package, props: &BTreeMap<String, String>) -> Self {
         let german = crate::i18n::current() == crate::i18n::Lang::De;
         let mut renderer = Renderer::new(pkg, german);
@@ -87,7 +87,7 @@ impl ThemeSource {
         }
     }
 
-    /// Hat das Theme Balken, die zum Ton ausschlagen?
+    /// Does the theme have bars that swing to the sound?
     pub fn has_visualizer(&self) -> bool {
         let layers = &self.renderer.package().theme.layers;
         layers
@@ -95,7 +95,7 @@ impl ThemeSource {
             .any(|l| matches!(&**l, de_theme::model::Layer::Visualizer { .. }))
     }
 
-    /// Vorschau mit Beispielwerten (Balken, Ringe und Kurven bewegen sich) statt echter Werte.
+    /// Preview with example values (bars, rings and curves move) instead of real values.
     pub fn with_demo(mut self) -> Self {
         self.demo = true;
         self.renderer
@@ -104,7 +104,7 @@ impl ThemeSource {
         self
     }
 
-    /// Ton des Themes abspielen, solange diese Quelle lebt.
+    /// Play the theme's sound as long as this source lives.
     pub fn with_audio(mut self) -> Self {
         let pkg = self.renderer.package();
         if let Some(a) = &pkg.theme.audio
@@ -117,10 +117,10 @@ impl ThemeSource {
     }
 }
 
-/// Die Dateien eines Themes, wie in [`Package`].
+/// The files of a theme, as in [`Package`].
 type Assets = BTreeMap<String, Vec<u8>>;
 
-/// Stand aus dem Editor, den das Display zeigen soll.
+/// State from the editor that the display should show.
 #[derive(Default)]
 pub struct Feed {
     state: Mutex<FeedState>,
@@ -128,11 +128,11 @@ pub struct Feed {
 
 #[derive(Default)]
 struct FeedState {
-    /// Noch nicht abgeholtes Theme.
+    /// Theme not yet fetched.
     theme: Option<Theme>,
-    /// Dateien nur, wenn sie sich geändert haben (Videos sind groß).
+    /// Files only if they have changed (videos are large).
     assets: Option<BTreeMap<String, Vec<u8>>>,
-    /// Namen und Größen der zuletzt übergebenen Dateien.
+    /// Names and sizes of the most recently passed files.
     sent: Vec<(String, usize)>,
 }
 
@@ -145,7 +145,7 @@ impl Feed {
         feed
     }
 
-    /// Neuen Stand übergeben; ein noch nicht abgeholter älterer entfällt.
+    /// Pass a new state; an older one not yet fetched is dropped.
     pub fn push(&self, pkg: &Package) {
         let Ok(mut s) = self.state.lock() else { return };
         let same = s.sent.len() == pkg.assets.len()
@@ -171,8 +171,8 @@ impl Feed {
     }
 }
 
-/// Kürzester Bildabstand laut Einstellung „Bildrate“: mehr zu zeichnen, als gesendet wird,
-/// wäre verschwendet.
+/// Shortest image interval according to the "Image rate" setting: drawing more than is sent would
+/// be wasted.
 static FRAME_MS: AtomicU64 = AtomicU64::new(33);
 
 pub fn set_max_fps(fps: u32) {
@@ -183,10 +183,10 @@ fn theme_step(refresh_ms: u32) -> Duration {
     Duration::from_millis(u64::from(refresh_ms).max(FRAME_MS.load(Ordering::Relaxed)))
 }
 
-/// So oft schaut das Display nach Änderungen aus dem Editor.
+/// How often the display checks for changes from the editor.
 const FEED_STEP: Duration = Duration::from_millis(50);
 
-/// Das Theme aus dem Editor mit echten Messwerten: Änderungen erscheinen sofort.
+/// The theme from the editor with real measured values: changes appear immediately.
 pub struct FeedSource {
     feed: std::sync::Arc<Feed>,
     inner: Option<ThemeSource>,
@@ -222,7 +222,7 @@ impl FrameSource for FeedSource {
         let Some(src) = &mut self.inner else {
             return Err(MediaError::Unreadable("kein Theme im Editor".into()));
         };
-        // Steht alles still, wird nicht neu gezeichnet; die Engine sendet Gleiches nicht.
+        // If everything is still, it is not redrawn; the engine does not send identical data.
         if changed || src.due() || src.moving() || self.last.is_none() {
             self.last = Some(src.next_frame()?.image);
         }
@@ -242,7 +242,7 @@ impl ThemeSource {
         }
         self.ids = self.renderer.sensors();
         self.videos.sync(&mut self.renderer);
-        // Neue Sensoren gleich lesen.
+        // Read new sensors immediately.
         self.last_read = None;
     }
 
@@ -260,7 +260,7 @@ impl ThemeSource {
             .is_none_or(|t| t.elapsed().as_millis() >= self.sensor_interval())
     }
 
-    /// Bewegt sich auch ohne neue Messwerte etwas?
+    /// Does something move even without new measured values?
     fn moving(&self) -> bool {
         self.renderer.animated() || !self.renderer.videos().is_empty() || self.has_visualizer()
     }
@@ -283,7 +283,7 @@ impl FrameSource for ThemeSource {
         } else {
             self.renderer.redraw(&self.values, &de_theme::clock::now())
         };
-        // Mit Video: im Takt des Videos (z. B. 24 Bilder/s), sonst im Takt des Themes.
+        // With video: at the video's rate (e.g. 24 images/s), otherwise at the theme's rate.
         let delay = self
             .videos
             .frame_step()
@@ -303,7 +303,7 @@ mod tests {
         assert_eq!(theme_step(16), Duration::from_millis(16));
         set_max_fps(30);
         assert_eq!(theme_step(16), Duration::from_millis(33));
-        // Sensor-Themes im Sekundentakt bleiben, wie sie sind.
+        // Sensor themes at one-second intervals stay as they are.
         assert_eq!(theme_step(1000), Duration::from_millis(1000));
     }
 }

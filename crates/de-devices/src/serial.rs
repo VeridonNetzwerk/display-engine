@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Serielle Displays (USB-Seriell, COM-Port): Ports auflisten und Bytes senden.
+//! Serial displays (USB-serial, COM port): list ports and send bytes.
 //!
-//! `list_ports` liest nur, was Windows über die Ports ohnehin weiß (Gerätekennung und
-//! COM-Name). Geöffnet wird ein Port erst nach Zustimmung, siehe Engine.
+//! `list_ports` only reads what Windows already knows about the ports (device instance
+//! and COM name). A port is only opened after consent, see Engine.
 
 use std::collections::VecDeque;
 use std::time::Duration;
 
-/// Ein COM-Port mit der USB-Kennung des Geräts dahinter.
+/// A COM port with the USB identifier of the device behind it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortInfo {
-    /// z. B. `COM5`
+    /// e.g. `COM5`
     pub name: String,
     pub vid: u16,
     pub pid: u16,
@@ -27,16 +27,16 @@ pub enum SerialError {
     Io(String),
 }
 
-/// Eine serielle Verbindung. Nur Bytes, keine Befehle: die kennen die Treiber.
+/// A serial connection. Only bytes, no commands: the drivers know those.
 pub trait SerialLink {
     fn write(&mut self, data: &[u8]) -> Result<(), SerialError>;
-    /// Liest bis zu `n` Bytes; weniger, wenn innerhalb von `timeout` nicht mehr kommt.
+    /// Reads up to `n` bytes; fewer if nothing more arrives within `timeout`.
     fn read(&mut self, n: usize, timeout: Duration) -> Result<Vec<u8>, SerialError>;
-    /// Verwirft empfangene, noch nicht gelesene Bytes.
+    /// Discards received, not yet read bytes.
     fn flush_input(&mut self);
 }
 
-/// Schein-Verbindung für Tests: zeichnet Schreibvorgänge auf, liefert vorgegebene Antworten.
+/// Fake connection for tests: records write operations, returns pre-set answers.
 #[derive(Default)]
 pub struct FakeSerial {
     pub writes: Vec<Vec<u8>>,
@@ -52,7 +52,7 @@ impl FakeSerial {
         }
     }
 
-    /// Alle geschriebenen Bytes am Stück.
+    /// All written bytes in one go.
     pub fn all_bytes(&self) -> Vec<u8> {
         self.writes.concat()
     }
@@ -75,9 +75,9 @@ impl SerialLink for FakeSerial {
     }
 }
 
-/// Liest VID, PID und Seriennummer aus einer Windows-Gerätekennung wie
-/// `USB\VID_1A86&PID_5722\USB35INCHIPSV2`. Bei Verbundgeräten (`&MI_00`) gibt es dort keine
-/// Seriennummer; die steht dann beim Elterngerät.
+/// Reads VID, PID and serial number from a Windows device instance like
+/// `USB\VID_1A86&PID_5722\USB35INCHIPSV2`. On composite devices (`&MI_00`) there is no
+/// serial number there; it is then on the parent device.
 pub fn parse_instance_id(id: &str) -> Option<(u16, u16, Option<String>, bool)> {
     let up = id.to_ascii_uppercase();
     let vid_at = up.find("VID_")? + 4;
@@ -87,7 +87,7 @@ pub fn parse_instance_id(id: &str) -> Option<(u16, u16, Option<String>, bool)> {
     let composite = up.contains("&MI_");
     let parts: Vec<&str> = id.split('\\').collect();
     let serial = match parts.get(2) {
-        // Von Windows erfundene Kennungen enthalten '&' (z. B. `7&2a3b&0&1`) – keine Seriennummer.
+        // Identifiers invented by Windows contain '&' (e.g. `7&2a3b&0&1`) – no serial number.
         Some(s) if !composite && !s.contains('&') && !s.is_empty() => Some(s.to_string()),
         _ => None,
     };
@@ -114,7 +114,7 @@ mod win {
     use windows::Win32::System::Registry::{KEY_READ, RegCloseKey, RegQueryValueExW};
     use windows::core::{GUID, HSTRING, w};
 
-    /// Geräteklasse „COM-Port“ (GUID_DEVINTERFACE_COMPORT aus den Windows-Headern).
+    /// Device class "COM port" (GUID_DEVINTERFACE_COMPORT from the Windows headers).
     const COMPORT: GUID = GUID::from_u128(0x86e0d1e0_8089_11d0_9ce4_08003e301f73);
 
     fn wide_to_string(buf: &[u16]) -> String {
@@ -124,8 +124,8 @@ mod win {
 
     pub fn list_ports() -> Vec<PortInfo> {
         let mut out = Vec::new();
-        // SAFETY: Standard-Aufrufe der SetupAPI; alle Puffer leben bis zum Ende des Aufrufs,
-        // die Liste wird am Ende freigegeben.
+        // SAFETY: standard SetupAPI calls; all buffers live until the end of the call, the list is
+        // freed at the end.
         unsafe {
             let Ok(set) = SetupDiGetClassDevsW(
                 Some(&COMPORT),
@@ -197,21 +197,21 @@ mod win {
         out
     }
 
-    /// Geöffneter COM-Port: 115200 Baud, 8N1, RTS/CTS-Flusskontrolle.
+    /// Opened COM port: 115200 baud, 8N1, RTS/CTS flow control.
     pub struct ComPort {
         h: HANDLE,
         name: String,
     }
 
-    // SAFETY: Der Handle gehört nur diesem Objekt; Windows erlaubt die Nutzung aus einem
-    // anderen Thread, solange nicht gleichzeitig.
+    // SAFETY: The handle belongs only to this object; Windows allows use from another thread, as
+    // long as not simultaneously.
     unsafe impl Send for ComPort {}
 
     impl ComPort {
         pub fn open(name: &str) -> Result<Self, SerialError> {
             let path = HSTRING::from(format!(r"\\.\{name}"));
             let busy = |e: windows::core::Error| SerialError::Busy(name.into(), e.message());
-            // SAFETY: gültiger, nullterminierter Pfad; der Handle wird in Drop geschlossen.
+            // SAFETY: valid, null-terminated path; the handle is closed in Drop.
             let h = unsafe {
                 CreateFileW(
                     &path,
@@ -228,7 +228,7 @@ mod win {
                 h,
                 name: name.into(),
             };
-            // fBinary | fOutxCtsFlow | DTR an | RTS-Handshake – wie pyserial mit rtscts=True.
+            // fBinary | fOutxCtsFlow | DTR on | RTS handshake – like pyserial with rtscts=True.
             let dcb = DCB {
                 DCBlength: std::mem::size_of::<DCB>() as u32,
                 BaudRate: 115_200,
@@ -239,7 +239,7 @@ mod win {
                 ..Default::default()
             };
             let io = |e: windows::core::Error| SerialError::Io(e.message());
-            // SAFETY: gültiger Handle und gültige Strukturen.
+            // SAFETY: valid handle and valid structures.
             unsafe {
                 let _ = SetupComm(port.h, 1 << 16, 1 << 16);
                 SetCommState(port.h, &dcb).map_err(io)?;
@@ -261,7 +261,7 @@ mod win {
                 WriteTotalTimeoutMultiplier: 0,
                 WriteTotalTimeoutConstant: 10_000,
             };
-            // SAFETY: gültiger Handle und Struktur.
+            // SAFETY: valid handle and structure.
             unsafe { SetCommTimeouts(self.h, &to) }.map_err(|e| SerialError::Io(e.message()))
         }
     }
@@ -271,7 +271,7 @@ mod win {
             let mut done = 0usize;
             while done < data.len() {
                 let mut n = 0u32;
-                // SAFETY: Puffer und Zähler leben bis zum Ende des synchronen Aufrufs.
+                // SAFETY: buffer and counter live until the end of the synchronous call.
                 unsafe { WriteFile(self.h, Some(&data[done..]), Some(&mut n), None) }
                     .map_err(|e| SerialError::Io(e.message()))?;
                 if n == 0 {
@@ -286,7 +286,7 @@ mod win {
             self.set_read_timeout(timeout)?;
             let mut buf = vec![0u8; n];
             let mut got = 0u32;
-            // SAFETY: Puffer und Zähler leben bis zum Ende des synchronen Aufrufs.
+            // SAFETY: buffer and counter live until the end of the synchronous call.
             unsafe { ReadFile(self.h, Some(&mut buf), Some(&mut got), None) }
                 .map_err(|e| SerialError::Io(e.message()))?;
             buf.truncate(got as usize);
@@ -294,14 +294,14 @@ mod win {
         }
 
         fn flush_input(&mut self) {
-            // SAFETY: gültiger Handle.
+            // SAFETY: valid handle.
             let _ = unsafe { PurgeComm(self.h, PURGE_RXCLEAR) };
         }
     }
 
     impl Drop for ComPort {
         fn drop(&mut self) {
-            // SAFETY: Handle gehört uns und wird genau einmal geschlossen.
+            // SAFETY: handle belongs to us and is closed exactly once.
             let _ = unsafe { CloseHandle(self.h) };
         }
     }

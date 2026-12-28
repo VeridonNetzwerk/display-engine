@@ -90,7 +90,7 @@ fn rotation_swaps_design_size() {
 
 #[test]
 fn rotation_corner_mapping() {
-    // Bildspeicher 40×20; Markierung oben links im Design.
+    // Image memory 40×20; marker at the top left of the design.
     let (fb, vis) = full(40, 20);
     let cases = [
         (Rotation::R0, (0, 0)),
@@ -175,8 +175,8 @@ fn offset_moves_image() {
 
 #[test]
 fn visible_in_design_matches_libre_panel_note_for_92() {
-    // Ausgabe 464 (TurzxOpenSource): im Querformat liegt der verdeckte Streifen in den oberen
-    // 16 Zeilen.
+    // Output 464 (TurzxOpenSource): in landscape orientation the hidden strip lies in the top 16
+    // rows.
     let m = Catalog::builtin().find("turzx-9.2-usb").unwrap().clone();
     let v = visible_in_design(m.visible, m.framebuffer, Rotation::R90);
     assert_eq!(
@@ -214,8 +214,8 @@ fn hidden_strip_stays_black_on_92() {
 
 #[test]
 fn vendor_canvas_is_squeezed_not_cut_on_92() {
-    // Hersteller-Theme 1920 × 480: oben ein blauer, unten ein grüner Streifen. Beide müssen
-    // sichtbar bleiben (gestaucht auf 464), statt dass oben 16 Zeilen wegfallen.
+    // Manufacturer theme 1920 × 480: a blue strip at the top, a green one at the bottom. Both must
+    // remain visible (stretched to 464), instead of the top 16 rows being dropped.
     let m = Catalog::builtin().find("turzx-9.2-usb").unwrap().clone();
     let mut src = RgbaImage::from_pixel(1920, 480, RED);
     for y in 0..32 {
@@ -234,7 +234,7 @@ fn vendor_canvas_is_squeezed_not_cut_on_92() {
             ..Placement::default()
         },
     );
-    // Design-Zeile 0 liegt jetzt am oberen Rand des sichtbaren Bereichs (Spalte 463).
+    // Design row 0 now lies at the top edge of the visible area (column 463).
     assert!(close(*out.get_pixel(460, 960), BLUE));
     assert!(close(*out.get_pixel(3, 960), GREEN));
     assert!(close(*out.get_pixel(240, 960), RED));
@@ -298,8 +298,8 @@ fn blend_over_mixes_by_alpha() {
 
 #[test]
 fn unscaled_fast_path_matches_general_path() {
-    // 1:1 und ganzzahlig verschoben nimmt den schnellen Weg. Mit Alpha 254 geht dasselbe Bild
-    // den allgemeinen Weg; beide müssen (bis auf Rundung) gleich sein.
+    // 1:1 and integer-shifted takes the fast path. With alpha 254 the same image takes the general
+    // path; both must be equal (apart from rounding).
     let pattern = |a: u8| {
         RgbaImage::from_fn(30, 14, |x, y| {
             Rgba([(x * 8) as u8, (y * 17) as u8, ((x + y) * 5) as u8, a])
@@ -328,7 +328,7 @@ fn unscaled_fast_path_matches_general_path() {
             let v = visible_in_design(vis, fb, rot);
             let src_w = v.width.max(30);
             let src_h = v.height.max(14);
-            // Quelle so groß, dass Füllen genau 1:1 ergibt.
+            // Source large enough that filling yields exactly 1:1.
             let fast_src =
                 RgbaImage::from_fn(src_w, src_h, |x, y| *pattern(255).get_pixel(x % 30, y % 14));
             let slow_src =
@@ -348,8 +348,8 @@ fn unscaled_fast_path_matches_general_path() {
 
 #[test]
 fn scaled_fast_path_matches_general_path() {
-    // Deckend → eigener bilinearer Weg; Alpha 254 → allgemeiner Weg (tiny-skia).
-    // Bis auf Rundung und den Rand müssen beide gleich aussehen.
+    // Cover → own bilinear path; alpha 254 → general path (tiny-skia). Apart from rounding and the
+    // edge, both must look the same.
     let make = |a: u8| {
         RgbaImage::from_fn(40, 24, |x, y| {
             Rgba([
@@ -402,8 +402,8 @@ fn scaled_fast_path_matches_general_path() {
 
 #[test]
 fn contain_keeps_exact_canvas_one_to_one_on_92() {
-    // Themes stehen auf „Einpassen“. Ein Theme in genau der Leinwandgröße muss trotzdem
-    // 1:1 erscheinen wie mit „Füllen“ (nicht um den verdeckten Rand verkleinert).
+    // Themes are set to "Fit". A theme in exactly the canvas size must still appear 1:1 as with
+    // "Fill" (not shrunk around the hidden edge).
     let m = Catalog::builtin().find("turzx-9.2-usb").unwrap().clone();
     let src = RgbaImage::from_pixel(1920, 480, RED);
     let place = |fit| Placement {
@@ -418,7 +418,7 @@ fn contain_keeps_exact_canvas_one_to_one_on_92() {
 
 #[test]
 fn small_theme_is_shown_whole_with_contain() {
-    // 3,5″-Theme (480 × 320, 3:2) auf einem 4:1-Display: ganz sichtbar, links und rechts schwarz.
+    // 3.5″ theme (480 × 320, 3:2) on a 4:1 display: fully visible, black on the left and right.
     let mut src = RgbaImage::from_pixel(480, 320, RED);
     for x in 0..480 {
         src.put_pixel(x, 0, BLUE);

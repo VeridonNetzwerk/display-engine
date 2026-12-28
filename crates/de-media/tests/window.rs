@@ -19,10 +19,10 @@ fn window_is_found_by_exe_and_title_then_exe_then_title() {
     ];
     let m = WindowMatch::parse("notepad.exe|Ohne Titel - Editor");
     assert_eq!(m.find(&list).unwrap().handle, 3);
-    // Titel geändert (andere Datei offen): gleiches Programm reicht.
+    // Title changed (another file open): same program is sufficient.
     let m = WindowMatch::parse("notepad.exe|Weg.txt - Editor");
     assert_eq!(m.find(&list).unwrap().handle, 2);
-    // Programm unbekannt: über den Titel.
+    // Program unknown: use the title.
     let m = WindowMatch::parse("OBS 30 - Szene");
     assert_eq!(m.find(&list).unwrap().handle, 1);
     assert!(WindowMatch::parse("x.exe|nichts").find(&list).is_none());
@@ -47,7 +47,7 @@ fn own_window_content_is_captured() {
     }
     unsafe {
         let inst = GetModuleHandleW(None).unwrap();
-        let brush = CreateSolidBrush(COLORREF(0x0030_20E0)); // BGR: rot E0, grün 20, blau 30
+        let brush = CreateSolidBrush(COLORREF(0x0030_20E0)); // BGR: red E0, green 20, blue 30
         let class = WNDCLASSW {
             lpfnWndProc: Some(proc_),
             hInstance: inst.into(),
@@ -113,7 +113,7 @@ fn local_html_page_is_rendered() {
         std::time::Duration::from_millis(200),
     )
     .unwrap();
-    // Die ersten Bilder können noch weiß sein, bis die Seite geladen ist.
+    // The first images may still be white until the page has loaded.
     let mut last = None;
     for _ in 0..40 {
         let f = src.next_frame().expect("Bild vom Browser");

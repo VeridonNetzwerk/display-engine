@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Bearbeiten von Themes für den Editor: Felder je Ebene, Verschieben, Größe ändern,
-//! Reihenfolge, Rückgängig. Alles ohne Oberfläche, damit es sich testen lässt.
+//! Editing themes for the editor: fields per layer, moving, resizing, order, undo. All without a
+//! UI, so it can be tested.
 //!
-//! Positionen zeigt der Editor in Leinwandpixeln, gespeichert werden weiter Anteile (0–1).
+//! The editor shows positions in canvas pixels; fractions (0–1) are stored.
 
 use crate::model::{
     Align, Anim, Canvas, ClockFormat, FORMAT, Fx, Layer, LayerEntry, Meta, PropKind, Rect,
@@ -10,7 +10,7 @@ use crate::model::{
 };
 use crate::package::{MAX_FILE_BYTES, MAX_LAYERS, MAX_TOTAL_BYTES, Package, safe_name};
 
-/// Art eines Eingabefelds.
+/// Type of an input field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldKind {
     Text,
@@ -22,36 +22,36 @@ pub enum FieldKind {
     Video,
     Font,
     Audio,
-    /// 3D-Datei (OBJ, STL).
+    /// 3D file (OBJ, STL).
     Model,
 }
 
-/// Ein Feld im Eigenschaftenbereich. `value` ist immer Text, so wie er im Feld steht.
+/// A field in the properties area. `value` is always text, exactly as it appears in the field.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Field {
     pub key: &'static str,
     pub kind: FieldKind,
     pub value: String,
-    /// Mögliche Werte bei `Choice` (Rohwerte, die Oberfläche übersetzt sie).
+    /// Possible values for `Choice` (raw values, which the UI translates).
     pub options: Vec<String>,
 }
 
-/// Warum eine Eingabe nicht übernommen wurde.
+/// Why an input was not accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldError {
-    /// Keine Zahl.
+    /// Not a number.
     Number,
-    /// Kein `#rrggbb` oder `#rrggbbaa`.
+    /// Not `#rrggbb` or `#rrggbbaa`.
     Color,
-    /// Zahl außerhalb des erlaubten Bereichs.
+    /// Number outside the allowed range.
     Range,
-    /// Wert nicht in der Auswahl.
+    /// Value not in the selection.
     Choice,
-    /// Feld gibt es bei dieser Ebene nicht.
+    /// Field does not exist on this layer.
     Unknown,
 }
 
-/// Ebenenarten in der Reihenfolge, in der der Editor sie anbietet.
+/// Layer types in the order in which the editor offers them.
 pub const LAYER_KINDS: [&str; 9] = [
     "rect", "image", "video", "text", "sensor", "bar", "ring", "graph", "clock",
 ];
@@ -86,7 +86,7 @@ const CLOCK_FORMATS: [&str; 15] = [
     "second",
 ];
 
-/// Kleinste Ebene in Pixeln.
+/// Smallest layer in pixels.
 use crate::arrange::MIN_PX;
 
 pub fn kind_of(l: &Layer) -> &'static str {
@@ -161,7 +161,7 @@ fn style_mut(l: &mut Layer) -> Option<&mut TextStyle> {
     }
 }
 
-/// Kurzer Inhalt für die Ebenenliste (Text, Sensorname, Bilddatei, Uhrmuster).
+/// Short content for the layer list (text, sensor name, image file, clock pattern).
 pub fn layer_detail(l: &Layer) -> String {
     match l {
         Layer::Rect { color, .. } => color.clone(),
@@ -184,7 +184,7 @@ pub fn layer_detail(l: &Layer) -> String {
     }
 }
 
-/// Leeres Theme in der Größe des Displays.
+/// Empty theme in the size of the display.
 pub fn blank(width: u32, height: u32, name: &str) -> Theme {
     Theme {
         format: FORMAT.into(),
@@ -219,10 +219,10 @@ fn style(size: f32, align: Align) -> TextStyle {
     }
 }
 
-/// Neue Ebene einer Art, mittig auf der Leinwand. `None` bei unbekannter Art.
-/// Bilder brauchen eine Datei und werden über [`add_image`] angelegt.
+/// New layer of a type, centered on the canvas. `None` for an unknown type. Images need a file and
+/// are created via [`add_image`].
 pub fn new_layer(kind: &str, canvas: &Canvas) -> Option<Layer> {
-    // Ungefähr quadratisch auf breiten wie hohen Leinwänden.
+    // Roughly square on wide as well as tall canvases.
     let aspect = canvas.width as f32 / canvas.height.max(1) as f32;
     let (w, h) = if aspect >= 1.0 {
         (0.3 / aspect.max(1.0) * 1.5, 0.45)
@@ -342,7 +342,7 @@ pub fn new_layer(kind: &str, canvas: &Canvas) -> Option<Layer> {
     })
 }
 
-/// Anzeige, die nur bei stummem Mikrofon erscheint: rote Fläche mit Text.
+/// Display that only appears with a muted microphone: red area with text.
 pub fn mic_indicator(canvas: &Canvas) -> Vec<LayerEntry> {
     let h = 0.14;
     let w = (h * canvas.height as f32 / canvas.width.max(1) as f32 * 4.0).min(0.9);
@@ -378,7 +378,7 @@ pub fn mic_indicator(canvas: &Canvas) -> Vec<LayerEntry> {
     .collect()
 }
 
-/// Ein Uhr-Teil als eigene Ebene.
+/// A clock part as its own layer.
 fn clock_part(rect: Rect, format: ClockFormat, mut s: TextStyle, bold: bool) -> Layer {
     s.bold = bold;
     Layer::Clock {
@@ -388,11 +388,11 @@ fn clock_part(rect: Rect, format: ClockFormat, mut s: TextStyle, bold: bool) -> 
     }
 }
 
-/// Getrennte Uhr: Stunde, blinkender Doppelpunkt und Minute als einzelne Ebenen, die man
-/// frei verschieben und färben kann. `stacked`: Stunde über Minute statt nebeneinander.
+/// Separate clock: hour, blinking colon and minute as individual layers that can be freely moved
+/// and colored. `stacked`: hour above minute instead of side by side.
 pub fn split_clock(canvas: &Canvas, stacked: bool) -> Vec<LayerEntry> {
     let (cw, ch) = (canvas.width as f32, canvas.height.max(1) as f32);
-    // Breite zweier fetter Ziffern je Schriftgröße
+    // Width of two bold digits per font size
     const PAIR: f32 = 1.3;
     if stacked {
         let size = 0.42_f32.min(0.8 * cw / (PAIR * ch));
@@ -449,7 +449,7 @@ pub fn split_clock(canvas: &Canvas, stacked: bool) -> Vec<LayerEntry> {
     ]
 }
 
-/// Datumsblock: großer Tag, daneben Wochentag und Datum als eigene Ebenen.
+/// Date block: large day, weekday and date beside it as separate layers.
 pub fn date_block(canvas: &Canvas) -> Vec<LayerEntry> {
     let (cw, ch) = (canvas.width as f32, canvas.height.max(1) as f32);
     let size = 0.4_f32.min(0.9 * cw / (5.5 * ch));
@@ -486,11 +486,11 @@ pub fn date_block(canvas: &Canvas) -> Vec<LayerEntry> {
     ]
 }
 
-/// Fertiger Musik-Player aus Cover, Titel, Künstler, Zeit und Fortschrittsbalken.
+/// Finished music player from cover, title, artist, time and progress bar.
 pub fn music_player(canvas: &Canvas) -> Vec<LayerEntry> {
     let (cw, ch) = (canvas.width as f32, canvas.height.max(1) as f32);
     let at = |x: f32, y: f32, w: f32, h: f32| Rect { x, y, w, h };
-    // Breit: Cover links, Texte daneben. Hoch: Cover oben, Texte darunter.
+    // Wide: cover on the left, texts beside it. Tall: cover on top, texts below.
     let (cover, x, w, y, line, align) = if cw >= ch {
         let h = 0.7_f32.min(0.4 * cw / ch);
         let cover_w = h * ch / cw;
@@ -560,8 +560,8 @@ pub fn music_player(canvas: &Canvas) -> Vec<LayerEntry> {
     out
 }
 
-/// Bild als Ebene hinzufügen. Die Datei kommt ins Theme (`assets/…`).
-/// Gibt den Index der neuen Ebene zurück.
+/// Add an image as a layer. The file goes into the theme (`assets/…`). Returns the index of the new
+/// layer.
 pub fn add_image(pkg: &mut Package, file_name: &str, bytes: Vec<u8>) -> Result<usize, String> {
     if pkg.theme.layers.len() >= MAX_LAYERS {
         return Err("layers".into());
@@ -570,7 +570,7 @@ pub fn add_image(pkg: &mut Package, file_name: &str, bytes: Vec<u8>) -> Result<u
     add_image_layer(pkg, &src)
 }
 
-/// Neue Bildebene für eine Datei, die schon im Theme liegt (`assets/…`).
+/// New image layer for a file that is already in the theme (`assets/…`).
 pub fn add_image_layer(pkg: &mut Package, src: &str) -> Result<usize, String> {
     if pkg.theme.layers.len() >= MAX_LAYERS {
         return Err("layers".into());
@@ -582,7 +582,7 @@ pub fn add_image_layer(pkg: &mut Package, src: &str) -> Result<usize, String> {
         pkg.theme.canvas.width as f32,
         pkg.theme.canvas.height as f32,
     );
-    // Seitenverhältnis des Bildes übernehmen, höchstens halbe Leinwand.
+    // Keep the image's aspect ratio, at most half the canvas.
     let dims = image::ImageReader::new(std::io::Cursor::new(bytes))
         .with_guessed_format()
         .ok()
@@ -609,8 +609,8 @@ pub fn add_image_layer(pkg: &mut Package, src: &str) -> Result<usize, String> {
     Ok(pkg.theme.layers.len() - 1)
 }
 
-/// Bilder heißen nach ihrem Inhalt: Fremde Themes speichern z. B. ein PNG unter „bild.jpg“, das
-/// lehnt der Freigabe-Server ab. `None`: kein Bild oder die Endung stimmt schon.
+/// Images are named after their content: foreign themes store, e.g., a PNG as "bild.jpg", which the
+/// approval server rejects. `None`: no image or the extension already matches.
 fn image_ext(bytes: &[u8], ext: &str) -> Option<String> {
     let now = ext.trim_start_matches('.').to_ascii_lowercase();
     let is = match bytes {
@@ -641,9 +641,8 @@ fn image_ext(bytes: &[u8], ext: &str) -> Option<String> {
     (!same).then(|| format!(".{is}"))
 }
 
-/// Legt eine Datei unter einem sicheren, freien Namen in `assets/` ab.
-/// Gleiche Datei unter gleichem Namen wird nicht doppelt abgelegt.
-/// Neue Ebene mit einem eigenen 3D-Objekt (die Datei wandert ins Theme).
+/// Stores a file under a safe, free name in `assets/`. The same file under the same name is not
+/// stored twice. New layer with its own 3D object (the file moves into the theme).
 pub fn add_model(pkg: &mut Package, file_name: &str, bytes: Vec<u8>) -> Result<usize, String> {
     if pkg.theme.layers.len() >= crate::package::MAX_LAYERS {
         return Err("layers".into());
@@ -727,8 +726,8 @@ pub fn import_asset(pkg: &mut Package, file_name: &str, bytes: Vec<u8>) -> Resul
     Err("name".into())
 }
 
-/// Wie oft jede Datei des Themes benutzt wird (Bilder, Videos, Schriften, Musik).
-/// Dateien, die nicht vorkommen, benutzt niemand.
+/// How often each file of the theme is used (images, videos, fonts, music). Files that do not occur
+/// are used by nobody.
 pub fn asset_uses(pkg: &Package) -> std::collections::HashMap<String, usize> {
     let mut uses = std::collections::HashMap::new();
     let mut add = |s: &str| {
@@ -757,13 +756,13 @@ pub fn asset_uses(pkg: &Package) -> std::collections::HashMap<String, usize> {
     uses
 }
 
-/// Entfernt Dateien, die keine Ebene mehr benutzt (vor dem Speichern).
+/// Removes files that no layer uses anymore (before saving).
 pub fn prune_assets(pkg: &mut Package) {
     let used = asset_uses(pkg);
     pkg.assets.retain(|k, _| used.contains_key(k));
 }
 
-/// Oberste Ebene unter dem Punkt (Leinwandanteile). Später gezeichnete Ebenen liegen oben.
+/// Topmost layer under the point (canvas fractions). Layers drawn later are on top.
 pub fn layer_at(theme: &Theme, fx: f32, fy: f32) -> Option<usize> {
     theme.layers.iter().enumerate().rev().find_map(|(i, l)| {
         let r = rect_of(l);
@@ -771,7 +770,7 @@ pub fn layer_at(theme: &Theme, fx: f32, fy: f32) -> Option<usize> {
     })
 }
 
-/// Schriftgröße der Ebene (Anteil der Leinwandhöhe), falls sie Schrift hat.
+/// Font size of the layer (fraction of canvas height), if it has text.
 pub fn font_size(l: &Layer) -> Option<f32> {
     style_of(l).map(|s| s.size)
 }
@@ -782,11 +781,11 @@ pub fn set_font_size(l: &mut Layer, size: f32) {
     }
 }
 
-/// Abstand in Pixeln, ab dem an Leinwandränder und -mitte eingerastet wird.
+/// Distance in pixels from which snapping occurs at canvas edges and center.
 pub const SNAP_PX: f32 = 8.0;
 
 fn snap(pos: f32, size: f32, extent: f32, on: bool) -> f32 {
-    // Ganze Pixel, damit Ränder scharf bleiben.
+    // Whole pixels, so edges stay sharp.
     let px = (pos * extent).round();
     if !on {
         return px / extent;
@@ -801,8 +800,8 @@ fn snap(pos: f32, size: f32, extent: f32, on: bool) -> f32 {
     px / extent
 }
 
-/// Verschiebt `base` um `dx`, `dy` (Leinwandanteile). Rastet an Rändern und Mitte ein und
-/// lässt immer ein Stück der Ebene auf der Leinwand.
+/// Moves `base` by `dx`, `dy` (canvas fractions). Snaps at edges and center and always leaves a
+/// part of the layer on the canvas.
 pub fn moved(base: Rect, dx: f32, dy: f32, canvas: &Canvas, snapping: bool) -> Rect {
     let (cw, ch) = (canvas.width as f32, canvas.height as f32);
     let keep_x = (MIN_PX / cw).min(base.w);
@@ -817,12 +816,12 @@ pub fn moved(base: Rect, dx: f32, dy: f32, canvas: &Canvas, snapping: bool) -> R
     }
 }
 
-/// Ändert die Größe von `base` an der unteren rechten Ecke.
+/// Changes the size of `base` at the bottom right corner.
 pub fn resized(base: Rect, dw: f32, dh: f32, canvas: &Canvas, snapping: bool) -> Rect {
     let (cw, ch) = (canvas.width as f32, canvas.height as f32);
     let mut w = (base.w + dw).max(MIN_PX / cw);
     let mut h = (base.h + dh).max(MIN_PX / ch);
-    // Rechte und untere Kante an Leinwandrand oder -mitte einrasten.
+    // Snap right and bottom edge to canvas edge or center.
     for (v, pos, extent) in [(&mut w, base.x, cw), (&mut h, base.y, ch)] {
         let edge = ((pos + *v) * extent).round();
         let mut out = edge;
@@ -844,8 +843,7 @@ pub fn resized(base: Rect, dw: f32, dh: f32, canvas: &Canvas, snapping: bool) ->
     }
 }
 
-/// Verschiebt Ebene `i` in der Zeichenreihenfolge (`up` = weiter nach oben/vorne).
-/// Gibt den neuen Index zurück.
+/// Moves layer `i` in the draw order (`up` = further up/front). Returns the new index.
 pub fn reorder(theme: &mut Theme, i: usize, up: bool) -> usize {
     let n = theme.layers.len();
     if i >= n {
@@ -860,7 +858,7 @@ pub fn reorder(theme: &mut Theme, i: usize, up: bool) -> usize {
     j
 }
 
-/// Kopie von Ebene `i`, etwas versetzt, direkt darüber. Gibt den neuen Index zurück.
+/// Copy of layer `i`, slightly offset, directly above it. Returns the new index.
 pub fn duplicate(theme: &mut Theme, i: usize) -> Option<usize> {
     if theme.layers.len() >= MAX_LAYERS {
         return None;
@@ -937,7 +935,7 @@ fn clock_name(f: ClockFormat) -> &'static str {
     }
 }
 
-/// Stichwörter aus einer Eingabe („anime, neon“): höchstens 12, je 30 Zeichen, ohne doppelte.
+/// Keywords from an input ("anime, neon"): at most 12, 30 characters each, no duplicates.
 pub fn parse_tags(input: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for t in input.split([',', ';']) {
@@ -951,7 +949,7 @@ pub fn parse_tags(input: &str) -> Vec<String> {
     out
 }
 
-/// Felder für die Leinwand (keine Ebene gewählt).
+/// Fields for the canvas (no layer selected).
 pub fn canvas_fields(theme: &Theme) -> Vec<Field> {
     let c = &theme.canvas;
     vec![
@@ -984,8 +982,8 @@ pub fn canvas_fields(theme: &Theme) -> Vec<Field> {
     ]
 }
 
-/// Felder für eine Ebene. `sensors` sind die Sensoren, die der Editor anbietet; ein Sensor
-/// der Ebene, den dieser PC nicht hat, bleibt trotzdem wählbar.
+/// Fields for a layer. `sensors` are the sensors the editor offers; a layer sensor that this PC
+/// does not have remains selectable.
 pub fn layer_fields(l: &Layer, canvas: &Canvas, sensors: &[String]) -> Vec<Field> {
     let (cw, ch) = (canvas.width, canvas.height);
     let r = rect_of(l);
@@ -1173,10 +1171,10 @@ pub fn layer_fields(l: &Layer, canvas: &Canvas, sensors: &[String]) -> Vec<Field
     f
 }
 
-/// Richtungen des Schriftverlaufs, in der Reihenfolge von `TextStyle::gradient_dir`.
+/// Directions of the text gradient, in the order of `TextStyle::gradient_dir`.
 const GRADIENT_DIRS: [&str; 4] = ["grad_h", "grad_v", "grad_d1", "grad_d2"];
 
-/// Farbe, die auch leer sein darf („-“ oder nichts: keine Farbe).
+/// Color, which may also be empty ("-" or nothing: no color).
 fn opt_col(v: &str) -> Result<String, FieldError> {
     match v.trim() {
         "" | "-" => Ok(String::new()),
@@ -1219,7 +1217,7 @@ fn boolean(v: &str) -> bool {
     matches!(v, "true" | "1" | "ja" | "yes")
 }
 
-/// Übernimmt eine Eingabe. Bei `Err` bleibt das Theme unverändert.
+/// Accepts an input. On `Err` the theme stays unchanged.
 pub fn set_field(
     theme: &mut Theme,
     sel: Option<usize>,
@@ -1286,7 +1284,7 @@ pub fn set_field(
         return set_fx(&mut e.fx, is_text, k, value, &props, ch);
     }
     let l = theme.layers.get_mut(i).ok_or(FieldError::Unknown)?;
-    // Lage und Größe (Pixel → Anteile)
+    // Position and size (pixels → fractions)
     match key {
         "x" => {
             rect_mut(l).x = (ranged(value, -4096.0, 8192.0)? / cw) as f32;
@@ -1306,7 +1304,7 @@ pub fn set_field(
         }
         _ => {}
     }
-    // Schrift
+    // Text
     if let Some(s) = style_mut(l) {
         match key {
             "font" => {
@@ -1497,21 +1495,20 @@ pub fn set_field(
     Ok(())
 }
 
-/// Rückgängig und Wiederholen über Kopien des Themes (ohne Dateien, die ändern sich nur
-/// durch Hinzufügen).
+/// Undo and redo via copies of the theme (without files, which only change by adding).
 #[derive(Default)]
 pub struct History {
     undo: Vec<Theme>,
     redo: Vec<Theme>,
-    /// Letzte Änderung (Ebene, Feld). Mehrere Tastendrücke im selben Feld sind ein Schritt.
+    /// Last change (layer, field). Several key presses in the same field are one step.
     last: Option<(Option<usize>, String)>,
 }
 
 const MAX_UNDO: usize = 200;
 
 impl History {
-    /// Vor einer Änderung aufrufen. `key` fasst aufeinanderfolgende Änderungen am selben
-    /// Feld zusammen; `None` ist immer ein eigener Schritt.
+    /// Call before a change. `key` groups consecutive changes to the same field; `None` is always
+    /// its own step.
     pub fn record(&mut self, before: &Theme, sel: Option<usize>, key: Option<&str>) {
         let this = key.map(|k| (sel, k.to_string()));
         if this.is_some() && this == self.last {
@@ -1525,7 +1522,7 @@ impl History {
         self.redo.clear();
     }
 
-    /// Nächste Änderung beginnt einen neuen Schritt (z. B. nach Auswahlwechsel).
+    /// Next change starts a new step (e.g. after a selection change).
     pub fn seal(&mut self) {
         self.last = None;
     }
@@ -1561,12 +1558,12 @@ impl History {
     }
 }
 
-// ---------------------------------------------------------------- Ebenen-Einstellungen (Fx)
+// ---------------------------------------------------------------- Layer settings (Fx)
 
-/// Auswahlwert für „keine Verknüpfung“.
+/// Selection value for "no link".
 pub const NO_LINK: &str = "-";
 
-/// Art einer eigenen Eigenschaft als Schlüssel.
+/// Kind of a custom property as key.
 pub fn prop_kind_key(k: &PropKind) -> &'static str {
     match k {
         PropKind::Color { .. } => "color",
@@ -1576,15 +1573,14 @@ pub fn prop_kind_key(k: &PropKind) -> &'static str {
     }
 }
 
-/// Arten eigener Eigenschaften in der Reihenfolge, in der der Editor sie anbietet.
+/// Kinds of custom properties in the order in which the editor offers them.
 pub const PROP_KINDS: [&str; 4] = ["color", "toggle", "slider", "text"];
 
-/// Höchstzahl eigener Eigenschaften je Theme.
+/// Maximum number of custom properties per theme.
 pub const MAX_PROPS: usize = 32;
 
-/// Felder für Name, Sichtbarkeit, Deckkraft, Drehung, Animation und Verknüpfungen einer Ebene.
-/// Schlüssel beginnen mit `fx_`; Verknüpfungen erscheinen nur, wenn passende Eigenschaften
-/// existieren.
+/// Fields for name, visibility, opacity, rotation, animation and links of a layer. Keys start with
+/// `fx_`; links appear only if matching properties exist.
 pub fn fx_fields(e: &LayerEntry, props: &[UserProp], canvas: &Canvas) -> Vec<Field> {
     let fx = &e.fx;
     let ch = canvas.height;
@@ -1648,7 +1644,7 @@ pub fn fx_fields(e: &LayerEntry, props: &[UserProp], canvas: &Canvas) -> Vec<Fie
         f.extend(link("fx_text_from", "text", &fx.text_from));
     }
     f.extend(link("fx_opacity_from", "slider", &fx.opacity_from));
-    // Feinheiten je nach Art der Ebene.
+    // Details depending on the kind of layer.
     match e.layer {
         Layer::Bar { .. } => {
             f.push(field(
@@ -1687,7 +1683,7 @@ pub fn fx_fields(e: &LayerEntry, props: &[UserProp], canvas: &Canvas) -> Vec<Fie
         }
         _ => {}
     }
-    // Zeiger: Bild dreht sich mit einem Sensorwert (z. B. Tachonadel).
+    // Pointer: image rotates with a sensor value (e.g. speedometer needle).
     if matches!(e.layer, Layer::Image { .. }) {
         f.push(field(
             "fx_rotate_from",
@@ -1766,7 +1762,7 @@ fn set_fx(
         "fill" => fx.fill = opt_col(value)?,
         "border" => {
             fx.border = opt_col(value)?;
-            // Ein neuer Rahmen soll sofort zu sehen sein.
+            // A new frame should be visible immediately.
             if !fx.border.is_empty() && fx.border_width == 0.0 {
                 fx.border_width = part("2")?;
             }
@@ -1806,9 +1802,9 @@ fn set_fx(
     Ok(())
 }
 
-// ---------------------------------------------------------------- Eigene Eigenschaften
+// ---------------------------------------------------------------- Custom properties
 
-/// Legt eine eigene Eigenschaft an und liefert ihre Stelle. `label` ist der Anzeigename.
+/// Creates a custom property and returns its position. `label` is the display name.
 pub fn add_prop(theme: &mut Theme, kind: &str, label: &str) -> Option<usize> {
     if theme.properties.len() >= MAX_PROPS {
         return None;
@@ -1844,7 +1840,7 @@ pub fn add_prop(theme: &mut Theme, kind: &str, label: &str) -> Option<usize> {
     Some(theme.properties.len() - 1)
 }
 
-/// Entfernt eine eigene Eigenschaft und löst alle Verknüpfungen darauf.
+/// Removes a custom property and clears all links to it.
 pub fn remove_prop(theme: &mut Theme, i: usize) {
     if i >= theme.properties.len() {
         return;
@@ -1864,8 +1860,8 @@ pub fn remove_prop(theme: &mut Theme, i: usize) {
     }
 }
 
-/// Ändert Name, Standardwert oder Grenzen einer eigenen Eigenschaft.
-/// `key`: `label`, `value`, `min` oder `max`.
+/// Changes the name, default value or limits of a custom property.
+/// `key`: `label`, `value`, `min` or `max`.
 pub fn set_prop(theme: &mut Theme, i: usize, key: &str, value: &str) -> Result<(), FieldError> {
     let p = theme.properties.get_mut(i).ok_or(FieldError::Unknown)?;
     if key == "label" {
@@ -1892,7 +1888,7 @@ pub fn set_prop(theme: &mut Theme, i: usize, key: &str, value: &str) -> Result<(
     Ok(())
 }
 
-/// Prüft einen Wert aus der Bibliothek gegen die Eigenschaft (für gespeicherte Werte).
+/// Checks a value from the library against the property (for stored values).
 pub fn valid_prop_value(p: &UserProp, value: &str) -> bool {
     match &p.kind {
         PropKind::Color { .. } => parse_color(value).is_some(),
@@ -1904,8 +1900,8 @@ pub fn valid_prop_value(p: &UserProp, value: &str) -> bool {
     }
 }
 
-/// Fügt ein Video als Ebene ein (ganze Leinwand, gefüllt). `poster`: optionales Standbild
-/// (PNG/JPEG-Bytes), das gezeigt wird, wo das Video nicht abgespielt werden kann.
+/// Inserts a video as a layer (full canvas, filled). `poster`: optional still image (PNG/JPEG
+/// bytes) that is shown where the video cannot be played.
 pub fn add_video(
     pkg: &mut Package,
     name: &str,

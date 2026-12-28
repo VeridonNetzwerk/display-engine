@@ -52,7 +52,7 @@ fn gif_plays_and_loops() {
     assert_eq!(f1.delay, Duration::from_millis(70));
     let f2 = src.next_frame().unwrap();
     assert!(close(f2.image.get_pixel(0, 0), [0, 0, 255], 8));
-    // Schleife: wieder rot
+    // Loop: red again
     let f3 = src.next_frame().unwrap();
     assert!(close(f3.image.get_pixel(0, 0), [255, 0, 0], 8));
 }
@@ -152,7 +152,7 @@ fn video_decodes_colors_timing_and_loops() {
         got[9]
     );
     assert_eq!(got[0].0[3], 255);
-    // Schleife: nach dem Ende wieder rot
+    // Loop: red again after the end
     let again = src.next_frame().unwrap();
     assert!(close(again.image.get_pixel(160, 128), [220, 30, 30], 40));
 }

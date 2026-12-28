@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! „Entdecken“: Liste aus dem Theme-Repository laden, filtern, herunterladen.
+//! "Discover": load, filter, and download the list from the theme repository.
 
 use super::feed;
 use super::*;
@@ -14,68 +14,67 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// Themes pro Seite: Kacheln und Vollansicht. Nur die Bilder der sichtbaren Seite werden geladen.
-/// Zuletzt geladene Liste im Datenordner.
+/// Themes per page: tiles and full view. Only the images of the visible page are loaded. Most
+/// recently loaded list in the data folder.
 const INDEX_CACHE: &str = "store-index.json";
 
 const PAGE_TILES: usize = 30;
 const PAGE_FULL: usize = 8;
-/// Gleichzeitige Downloads von Vorschaubildern.
+/// Concurrent downloads of preview images.
 const IMAGE_THREADS: usize = 4;
-/// Ähnliche Themes in der rechten Spalte.
-/// So viele Animationen bleiben im Speicher (nie auf der Platte).
+/// Similar themes in the right column. That many animations stay in memory (never on disk).
 const ANIM_CACHE: usize = 3;
-/// Höchstens so viele Bilder je Animation.
+/// At most that many images per animation.
 const ANIM_MAX_FRAMES: usize = 120;
 
-/// Bilder einer Vorschau-Animation mit Anzeigedauer (ms).
+/// Images of a preview animation with display duration (ms).
 type AnimFrames = Rc<Vec<(Image, u32)>>;
 
 #[derive(Default)]
 pub struct State {
     entries: Vec<Entry>,
-    /// Geladene Vorschaubilder (nur sichtbare Seite und gewähltes Theme): Kennung →
-    /// (geladene Breite, 0 = Original; Bild). Wird nicht gespeichert.
+    /// Loaded preview images (only the visible page and the selected theme): identifier → (loaded
+    /// width, 0 = original; image). Not saved.
     previews: HashMap<String, (u32, Image)>,
-    /// Kennungen, deren Bild gerade geladen wird (von den Ladefäden gepflegt).
+    /// Identifiers whose image is currently being loaded (maintained by the loading threads).
     inflight: Arc<Mutex<HashSet<String>>>,
-    /// Jede neue Seite bekommt eine neue Nummer; ältere Ladefäden hören dann auf.
+    /// Each new page gets a new number; older loading threads then stop.
     image_gen: Arc<AtomicU64>,
-    /// Kennungen auf der sichtbaren Seite
+    /// Identifiers on the visible page
     page_ids: Vec<String>,
-    /// Displaygröße, für die der Größenfilter zuletzt vorausgewählt wurde
+    /// Display size for which the size filter was last preselected
     size_for: String,
-    /// Reihenfolge „Für dich“: Kennung → Platz. Leer: beim nächsten Zeigen neu berechnen.
-    /// So springt nichts, während man klickt und installiert.
+    /// Order "For you": identifier → position. Empty: recompute at the next display. That way
+    /// nothing jumps while one clicks and installs.
     feed: HashMap<String, usize>,
     feed_seed: u64,
-    /// Liste der sichtbaren Seite (für Bilder, die nachkommen)
+    /// List of the visible page (for images that arrive later)
     items: Option<Rc<VecModel<DcItem>>>,
-    /// Bewertungen der letzten 30 Tage: Kennung → (Likes, Dislikes), für „Im Trend“
+    /// Ratings of the last 30 days: identifier → (likes, dislikes), for "Trending"
     pub(super) trend: HashMap<String, (u32, u32)>,
-    /// 0 nicht geladen, 1 lädt, 2 fertig, 3 Fehler
+    /// 0 not loaded, 1 loading, 2 done, 3 error
     state: i32,
     message: String,
     downloading: HashSet<String>,
-    /// Nach dem Herunterladen forken (Kennung), siehe `discover_fork`.
+    /// Fork after downloading (identifier), see `discover_fork`.
     fork_after: Option<String>,
     failed: HashSet<String>,
-    /// Heruntergeladene Themes: Kennung → Bibliothekseintrag
+    /// Downloaded themes: identifier → library entry
     pub(super) in_library: HashMap<String, u64>,
-    /// Anonyme Zahlen vom Server: Kennung → (Downloads, Favoriten)
+    /// Anonymous numbers from the server: identifier → (downloads, favorites)
     pub(super) stats: HashMap<String, (u32, u32)>,
-    /// Bewertungen vom Server: Kennung → (Likes, Dislikes)
+    /// Ratings from the server: identifier → (likes, dislikes)
     pub(super) votes: HashMap<String, (u32, u32)>,
-    /// Eigene Stimmen (1 Like, -1 Dislike), nur angemeldet.
+    /// Own votes (1 like, -1 dislike), only when signed in.
     pub(super) my_votes: HashMap<String, i32>,
     pub(super) signed_in: bool,
-    /// Kachel unter der Maus (leer: keine). Abgespielt wird sie, sonst das gewählte Theme.
+    /// Tile under the mouse (empty: none). It is played, otherwise the selected theme.
     hover: String,
     hover_leaving: bool,
-    /// Geladene Animationen (zuletzt benutzte hinten)
+    /// Loaded animations (most recently used at the back)
     anims: Vec<(String, AnimFrames)>,
     anim_loading: Option<String>,
-    /// Laufende Animation
+    /// Running animation
     anim_id: String,
     anim_frame: usize,
     anim_timer: Option<slint::Timer>,
@@ -102,9 +101,9 @@ fn fb_class(m: &Model) -> Option<(u32, u32)> {
     store::size_class(m.framebuffer.width, m.framebuffer.height)
 }
 
-/// Gemeinsame Größe für fast gleiche Auflösungen: gleiche lange Seite und höchstens 4 %
-/// Unterschied an der kurzen (480×1920, 464×1920 beim 9,2″ A092 und der sichtbare Bereich des
-/// 9,2″ gehören zusammen; 440×1920 vom 11,3″ nicht). Gewählt wird die größte bekannte.
+/// Common size for nearly the same resolutions: same long side and at most 4% difference on the
+/// short one (480×1920, 464×1920 on the 9.2″ A092 and the visible area of the
+/// 9.2″ belong together; 440×1920 from the 11.3″ does not). The largest known one is chosen.
 fn canon(c: (u32, u32)) -> (u32, u32) {
     let near = |x: (u32, u32)| x.1 == c.1 && x.0.abs_diff(c.0) * 100 <= x.0.max(c.0) * 4;
     catalog()
@@ -120,16 +119,15 @@ fn model_class(m: &Model) -> Option<(u32, u32)> {
     fb_class(m).map(canon)
 }
 
-/// Größe eines Eintrags als (Breite, Höhe): aus seiner Auflösung, sonst aus dem Display, für
-/// das er gemacht ist (dann quer). `None`: für beliebige Größen. Hoch- und Querformat sind
-/// verschiedene Größen.
+/// Size of an entry as (width, height): from its resolution, otherwise from the display it is made
+/// for (then landscape). `None`: for any sizes. Portrait and landscape are different sizes.
 fn class_of(e: &Entry) -> Option<(u32, u32)> {
     store::size_class(e.width, e.height)
         .or_else(|| catalog().find(&e.display).and_then(fb_class))
         .map(|c| oriented(canon(c), e.height > e.width))
 }
 
-/// (kurze, lange Seite) als (Breite, Höhe).
+/// (short, long side) as (width, height).
 fn oriented((short, long): (u32, u32), portrait: bool) -> (u32, u32) {
     if portrait {
         (short, long)
@@ -138,7 +136,7 @@ fn oriented((short, long): (u32, u32), portrait: bool) -> (u32, u32) {
     }
 }
 
-/// Größe des gewählten Displays so, wie es gerade gedreht ist.
+/// Size of the selected display as it is currently rotated.
 fn display_class(model: Option<&Model>, full: Option<(u32, u32)>) -> Option<(u32, u32)> {
     let c = model.and_then(model_class)?;
     Some(oriented(c, full.is_some_and(|(w, h)| h > w)))
@@ -148,8 +146,8 @@ fn class_key(c: Option<(u32, u32)>) -> String {
     c.map_or_else(|| "any".into(), |(a, b)| format!("{a}x{b}"))
 }
 
-/// Seitenverhältnis lange : kurze Seite, gängige Werte als „16:9“, „4:1“; sonst „4,36:1“.
-/// Die Zollangabe sagt über die Form nichts aus, das Verhältnis schon.
+/// Aspect ratio long : short side, common values as "16:9", "4:1"; otherwise "4.36:1". The inch
+/// figure says nothing about the shape, the ratio does.
 fn ratio_text(c: (u32, u32)) -> String {
     let r = ratio_value(c);
     const COMMON: [(u32, u32); 14] = [
@@ -182,7 +180,7 @@ fn ratio_text(c: (u32, u32)) -> String {
     }
 }
 
-/// Verhältnis lange : kurze Seite als Zahl (zum Sortieren).
+/// Ratio long : short side as a number (for sorting).
 fn ratio_value((a, b): (u32, u32)) -> f32 {
     b.max(a) as f32 / b.min(a).max(1) as f32
 }
@@ -191,7 +189,7 @@ fn res_text((w, h): (u32, u32)) -> String {
     format!("{w} \u{d7} {h}")
 }
 
-/// Beschriftung einer Größenklasse: (Seitenverhältnis, Auflösung).
+/// Label of a size class: (aspect ratio, resolution).
 fn class_label(c: Option<(u32, u32)>) -> (String, String) {
     match c {
         None => (t("dc.size.any"), String::new()),
@@ -199,7 +197,7 @@ fn class_label(c: Option<(u32, u32)>) -> (String, String) {
     }
 }
 
-/// Angezeigter Name einer Farbe: bekannte Schlüssel übersetzt, sonst wie eingegeben.
+/// Displayed name of a color: known keys translated, otherwise as entered.
 pub(super) fn lang_label(v: &str) -> String {
     if store::LANGUAGES.contains(&v) {
         t(&format!("lang.{v}"))
@@ -216,11 +214,11 @@ pub(super) fn color_label(v: &str) -> String {
     }
 }
 
-/// Gespeicherter Wert einer Farbe: passt sie zu einer bekannten Farbe (Schlüssel, Name oder
-/// Teil davon wie „Schwarz“ in „Schwarz / dunkel“), deren Schlüssel, sonst der Text.
+/// Stored value of a color: does it match a known color (key, name or part of it like "Black" in
+/// "Black / dark"), whose key, otherwise the text.
 pub(super) fn color_key(v: &str) -> String {
     let f = store::fold_key(v);
-    // Ältere Antworten und Eingaben „dunkel“/„hell“ bleiben Schwarz bzw. Weiß.
+    // Older answers and inputs "dark"/"light" remain Black and White.
     match f.as_str() {
         "dunkel" | "dark" => return "black".into(),
         "hell" | "light" => return "white".into(),
@@ -238,7 +236,7 @@ pub(super) fn color_key(v: &str) -> String {
     v.trim().to_string()
 }
 
-/// Antworten aus dem Fragebogen als Zeilen („Anime: Naruto“).
+/// Answers from the questionnaire as lines ("Anime: Naruto").
 fn detail_lines(e: &Entry) -> String {
     let mut keys: Vec<&str> = store::questions_for(&e.categories)
         .into_iter()
@@ -268,7 +266,7 @@ fn detail_lines(e: &Entry) -> String {
 }
 
 impl App {
-    /// Reiter geöffnet: beim ersten Mal die Liste laden.
+    /// Tab opened: load the list the first time.
     fn discover_opened(&mut self) {
         if self.discover.state == 0 {
             self.discover_refresh();
@@ -277,19 +275,18 @@ impl App {
         }
     }
 
-    /// Liste laden, falls noch nicht geschehen (für Vorschläge beim Teilen). Bilder lädt das
-    /// nicht: die kommen erst, wenn „Entdecken“ zu sehen ist.
+    /// Load the list if it hasn't happened yet (for suggestions when sharing). Images don't load
+    /// it: those only come when "Discover" is visible.
     pub(super) fn discover_load_quietly(&mut self) {
         if self.discover.state == 0 || self.discover.state == 3 {
             self.discover_refresh();
         }
     }
 
-    /// Alle Antworten auf eine Frage mit Anzahl (gleiche Schreibweise zusammengefasst, die
-    /// häufigste Schreibweise gewinnt).
-    /// Likes aller Themes mit dieser Antwort (wie bei Medal neben der Anzahl), je `fold_key`
-    /// der angezeigten Schreibweise (Farben übersetzt).
-    /// Themes einer Kategorie und deren Likes zusammen.
+    /// All answers to one question with count (identical spellings merged, the most frequent
+    /// spelling wins). Likes of all themes with this answer (as with Medal next to the count), per
+    /// `fold_key` of the displayed spelling (colors translated). Themes of a category and their
+    /// likes combined.
     pub(super) fn discover_category_stats(&self, cat: &str) -> (usize, u32) {
         let mut out = (0, 0);
         for e in self.discover.entries.iter().filter(|e| e.in_category(cat)) {
@@ -299,7 +296,7 @@ impl App {
         out
     }
 
-    /// Likes je Antwort auf `key`, nur aus Themes, für die `keep` gilt.
+    /// Likes per answer on `key`, only from themes for which `keep` applies.
     pub(super) fn discover_likes(
         &self,
         key: &str,
@@ -320,7 +317,7 @@ impl App {
         out
     }
 
-    /// Antworten auf `key` mit Anzahl Themes, nur aus Themes, für die `keep` gilt.
+    /// Answers on `key` with number of themes, only from themes for which `keep` applies.
     pub(super) fn discover_answers(
         &self,
         key: &str,
@@ -345,7 +342,7 @@ impl App {
             .collect()
     }
 
-    /// Reihenfolge „Für dich“ aus dem, was man installiert, gemerkt und bewertet hat.
+    /// "For you" order from what one has installed, bookmarked and rated.
     fn build_feed(&self, fits: &dyn Fn(&Entry) -> bool) -> HashMap<String, usize> {
         let d = &self.discover;
         feed::rank(
@@ -390,7 +387,7 @@ impl App {
         std::thread::spawn(move || {
             let r = store::get(store::INDEX_URL, store::MAX_INDEX).and_then(|b| {
                 let v = store::parse_index(&b)?;
-                // Für den nächsten Start: Namen und Autoren der Bibliothek ohne Netz.
+                // For the next start: names and authors of the library without network.
                 if let Some(p) = cache {
                     let _ = std::fs::write(p, &b);
                 }
@@ -400,8 +397,8 @@ impl App {
         });
     }
 
-    /// Beim Start: die zuletzt geladene Liste, damit heruntergeladene Themes in der
-    /// Bibliothek Namen, Autor und Bewertung behalten.
+    /// At start: the last loaded list, so that downloaded themes in the library keep name, author
+    /// and rating.
     pub fn discover_restore(&mut self) {
         let Some(dir) = self.dir.clone() else { return };
         if let Some(v) = std::fs::read(dir.join(INDEX_CACHE))
@@ -422,27 +419,27 @@ impl App {
         }
     }
 
-    /// Name eines Bibliothekseintrags: bei Themes aus „Entdecken“ deren Titel.
+    /// Name of a library entry: for themes from "Discover" their title.
     pub(super) fn shown_title(&self, i: &de_core::library::Item) -> String {
         self.discover_id_of(i.id)
             .and_then(|id| self.discover.entries.iter().find(|e| e.id == id))
             .map_or_else(|| i.title(), |e| e.title.clone())
     }
 
-    /// Eintrag der Liste zu einem Bibliothekseintrag aus „Entdecken“.
+    /// Entry of the list for a library entry from "Discover".
     pub(super) fn discover_entry_of(&self, lib: u64) -> Option<&Entry> {
         let id = self.discover_id_of(lib)?;
         self.discover.entries.iter().find(|e| e.id == id)
     }
 
-    /// Autor eines Bibliothekseintrags aus „Entdecken“ (sonst leer).
+    /// Author of a library entry from "Discover" (otherwise empty).
     pub(super) fn discover_author(&self, lib: u64) -> String {
         self.discover_id_of(lib)
             .and_then(|id| self.discover.entries.iter().find(|e| e.id == id))
             .map_or_else(String::new, |e| e.author.clone())
     }
 
-    /// Autor und Bewertung des gewählten Bibliothekseintrags.
+    /// Author and rating of the selected library entry.
     pub(super) fn push_library_meta(&self) {
         let Some(w) = &self.window else { return };
         let g = w.global::<Dc>();
@@ -466,7 +463,7 @@ impl App {
         match r {
             Ok(v) => {
                 self.discover.state = 2;
-                // Neu geladen (auch über den Knopf): neu mischen.
+                // Newly loaded (also via the button): reshuffle anew.
                 self.discover.feed.clear();
                 self.discover.feed_seed = self.discover.feed_seed.wrapping_add(2);
                 self.discover.message.clear();
@@ -484,11 +481,10 @@ impl App {
         self.push_discover();
     }
 
-    /// Benötigte Bildbreite in Pixeln: Kachel und rechte Spalte (etwa 300 px) oder in der
-    /// Vollansicht die Breite der Liste.
-    /// Benötigte Bildbreite für einen Eintrag: Vollansicht so breit wie die Liste; Kachel füllt
-    /// ein Quadrat (breite Bilder brauchen also Kante × Seitenverhältnis), mindestens die rechte
-    /// Spalte (etwa 300 px).
+    /// Required image width in pixels: tile and right column (about 300 px) or in the full view the
+    /// width of the list. Required image width for an entry: full view as wide as the list; tile
+    /// fills a square (wide images therefore need edge × aspect ratio), at least the right column
+    /// (about 300 px).
     fn discover_need_px(&self, full: bool, aspect: Option<f32>) -> u32 {
         let Some(w) = &self.window else { return 640 };
         let s = w.window().scale_factor().max(0.5);
@@ -502,14 +498,14 @@ impl App {
         }
     }
 
-    /// Kachelgröße geändert: Bilder in passender Schärfe nachladen.
+    /// Tile size changed: reload images at matching sharpness.
     pub(super) fn discover_tile_resized(&mut self) {
         if self.discover.state == 2 {
             self.discover_images();
         }
     }
 
-    /// Bilder der sichtbaren Seite (und des gewählten Themes) laden, andere vergessen.
+    /// Load images of the visible page (and of the selected theme), forget others.
     fn discover_images(&mut self) {
         let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
             return;
@@ -523,7 +519,7 @@ impl App {
         self.discover
             .previews
             .retain(|id, _| wanted.iter().any(|w| w == id));
-        // Nur laden, solange „Entdecken“ zu sehen ist.
+        // Only load while "Discover" is visible.
         if w.get_tab() != 1 {
             return;
         }
@@ -540,7 +536,7 @@ impl App {
             .filter_map(|id| {
                 let e = self.discover.entries.iter().find(|e| &e.id == id)?;
                 let (step, rel) = e.preview_for(self.discover_need_px(full, e.preview_aspect()))?;
-                // Schon da in dieser Größe oder größer (Original zählt als größte).
+                // Already there at this size or larger (original counts as the largest).
                 match self.discover.previews.get(id) {
                     Some((have, _)) if *have == 0 || (step != 0 && *have >= step) => None,
                     _ => Some((id.clone(), step, store::url_of(rel))),
@@ -551,7 +547,7 @@ impl App {
         if jobs.is_empty() {
             return;
         }
-        // Von hinten abgeholt: umdrehen, damit die Seite von oben nach unten lädt.
+        // Picked up from the back: flip it, so the page loads from top to bottom.
         let mut jobs = jobs;
         jobs.reverse();
         let queue = Arc::new(Mutex::new(jobs));
@@ -563,7 +559,7 @@ impl App {
             );
             std::thread::spawn(move || {
                 loop {
-                    // Neue Seite gewählt: Rest dieser Seite nicht mehr laden.
+                    // New page chosen: no longer load the rest of this page.
                     if current.load(Ordering::SeqCst) != generation {
                         return;
                     }
@@ -577,7 +573,7 @@ impl App {
                         .ok()
                         .and_then(|b| image::load_from_memory(&b).ok())
                         .map(|img| {
-                            // Sehr große Originale verkleinern.
+                            // Shrink very large originals.
                             let max = de_theme::package::PREVIEW_MAX;
                             if img.width().max(img.height()) > max {
                                 img.thumbnail(max, max)
@@ -597,7 +593,7 @@ impl App {
         }
     }
 
-    /// Ein Bild ist da: nur die eine Kachel (und die rechte Spalte) neu zeichnen.
+    /// An image is there: only redraw the one tile (and the right column).
     fn discover_image(&mut self, id: String, step: u32, img: image::RgbaImage) {
         let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
             return;
@@ -636,7 +632,7 @@ impl App {
         }
     }
 
-    /// Schon heruntergeladene Themes in der Bibliothek finden.
+    /// Find already downloaded themes in the library.
     fn discover_scan_library(&mut self) {
         let Some(dir) = self.dir.as_ref().map(|d| themes_dir(d)) else {
             return;
@@ -678,7 +674,7 @@ impl App {
                 std::fs::create_dir_all(&dir).map_err(|x| x.to_string())?;
                 let tmp = dir.join(format!("{}.part", e.id));
                 std::fs::write(&tmp, &bytes).map_err(|x| x.to_string())?;
-                // Wie jede andere Theme-Datei prüfen, bevor sie in die Bibliothek kommt.
+                // Check like any other theme file before it goes into the library.
                 if let Err(x) = de_theme::Package::load(&tmp) {
                     let _ = std::fs::remove_file(&tmp);
                     return Err(x.to_string());
@@ -691,7 +687,7 @@ impl App {
         });
     }
 
-    /// Eigene Version eines Themes aus „Entdecken“ anlegen (vorher herunterladen, falls nötig).
+    /// Create your own version of a theme from "Discover" (download it beforehand, if needed).
     fn discover_fork(&mut self, id: String) {
         if let Some(path) = self.discover_installed_path(&id) {
             let parent = self.discover_entry(&id).map(|e| de_theme::model::ForkOf {
@@ -706,7 +702,7 @@ impl App {
         }
     }
 
-    /// Kennung in „Entdecken“ eines heruntergeladenen Bibliothekseintrags.
+    /// Identifier in "Discover" of a downloaded library entry.
     pub(super) fn discover_id_of(&self, lib: u64) -> Option<String> {
         self.discover
             .in_library
@@ -740,7 +736,7 @@ impl App {
                     self.stats_send(&id, "download");
                     self.discover.in_library.insert(id.clone(), lib_id);
                     self.schedule_save();
-                    // Vorschaubild erzeugen, sonst bleibt die Kachel leer.
+                    // Generate a preview image, otherwise the tile stays empty.
                     if let Some(i) = self.library.get(lib_id) {
                         let _ = self.thumbs_tx.send(self.thumb_job(i));
                     }
@@ -763,8 +759,8 @@ impl App {
         self.push_discover();
     }
 
-    /// Installiertes Theme entfernen: aus der Bibliothek nehmen und die heruntergeladene
-    /// Kopie löschen (nur die eigene Datei `<Themes>/<id>.detheme`).
+    /// Remove an installed theme: take it out of the library and delete the downloaded copy (only
+    /// your own file `<Themes>/<id>.detheme`).
     fn discover_remove(&mut self, id: String) {
         let Some(lib) = self.discover.in_library.remove(&id) else {
             return;
@@ -792,10 +788,10 @@ impl App {
         self.push_discover();
     }
 
-    // ------------------------------------------------------------ Vorschau-Animation
+    // ------------------------------------------------------------ Preview animation
 
-    /// Maus über einer Kachel (`on`) oder weg. Weg erst kurz später, damit der Wechsel zwischen
-    /// Kachel und Knopf darauf nicht flackert.
+    /// Mouse over a tile (`on`) or away. Away only shortly afterwards, so that the switch between
+    /// the tile and the button does not flicker.
     fn discover_hover(&mut self, id: String, on: bool) {
         self.tile_hover(format!("dc:{id}"), on);
         if on {
@@ -816,8 +812,8 @@ impl App {
         }
     }
 
-    /// Welche Animation laufen soll: Kachel unter der Maus, sonst das gewählte Theme. Es läuft
-    /// immer höchstens eine.
+    /// Which animation should run: the tile under the mouse, otherwise the selected theme. It
+    /// always runs at most one.
     fn discover_anim_update(&mut self) {
         let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
             return;
@@ -851,7 +847,7 @@ impl App {
             self.discover_anim_start(target, frames);
             return;
         }
-        // Erst laden; bis dahin zeigt die Kachel das Standbild.
+        // Load first; until then the tile shows the still image.
         self.discover_anim_stop();
         if self.discover.anim_loading.as_deref() == Some(target.as_str()) {
             return;
@@ -914,7 +910,7 @@ impl App {
         let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
             return;
         };
-        // Reiter gewechselt: anhalten.
+        // Tab changed: stop.
         if w.get_tab() != 1 {
             self.discover_anim_stop();
             return;
@@ -945,12 +941,12 @@ impl App {
         }
     }
 
-    /// Eintrag der Theme-Liste (Kopie).
+    /// Entry of the theme list (copy).
     pub(super) fn discover_entry(&self, id: &str) -> Option<Entry> {
         self.discover.entries.iter().find(|e| e.id == id).cloned()
     }
 
-    /// Datei eines installierten Themes, falls vorhanden.
+    /// File of an installed theme, if present.
     pub(super) fn discover_installed_path(&self, id: &str) -> Option<PathBuf> {
         let lib = *self.discover.in_library.get(id)?;
         self.library
@@ -968,7 +964,7 @@ impl App {
         }
     }
 
-    /// Ein Eintrag für die Oberfläche.
+    /// An entry for the interface.
     fn dc_item(&self, e: &Entry, fits: bool) -> DcItem {
         let state = if self.discover.downloading.contains(&e.id) {
             1
@@ -1040,7 +1036,7 @@ impl App {
             }
             .into(),
             has_preview: preview.is_some(),
-            // Seitenverhältnis aus der Liste, damit die Vollansicht nicht springt.
+            // Aspect ratio from the list, so that the full view does not jump.
             aspect: preview
                 .as_ref()
                 .map(|p| {
@@ -1062,8 +1058,8 @@ impl App {
         }
     }
 
-    /// Gespeicherte Filter in die Oberfläche (beim Öffnen des Fensters). Beim allerersten Mal
-    /// zeigt „Entdecken“ die Größe des eigenen Displays.
+    /// Saved filters into the interface (when opening the window). The very first time, "Discover"
+    /// shows the size of your own display.
     pub(super) fn discover_restore_filters(&self, w: &AppWindow) {
         let g = w.global::<Dc>();
         if let Some(f) = &self.settings.discover_filters {
@@ -1078,7 +1074,7 @@ impl App {
         }
     }
 
-    /// Filter geändert: zur ersten Seite, Filter merken, neu zeigen.
+    /// Filter changed: go to the first page, remember the filter, show anew.
     fn discover_filter_changed(&mut self) {
         let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
             return;
@@ -1156,8 +1152,8 @@ impl App {
         let hide_installed = g.get_hide_installed();
         let model = self.current_model();
         let full = self.full_size();
-        // Die Größe des gewählten Displays ist vorausgewählt; eine eigene Wahl bleibt, bis
-        // ein anderes Display (oder eine andere Drehung) gewählt wird.
+        // The size of the selected display is preselected; your own choice remains until another
+        // display (or another rotation) is selected.
         let mine = display_class(model.as_ref(), full);
         let mine_key = mine.map(|c| class_key(Some(c)));
         if let Some(k) = mine_key.clone()
@@ -1169,7 +1165,7 @@ impl App {
                 .entries
                 .iter()
                 .any(|e| class_key(class_of(e)) == k);
-            // Eine gewählte Ausrichtung, zu der das Display nicht passt, bleibt bestehen.
+            // A selected orientation that the display does not match remains in effect.
             let orient = g.get_orient();
             let fits_orient =
                 orient.is_empty() || mine.is_some_and(|(w, h)| (h > w) == (orient == "portrait"));
@@ -1181,10 +1177,10 @@ impl App {
         let fits = |e: &Entry| -> bool {
             match (&model, full) {
                 (Some(m), _) if !e.display.is_empty() && e.display == m.id => true,
-                // gleiche Größenklasse (z. B. 8,8" und 9,2")
+                // same size class (e.g. 8.8" and 9.2")
                 (Some(_), _) if class_of(e).is_some() && class_of(e) == mine => true,
                 (_, Some((fw, fh))) if e.width > 0 && e.height > 0 => {
-                    // gleiches Seitenverhältnis (auf 2 % genau)
+                    // same aspect ratio (accurate to 2 %)
                     let a = e.width as f32 / e.height as f32;
                     let b = fw as f32 / fh as f32;
                     (a / b - 1.0).abs() < 0.02
@@ -1193,7 +1189,7 @@ impl App {
                 _ => e.display.is_empty() && e.width == 0,
             }
         };
-        // Favoriten oder eigene Sammlung
+        // Favorites or your own collection
         let list = g.get_list().to_string();
         let list_ids: Option<HashSet<&str>> = match list.as_str() {
             "" => None,
@@ -1204,7 +1200,7 @@ impl App {
                     .unwrap_or_default(),
             ),
         };
-        // Suche: jedes Wort muss passen; Treffer im Titel zählen mehr.
+        // Search: every word must match; hits in the title count more.
         let mut scores: HashMap<&str, u32> = HashMap::new();
         let mut base: Vec<&Entry> = self
             .discover
@@ -1234,7 +1230,7 @@ impl App {
                 }
             })
             .collect();
-        // Seitenleiste wie in Wallpaper Engine: jede Gruppe zählt mit den übrigen Filtern.
+        // Sidebar as in Wallpaper Engine: every group counts together with the other filters.
         let cat = g.get_category().to_string();
         let size = g.get_size().to_string();
         let sub = g.get_sub().to_string();
@@ -1243,16 +1239,16 @@ impl App {
             .iter()
             .map(|e| (e.id.as_str(), class_key(class_of(e))))
             .collect();
-        // Themes für beliebige Größen passen in jede Größe.
+        // Themes for any size fit into every size.
         let in_size = |e: &Entry, s: &str| -> bool {
             let k = keys[e.id.as_str()].as_str();
             s.is_empty() || k == s || (k == "any" && s != "any")
         };
         let in_cat = |e: &Entry| cat.is_empty() || e.in_category(&cat);
-        // Unterfilter: erste Frage der Kategorie (z. B. welcher Anime); gleiche Antworten in
-        // anderer Schreibweise („Genshin-Impact“, „genshin impact“) zählen zusammen.
+        // Subfilter: first question of the category (e.g. which anime); identical answers in other
+        // spelling ("Genshin-Impact", "genshin impact") are counted together.
         let sub_key = store::questions(&cat).first().copied().unwrap_or("");
-        // Mehrere Antworten: das Theme zählt bei jeder (z. B. zwei Animes).
+        // Multiple answers: the theme counts for each of them (e.g. two animes).
         let subs_of = |e: &Entry| -> Vec<(String, String)> {
             let mut v: Vec<(String, String)> = e
                 .values(sub_key)
@@ -1264,7 +1260,7 @@ impl App {
             v
         };
         let in_sub = |e: &Entry| sub.is_empty() || e.has_value(sub_key, &sub);
-        // Haupt- oder Akzentfarbe: wer „Rot“ sucht, will auch rote Akzente sehen.
+        // Main or accent color: whoever searches for "Red" also wants to see red accents.
         let lang = g.get_lang().to_string();
         let in_lang = |e: &Entry| lang.is_empty() || e.has_value(store::LANGUAGE_KEY, &lang);
         let in_tone = |e: &Entry| {
@@ -1272,8 +1268,8 @@ impl App {
         };
         let in_color = |e: &Entry| in_tone(e) && in_lang(e);
 
-        // Ausrichtung gilt für alles Weitere; ihre eigenen Zahlen zählen ohne das Format,
-        // denn ein Format hat schon eine Ausrichtung. Themes für jede Größe passen immer.
+        // Orientation applies to everything else; its own numbers count without the format, since a
+        // format already has an orientation. Themes for any size always fit.
         let orient = g.get_orient().to_string();
         let turned = |e: &Entry, o: &str| {
             o.is_empty() || class_of(e).is_none_or(|(w, h)| (h > w) == (o == "portrait"))
@@ -1323,7 +1319,7 @@ impl App {
         }
         g.set_cats(ModelRc::new(VecModel::from(cats)));
 
-        // Unterfilter der Kategorie: die häufigsten Antworten, Schreibweise der ersten.
+        // Subfilter of the category: the most frequent answers, spelling of the first one.
         let for_subs: Vec<&Entry> = base
             .iter()
             .copied()
@@ -1370,7 +1366,7 @@ impl App {
         g.set_sub_title(t(&format!("dc.sub.{sub_key}")).into());
         g.set_subs(ModelRc::new(VecModel::from(subs)));
 
-        // Größen: alle vorkommenden, dazu die des eigenen Displays und die gewählte.
+        // Sizes: all occurring ones, plus that of your own display and the selected one.
         let in_c: Vec<&Entry> = base
             .iter()
             .copied()
@@ -1386,7 +1382,7 @@ impl App {
         }
         classes.sort();
         classes.dedup();
-        // Eigenes Display zuerst, dann nach Seitenverhältnis und Fläche, „beliebig“ zuletzt.
+        // Your own display first, then by aspect ratio and area, "any" last.
         let order = |c: &Option<(u32, u32)>| -> (u8, f32, u32) {
             match c {
                 None => (2, 0.0, 0),
@@ -1428,7 +1424,7 @@ impl App {
         }
         g.set_sizes(ModelRc::new(VecModel::from(sizes)));
 
-        // Farben: nur vorkommende (und die gewählte).
+        // Colors: only occurring ones (and the selected one).
         let for_colors: Vec<&Entry> = base
             .iter()
             .copied()
@@ -1455,7 +1451,7 @@ impl App {
                 });
             }
         }
-        // Frei eingegebene Farben („Türkis-Grün“): häufigste Schreibweise, ohne Farbpunkt.
+        // Freely entered colors ("Turquoise-green"): most frequent spelling, without color point.
         let mut free: Vec<(String, String, i32)> = Vec::new();
         for e in &for_colors {
             for v in e.all_colors() {
@@ -1503,7 +1499,7 @@ impl App {
             );
         }
         g.set_colors(ModelRc::new(VecModel::from(colors)));
-        // Sprachen: gezählt mit allen anderen Filtern, ohne die Sprache selbst.
+        // Languages: counted with all other filters, without the language itself.
         let for_lang: Vec<&Entry> = base
             .iter()
             .copied()
@@ -1537,7 +1533,7 @@ impl App {
         }
         g.set_langs(ModelRc::new(VecModel::from(langs)));
 
-        // Aktive Filter als Chips.
+        // Active filters as chips.
         let chip = |key: &str, label: String| DcCat {
             key: key.into(),
             label: label.into(),
@@ -1587,7 +1583,7 @@ impl App {
             chips.push(chip("list", list_name(&list)));
         }
 
-        // Seitenleiste „Meine Sammlungen“ (gezählt: nur vorhandene Themes).
+        // Sidebar "My collections" (counted: only existing themes).
         let mut lists = Vec::new();
         for (i, l) in self.settings.collections.iter().enumerate() {
             lists.push(DcCat {
@@ -1599,7 +1595,7 @@ impl App {
         }
         g.set_lists(ModelRc::new(VecModel::from(lists)));
 
-        // Kopf über der Liste: Autorenseite oder Sammlung.
+        // Header above the list: author page or collection.
         if !author.is_empty() {
             let mine: Vec<&Entry> = self
                 .discover
@@ -1685,13 +1681,13 @@ impl App {
             6 => v.sort_by(|a, b| b.added.cmp(&a.added)),
             _ => v.sort_by_key(|e| self.discover.feed.get(&e.id).copied().unwrap_or(usize::MAX)),
         }
-        // Mit Suche: bester Treffer zuerst, bei Gleichstand die gewählte Sortierung.
+        // With search: best match first, on a tie the chosen sort order.
         if !query.is_empty() {
             v.sort_by_key(|e| std::cmp::Reverse(scores.get(e.id.as_str()).copied().unwrap_or(0)));
         }
 
-        // Ein Album (dasselbe Theme in mehreren Größen) ist eine Kachel. Gezeigt wird die
-        // gewählte Größe, sonst die passende, sonst die erste in der Sortierung.
+        // An album (the same theme in several sizes) is one tile. Shown is the given size,
+        // otherwise a matching one, otherwise the first in the sort order.
         let selected = g.get_selected().to_string();
         let mut albums: Vec<(String, &Entry)> = Vec::new();
         for e in v {
@@ -1706,7 +1702,7 @@ impl App {
             }
         }
         let v: Vec<&Entry> = albums.iter().map(|a| a.1).collect();
-        // Je Album: (Themes, verschiedene Größen).
+        // Per album: (themes, different sizes).
         let mut sizes_of: HashMap<String, (usize, HashSet<(u32, u32)>)> = HashMap::new();
         for e in &self.discover.entries {
             let a = sizes_of.entry(store::album_key(e)).or_default();
@@ -1714,7 +1710,7 @@ impl App {
             a.1.insert((e.width, e.height));
         }
 
-        // Seiten
+        // Pages
         let per = if g.get_full_view() {
             PAGE_FULL
         } else {
@@ -1733,7 +1729,7 @@ impl App {
                 let mut item = self.dc_item(e, fits(e));
                 let (n, sizes) = &sizes_of[&store::album_key(e)];
                 if !size.is_empty() {
-                    // Nach Größe gefiltert: nur diese Größe zählt.
+                    // Filtered by size: only that size counts.
                 } else if sizes.len() > 1 {
                     item.album = tf("dc.album.badge", &[("0", &sizes.len().to_string())]).into();
                 } else if *n > 1 {
@@ -1743,7 +1739,7 @@ impl App {
             })
             .collect();
 
-        // Rechte Spalte: gewähltes Theme (auch außerhalb der Seite) und ähnliche.
+        // Right column: chosen theme (also outside the page) and similar ones.
         let current_lists: Vec<DcCat> = self
             .settings
             .collections
@@ -1766,7 +1762,7 @@ impl App {
                     .entries
                     .iter()
                     .filter(|x| store::album_key(x) == key)
-                    // Bei gewählter Größe nur die, die dazu passen.
+                    // With a chosen size, only those that match it.
                     .filter(|x| size.is_empty() || x.id == e.id || class_key(class_of(x)) == size)
                     .collect();
                 all.sort_by_key(|x| std::cmp::Reverse((x.width * x.height, x.width)));
@@ -1806,10 +1802,9 @@ impl App {
     }
 }
 
-/// Ähnliche Themes: gleiche Antwort auf die erste Frage (z. B. derselbe Anime) zählt am meisten,
-/// dann Kategorie, Farbe, Displaygröße und Autor.
-/// Urheber, wie „Entdecken“ ihn zeigt: Bei umgewandelten Themes steht zuerst, wer das
-/// Original gemacht hat, damit der Credit nicht nur in den Details steht.
+/// Similar themes: the same answer to the first question (e.g. the same anime) counts most, then
+/// category, color, display size and author. Credit, as "Discover" shows it: for converted themes,
+/// who made the original comes first, so the credit isn't only in the details.
 fn byline(e: &Entry) -> String {
     let orig = e.original_author.trim();
     if e.ported_from.is_empty() || orig.is_empty() || orig.eq_ignore_ascii_case(e.author.trim()) {
@@ -1820,7 +1815,8 @@ fn byline(e: &Entry) -> String {
         .replace("{by}", &e.author)
 }
 
-/// GIF in Einzelbilder zerlegen (im Ladefaden). `None`, wenn kaputt, zu groß oder unbewegt.
+/// Split GIF into individual frames (in the loading thread). `None` if broken, too large or not
+/// animated.
 fn decode_gif(bytes: &[u8]) -> Option<Vec<(SharedPixelBuffer<Rgba8Pixel>, u32)>> {
     use image::AnimationDecoder;
     let dec = image::codecs::gif::GifDecoder::new(std::io::Cursor::new(bytes)).ok()?;
@@ -1974,12 +1970,12 @@ mod tests {
         let b = class_of(&entry("turzx-9.2-usb", 0, 0));
         assert_eq!(a, Some((1920, 480)));
         assert_eq!(a, b);
-        // Nur der sichtbare Bereich des 9,2" zählt genauso; hochkant ist eine eigene Größe.
+        // Only the visible area of the 9.2" counts the same way; portrait is its own size.
         assert_eq!(class_of(&entry("", 1920, 464)), a);
         assert_eq!(class_of(&entry("", 464, 1920)), Some((480, 1920)));
         assert_eq!(class_of(&entry("", 0, 0)), None);
         assert_eq!(class_of(&entry("turzx-9.2-a092-usb", 0, 0)), a);
-        // 11,3" (440 breit) ist eine eigene Größe.
+        // 11.3" (440 wide) is its own size.
         assert_eq!(class_of(&entry("turzx-11.3-usb", 0, 0)), Some((1920, 440)));
         assert_eq!(
             class_label(a),

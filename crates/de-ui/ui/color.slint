@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Farbausgleich je Display, mit Standard je Modell.
+// Per-display color compensation, with a default per model.
 
 import { Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, DSlider, Label } from "theme.slint";
 
@@ -7,7 +7,7 @@ export global Cc {
     in-out property <bool> open: false;
     in property <string> display-name;
     in property <string> model-name;
-    // Werte in Prozent (Gamma: 100 = 1,0)
+    // Values in percent (Gamma: 100 = 1.0)
     in-out property <float> red: 100;
     in-out property <float> green: 100;
     in-out property <float> blue: 100;
@@ -16,17 +16,17 @@ export global Cc {
     in-out property <float> red-gamma: 100;
     in-out property <float> green-gamma: 100;
     in-out property <float> blue-gamma: 100;
-    // Farbwärme (40–160) und Farbton von Rot (70–130), 100 = unverändert
+    // Color warmth (40–160) and hue from red (70–130), 100 = unchanged
     in-out property <float> warmth: 100;
     in-out property <float> red-hue: 100;
-    // Kalibrierung nach Auge: 0 aus, 1 Einleitung, 2 Gamma, 3 Gamma je Farbe, 4 Graustufen,
-    // 5 Farben und Stufen
+    // Calibration by eye: 0 off, 1 introduction, 2 gamma, 3 gamma per color, 4 grayscale, 5 colors
+    // and levels
     in-out property <int> calib: 0;
     in property <image> calib-preview;
     callback calib-go(int);
     callback calib-done();
     callback calib-cancel();
-    // Display nutzt den Standard des Modells (keine eigenen Werte)
+    // Display uses the model's default (no custom values)
     in property <bool> uses-default: true;
     in property <bool> has-model-default: false;
     callback changed();
@@ -102,8 +102,8 @@ component GammaRows inherits VerticalLayout {
     }
 }
 
-// Kalibrierung nach Auge in fünf Schritten. Jeder Schritt zeigt ein Testbild auf dem Display;
-// die Regler wirken sofort.
+// Calibration by eye in five steps. Each step shows a test image on the display; the controls take
+// effect immediately.
 component CalibCard inherits Rectangle {
     out property <length> want-height: cl.preferred-height;
     background: Pal.panel;

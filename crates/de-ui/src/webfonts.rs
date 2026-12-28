@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Fehlende Schriften aus dem Internet: Fontsource (api.fontsource.org), dort gibt es nur frei
-//! lizenzierte Schriften (OFL, Apache u. a.), darunter alle von Google Fonts.
+//! Missing fonts from the internet: Fontsource (api.fontsource.org), where only freely licensed
+//! fonts are available (OFL, Apache, etc.), including all of Google Fonts.
 //!
-//! Gesucht wird nach dem Familiennamen. Geladen werden normal und fett (oder die nächsten
-//! Stärken) als TTF in einen Zwischenspeicher (`<Konfig>/font-cache/`), damit jede Schrift nur
-//! einmal aus dem Netz kommt. Gesendet wird nur der Name der Schrift.
+//! The search is done by family name. Normal and bold (or the nearest weights) are loaded as TTF
+//! into an intermediate cache (`<Konfig>/font-cache/`), so that each font is only fetched from the
+//! network once. Only the name of the font is sent.
 //!
-//! Gibt es die Schrift dort nicht, wird ihre Seite auf dafont.com nachgeschlagen (nur die
-//! Schriftseite, die laut robots.txt abgerufen werden darf). Laden lässt Display Engine von dort
-//! nichts: `dl.dafont.com` verbietet automatische Abrufe. Der Nutzer öffnet die Seite im Browser,
-//! lädt die ZIP selbst und wählt sie aus ([`unpack_zip`]).
+//! If the font is not available there, its page is looked up on dafont.com (only the font page,
+//! which may be fetched according to robots.txt). The Display Engine loads nothing from there:
+//! `dl.dafont.com` prohibits automated fetches. The user opens the page in the browser, downloads
+//! the ZIP themselves and selects it ([`unpack_zip`]).
 
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 const API: &str = "https://api.fontsource.org/v1/fonts";
-/// Höchstens so groß darf eine Antwort bzw. Schriftdatei sein.
+/// Maximum size an answer or font file may have.
 const MAX_JSON: usize = 2 * 1024 * 1024;
 const MAX_FONT: usize = 16 * 1024 * 1024;
 
@@ -33,7 +33,7 @@ struct Font {
     def_subset: String,
     #[serde(default)]
     license: String,
-    /// Stärke → Stil → Subset → { url: { ttf, woff2, … } }
+    /// Weight → Style → Subset → { url: { ttf, woff2, … } }
     #[serde(default)]
     variants: BTreeMap<String, BTreeMap<String, BTreeMap<String, Variant>>>,
 }
@@ -43,11 +43,11 @@ struct Variant {
     url: BTreeMap<String, String>,
 }
 
-/// Was für eine Familie gefunden wurde.
+/// What family was found.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Found {
     pub files: Vec<PathBuf>,
-    /// Lizenz laut Fontsource (z. B. `OFL-1.1`).
+    /// License according to Fontsource (e.g. `OFL-1.1`).
     pub license: String,
 }
 
@@ -62,7 +62,7 @@ fn encode(s: &str) -> String {
         .collect()
 }
 
-/// Fontsource-Kennung zur Familie (Groß/klein egal), sonst `None`.
+/// Fontsource identifier for the family (case irrelevant), otherwise `None`.
 fn find_id(family: &str) -> Result<Option<String>, String> {
     let body = crate::store::get(&format!("{API}?family={}", encode(family.trim())), MAX_JSON)?;
     let list: Vec<Summary> = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
@@ -72,8 +72,8 @@ fn find_id(family: &str) -> Result<Option<String>, String> {
         .map(|s| s.id))
 }
 
-/// TTF-Adressen für normal (400) und fett (700), sonst die nächstgelegenen Stärken; nur
-/// aufrechter Stil, Standard-Subset (sonst `latin`, sonst das erste).
+/// TTF addresses for normal (400) and bold (700), otherwise the nearest weights; upright style
+/// only, standard subset (otherwise `latin`, otherwise the first one).
 fn pick_urls(f: &Font) -> Vec<(u32, String)> {
     let weights: Vec<u32> = f.variants.keys().filter_map(|w| w.parse().ok()).collect();
     let nearest = |want: u32| weights.iter().copied().min_by_key(|w| w.abs_diff(want));
@@ -113,7 +113,7 @@ fn safe(s: &str) -> String {
         .collect()
 }
 
-/// Schrift suchen und laden. `Ok(None)`: gibt es dort nicht. `Err`: Netz- oder Serverfehler.
+/// Search for and load a font. `Ok(None)`: not available there. `Err`: network or server error.
 pub fn fetch(family: &str, cache: &Path) -> Result<Option<Found>, String> {
     let Some(id) = find_id(family)? else {
         return Ok(None);
@@ -124,7 +124,7 @@ pub fn fetch(family: &str, cache: &Path) -> Result<Option<Found>, String> {
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let mut files = Vec::new();
     for (w, url) in pick_urls(&font) {
-        // Nur Dateien vom CDN, das Fontsource angibt.
+        // Only files from the CDN that Fontsource specifies.
         if !url.starts_with("https://cdn.jsdelivr.net/") {
             continue;
         }
@@ -144,7 +144,7 @@ pub fn fetch(family: &str, cache: &Path) -> Result<Option<Found>, String> {
     }))
 }
 
-/// Schon geladene Dateien einer Familie im Zwischenspeicher (ohne Netz).
+/// Already loaded files of a family in the cache (without network).
 pub fn cached(family: &str, cache: &Path) -> Vec<PathBuf> {
     let want = family.trim().to_lowercase();
     let Ok(dirs) = std::fs::read_dir(cache) else {
@@ -152,7 +152,7 @@ pub fn cached(family: &str, cache: &Path) -> Vec<PathBuf> {
     };
     let fonts =
         de_convert::vendor::scan_fonts(&dirs.flatten().map(|d| d.path()).collect::<Vec<_>>());
-    // Normal und fett, beide über ihren Namen.
+    // Normal and bold, both by their name.
     let mut out: Vec<PathBuf> = Vec::new();
     for bold in [false, true] {
         if let Some(f) = de_convert::vendor::find_font(&fonts, &want, bold)
@@ -164,14 +164,14 @@ pub fn cached(family: &str, cache: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// Schriftseite auf dafont.com mit der dort angegebenen Lizenz (nur ein Hinweis von dafont).
+/// Font page on dafont.com with the license stated there (only a notice from dafont).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Dafont {
     pub page: String,
     pub license: String,
 }
 
-/// Seitenname bei dafont: klein, alles außer Buchstaben/Ziffern wird `-`.
+/// Page name on dafont: lowercase, everything except letters/digits becomes `-`.
 fn dafont_slug(family: &str) -> String {
     let mut s = String::new();
     for c in family.trim().chars() {
@@ -184,7 +184,7 @@ fn dafont_slug(family: &str) -> String {
     s.trim_matches('-').to_string()
 }
 
-/// Lizenz aus einer dafont-Schriftseite (Text des Links auf `faq.php#copyright`).
+/// License from a dafont font page (text of the link to `faq.php#copyright`).
 fn dafont_license(html: &str) -> Option<String> {
     if !html.contains("dl.dafont.com/dl/?f=") {
         return None;
@@ -198,7 +198,7 @@ fn dafont_license(html: &str) -> Option<String> {
     Some(l.chars().take(60).collect())
 }
 
-/// Schriftseite auf dafont.com suchen. `Ok(None)`: gibt es dort nicht.
+/// Search for a font page on dafont.com. `Ok(None)`: not available there.
 pub fn dafont(family: &str) -> Result<Option<Dafont>, String> {
     let slug = dafont_slug(family);
     if slug.is_empty() {
@@ -215,8 +215,8 @@ pub fn dafont(family: &str) -> Result<Option<Dafont>, String> {
     Ok(dafont_license(&String::from_utf8_lossy(&body)).map(|license| Dafont { page, license }))
 }
 
-/// Schriften (TTF, OTF, TTC) aus einer ZIP in `cache/zip-<Name>/` auspacken. Nur Dateinamen
-/// (keine Pfade aus dem Archiv), jede höchstens 16 MB.
+/// Unpack fonts (TTF, OTF, TTC) from a ZIP into `cache/zip-<Name>/`. Only file names (no paths from
+/// the archive), each at most 16 MB.
 pub fn unpack_zip(zip: &Path, cache: &Path) -> Result<Vec<PathBuf>, String> {
     use std::io::Read;
     let f = std::fs::File::open(zip).map_err(|e| e.to_string())?;
@@ -260,7 +260,7 @@ pub fn unpack_zip(zip: &Path, cache: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
-/// Passende Datei für eine Familie unter `files` (normal bevorzugt), sonst die erste.
+/// Matching file for a family under `files` (normal preferred), otherwise the first one.
 pub fn best_for(family: &str, files: &[PathBuf]) -> Option<PathBuf> {
     let fonts = de_convert::vendor::scan_fonts(files);
     de_convert::vendor::find_font(&fonts, &family.trim().to_lowercase(), false)
@@ -282,12 +282,12 @@ mod tests {
         let f: Font = serde_json::from_str(json).unwrap();
         let urls = pick_urls(&f);
         assert_eq!(urls[0], (400, "https://cdn.jsdelivr.net/a-400.ttf".into()));
-        // 700 fehlt: 600 liegt näher als 900
+        // 700 missing: 600 is closer than 900
         assert_eq!(urls[1].0, 600);
         assert_eq!(f.license, "OFL-1.1");
     }
 
-    /// Echte Abfrage (Netz): `cargo test -p de-ui webfonts -- --ignored --nocapture`
+    /// Real query (network): `cargo test -p de-ui webfonts -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn live_lookup() {
@@ -314,7 +314,7 @@ mod tests {
         assert_eq!(dafont_slug("  "), "");
         let html = r#"<a href="./faq.php#copyright">100% Free</a></div><div class="dlbox"><a class="dl" href="//dl.dafont.com/dl/?f=x">"#;
         assert_eq!(dafont_license(html).as_deref(), Some("100% Free"));
-        // Seite ohne Download (z. B. Suche): keine Schrift
+        // Page without download (e.g. search): no font
         assert_eq!(dafont_license("<html>nichts</html>"), None);
     }
 

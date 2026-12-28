@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Entwicklerwerkzeug: alle fremden Themes unter einem Ordner umwandeln und zum Prüfen ablegen.
-//! `cargo run --release -p de-ui --example prepare_themes -- <quelle> <ziel>`
+//! Developer tool: convert all third-party themes into one folder and store them for inspection.
+//! `cargo run --release -p de-ui --example prepare_themes -- <source> <target>`
 //!
-//! `prepare_themes -- --repack <ordner>…` packt geänderte Themes neu.
+//! `prepare_themes -- --repack <folder>…` repacks modified themes.
 //!
-//! Je Theme entsteht `<ziel>/<nr>/` mit `theme.detheme`, `ours.png` (Werte wie im Vorschaubild
-//! der Hersteller-App), `ref.png` (Vorschaubild des Originals, falls vorhanden), `side.png`
-//! (links unseres, rechts das Original) und `info.json`. Schriften aus dem ganzen
-//! Quellordner werden mitbenutzt.
+//! For each theme, `<target>/<nr>/` is created with `theme.detheme`, `ours.png` (values as in the
+//! preview image of the manufacturer app), `ref.png` (preview image of the original, if available),
+//! `side.png` (ours on the left, the original on the right) and `info.json`. Fonts from the entire
+//! source folder are used as well.
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -60,8 +60,8 @@ fn reference(src: &Path, bytes: &[u8]) -> Option<image::RgbaImage> {
     Some(image::load_from_memory(b).ok()?.to_rgba8())
 }
 
-/// Freie Schriften, die nicht verfügbaren am ähnlichsten sehen. Ein `+` heißt: Datei aus dem
-/// Quellordner, sonst Familie bei Fontsource.
+/// Free fonts that look most similar to unavailable ones. A `+` means: file from the source folder,
+/// otherwise family at Fontsource.
 const SIMILAR: &[(&str, &str)] = &[
     ("alarm clock", "+DS-DIGI.TTF"),
     ("Digital Dismay", "+DS-DIGI.TTF"),
@@ -80,7 +80,7 @@ const SIMILAR: &[(&str, &str)] = &[
     ("Raavi", "Mukta"),
 ];
 
-/// Fehlende Schriften: gleichnamig bei Fontsource, sonst eine ähnliche freie.
+/// Missing fonts: same name at Fontsource, otherwise a similar free one.
 fn find_missing(
     imp: &de_convert::Imported,
     files: &[PathBuf],
@@ -127,7 +127,7 @@ fn find_missing(
     out
 }
 
-/// Bild mit den Werten der Vorschaubilder.
+/// Image with the values of the preview images.
 fn draw(pkg: &de_theme::Package) -> (image::RgbaImage, de_theme::Renderer) {
     let mut r = de_theme::Renderer::new(pkg.clone(), false);
     let mut videos = de_ui::theme_video::VideoLayers::open(&r);
@@ -143,7 +143,7 @@ fn draw(pkg: &de_theme::Package) -> (image::RgbaImage, de_theme::Renderer) {
     };
     let mut v = preview_values();
     for k in 0..60 {
-        // Verläufe brauchen etwas Vergangenheit.
+        // Gradients take a bit of time.
         for id in ["cpu.load", "gpu.load", "net.down", "net.up"] {
             let x = 45.0 + 30.0 * ((k as f64) * 0.45).sin();
             let x = if id.starts_with("net") { x * 1.2e4 } else { x };
@@ -155,7 +155,7 @@ fn draw(pkg: &de_theme::Package) -> (image::RgbaImage, de_theme::Renderer) {
     (img, r)
 }
 
-/// Von Hand geänderte `theme.detheme` neu zeichnen und packen.
+/// Redraw and repack manually modified `theme.detheme`.
 fn repack(dir: &Path) {
     let file = dir.join("theme.detheme");
     let pkg = de_theme::Package::load(&file).expect("Theme lesen");
@@ -183,7 +183,7 @@ fn main() {
         fonts: files
             .iter()
             .filter(|p| matches!(ext(p).as_str(), "ttf" | "otf" | "ttc"))
-            // „GeForce“ zeigen die Vorschaubilder der TURZX-Themes immer fett.
+            // Show the preview images of the TURZX themes always bold for "GeForce".
             .filter(|p| p.file_name().is_none_or(|n| n != "GeForce-Light.ttf"))
             .cloned()
             .collect(),
@@ -205,7 +205,7 @@ fn main() {
             continue;
         }
         n += 1;
-        // Aufteilen auf mehrere Läufe: DE_SHARD=<rest>/<anzahl>
+        // Split across several runs: DE_SHARD=<remaining>/<count>
         if n % shards != shard {
             continue;
         }
@@ -235,7 +235,7 @@ fn main() {
         if let Some(p) = &refer {
             p.save(dir.join("ref.png")).ok();
             let p = image::imageops::resize(p, w, h, image::imageops::FilterType::Triangle);
-            // Breite Bilder untereinander, hohe nebeneinander.
+            // Wide images stacked vertically, tall ones side by side.
             let wide = w > h;
             let (cw, ch) = if wide {
                 (w, h * 2 + 12)
@@ -251,7 +251,7 @@ fn main() {
         imp.package
             .save(&dir.join("theme.detheme"))
             .expect("Theme speichern");
-        // Fertig zum Teilen: mit Standbild und Animation wie aus der App.
+        // Ready for sharing: with still image and animation as from the app.
         match de_ui::share_pack::package_with_preview(
             &dir.join("theme.detheme"),
             "CC-BY-4.0",

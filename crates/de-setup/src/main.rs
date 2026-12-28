@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Installer und Deinstaller von Display Engine.
+//! Installer and uninstaller of Display Engine.
 //!
-//! Dasselbe Programm ist beides: Mit eingebettetem Paket (siehe `build.rs`) installiert es, ohne
-//! Paket oder mit `--uninstall` entfernt es. Als `uninstall.exe` liegt es im Programmordner.
-//! Aufbau und Aussehen folgen dem Installer von SpeedScan Manager.
+//! The same program is both: with an embedded package (see `build.rs`) it installs, without a
+//! package or with `--uninstall` it removes. As `uninstall.exe` it sits in the program folder.
+//! Structure and appearance follow the SpeedScan Manager installer.
 //!
-//! Debug-Builds mit `DE_SETUP_SANDBOX=<Ordner>` arbeiten nur in diesem Ordner und unter
-//! `HKCU\Software\DisplayEngineSetupTest` (Tests und Bildschirmfotos ohne Adminrechte).
-// Nie ein Konsolenfenster, auch nicht im Debug-Build.
+//! Debug builds with `DE_SETUP_SANDBOX=<folder>` work only in this folder and under
+//! `HKCU\Software\DisplayEngineSetupTest` (tests and screen shots without admin rights).
+// Never a console window, not even in the debug build.
 #![windows_subsystem = "windows"]
 
 mod i18n;
@@ -19,10 +19,10 @@ mod sys;
 
 slint::include_modules!();
 
-/// Eingebettete Programmdateien; leer beim Deinstaller.
+/// Embedded program files; empty for the uninstaller.
 static PAYLOAD: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/payload.bin"));
 
-/// README des Projekts für die README-Seite.
+/// README of the project for the README page.
 static README: &str = include_str!("../../../README.md");
 
 #[cfg(not(windows))]
@@ -53,7 +53,7 @@ mod app {
     };
     use install::{APP_EXE, DirProblem, Existing, Options, Places};
 
-    /// Gemeinsamer Zustand beider Fenster.
+    /// Shared state of both windows.
     struct Ctx {
         places: Places,
         dark: Cell<bool>,
@@ -100,9 +100,9 @@ mod app {
         }
     }
 
-    // ------------------------------------------------------------------ gemeinsame Teile
+    // ------------------------------------------------------------------ common parts
 
-    /// Übersetzung, Farben, Titelleiste und Links für ein Fenster.
+    /// Translation, colors, title bar and links for one window.
     macro_rules! wire_globals {
         ($ui:expr, $ctx:expr) => {{
             let ui = $ui;
@@ -159,7 +159,7 @@ mod app {
         }};
     }
 
-    /// Sprache und Farben in allen Fenstern übernehmen.
+    /// Apply language and colors in all windows.
     fn refresh(ctx: &Ctx) {
         if let Some(u) = ctx.setup.borrow().as_ref() {
             refresh_one!(u, ctx);
@@ -169,7 +169,7 @@ mod app {
         }
     }
 
-    /// Mittig auf dem Bildschirm, mit runden Ecken (wie `CenterScreen` und `RoundCorners`).
+    /// Centered on the screen, with rounded corners (like `CenterScreen` and `RoundCorners`).
     fn present(win: &slint::Window) {
         let _ = win.show();
         win.with_winit_window(|w: &winit::window::Window| {
@@ -205,7 +205,7 @@ mod app {
         }
     }
 
-    /// Zeile für den Treiber PawnIO (keine in der Testumgebung).
+    /// Line for the PawnIO driver (none in the test environment).
     fn pawnio_row(r: Option<install::Pawnio>) -> Option<CheckRow> {
         use install::Pawnio;
         Some(match r? {
@@ -251,14 +251,14 @@ mod app {
 
     type Report<'a> = &'a mut dyn FnMut(f32, &'static str, &str);
 
-    /// Beendet laufende Programme aus `dir`: erst bitten, nach 10 s hart.
+    /// Terminates running programs from `dir`: ask first, hard after 10 s.
     fn stop_running(dir: &Path, report: Report) -> Result<(), String> {
         report(0.02, "p.stop", "");
         let pids = sys::processes_in(dir);
         sys::ask_app_to_quit();
         let left = sys::wait_exit(&pids, Duration::from_secs(10));
         sys::terminate(&left);
-        // Kurz warten, bis Windows die Dateien freigibt.
+        // Wait briefly until Windows releases the files.
         std::thread::sleep(Duration::from_millis(400));
         if sys::processes_in(dir).is_empty() {
             Ok(())
@@ -267,7 +267,7 @@ mod app {
         }
     }
 
-    /// Arbeit in einem eigenen Thread; Fortschritt und Ergebnis kommen im Oberflächen-Thread an.
+    /// Work in a separate thread; progress and result arrive on the UI thread.
     fn spawn(
         job: impl FnOnce(Report) -> Result<bool, String> + Send + 'static,
         progress: impl Fn(f32, String) + Send + 'static,
@@ -409,9 +409,9 @@ mod app {
                     quit();
                     return;
                 }
-                // Starten im Hintergrund: Prüft ein Virenscanner die neue Datei, hängt der
-                // Aufruf manchmal lange. Das Fenster bleibt dabei bedienbar und schließt,
-                // sobald das Programm gestartet ist.
+                // Start in the background: an antivirus scanner checks the new file, the call
+                // sometimes hangs for a long time. The window stays usable meanwhile and closes as
+                // soon as the program has started.
                 ui.set_starting(true);
                 let started =
                     std::thread::Builder::new()
@@ -432,7 +432,7 @@ mod app {
             move || {
                 let Some(u) = w.upgrade() else { return };
                 if u.get_starting() {
-                    // Erst beenden, wenn das Programm gestartet ist; bis dahin nur ausblenden.
+                    // Only terminate once the program has started; until then just hide.
                     let _ = u.hide();
                 } else if u.get_stage() != 1 {
                     quit();
@@ -523,7 +523,7 @@ mod app {
         );
     }
 
-    // ------------------------------------------------------------------ Deinstaller
+    // ------------------------------------------------------------------ Uninstaller
 
     fn open_uninstall(ctx: &Rc<Ctx>, dir: Option<PathBuf>) {
         if let Some(u) = ctx.uninstall.borrow().as_ref() {
@@ -538,7 +538,7 @@ mod app {
             }
         };
         wire_globals!(&ui, ctx);
-        // Ohne Registrierung: der Ordner, in dem dieser Deinstaller liegt.
+        // Without registry: the folder in which this uninstaller sits.
         let dir = dir.or_else(|| {
             std::env::current_exe()
                 .ok()
@@ -610,7 +610,7 @@ mod app {
                     1 => {}
                     2 => finish(),
                     _ => {
-                        // Aus dem Installer geöffnet: zurück dorthin.
+                        // Opened from the installer: back there.
                         if let Some(s) = c.setup.borrow().as_ref() {
                             let _ = ui.hide();
                             present(s.window());
@@ -682,10 +682,10 @@ mod app {
     }
 }
 
-/// Bilder des Installer-Fensters ohne Bildschirm (Software-Renderer), nur zum Prüfen des
-/// Layouts. Führt nichts aus und installiert nichts.
+/// Images of the installer window without a screen (software renderer), only for checking the
+/// layout. Runs nothing and installs nothing.
 ///
-/// `DE_SNAPSHOT_DIR=… cargo test -p de-setup snapshot -- --ignored` schreibt `setup-*.ppm`.
+/// `DE_SNAPSHOT_DIR=… cargo test -p de-setup snapshot -- --ignored` writes `setup-*.ppm`.
 #[cfg(all(test, windows))]
 mod snapshot {
     use super::{SetupWindow, Sp, T, i18n};

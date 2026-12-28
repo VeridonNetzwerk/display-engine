@@ -4,7 +4,7 @@ name = "12,3\" USB"
 family = "turzx_usb"
 status = "extern_bestaetigt"
 sources = ["https://github.com/xushouzun/TurzxOpenSource/blob/master/docs/compatibility.md", "https://github.com/syntensa/libre-panel/blob/main/docs/HARDWARE.md"]
-notes = "libre-panel meldet das Modell als von Besitzern bestätigt (dort quer 1920×720 beschrieben)."
+notes = "libre-panel reports the model as owner-confirmed (described there as landscape 1920×720)."
 
 [usb]
 vid = 0x1CBE

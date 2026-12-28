@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Baut den Installer: dist\DisplayEngine-<Version>-Setup.exe
+# Build the installer: dist\DisplayEngine-<Version>-Setup.exe
 #
-#   1. Release-Build von App (display-engine.exe), Kommandozeile (de.exe) und Deinstaller
-#      (de-setup ohne Paket = uninstall.exe)
-#   2. Diese Dateien, LICENSE.txt und das offizielle PawnIO-Setup in target\setup-payload
-#      sammeln. Das PawnIO-Setup wird einmal von GitHub geladen (namazso/PawnIO.Setup) und nur
-#      verwendet, wenn Größe, SHA-256 und Signatur stimmen.
-#   3. de-setup noch einmal mit DE_SETUP_PAYLOAD bauen = Installer mit eingebettetem Paket
+#   1. Release build of the app (display-engine.exe), the command-line tool (de.exe) and the
+#      deinstaller (de-setup without package = uninstall.exe)
+#   2. Collect these files, LICENSE.txt and the official PawnIO setup in target\setup-payload.
+#      The PawnIO setup is downloaded once from GitHub (namazso/PawnIO.Setup) and only used if
+#      size, SHA-256 and signature match.
+#   3. Build de-setup once more with DE_SETUP_PAYLOAD = installer with embedded package
 #
-# Aufruf:  .\tools\build-installer.ps1 [-Out dist] [-Offline]
+# Invocation:  .\tools\build-installer.ps1 [-Out dist] [-Offline]
 param(
     [string]$Out = "dist",
     [switch]$Offline
@@ -23,7 +23,7 @@ $rel = Join-Path $target "release"
 $cargoArgs = @("build", "--release")
 if ($Offline) { $cargoArgs += "--offline" }
 
-# Treiber PawnIO, offizielles Setup (GPL-2.0-or-later). Neue Version: alle drei Werte ändern.
+# PawnIO driver, official setup (GPL-2.0-or-later). New version: change all three values.
 $pawnioVersion = "2.2.0"
 $pawnioSize = 3410960
 $pawnioSha256 = "1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032"

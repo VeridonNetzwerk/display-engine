@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Entwicklerwerkzeug: Felder einer alten TURZX-`.data` ausgeben (Wurzel, Gruppen, Listen).
+//! Developer tool: output fields of an old TURZX-`.data` (root, groups, lists).
 use de_convert::nrbf::{Graph, Object, Value};
 
 fn show(g: &Graph, o: &Object, ind: &str, depth: usize) {

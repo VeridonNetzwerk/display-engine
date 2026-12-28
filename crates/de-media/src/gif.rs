@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Animierte GIFs, Bild für Bild gelesen (nicht alles auf einmal im Speicher).
+//! Animated GIFs, read frame by frame (not everything in memory at once).
 
 use crate::{Frame, FrameSource, MAX_SIDE, MIN_DELAY, MediaError};
 use image::codecs::gif::GifDecoder;
@@ -29,8 +29,8 @@ fn open_frames(path: &Path) -> Result<Frames<'static>, MediaError> {
     Ok(dec.into_frames())
 }
 
-// `Frames` ist als `dyn Iterator` ohne `Send` verpackt. Darin steckt aber nur der GIF-Decoder
-// über `BufReader<File>` (Puffer, Zahlen, Datei), der selbst `Send` ist.
+// `Frames` is wrapped as a `dyn Iterator` without `Send`. But it only contains the GIF decoder
+// via `BufReader<File>` (buffer, numbers, file), which is itself `Send`.
 unsafe impl Send for GifSource {}
 
 const _: () = {
@@ -56,7 +56,7 @@ impl FrameSource for GifSource {
                     self.shown_any = true;
                     let (n, d) = f.delay().numer_denom_ms();
                     let ms = n.checked_div(d).unwrap_or(100);
-                    // Viele GIFs geben 0 ms an und meinen „so schnell wie üblich“ (100 ms).
+                    // Many GIFs report 0 ms and mean "as fast as usual" (100 ms).
                     let delay = if ms == 0 {
                         Duration::from_millis(100)
                     } else {

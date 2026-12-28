@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Einstellungen: Aussehen, Leistung, Priorität, Audio, Über.
+//! Settings: Appearance, Performance, Priority, Audio, About.
 
 use super::*;
 use crate::{Pal, St};
 use de_core::settings::{Appearance, FPS_CHOICES};
 
-/// Ist in Windows „Hell“ für Apps eingestellt?
+/// Is Windows set to "Light" for apps?
 #[cfg(windows)]
 pub fn windows_light() -> bool {
     use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
     use windows::core::w;
     let mut v = 0u32;
     let mut len = 4u32;
-    // SAFETY: Ausgabepuffer passt zu einem DWORD.
+    // SAFETY: Output buffer fits into a DWORD.
     let r = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,
@@ -32,36 +32,37 @@ pub fn windows_light() -> bool {
     false
 }
 
-/// Eigene Prozesspriorität setzen (nur dieses Programm).
+/// Set custom process priority (this program only).
 #[cfg(windows)]
 pub fn set_priority(high: bool) {
     use windows::Win32::System::Threading::{
         ABOVE_NORMAL_PRIORITY_CLASS, GetCurrentProcess, NORMAL_PRIORITY_CLASS, SetPriorityClass,
     };
-    // „Hoch“ heißt hier „höher als normal“: genug für flüssige Videos, ohne Windows auszubremsen.
+    // "High" means here "higher than normal": enough for smooth videos, without slowing down
+    // Windows.
     let class = if high {
         ABOVE_NORMAL_PRIORITY_CLASS
     } else {
         NORMAL_PRIORITY_CLASS
     };
-    // SAFETY: Pseudo-Handle des eigenen Prozesses.
+    // SAFETY: Pseudo-handle of the own process.
     let _ = unsafe { SetPriorityClass(GetCurrentProcess(), class) };
 }
 
 #[cfg(not(windows))]
 pub fn set_priority(_high: bool) {}
 
-/// Wählbare Akzentfarben für Auswahl und Hervorhebung. Hauptknöpfe sind immer schwarz
-/// (tags) bzw. hell (nachts); der Akzent färbt Auswahlrahmen, Reiter und Markierungen.
+/// Selectable accent colors for selection and highlighting. Main buttons are always black (tags) or
+/// light (at night); the accent colors selection frames, tabs and markers.
 pub(super) const ACCENTS: [u32; 8] = [
-    0,        // Logo (Standard): Weiß bei Nacht, Nachtblau bei Tag
-    0x7c3aed, // Violett
-    0x2563eb, // Blau
+    0,        // Logo (Standard): White at night, night blue during the day
+    0x7c3aed, // Violet
+    0x2563eb, // Blue
     0x0e8a9a, // Petrol
-    0x16a34a, // Grün
+    0x16a34a, // Green
     0x5865f2, // Indigo
     0xdb2777, // Pink
-    0xdc2626, // Rot
+    0xdc2626, // Red
 ];
 
 fn accent_color(i: u8) -> slint::Color {
@@ -79,7 +80,7 @@ fn appearance_index(a: Appearance) -> i32 {
 }
 
 impl App {
-    /// Einstellungen beim Start anwenden (Engine, Priorität, Video) und in die Oberfläche geben.
+    /// Apply settings at startup (engine, priority, video) and pass them to the interface.
     pub fn apply_prefs(&mut self) {
         let s = &self.settings;
         de_media::video::set_hardware(s.video_hardware);

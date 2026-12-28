@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Musik-Bausteine: Cover-Ebene und `{media.…}` in Texten.
+//! Music building blocks: cover layer and `{media.…}` in texts.
 
 use de_sensors::media::NowPlaying;
 use de_theme::{Package, Renderer, edit};

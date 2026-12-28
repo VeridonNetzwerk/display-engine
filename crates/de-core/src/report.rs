@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Bericht des Testassistenten: was am Gerät getestet wurde und was der Nutzer gesehen hat.
+//! Test assistant report: what was tested on the device and what the user saw.
 //!
-//! Enthält bewusst **keine** Seriennummer, keinen Nutzernamen und keine Pfade. Der Bericht
-//! wird nur gespeichert oder – wenn der Nutzer es will – als vorausgefüllte GitHub-Meldung im
-//! Browser geöffnet. Abschicken muss der Nutzer selbst.
+//! Deliberately contains **no** serial number, no username and no paths. The report is only stored
+//! or – if the user wants it – opened in the browser as a pre-filled GitHub issue. The user has to
+//! submit it themselves.
 
 use serde::Serialize;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Answer {
-    /// Kurzname des Schritts, z. B. `colors`.
+    /// Short name of the step, e.g. `colors`.
     pub step: String,
     pub question: String,
     pub answer: String,
-    /// Hat der Nutzer „sieht richtig aus“ gewählt?
+    /// Did the user choose "looks correct"?
     pub ok: bool,
 }
 
@@ -95,9 +95,9 @@ impl DeviceReport {
         s
     }
 
-    /// Adresse für eine neue GitHub-Meldung mit Titel und Text. `repo` ist
-    /// `https://github.com/<besitzer>/<projekt>`. Zu lange Texte werden gekürzt; der volle
-    /// Bericht liegt dann als Datei vor.
+    /// Address for a new GitHub issue with title and body. `repo` is
+    /// `https://github.com/<owner>/<project>`. Texts that are too long get truncated;
+    /// The full report is then available as a file.
     pub fn issue_url(&self, repo: &str) -> String {
         const MAX_BODY: usize = 6000;
         let mut body = self.to_markdown();
@@ -126,7 +126,7 @@ fn or_dash(s: &str) -> String {
     }
 }
 
-/// Verhindert, dass Text aus dem Gerät die Tabelle zerbricht.
+/// Prevents text from the device from breaking the table.
 fn md_cell(s: &str) -> String {
     s.replace('|', "\\|").replace(['\r', '\n'], " ")
 }
@@ -139,7 +139,7 @@ fn quote(s: &str) -> String {
     s.lines().map(|l| format!("> {l}\n")).collect()
 }
 
-/// Prozent-Kodierung für Abfrageparameter (alles außer `A–Z a–z 0–9 - _ . ~`).
+/// Percent encoding for query parameters (everything except `A–Z a–z 0–9 - _ . ~`).
 pub fn percent_encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len() * 3);
     for b in s.bytes() {

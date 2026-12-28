@@ -1,4 +1,4 @@
-// Misst, was ein Theme pro Bild kostet (Zeichnen ohne Sensoren). Aufruf mit Pfaden zu .detheme.
+// Measures what a theme costs per image (drawing without sensors). Called with paths to .detheme.
 fn main() {
     for path in std::env::args().skip(1) {
         let pkg = de_theme::Package::load(std::path::Path::new(&path)).expect("laden");

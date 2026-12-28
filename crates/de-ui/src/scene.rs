@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Gemalte Landschaft hinter dem Fenster (Tag und Nacht, eigene Grafik).
+//! Painted landscape behind the window (day and night, own graphics).
 //!
-//! Die Bilder liegen als JPEG im Programm und werden erst beim Öffnen des Fensters
-//! entpackt. So bleibt die Exe klein.
+//! The images are stored as JPEG in the program and are only unpacked when the window is opened.
+//! This keeps the exe small.
 
 use crate::{AppWindow, Scene};
 use slint::{ComponentHandle, Image, Rgb8Pixel, SharedPixelBuffer};
@@ -22,7 +22,7 @@ fn load(bytes: &[u8]) -> Image {
     }
 }
 
-/// Beide Szenen ins Fenster geben.
+/// Put both scenes into the window.
 pub fn apply(w: &AppWindow) {
     let g = w.global::<Scene>();
     g.set_day(load(include_bytes!("../ui/scene-day.jpg")));

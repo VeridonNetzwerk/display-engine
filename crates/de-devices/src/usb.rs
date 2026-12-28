@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! USB-Zugriff über WinUSB (nusb). `discover` liest nur den USB-Bus, sendet nichts.
+//! USB access via WinUSB (nusb). `discover` only reads the USB bus, sends nothing.
 
 use crate::catalog::{Catalog, Model};
 use crate::transport::{Transport, TransportError};
@@ -9,10 +9,10 @@ use std::time::Duration;
 
 const EP_OUT: u8 = 0x01;
 const EP_IN: u8 = 0x81;
-const READ_BUF: usize = 1024; // > 512, damit das ZLP nach einer 512-Byte-Antwort mitgelesen wird
+const READ_BUF: usize = 1024; // > 512, so that the ZLP is read along with a 512-byte response
 const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Ein am USB gefundenes Gerät, dessen Kennung im Katalog steht (oder die TURZX-VID hat).
+/// A device found on USB whose identifier is in the catalog (or which has the TURZX-VID).
 #[derive(Clone)]
 pub struct Found {
     pub info: nusb::DeviceInfo,
@@ -24,7 +24,7 @@ pub struct Found {
 }
 
 impl Found {
-    /// Kurze, stabile Kennung für die Kommandozeile.
+    /// Short, stable identifier for the command line.
     pub fn key(&self) -> String {
         self.serial
             .clone()
@@ -34,7 +34,7 @@ impl Found {
 
 const KNOWN_VIDS: [u16; 1] = [0x1CBE];
 
-/// Listet passende USB-Geräte. Liest nur die Beschreibungen, die Windows ohnehin kennt.
+/// Lists matching USB devices. Only reads the descriptions that Windows already knows.
 pub fn discover(cat: &Catalog) -> Result<Vec<Found>, TransportError> {
     let list = nusb::list_devices()
         .wait()
@@ -109,7 +109,7 @@ impl UsbTransport {
             }
             None => {
                 self.inp.cancel_all();
-                // Abgebrochene Übertragung abholen, damit nichts hängen bleibt.
+                // Retrieve aborted transfers so nothing is left hanging.
                 let _ = self.inp.wait_next_complete(Duration::from_millis(500));
                 Ok(None)
             }

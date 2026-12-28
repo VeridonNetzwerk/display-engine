@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Routinen: Ein Profil gilt automatisch, solange eine Bedingung erfüllt ist – in einem
-//! Zeitfenster (an gewählten Wochentagen) oder solange ein Programm läuft. Endet die
-//! Bedingung, kommt zurück, was vorher zu sehen war.
+//! Routines: A profile applies automatically as long as a condition is met – within a time window
+//! (on selected weekdays) or while a program is running. When the condition ends, whatever was
+//! visible before comes back.
 //!
-//! Hier steht nur die reine Logik (welche Routine gilt gerade); das Anwenden macht die App.
+//! This contains only the pure logic (which routine currently applies); applying it is done by the
+//! app.
 
 use crate::profiles::{Profiles, parse_time};
 use serde::{Deserialize, Serialize};
 
-/// Alle Wochentage (Bit 0 = Montag … Bit 6 = Sonntag).
+/// All weekdays (bit 0 = Monday … bit 6 = Sunday).
 pub const EVERY_DAY: u8 = 0b111_1111;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Trigger {
-    /// Von `from` bis `to` (`HH:MM`). Ist `to` früher als `from`, geht das Fenster über
-    /// Mitternacht; der Wochentag zählt dann für den Abend, an dem es beginnt. Gleiche
-    /// Zeiten bedeuten: den ganzen Tag.
+    /// From `from` to `to` (`HH:MM`). If `to` is earlier than `from`, the window spans midnight;
+    /// the weekday then counts for the evening on which it begins. Equal times mean: the whole day.
     Time { from: String, to: String, days: u8 },
-    /// Solange ein Fenster dieses Programms offen ist (Dateiname, z. B. `game.exe`).
+    /// As long as a window of this program is open (file name, e.g. `game.exe`).
     Program { exe: String },
-    /// Solange Musik (oder ein Video) läuft.
+    /// As long as music (or a video) is playing.
     Music,
 }
 
@@ -39,7 +39,7 @@ impl Default for Trigger {
 pub struct Routine {
     pub name: String,
     pub enabled: bool,
-    /// Name des Profils, das gelten soll.
+    /// Name of the profile that should apply.
     pub profile: String,
     pub trigger: Trigger,
 }
@@ -55,17 +55,17 @@ impl Default for Routine {
     }
 }
 
-/// Uhrzeit und Wochentag für die Prüfung.
+/// Time and weekday for the check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct When {
-    /// Minuten seit Mitternacht.
+    /// Minutes since midnight.
     pub minute: u32,
-    /// 0 = Montag … 6 = Sonntag.
+    /// 0 = Monday … 6 = Sunday.
     pub day: u8,
 }
 
 impl When {
-    /// Aus Windows-Zählung (0 = Sonntag).
+    /// From Windows counting (0 = Sunday).
     pub fn from_sunday_first(minute: u32, weekday: u8) -> When {
         When {
             minute,
@@ -74,7 +74,7 @@ impl When {
     }
 }
 
-/// Programmname vereinheitlichen: ohne Pfad, klein, mit `.exe`.
+/// Normalize program name: without path, lowercase, with `.exe`.
 pub fn normalize_exe(s: &str) -> String {
     let s = s.trim().trim_matches('"');
     let s = s
@@ -90,7 +90,7 @@ pub fn normalize_exe(s: &str) -> String {
     }
 }
 
-/// Liegt `w` im Zeitfenster?
+/// Does `w` lie within the time window?
 pub fn in_window(from: u32, to: u32, days: u8, w: When) -> bool {
     let day_on = |d: u8| days & (1 << (d % 7)) != 0;
     if from == to {
@@ -99,12 +99,13 @@ pub fn in_window(from: u32, to: u32, days: u8, w: When) -> bool {
     if from < to {
         return day_on(w.day) && w.minute >= from && w.minute < to;
     }
-    // Über Mitternacht: abends ab `from` (dieser Tag) oder morgens bis `to` (Vortag).
+    // Spanning midnight: in the evening from `from` (this day) or in the morning up to `to`
+    // (previous day).
     (w.minute >= from && day_on(w.day)) || (w.minute < to && day_on((w.day + 6) % 7))
 }
 
 impl Routine {
-    /// Ist die Routine vollständig und gültig (sonst wird sie übersprungen)?
+    /// Is the routine complete and valid (otherwise it is skipped)?
     pub fn valid(&self, profiles: &Profiles) -> bool {
         if profiles.find(&self.profile).is_none() {
             return false;
@@ -133,10 +134,11 @@ impl Routine {
     }
 }
 
-/// Welche Routine gilt gerade? Programm-Routinen gehen vor Zeit-Routinen (ein Spiel ist
-/// wichtiger als „abends“), dann Musik, dann Zeiten; sonst entscheidet die Reihenfolge der Liste.
-/// `music`: läuft gerade Musik?
-/// `running`: Dateinamen der Programme mit offenem Fenster.
+/// Which routine currently applies? Program routines take precedence over time routines (a game is
+/// more important than "in the evening"), then music, then times; otherwise the order of the list
+/// decides.
+/// `music`: is music currently playing?
+/// `running`: file names of programs with an open window.
 pub fn active(
     routines: &[Routine],
     profiles: &Profiles,
@@ -158,14 +160,14 @@ pub fn active(
         .map(|(i, _)| i)
 }
 
-/// Fragt irgendeine eingeschaltete Routine nach Musik?
+/// Does any enabled routine ask about music?
 pub fn needs_music(routines: &[Routine]) -> bool {
     routines
         .iter()
         .any(|r| r.enabled && r.trigger == Trigger::Music)
 }
 
-/// Braucht irgendeine eingeschaltete Routine die Liste der laufenden Programme?
+/// Does any enabled routine need the list of running programs?
 pub fn needs_programs(routines: &[Routine]) -> bool {
     routines
         .iter()
@@ -242,14 +244,14 @@ mod tests {
     #[test]
     fn overnight_window_counts_for_the_starting_evening() {
         let nur_freitag = 1 << FR;
-        // Freitag 22 Uhr bis Samstag 6 Uhr
+        // Friday 10 pm to Saturday 6 am
         assert!(in_window(22 * 60, 6 * 60, nur_freitag, at(23, 0, FR)));
         assert!(in_window(22 * 60, 6 * 60, nur_freitag, at(5, 59, SA)));
         assert!(!in_window(22 * 60, 6 * 60, nur_freitag, at(6, 0, SA)));
-        // Freitagmorgen gehört zum Donnerstagabend – nicht gewählt.
+        // Friday morning belongs to Thursday evening – not selected.
         assert!(!in_window(22 * 60, 6 * 60, nur_freitag, at(3, 0, FR)));
         assert!(!in_window(22 * 60, 6 * 60, nur_freitag, at(21, 59, FR)));
-        // Sonntag 23 Uhr → Montag früh
+        // Sunday 11 pm → Monday early morning
         assert!(in_window(23 * 60, 60, 1 << SO, at(0, 30, MO)));
     }
 
@@ -277,11 +279,11 @@ mod tests {
         ];
         let game = vec!["explorer.exe".to_string(), "Game.exe".to_string()];
         assert_eq!(active(&r, &p, at(19, 0, MO), &[], false), Some(0));
-        // beide Zeitfenster: das obere gewinnt
+        // both time windows: the upper one wins
         assert_eq!(active(&r, &p, at(22, 30, MO), &[], false), Some(0));
         assert_eq!(active(&r, &p, at(23, 30, MO), &[], false), Some(1));
         assert_eq!(active(&r, &p, at(22, 30, MO), &game, false), Some(2));
-        // Musik: vor Zeiten, aber hinter Programmen
+        // Music: before times, but behind programs
         let mut m = r.clone();
         m.push(Routine {
             trigger: Trigger::Music,
@@ -321,7 +323,7 @@ mod tests {
         p.save(&dir).unwrap();
         let l = Profiles::load(&dir).value;
         assert_eq!(l.routines, p.routines);
-        // Alte Datei ohne Routinen bleibt lesbar.
+        // Old file without routines remains readable.
         std::fs::write(
             Profiles::file(&dir),
             "[[list]]\nname = \"A\"\n[list.displays]\n",

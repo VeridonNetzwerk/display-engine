@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Wetter von Open-Meteo (<https://open-meteo.com>, Daten unter CC BY 4.0, ohne Schlüssel).
+//! Weather from Open-Meteo (<https://open-meteo.com>, data under CC BY 4.0, without a key).
 //!
-//! - Abgerufen wird nur, solange ein gezeigtes Theme Wetter enthält, höchstens alle 15 Minuten.
-//! - Der Ort kommt aus der Windows-Standortermittlung (wenn in Windows erlaubt) oder aus der
-//!   Ortssuche (Open-Meteo Geocoding, Ortsdaten von GeoNames).
-//! - Gesendet werden nur Koordinaten (auf zwei Nachkommastellen, etwa 1 km) bzw. der Suchtext.
+//! - Only fetched while a displayed theme contains weather, at most every 15 minutes.
+//! - The location comes from the Windows location service (if allowed in Windows) or from the
+//!   location search (Open-Meteo Geocoding, location data from GeoNames).
+//! - Only coordinates (to two decimal places, about 1 km) or the search text are sent.
 
 use de_core::settings::{WeatherMode, WeatherPlace};
 use de_sensors::weather::Current;
@@ -13,12 +13,12 @@ use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
-/// Wie oft das Wetter neu geholt wird.
+/// How often the weather is refreshed.
 const EVERY: Duration = Duration::from_secs(15 * 60);
-/// So lange gilt ein Theme nach dem letzten Zeichnen als „zeigt Wetter“.
+/// How long a theme counts as "showing weather" after the last draw.
 const WANTED_SECS: u64 = 120;
 
-/// Einstellungen für den Abruf.
+/// Settings for the fetch.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Config {
     pub mode: WeatherMode,
@@ -26,12 +26,12 @@ pub struct Config {
     pub german: bool,
 }
 
-/// Was zuletzt passiert ist (für die Einstellungen).
+/// What happened last (for the settings).
 #[derive(Debug, Clone, PartialEq)]
 pub enum State {
     Idle,
     Off,
-    /// Kein Ort: Windows gibt keinen Standort heraus und es ist keiner eingegeben.
+    /// No location: Windows does not provide a location and none has been entered.
     NoPlace,
     Ok {
         place: String,
@@ -52,8 +52,8 @@ fn set_state(s: State) {
     }
 }
 
-/// Startet den Abruf-Thread. Neue Einstellungen über den zurückgegebenen Sender; jede
-/// Nachricht löst sofort einen neuen Abruf aus (falls Wetter gezeigt wird).
+/// Starts the fetch thread. New settings via the returned sender; every message triggers an
+/// immediate new fetch (if weather is being shown).
 pub fn start(cfg: Config) -> Sender<Config> {
     let (tx, rx) = channel();
     let _ = std::thread::Builder::new()
@@ -69,11 +69,11 @@ fn run(mut cfg: Config, rx: Receiver<Config>) {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     }
     let mut last: Option<(Instant, Config)> = None;
-    // Standort von Windows, höchstens einmal je Stunde gefragt.
+    // Location from Windows, queried at most once per hour.
     let mut located: Option<(Instant, Option<(f64, f64)>)> = None;
     loop {
         let mut changed = false;
-        // Wetter aus: ohne Zeitgrenze auf eine neue Einstellung warten (kein Aufwachen).
+        // Weather off: wait indefinitely for a new setting (no waking up).
         let next = if cfg.mode == WeatherMode::Off {
             rx.recv()
                 .map_err(|_| std::sync::mpsc::RecvTimeoutError::Disconnected)
@@ -145,7 +145,7 @@ fn run(mut cfg: Config, rx: Receiver<Config>) {
     }
 }
 
-/// Zahl für die Adresse, auf zwei Nachkommastellen (etwa 1 km genau).
+/// Number for the address, to two decimal places (about 1 km accurate).
 fn coord(v: f64) -> String {
     format!("{v:.2}")
 }
@@ -160,15 +160,15 @@ pub fn forecast_url(lat: f64, lon: f64) -> String {
     )
 }
 
-/// Aktuelles Wetter an einem Ort holen.
+/// Fetch current weather at a location.
 pub fn fetch(place: &WeatherPlace) -> Result<Current, String> {
     let body = crate::store::get(&forecast_url(place.lat, place.lon), 64 * 1024)?;
     let v: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
     parse_forecast(&v, &place.name).ok_or_else(|| "unerwartete Antwort".to_string())
 }
 
-/// Antwort der Vorhersage lesen. Ohne Ortsnamen (Windows-Standort) wird die Stadt aus der
-/// Zeitzone genommen (z. B. „Europe/Berlin“ → „Berlin“).
+/// Read the forecast response. Without a place name (Windows location) the city is taken from the
+/// time zone (e.g. "Europe/Berlin" → "Berlin").
 pub fn parse_forecast(v: &Value, name: &str) -> Option<Current> {
     let c = &v["current"];
     let num = |k: &str| c[k].as_f64();
@@ -179,7 +179,7 @@ pub fn parse_forecast(v: &Value, name: &str) -> Option<Current> {
             .unwrap_or("")
             .replace('_', " ")
     } else {
-        // Nur der Ort, ohne Land („Berlin, Deutschland“ → „Berlin“).
+        // Only the place, without country ("Berlin, Germany" → "Berlin").
         name.split(',').next().unwrap_or(name).trim().to_string()
     };
     Some(Current {
@@ -193,7 +193,7 @@ pub fn parse_forecast(v: &Value, name: &str) -> Option<Current> {
     })
 }
 
-/// Text für eine Adresse kodieren (RFC 3986, alles außer A–Z a–z 0–9 - _ . ~).
+/// Encode text for an address (RFC 3986, everything except A–Z a–z 0–9 - _ . ~).
 fn encode(s: &str) -> String {
     let mut out = String::new();
     for b in s.bytes() {
@@ -206,7 +206,7 @@ fn encode(s: &str) -> String {
     out
 }
 
-/// Orte zu einem Suchtext (höchstens 8).
+/// Places for a search text (at most 8).
 pub fn search(query: &str, german: bool) -> Result<Vec<WeatherPlace>, String> {
     let q = query.trim();
     if q.chars().count() < 2 {
@@ -247,7 +247,7 @@ pub fn parse_search(v: &Value) -> Vec<WeatherPlace> {
         .collect()
 }
 
-/// Ortsname zu Koordinaten (Nominatim von OpenStreetMap; eine Anfrage je Klick auf die Karte).
+/// Place name to coordinates (Nominatim from OpenStreetMap; one request per click on the map).
 pub fn reverse(lat: f64, lon: f64, german: bool) -> Result<String, String> {
     let url = format!(
         "https://nominatim.openstreetmap.org/reverse?lat={lat:.4}&lon={lon:.4}&format=jsonv2&zoom=10&accept-language={}",
@@ -258,7 +258,7 @@ pub fn reverse(lat: f64, lon: f64, german: bool) -> Result<String, String> {
     parse_reverse(&v).ok_or_else(|| "kein Ort".to_string())
 }
 
-/// „Ort, Land“ aus einer Nominatim-Antwort.
+/// "Place, country" from a Nominatim response.
 pub fn parse_reverse(v: &Value) -> Option<String> {
     let a = &v["address"];
     let place = [
@@ -283,7 +283,7 @@ pub fn parse_reverse(v: &Value) -> Option<String> {
     Some(parts.join(", "))
 }
 
-/// Web-Mercator: Breite/Länge → Weltpixel bei Zoomstufe `z` (256er-Kacheln).
+/// Web Mercator: latitude/longitude → world pixels at zoom level `z` (256 tiles).
 pub fn to_px(lat: f64, lon: f64, z: u8) -> (f64, f64) {
     let n = 256.0 * f64::from(1u32 << z);
     let lat = lat.clamp(-85.05, 85.05).to_radians();
@@ -292,7 +292,7 @@ pub fn to_px(lat: f64, lon: f64, z: u8) -> (f64, f64) {
     (x, y)
 }
 
-/// Umkehrung von [`to_px`].
+/// Inverse of [`to_px`].
 pub fn from_px(x: f64, y: f64, z: u8) -> (f64, f64) {
     let n = 256.0 * f64::from(1u32 << z);
     let lon = x / n * 360.0 - 180.0;
@@ -311,8 +311,8 @@ pub fn from_px(x: f64, y: f64, z: u8) -> (f64, f64) {
     )
 }
 
-/// Standort von Windows (Breite, Länge). `None`, wenn die Standortdienste aus sind oder
-/// Desktop-Apps keinen Zugriff haben.
+/// Location from Windows (latitude, longitude). `None` if the location services are off or Desktop
+/// apps have no access.
 #[cfg(windows)]
 pub fn locate() -> Option<(f64, f64)> {
     use windows::Devices::Geolocation::{GeolocationAccessStatus, Geolocator};
@@ -320,7 +320,7 @@ pub fn locate() -> Option<(f64, f64)> {
     if access != GeolocationAccessStatus::Allowed {
         return None;
     }
-    // Standardgenauigkeit (grob, meist über WLAN-Netze); mehr braucht das Wetter nicht.
+    // Default accuracy (coarse, usually via Wi-Fi networks); the weather does not need more.
     let g = Geolocator::new().ok()?;
     let pos = g.GetGeopositionAsync().ok()?.join().ok()?;
     let p = pos.Coordinate().ok()?.Point().ok()?.Position().ok()?;

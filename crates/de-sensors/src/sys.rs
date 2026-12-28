@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! RAM, Laufzeit und Laufwerke über einfache Windows-Funktionen.
+//! RAM, uptime and drives via simple Windows functions.
 
 use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives};
 use windows::Win32::System::SystemInformation::{
@@ -7,7 +7,7 @@ use windows::Win32::System::SystemInformation::{
 };
 use windows::core::HSTRING;
 
-/// (belegt, gesamt) in Bytes.
+/// (used, total) in bytes.
 pub fn memory() -> Option<(u64, u64)> {
     let mut m = MEMORYSTATUSEX {
         dwLength: size_of::<MEMORYSTATUSEX>() as u32,
@@ -21,7 +21,7 @@ pub fn uptime_secs() -> u64 {
     unsafe { GetTickCount64() / 1000 }
 }
 
-/// Feste Laufwerke (keine Netz-, CD- oder Wechsellaufwerke), z. B. `['C', 'D']`.
+/// Fixed drives (no network, CD or removable drives), e.g. `['C', 'D']`.
 pub fn drives() -> Vec<char> {
     let mask = unsafe { GetLogicalDrives() };
     (0..26u8)
@@ -34,7 +34,7 @@ pub fn drives() -> Vec<char> {
         .collect()
 }
 
-/// (frei, gesamt) in Bytes.
+/// (free, total) in bytes.
 pub fn disk(d: char) -> Option<(u64, u64)> {
     let mut free = 0u64;
     let mut total = 0u64;

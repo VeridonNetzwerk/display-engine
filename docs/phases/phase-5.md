@@ -1,117 +1,117 @@
-# Phase 5 – Konverter für fremde Themes
+# Phase 5 – Converter for foreign themes
 
-Stand: 2026-11-29. **An dein Display habe ich nichts gesendet.** Alles lief gegen das virtuelle
-Display.
+Status: 2026-11-29. **Nothing was sent to your display.** Everything ran against the virtual
+display.
 
-## Was jetzt geht
+## What works now
 
-- **Neuer Reiter „Konverter“:**
-  - „Theme-Datei öffnen …“ nimmt `.turtheme` (TURZX), alte 3,5″-`.data` (TURZX) und
+- **New tab "Converter":**
+  - "Open theme file …" accepts `.turtheme` (TURZX), old 3.5″ `.data` (TURZX) and
     `theme.yaml` (turing-smart-screen-python).
-  - Links stehen eine Vorschau mit Beispielwerten, Format und Größe. Rechts steht der
-    **Bericht**: für jedes Element „übernommen“, „angenähert“ oder „verloren“, jeweils mit Grund.
-    Ein Klick auf eine der drei Zahlen filtert die Liste.
-  - **Auf Display zeigen** speichert das Ergebnis als `.detheme` in
-    `Dokumente\Display Engine\Themes`, nimmt es in die Bibliothek auf und zeigt es an.
-    Auch **Speichern** und **Im Editor** speichern zuerst.
-  - **Als Turing-Theme exportieren:** Das Theme im Editor (sonst das in der Bibliothek gewählte)
-    wird als Ordner mit `theme.yaml`, `background.png` und `preview.png` geschrieben. Danach
-    zeigt ein Fenster den Bericht.
-  - Eine Theme-Datei als Startargument (`display-engine.exe theme.yaml`, also auch „Öffnen mit“)
-    öffnet direkt den Konverter.
-- **Kommandozeile:**
-  - `de theme import <datei> --out x.detheme [--preview x.png] [--english]`
-  - `de theme export-turing <theme.detheme> --out ordner [--english]`
-  - Beide geben den Bericht aus.
-- **Ehrlicher Bericht:** Was Display Engine nicht kann, steht als „verloren“ drin, zum Beispiel
-  CPU-Temperatur, Wetter, Pfadanimationen oder Bilder außerhalb des Theme-Ordners. Was nur
-  ungefähr gleich ist, steht als „angenähert“ drin, zum Beispiel Ersatzschriften, andere
-  Einheiten oder Text-Hintergrundkästen.
-- **Formate selbst gelesen, ohne fremden Code:**
-  - `.turtheme` und `.data` sind .NET-BinaryFormatter-Dateien. Display Engine liest sie mit einem
-    eigenen, begrenzten Leser. Er **führt nichts aus**, kennt nur eine feste Liste von Klassen und
-    weist alles andere ab. Die Grenzen liegen bei 64 MB Datei, 200 000 Objekten und 48 Ebenen
-    Tiefe.
-  - `theme.yaml` liest ein YAML-Parser ohne Zusatzfunktionen. Bilder und Schriften werden nur aus
-    dem Theme-Ordner (und dem `fonts`-Ordner von Turing) geladen; Pfade mit `..` nach außen sind
-    gesperrt.
-  - Was wie umgerechnet wird: [docs/formats/import.md](../formats/import.md).
-- **Nebenbei verbessert:**
-  - Neue Zahlenformate für Sensorwerte: nur MB, nur GB, GHz, KB/s und MB/s. Sie sind auch im
-    Editor wählbar.
-  - Chinesische, japanische und koreanische Zeichen sowie Symbole erscheinen jetzt auch dann,
-    wenn die gewählte Schrift sie nicht hat. Das Programm nimmt dann zeichenweise Microsoft YaHei,
-    Yu Gothic, Malgun Gothic oder Segoe UI Symbol/Emoji.
-  - Windows-Schriften in `.ttc`-Dateien (zum Beispiel Microsoft YaHei) werden jetzt gefunden.
-- **Tests:** 136 automatische Tests (vorher 125), Clippy ohne Warnungen. Dazu kommt ein Test,
-  der echte Beispiel-Themes einliest, wenn man ihm einen Ordner gibt (`DE_SAMPLES`).
+  - On the left there is a preview with sample values, format and size. On the right is the
+    **report**: for every element "carried over", "approximated" or "lost", each with a reason.
+    Clicking on one of the three numbers filters the list.
+  - **Show on display** saves the result as `.detheme` in
+    `Documents\Display Engine\Themes`, adds it to the library and displays it.
+    **Save** and **In editor** also save first.
+  - **Export as Turing theme:** The theme in the editor (otherwise the one selected in the library)
+    is written as a folder with `theme.yaml`, `background.png` and `preview.png`. Afterwards
+    a window shows the report.
+  - A theme file as start argument (`display-engine.exe theme.yaml`, i.e. also "Open with")
+    opens the converter directly.
+- **Command line:**
+  - `de theme import <file> --out x.detheme [--preview x.png] [--english]`
+  - `de theme export-turing <theme.detheme> --out folder [--english]`
+  - Both output the report.
+- **Honest report:** What Display Engine cannot do is listed as "lost", for example
+  CPU temperature, weather, path animations or images outside the theme folder. What is only
+  roughly equivalent is listed as "approximated", for example substitute fonts, other
+  units or text background boxes.
+- **Formats read directly, without foreign code:**
+  - `.turtheme` and `.data` are .NET BinaryFormatter files. Display Engine reads them with its
+    own, limited reader. It **executes nothing**, knows only a fixed list of classes and
+    rejects everything else. The limits are 64 MB file, 200 000 objects and 48 levels of
+    depth.
+  - `theme.yaml` is read by a YAML parser without extra features. Images and fonts are only loaded
+    from the theme folder (and the `fonts` folder of Turing); paths with `..` going outside are
+    blocked.
+  - What is converted how: [docs/formats/import.md](../formats/import.md).
+- **Improved along the way:**
+  - New number formats for sensor values: only MB, only GB, GHz, KB/s and MB/s. They are also
+    selectable in the editor.
+  - Chinese, Japanese and Korean characters as well as symbols now appear even
+    when the selected font does not have them. The program then takes them character by character from
+    Microsoft YaHei, Yu Gothic, Malgun Gothic or Segoe UI Symbol/Emoji.
+  - Windows fonts in `.ttc` files (for example Microsoft YaHei) are now found.
+- **Tests:** 136 automatic tests (previously 125), Clippy without warnings. In addition there is a test
+  that reads real sample themes when you give it a folder (`DE_SAMPLES`).
 
-## Was ich mit echten Dateien geprüft habe
+## What I verified with real files
 
-- **73 `theme.yaml`** aus turing-smart-screen-python: alle ließen sich umwandeln. Die
-  Vorschauen habe ich stichprobenartig mit den `preview.png` der Themes verglichen; Lage, Ringe,
-  Balken und Texte passen.
-- **9 alte `.data`** aus TurzxOpenSource: alle ließen sich umwandeln und sehen den
-  Hersteller-Vorschauen ähnlich.
-- **`.turtheme`: nur mit selbst gebauten Testdateien** nach der Formatbeschreibung. Eine echte
-  `.turtheme`-Datei hatte ich nicht (die Ordner, die ich hatte, enthielten nur ausgepackte
-  Bilder). **Das ist ungeprüft.** Bitte probiere eine echte Datei aus (Schritt 4).
-- **Turing-Export:** Die erzeugte `theme.yaml` ist gültiges YAML, und Display Engine liest sie
-  wieder ein (Hin und zurück, mit Test). **Im Turing-Programm selbst habe ich sie nicht
-  geöffnet**, weil das eine Python-Installation mit Adminrechten gebraucht hätte.
+- **73 `theme.yaml`** files from turing-smart-screen-python: all could be converted. I compared
+  the previews with the `preview.png` of the themes on a sample basis; positions, rings,
+  bars and texts match.
+- **9 old `.data`** files from TurzxOpenSource: all could be converted and look similar to the
+  manufacturer previews.
+- **`.turtheme`: only with self-built test files** following the format description. I did not
+  have a real `.turtheme` file (the folders I had contained only unpacked images). **This is
+  unverified.** Please try a real file (step 4).
+- **Turing export:** The generated `theme.yaml` is valid YAML, and Display Engine reads it back
+  in (round trip, with test). **I did not open it in the Turing program itself**, because that
+  would have required a Python installation with admin rights.
 
 ## Screenshot
 
-Das eigene Theme „Systemmonitor“, als Turing-Theme exportiert und wieder im Konverter geöffnet.
-So zeigt der Bericht, was ein Ausflug nach Turing und zurück kostet. Bilder aus fremden Themes
-liegen bewusst nicht im Repository.
+The custom theme "Systemmonitor", exported as a Turing theme and opened again in the converter.
+This shows in the report what a trip to Turing and back costs. Images from third-party themes
+are deliberately not in the repository.
 
 ![](../screenshots/phase-5/converter.png)
 
-## Testschritte für dich (9,2")
+## Test steps for you (9.2")
 
-Vorher: Hersteller-App beenden, auch im Infobereich.
+Before: quit the manufacturer app, including in the notification area.
 
-1. **Bauen:** `cargo build --release`.
-2. **Konverter öffnen:** `display-engine.exe` starten → Reiter „Konverter“.
-   **Erwartet:** „Noch nichts geöffnet“ rechts, unten links die Export-Karte.
-3. **Turing-Theme:** „Theme-Datei öffnen …“ → eine `theme.yaml` aus
-   turing-smart-screen-python, zum Beispiel `res\themes\LandscapeEarth\theme.yaml`.
-   **Erwartet:**
-   - Vorschau wie das `preview.png` des Themes.
-   - Bericht mit 7 übernommen, 3 angenähert und 2 verloren (CPU-Temperatur, RGB-Licht).
-4. **Echtes `.turtheme`** (falls du eines hast, zum Beispiel aus der TURZX-App exportiert):
-   öffnen.
-   **Erwartet:** Vorschau ähnlich wie in der TURZX-App. **Bitte sag mir, was anders aussieht
-   oder ob eine Fehlermeldung kommt.** Den genauen Text der roten Box brauche ich dann.
-5. **Auf dein Display:** „Auf Display zeigen“.
-   **Erwartet:** Dein 9,2" zeigt das umgewandelte Theme mit echten Werten. Im Konverter steht
-   grün „In der Bibliothek gespeichert als …“. Ein 480×320-Theme steht eingepasst in der Mitte.
-6. **Bearbeiten:** „Im Editor“.
-   **Erwartet:** Der Editor zeigt das Theme, alle Ebenen sind einzeln wählbar.
-7. **Filter:** im Bericht auf die rote Zahl „verloren“ klicken, dann noch einmal.
-   **Erwartet:** zuerst nur die verlorenen Elemente, danach wieder alle.
-8. **Export:** Bibliothek → Theme „Systemmonitor“ wählen → Konverter → „Ordner wählen und
-   exportieren …“ → einen leeren Ordner wählen.
-   **Erwartet:** Ein Fenster mit dem Bericht. Im Ordner liegt `Systemmonitor\theme.yaml` mit
-   `background.png` und `preview.png`.
-9. **Kaputte Datei:** eine beliebige andere Datei in `.turtheme` umbenennen und öffnen.
-   **Erwartet:** eine rote Box mit „… ließ sich nicht umwandeln: …“, kein Absturz.
-10. **Kommandozeile:** `target\release\de.exe theme import <pfad zur theme.yaml> --out test.detheme`.
-    **Erwartet:** derselbe Bericht als Text und „Gespeichert: ….detheme“.
+1. **Build:** `cargo build --release`.
+2. **Open the converter:** start `display-engine.exe` → tab "Converter".
+   **Expected:** "Nothing opened yet" on the right, the export card at the bottom left.
+3. **Turing theme:** "Open theme file …" → a `theme.yaml` from
+   turing-smart-screen-python, for example `res\themes\LandscapeEarth\theme.yaml`.
+   **Expected:**
+   - Preview like the `preview.png` of the theme.
+   - Report with 7 carried over, 3 approximated and 2 lost (CPU temperature, RGB light).
+4. **Real `.turtheme`** (if you have one, for example exported from the TURZX app):
+   open it.
+   **Expected:** Preview similar to the one in the TURZX app. **Please tell me what looks
+   different or whether an error message appears.** I then need the exact text of the red box.
+5. **On your display:** "Show on display".
+   **Expected:** Your 9.2" shows the converted theme with real values. In the converter it says
+   in green "Saved in the library as …". A 480×320 theme is displayed fitted in the center.
+6. **Edit:** "In the editor".
+   **Expected:** The editor shows the theme, all layers can be selected individually.
+7. **Filter:** in the report click the red number "lost", then click again.
+   **Expected:** first only the lost elements, then all again.
+8. **Export:** Library → select theme "Systemmonitor" → Converter → "Choose folder and
+   export …" → choose an empty folder.
+   **Expected:** A window with the report. The folder contains `Systemmonitor\theme.yaml` with
+   `background.png` and `preview.png`.
+9. **Broken file:** rename any other file to `.turtheme` and open it.
+   **Expected:** a red box with "… could not be converted: …", no crash.
+10. **Command line:** `target\release\de.exe theme import <path to theme.yaml> --out test.detheme`.
+    **Expected:** the same report as text and "Saved: ….detheme".
 
-## Was ich selbst geprüft habe und was nicht
+## What I have tested myself and what I have not
 
-- **Geprüft:**
-  - Alle 82 echten Beispieldateien per Test und Vorschaubild.
-  - Im Programm (Release-Build, virtuelles Display): Öffnen per Startargument, Vorschau, Bericht
-    und „Auf Display zeigen“. Gespeichert, in der Bibliothek und auf dem virtuellen 9,2"
-    angezeigt.
-  - Abgewiesen werden: fremde .NET-Klassen, abgeschnittene Dateien, Nicht-BinaryFormatter-Dateien
-    und Bildpfade nach außen (alles mit Tests).
-- **Nicht geprüft:**
-  - Echte `.turtheme`-Dateien (siehe oben).
-  - Export im Turing-Programm.
-  - Im Programm nicht von Hand durchgeklickt: die Windows-Dialoge zum Öffnen und für den
-    Exportordner, „Speichern“ und „Im Editor“ aus dem Konverter. Die Logik dahinter ist dieselbe
-    wie bei „Auf Display zeigen“.
+- **Tested:**
+  - All 82 real sample files via test and preview image.
+  - In the program (release build, virtual display): opening via start argument, preview, report
+    and "Show on display". Saved, in the library and on the virtual 9.2"
+    displayed.
+  - Rejected are: foreign .NET classes, truncated files, non-BinaryFormatter files
+    and image paths to the outside (all with tests).
+- **Not tested:**
+  - Real `.turtheme` files (see above).
+  - Export in the Turing program.
+  - Not clicked through by hand in the program: the Windows dialogs for opening and for the
+    export folder, "Save" and "In the editor" from the converter. The logic behind them is the same
+    as for "Show on display".

@@ -94,7 +94,7 @@ fn bar_fills_by_value() {
         [0, 0, 255, 255],
         "Rest ist Hintergrund"
     );
-    // Ohne Wert: nur Hintergrund.
+    // No value: background only.
     let img = rd.render(&de_sensors::Readings::new(), &TIME);
     assert_eq!(img.get_pixel(20, 50).0, [0, 0, 255, 255]);
 }
@@ -127,7 +127,7 @@ fn segmented_bar_fills_from_the_bottom_with_gaps() {
         "Lücke zwischen zwei Abschnitten"
     );
 
-    // Umgekehrt: von oben.
+    // Reversed: from the top.
     p.theme.layers[0].fx.reverse = true;
     let img = Renderer::new(p, true).render(&v, &TIME);
     let at = |f: f32| img.get_pixel(w / 2, ((h as f32) * f) as u32).0;
@@ -173,7 +173,7 @@ fn text_box_is_tight_and_scale_independent() {
             gradient: String::new(),
             gradient_dir: 0,
         };
-        // breites Rechteck, kurzer Text: der Kasten soll nur den Text umfassen
+        // wide rectangle, short text: the box should only enclose the text
         let p = pkg(vec![Layer::Text {
             rect: r(0.1, 0.1, 0.8, 0.3),
             text: "Hi".into(),
@@ -351,8 +351,8 @@ fn schema() -> serde_json::Value {
     serde_json::from_slice(&std::fs::read(root).unwrap()).unwrap()
 }
 
-/// Der Server prüft hochgeladene Themes mit diesem Schema. Jeder Sensor, den das Programm
-/// kennt, muss also hineinpassen, sonst lehnt der Server ein gültiges Theme ab.
+/// The server checks uploaded themes against this schema. Every sensor the program knows must
+/// therefore fit into it, otherwise the server rejects a valid theme.
 #[test]
 fn schema_accepts_every_sensor_the_program_knows() {
     let schema = schema();
@@ -393,7 +393,7 @@ fn schema_accepts_every_sensor_the_program_knows() {
     }
 }
 
-/// Jede Auswahl (Zahlenformat, Uhrformat, Animation) so, wie serde sie schreibt, steht im Schema.
+/// Every selection (number format, clock format, animation) as serde writes it is in the schema.
 #[test]
 fn schema_accepts_every_format_the_program_writes() {
     use de_theme::model::{Anim, ClockFormat, ValueFormat};

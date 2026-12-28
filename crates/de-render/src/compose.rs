@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Compositor: Quelle einpassen, zoomen, verschieben, drehen.
+//! Compositor: fit, zoom, pan, rotate.
 
 use crate::layout::{Rotation, design_size, design_to_fb, visible_in_design};
 use de_devices::catalog::{Rect, Size};
@@ -8,12 +8,12 @@ use tiny_skia::{FilterQuality, Pixmap, PixmapPaint, Transform};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Fit {
-    /// Füllt den sichtbaren Bereich, schneidet mittig ab, ohne zu verzerren.
+    /// Fills the visible area, crops centered, without distortion.
     #[default]
     Fill,
-    /// Zeigt das ganze Bild, Rest bleibt schwarz.
+    /// Shows the whole image, the rest stays black.
     Contain,
-    /// Verzerrt auf die Größe des sichtbaren Bereichs.
+    /// Distorts to the size of the visible area.
     Stretch,
 }
 
@@ -22,11 +22,11 @@ pub struct Placement {
     pub fit: Fit,
     /// 1.0 = 100 %.
     pub zoom: f32,
-    /// Versatz in Design-Pixeln.
+    /// Offset in design pixels.
     pub offset: (i32, i32),
     pub rotation: Rotation,
-    /// Inhalt stammt aus einem TURZX-Theme (Hersteller-Leinwand): In voller Bildspeichergröße
-    /// wird er in den sichtbaren Bereich gestaucht statt 1:1 gezeigt.
+    /// Content comes from a TURZX theme (manufacturer canvas): at full image-memory size it is
+    /// squeezed into the visible area instead of shown 1:1.
     pub vendor_canvas: bool,
 }
 
@@ -42,12 +42,12 @@ impl Default for Placement {
     }
 }
 
-/// Setzt `src` in den sichtbaren Bereich und liefert ein deckendes Bild in
-/// Bildspeicher-Größe und -Ausrichtung. Alles außerhalb des sichtbaren Bereichs ist schwarz.
+/// Places `src` in the visible area and yields an opaque image at image-memory size and
+/// orientation. Everything outside the visible area is black.
 pub fn compose(src: &RgbaImage, framebuffer: Size, visible: Rect, p: &Placement) -> RgbaImage {
     let design = design_size(framebuffer, p.rotation);
     let vis = visible_in_design(visible, framebuffer, p.rotation);
-    // Schnelle Wege nur für deckende Bilder; Lage und Deckkraft einmal bestimmen.
+    // Fast paths only for opaque images; position and opacity determined once.
     if let Some(t) = transform(src, design, vis, p)
         && is_opaque(src)
     {
@@ -72,7 +72,7 @@ fn is_opaque(src: &RgbaImage) -> bool {
     src.as_raw().as_chunks::<4>().0.iter().all(|p| p[3] == 255)
 }
 
-/// Skalierung und Verschiebung (Design-Pixel) für `src` im sichtbaren Bereich.
+/// Scaling and offset (design pixels) for `src` in the visible area.
 fn transform(
     src: &RgbaImage,
     design: Size,
@@ -83,12 +83,11 @@ fn transform(
     if sw == 0.0 || sh == 0.0 {
         return None;
     }
-    // Für den ganzen Bildspeicher gemacht (z. B. 1920 × 480 beim 9,2″, dessen Rand ein paar
-    // Pixel verdeckt). TURZX-Themes (Hersteller-Leinwand) werden in den sichtbaren Bereich
-    // gestaucht, nichts fällt weg: TurzxOpenSource nennt für das 9,2″ eine Ausgabe von 464
-    // statt der 480 der Hersteller-Themes. Alles andere 1:1 an den Ursprung, der verdeckte Teil
-    // fällt weg.
-    // „Einpassen“ zählt hier wie „Füllen“: das Bild hat schon genau die Größe der Leinwand.
+    // Made for the whole image memory (e.g. 1920 × 480 for the 9.2″, whose edge hides a few
+    // pixels). TURZX themes (manufacturer canvas) are squeezed into the visible area, nothing is
+    // lost: TurzxOpenSource states an output of 464 for the 9.2″ instead of the 480 of the
+    // manufacturer themes. Everything else 1:1 at the origin, the hidden part is dropped. "Fit"
+    // counts here like "Fill": the image already has exactly the size of the canvas.
     if (src.width(), src.height()) == (design.width, design.height)
         && p.fit != Fit::Stretch
         && (p.zoom - 1.0).abs() < 1e-6
@@ -126,8 +125,8 @@ fn transform(
     Some((sx, sy, tx, ty))
 }
 
-/// Schneller Weg für unskalierte, deckende Quellen (typisch: Videos): Pixel direkt
-/// kopieren und dabei drehen, ohne Zwischenbilder.
+/// Fast path for unscaled, opaque sources (typically: videos): copy pixels directly and rotate
+/// them, without intermediate images.
 fn blit(
     src: &RgbaImage,
     design: Size,
@@ -146,8 +145,8 @@ fn blit(
     let (sw, sh) = (src.width() as i64, src.height() as i64);
     let x0 = (vis.x as i64).max(t.0);
     let x1 = ((vis.x + vis.width) as i64).min(t.0 + sw);
-    // In Streifen: Beim Drehen um 90° springt jeder Schritt eine ganze Zeile weit, so bleibt
-    // das Ziel trotzdem im schnellen Zwischenspeicher.
+    // In stripes: when rotating by 90° every step jumps a whole row, so the target still stays in
+    // the fast cache.
     const STRIP: i64 = 32;
     let mut left = x0;
     while left < x1 {
@@ -169,8 +168,8 @@ fn blit(
     RgbaImage::from_raw(fb.width, fb.height, out).expect("Puffergröße passt")
 }
 
-/// Für deckende Quellen mit Skalierung: bilinear abtasten und dabei direkt drehen, in einem
-/// Durchgang ohne Zwischenbilder. Gewichte je Spalte und Zeile werden einmal berechnet.
+/// For opaque sources with scaling: sample bilinearly and rotate directly, in one pass without
+/// intermediate images. Weights per column and row are computed once.
 fn scale_blit(
     src: &RgbaImage,
     design: Size,
@@ -186,7 +185,7 @@ fn scale_blit(
     }
     let (base, step_x, step_y) = steps(design, fb, rot);
     let (sw, sh) = (src.width(), src.height());
-    // (Index 0, Index 1, Gewicht von Index 1 in 1/256) oder None außerhalb der Quelle.
+    // (Index 0, Index 1, weight of Index 1 in 1/256) or None outside the source.
     let taps = |from: u32,
                 len: u32,
                 scale: f32,
@@ -234,7 +233,7 @@ fn scale_blit(
     RgbaImage::from_raw(fb.width, fb.height, out).expect("Puffergröße passt")
 }
 
-/// Index des Design-Pixels (0, 0) im Bildspeicher und die Schritte für +1 in x und y.
+/// Index of the design pixel (0, 0) in the image memory and the steps for +1 in x and y.
 fn steps(design: Size, fb: Size, rot: Rotation) -> (isize, isize, isize) {
     let idx = |dx: u32, dy: u32| {
         let (fx, fy) = design_to_fb(dx, dy, design, rot);
@@ -254,8 +253,8 @@ fn steps(design: Size, fb: Size, rot: Rotation) -> (isize, isize, isize) {
     (base, step_x, step_y)
 }
 
-/// Vordergrund-Ebene: `src` ganz gezeigt (mittig) im sichtbaren Bereich, Transparenz bleibt
-/// erhalten. Ergebnis in Bildspeicher-Größe und -Ausrichtung, zum Mischen mit [`blend_over`].
+/// Foreground layer: `src` shown whole (centered) in the visible area, transparency is preserved.
+/// Result at image-memory size and orientation, for mixing with [`blend_over`].
 pub fn compose_layer(
     src: &RgbaImage,
     framebuffer: Size,
@@ -294,7 +293,7 @@ pub fn compose_layer(
     out
 }
 
-/// Legt `top` (gleiche Größe, mit Transparenz) über `base`. `base` bleibt deckend.
+/// Places `top` (same size, with transparency) over `base`. `base` stays opaque.
 pub fn blend_over(base: &mut RgbaImage, top: &RgbaImage) {
     if base.dimensions() != top.dimensions() {
         return;
@@ -322,8 +321,8 @@ fn draw_design(src: &RgbaImage, design: Size, vis: Rect, p: &Placement, black: b
 
     let source = to_pixmap(src);
     let mut layer = Pixmap::new(vis.width, vis.height).expect("sichtbarer Bereich > 0");
-    // Unskaliert und auf ganze Pixel verschoben (typisch für Videos): Nearest ist exakt und
-    // deutlich schneller.
+    // Unscaled and shifted to whole pixels (typical for videos): nearest is exact and considerably
+    // faster.
     let exact = sx == 1.0 && sy == 1.0 && tx.fract() == 0.0 && ty.fract() == 0.0;
     let paint = PixmapPaint {
         quality: if exact {
@@ -354,7 +353,7 @@ fn draw_design(src: &RgbaImage, design: Size, vis: Rect, p: &Placement, black: b
 
 fn to_pixmap(src: &RgbaImage) -> Pixmap {
     let size = tiny_skia::IntSize::from_wh(src.width(), src.height()).expect("Bild > 0");
-    // Deckende Bilder (Fotos, Videos) sind schon „vormultipliziert“.
+    // Opaque images (photos, videos) are already "premultiplied".
     if is_opaque(src) {
         return Pixmap::from_vec(src.as_raw().clone(), size).expect("Puffergröße passt");
     }
@@ -371,7 +370,7 @@ fn to_pixmap(src: &RgbaImage) -> Pixmap {
     .expect("Puffergröße passt")
 }
 
-/// Dreht ein Design-Bild ohne Skalierung in Bildspeicher-Ausrichtung.
+/// Rotates a design image without scaling into image-memory orientation.
 pub fn design_to_framebuffer(design_img: &RgbaImage, rot: Rotation) -> RgbaImage {
     let design = Size {
         width: design_img.width(),
@@ -390,7 +389,7 @@ fn to_framebuffer_rgba(img: &RgbaImage, design: Size, fb: Size, rot: Rotation) -
     out
 }
 
-/// Dreht ein Bildspeicher-Bild zurück in die Design-Ausrichtung (für Vorschauen).
+/// Rotates an image-memory image back into design orientation (for previews).
 pub fn framebuffer_to_design(fb_img: &RgbaImage, rot: Rotation) -> RgbaImage {
     let fb = Size {
         width: fb_img.width(),
@@ -408,11 +407,11 @@ pub fn framebuffer_to_design(fb_img: &RgbaImage, rot: Rotation) -> RgbaImage {
 }
 
 fn to_framebuffer(canvas: &Pixmap, design: Size, fb: Size, rot: Rotation) -> RgbaImage {
-    // Die Leinwand ist deckend (schwarzer Grund), vormultipliziert = normal.
+    // The canvas is opaque (black base), premultiplied = normal.
     let src = canvas.data().as_chunks::<4>().0;
     let mut out = vec![0u8; (fb.width * fb.height * 4) as usize];
     let dst = out.as_chunks_mut::<4>().0;
-    // Die Drehung ist affin: Start und Schrittweiten einmal bestimmen statt je Pixel.
+    // The rotation is affine: determine start and step widths once instead of per pixel.
     let (base, step_x, step_y) = steps(design, fb, rot);
     for dy in 0..design.height {
         let mut o = base + dy as isize * step_y;
@@ -431,8 +430,8 @@ mod native_tests {
 
     #[test]
     fn full_framebuffer_source_is_squeezed_into_visible() {
-        // Bildspeicher 10 × 4, sichtbar die ersten 8 Spalten: Die 10 Spalten der Quelle
-        // werden auf 8 gestaucht, die rechte Kante bleibt sichtbar.
+        // Image memory 10 × 4, the first 8 columns visible: The 10 columns of the source are
+        // compressed to 8, the right edge remains visible.
         let fb = Size {
             width: 10,
             height: 4,
@@ -462,7 +461,7 @@ mod native_tests {
 
     #[test]
     fn other_full_framebuffer_content_stays_one_to_one() {
-        // Kein TURZX-Theme: 1:1 an den Ursprung, der verdeckte Teil fällt weg.
+        // No TURZX theme: 1:1 to the original, the hidden part is dropped.
         let fb = Size {
             width: 10,
             height: 4,

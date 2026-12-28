@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! NVIDIA-Werte über NVML (`nvml.dll`), die öffentliche Schnittstelle aus dem NVIDIA-Treiber.
+//! NVIDIA values via NVML (`nvml.dll`), the public interface from the NVIDIA driver.
 //!
-//! Die DLL wird nicht mitgeliefert. Geladen wird sie nur aus dem System32-Ordner oder dem
-//! NVSMI-Ordner unter `Program Files` – beide sind für normale Prozesse schreibgeschützt.
-//! Das ist wichtig, weil Display Engine mit Adminrechten läuft.
+//! The DLL is not shipped. It is only loaded from the System32 folder or the NVSMI folder under
+//! `Program Files` – both are read-only for normal processes. This is important, because Display
+//! Engine runs with admin rights.
 
 use std::ffi::c_void;
 use windows::Win32::Foundation::{FreeLibrary, HMODULE};
@@ -30,7 +30,7 @@ struct Memory {
     used: u64,
 }
 
-// Signaturen aus nvml.h (NVIDIA Management Library, öffentliche API).
+// Signatures from nvml.h (NVIDIA Management Library, public API).
 type FnInit = unsafe extern "C" fn() -> Ret;
 type FnShutdown = unsafe extern "C" fn() -> Ret;
 type FnCount = unsafe extern "C" fn(*mut u32) -> Ret;
@@ -57,10 +57,10 @@ pub struct Nvml {
     power: Option<FnU32>,
 }
 
-// Die Gerätezeiger sind Handles der Bibliothek und nur in dieser Struktur benutzt.
+// The device pointers are handles of the library and are only used within this structure.
 unsafe impl Send for Nvml {}
 
-/// Werte einer GPU; was der Treiber nicht liefert, bleibt `None`.
+/// Values of a GPU; what the driver does not provide remains `None`.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Gpu {
     pub load: Option<f64>,
@@ -74,12 +74,12 @@ pub struct Gpu {
 
 unsafe fn sym<T: Copy>(lib: HMODULE, name: &[u8]) -> Option<T> {
     let p = unsafe { GetProcAddress(lib, PCSTR(name.as_ptr())) }?;
-    // SAFETY: Aufrufer gibt den passenden Funktionstyp aus nvml.h an.
+    // SAFETY: The caller passes the matching function type from nvml.h.
     Some(unsafe { std::mem::transmute_copy::<_, T>(&p) })
 }
 
 impl Nvml {
-    /// Lädt NVML, falls ein NVIDIA-Treiber installiert ist.
+    /// Loads NVML if an NVIDIA driver is installed.
     pub fn load() -> Option<Self> {
         unsafe {
             let lib = LoadLibraryExW(
@@ -133,7 +133,7 @@ impl Nvml {
         }
     }
 
-    /// Werte der GPU Nummer `i` (0 = erste NVIDIA-GPU).
+    /// Values of GPU number `i` (0 = first NVIDIA GPU).
     pub fn read(&self, i: usize) -> Gpu {
         let mut g = Gpu::default();
         let Some(&d) = self.devices.get(i) else {
@@ -173,7 +173,7 @@ impl Nvml {
             }
             if let Some(f) = self.power {
                 let mut v = 0u32;
-                // Milliwatt
+                // Milliwatts
                 if f(d, &mut v) == NVML_SUCCESS {
                     g.power = Some(v as f64 / 1000.0);
                 }

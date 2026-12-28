@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Einrichtung beim ersten Start: fragt das Wichtigste ab und sagt, wo es später zu finden ist.
+// Setup on first launch: asks for the essentials and says where to find them later.
 import { Pal, T, Button2, PrimaryButton, Toggle, Label, Dropdown, DSlider, Mark } from "theme.slint";
 import { St, SetRow } from "settings.slint";
 import { StartupCard } from "multi.slint";
@@ -8,7 +8,7 @@ export struct DisplayEntry {
     key: string,
     label: string,
     sub: string,
-    // 0 = bereit, 1 = virtuell, 2 = Zustimmung nötig, 3 = nicht unterstützt
+    // 0 = ready, 1 = virtual, 2 = consent required, 3 = not supported
     state: int,
 }
 
@@ -54,7 +54,7 @@ component Choice inherits Rectangle {
     }
 }
 
-// Kleine Vorschau eines Aussehens: 0 dunkel, 1 hell, 2 wie Windows (halb und halb)
+// Small preview of an appearance: 0 dark, 1 light, 2 like Windows (half and half)
 component ThemeCard inherits Rectangle {
     in property <string> text;
     in property <int> look;
@@ -128,7 +128,7 @@ export component SetupDialog inherits Rectangle {
         T.tr("setup.start.text", T.rev), T.tr("setup.power.text", T.rev), T.tr("setup.sensors.text", T.rev),
         T.tr("setup.ready.text", T.rev),
     ];
-    // Wo man das später wiederfindet
+    // Where to find it again later
     property <[string]> places: [
         T.tr("set.page.general", T.rev), T.tr("set.page.general", T.rev), "",
         T.tr("set.page.general", T.rev), T.tr("set.page.performance", T.rev) + ", " + T.tr("set.page.audio", T.rev),
@@ -140,7 +140,7 @@ export component SetupDialog inherits Rectangle {
             St.sensors-opened();
         }
     }
-    // Das Logo gleitet beim Start herein
+    // The logo slides in at startup
     property <bool> shown: false;
     Timer {
         interval: 60ms;
@@ -158,7 +158,7 @@ export component SetupDialog inherits Rectangle {
             padding-top: 16px;
             padding-bottom: 28px;
             spacing: 14px;
-            // Fortschritt
+            // Progress
             HorizontalLayout {
                 alignment: center;
                 spacing: 6px;

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Import von `theme.json` aus libre-panel und Bezel (Ordner oder `.bezeltheme`-Zip).
+//! Import of `theme.json` from libre-panel and Bezel (folder or `.bezeltheme` zip).
 //!
-//! Beide Formate sind JSON. Gelesen wird nur, was hier steht: bekannte Felder werden
-//! umgerechnet, alles andere landet als „verloren“ im Bericht. Dateien (Bilder, Schriften)
-//! kommen nur aus dem Theme-Ordner bzw. aus dem Zip, nie von außerhalb.
+//! Both formats are JSON. Only what is stated here is read: known fields are converted, everything
+//! else ends up as "lost" in the report. Files (images, fonts) come only from the theme folder or
+//! from the zip, never from outside.
 //!
-//! Feldbedeutungen laut `docs/THEMES.md` von libre-panel und `crates/bezel-core/src/domain/
-//! theme.rs` von Bezel (beide GPL-3.0); Code wurde nicht übernommen.
+//! Field meanings according to `docs/THEMES.md` from libre-panel and `crates/bezel-core/src/domain/
+//! theme.rs` from Bezel (both GPL-3.0); code was not taken over.
 
 use crate::common::{Builder, range_of, value_format};
 use crate::{ConvertError, Format, Imported};
@@ -16,15 +16,15 @@ use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-/// Größte `theme.json`.
+/// Largest `theme.json`.
 const MAX_JSON: u64 = 4 * 1024 * 1024;
-/// Größte Einzeldatei (Bild, Schrift) aus dem Theme.
+/// Largest single file (image, font) from the theme.
 const MAX_FILE: u64 = 32 * 1024 * 1024;
-/// Höchstens so viel wird aus einem Zip insgesamt entpackt.
+/// At most this much is extracted in total from a zip.
 const MAX_ZIP_TOTAL: u64 = 96 * 1024 * 1024;
 const MAX_ZIP_FILES: usize = 512;
 
-/// Woher Dateien des Themes kommen.
+/// Where theme files come from.
 enum Source {
     Dir(PathBuf),
     Zip(HashMap<String, Vec<u8>>),
@@ -54,7 +54,7 @@ impl Source {
     }
 }
 
-/// Entpackt ein Zip in den Speicher, mit Grenzen gegen übergroße Archive.
+/// Extracts a zip into memory, with limits against oversized archives.
 fn read_zip(path: &Path) -> Result<HashMap<String, Vec<u8>>, ConvertError> {
     let f = std::fs::File::open(path).map_err(|e| ConvertError::Io(e.to_string()))?;
     let mut z = zip::ZipArchive::new(f).map_err(|e| ConvertError::Io(e.to_string()))?;
@@ -72,7 +72,7 @@ fn read_zip(path: &Path) -> Result<HashMap<String, Vec<u8>>, ConvertError> {
             continue;
         };
         let mut buf = Vec::new();
-        // Nie mehr lesen als erlaubt, egal was im Zip-Kopf steht.
+        // Never read more than allowed, regardless of what the zip header says.
         (&mut e)
             .take(MAX_FILE + 1)
             .read_to_end(&mut buf)
@@ -86,7 +86,7 @@ fn read_zip(path: &Path) -> Result<HashMap<String, Vec<u8>>, ConvertError> {
     Ok(out)
 }
 
-/// Welches JSON-Format? `None`: keines von beiden.
+/// Which JSON format? `None`: neither of the two.
 pub fn sniff(v: &Value) -> Option<Format> {
     if v["format"]
         .as_str()
@@ -107,9 +107,9 @@ fn parse_json(bytes: &[u8]) -> Result<Value, ConvertError> {
     serde_json::from_slice(bytes).map_err(|e| ConvertError::Json(e.to_string()))
 }
 
-/// `theme.json` (Datei oder Ordner) oder `.bezeltheme`.
+/// `theme.json` (file or folder) or `.bezeltheme`.
 pub fn import(path: &Path) -> Result<Imported, ConvertError> {
-    // Zip an Endung oder Inhalt erkennen (auch umbenannte `.bezeltheme`).
+    // Detect zip by extension or content (also renamed `.bezeltheme`).
     let is_zip = path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("bezeltheme"))
@@ -156,7 +156,7 @@ pub fn import(path: &Path) -> Result<Imported, ConvertError> {
     }
 }
 
-// ---------------------------------------------------------------------- gemeinsame Helfer
+// ---------------------------------------------------------------------- shared helpers
 
 fn num(v: &Value, k: &str, d: f64) -> f64 {
     v[k].as_f64().unwrap_or(d)
@@ -227,7 +227,7 @@ fn family_of(font: &str) -> String {
     out
 }
 
-/// strftime-Muster → nächstes feste Muster. `false`: nicht genau gleich.
+/// strftime pattern → next fixed pattern. `false`: not exactly the same.
 fn clock_format(p: &str) -> (ClockFormat, bool) {
     let has = |s: &str| p.contains(s);
     let time = has("%H") || has("%I") || has("%M") || has("%X") || has("%R") || has("%T");
@@ -267,7 +267,7 @@ fn r(de: &str, en: &str) -> (String, String) {
 
 // ---------------------------------------------------------------------- libre-panel
 
-/// libre-panel-Sensor → Display-Engine-Sensor. `Err`: Grund, warum er fehlt.
+/// libre-panel sensor → display engine sensor. `Err`: reason why it is missing.
 fn lp_sensor(key: &str) -> Result<(String, bool), (String, String)> {
     let exact = |s: &str| Ok((s.to_string(), true));
     let near = |s: &str| Ok((s.to_string(), false));
@@ -316,7 +316,7 @@ impl Lp<'_> {
         hex_color(s).unwrap_or(d)
     }
 
-    /// `needs`: Schalter auswerten; Sensor-Bedingungen gelten als erfüllt (angenähert).
+    /// `needs`: evaluate switches; sensor conditions count as fulfilled (approximated).
     fn needs(&self, w: &Value, why: &mut Vec<(String, String)>) -> bool {
         let Some(n) = w["needs"].as_str() else {
             return true;
@@ -581,7 +581,8 @@ impl Lp<'_> {
                         })
                     }
                     "gauge" => {
-                        // libre-panel: Grad im Uhrzeigersinn ab 3 Uhr; Display Engine: ab 12 Uhr.
+                        // libre-panel: degrees clockwise from 3 o'clock; Display Engine: from 12
+                        // o'clock.
                         let s = f(w, "start_angle", 135.0);
                         let e = f(w, "end_angle", 405.0);
                         let mut start = (s + 90.0).rem_euclid(360.0);
@@ -693,7 +694,7 @@ fn libre_panel(v: &Value, src: &Source, stem: &str) -> Result<Imported, ConvertE
         src,
     };
 
-    // Hintergrund: Farbe, darüber ein Bild.
+    // Background: color, with an image on top.
     let bg = &v["background"];
     let base = lp.color(&bg["color"], [0, 0, 0, 255]);
     lp.b.pkg.theme.canvas.background = hex([base[0], base[1], base[2], 255]);
@@ -772,7 +773,7 @@ fn bz_sensor(key: &str) -> Result<String, (String, String)> {
     .to_string())
 }
 
-/// Farbe oder Verlauf (`{angle, stops}`) → eine Farbe.
+/// Color or gradient (`{angle, stops}`) → one color.
 fn bz_paint(v: &Value, why: &mut Vec<(String, String)>) -> Option<[u8; 4]> {
     if let Some(s) = v.as_str() {
         return hex_color(s);
@@ -918,7 +919,7 @@ fn bezel(v: &Value, src: &Source, stem: &str) -> Result<Imported, ConvertError> 
                     align,
                     &mut why,
                 );
-                // Display Engine setzt Text senkrecht mittig ins Rechteck.
+                // Display Engine places text vertically centered in the rectangle.
                 let line = px * 1.25;
                 let ty = match st["valign"].as_str() {
                     Some("top") => y,
@@ -1100,13 +1101,13 @@ fn bezel(v: &Value, src: &Source, stem: &str) -> Result<Imported, ConvertError> 
     })
 }
 
-/// Für Tests des Exports: libre-panel-Sensor → Display Engine.
+/// For tests of the export: libre-panel sensor → Display Engine.
 #[cfg(test)]
 pub(crate) fn lp_sensor_pub(key: &str) -> Option<String> {
     lp_sensor(key).ok().map(|(s, _)| s)
 }
 
-/// Für Tests des Exports: Bezel-Sensor → Display Engine.
+/// For tests of the export: Bezel sensor → Display Engine.
 #[cfg(test)]
 pub(crate) fn bz_sensor_pub(key: &str) -> Option<String> {
     bz_sensor(key).ok()
@@ -1168,7 +1169,7 @@ mod tests {
             l => panic!("{l:?}"),
         }
         match &*t.layers[3] {
-            // 135° ab 3 Uhr = -135° ab 12 Uhr, 270° Umfang.
+            // 135° from 3 o'clock = -135° from 12 o'clock, 270° range.
             Layer::Ring { start, sweep, .. } => assert_eq!((*start, *sweep), (-135.0, 270.0)),
             l => panic!("{l:?}"),
         }
@@ -1181,7 +1182,7 @@ mod tests {
             .map(|e| e.element.as_str())
             .collect();
         assert_eq!(lost, ["rect „f“", "weather „w“", "image „i“"]);
-        // Hintergrundbild außerhalb des Ordners wird nicht gelesen.
+        // Background image outside the folder is not read.
         assert!(im.package.assets.is_empty());
     }
 

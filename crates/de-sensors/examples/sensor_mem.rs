@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Speicherbedarf je Sensorquelle (nur zur Entwicklung): `sensor_mem cpu.load gpu.temp …`
+//! Memory requirement per sensor source (development only): `sensor_mem cpu.load gpu.temp …`
 fn main() {
     let ids: Vec<String> = std::env::args().skip(1).collect();
     let mut hub = de_sensors::Hub::new();

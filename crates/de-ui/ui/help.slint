@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Testassistent für Geräte, Rundgang beim ersten Start und eingebaute Hilfe.
+// Test assistant for devices, guided tour on first start and built-in help.
 
 import { LineEdit } from "std-widgets.slint";
 import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Badge, Label, Segmented, DSlider } from "theme.slint";
 
 export global Ta {
     in property <bool> open;
-    // 0 Einleitung, 1–3 Fragen, 4 Ergebnis
+    // 0 introduction, 1–3 questions, 4 result
     in property <int> step;
     in property <string> device;
     in property <string> question;
@@ -22,9 +22,9 @@ export global Ta {
     in property <bool> sends-light: true;
     in property <image> preview;
     in property <bool> has-preview;
-    // Kurzname des Schritts: colors, tone, ruler, light
+    // Short name of the step: colors, tone, ruler, light
     in property <string> step-name;
-    // Farbregler im Schritt „tone“ (Prozent, 100 = unverändert)
+    // Color slider in the step "tone" (percent, 100 = unchanged)
     in-out property <float> warmth: 100;
     in-out property <float> red-hue: 100;
     in-out property <float> saturation: 100;
@@ -41,7 +41,7 @@ export global Ta {
     callback note(string);
 }
 
-/// Regler mit Bedeutung links und rechts; wirkt beim Loslassen sofort aufs Display.
+/// Slider with meaning on the left and right; applies to the display immediately on release.
 component ToneRow inherits HorizontalLayout {
     in property <string> label;
     in property <string> low-text;
@@ -89,20 +89,20 @@ export global Hp {
     in property <string> topic-title;
     in property <string> topic-text;
     in property <bool> tour-open;
-    // Aufgabe zum Mitmachen: die Oberfläche bleibt bedienbar
+    // Interactive task: the interface stays operable
     in property <bool> tour-task;
     in property <int> tour-step;
     in property <int> tour-total: 5;
     in property <string> tour-title;
     in property <string> tour-text;
-    // Schlüssel des Schritts; mit `tour-spot` zeigt die Karte auf ein Element
+    // Key of the step; with `tour-spot` the map points to an element
     in property <string> tour-key;
     in property <bool> tour-spot;
-    // Karte unten rechts, die Seite dahinter bleibt gut lesbar
+    // Map at the bottom right, the page behind it stays well readable
     in property <bool> tour-corner;
-    // Auswahlkarte: 0 keine, 1 Programm, 2 Theme-Editor
+    // Selection map: 0 none, 1 program, 2 theme editor
     in property <int> tour-choice;
-    // Lage des Elements im Fenster (melden die Zeitgeber in app.slint)
+    // Position of the element in the window (reported by the timers in app.slint)
     in-out property <length> spot-x;
     in-out property <length> spot-y;
     in-out property <length> spot-w;
@@ -160,7 +160,7 @@ component Choice inherits Rectangle {
     }
 }
 
-// Halbdurchsichtiger Hintergrund mit zentrierter Karte.
+// Semi-transparent background with centered map.
 component Overlay inherits Rectangle {
     in property <length> card-width: 560px;
     callback dismiss;
@@ -454,8 +454,8 @@ component ChoiceRow inherits Rectangle {
     }
 }
 
-// Rundgang wie in SpeedScan Manager: Fenster abdunkeln, das gemeinte Element hervorheben und
-// daneben eine Sprechblase mit Erklärung. Tasten: Enter/→ weiter, ← zurück, Esc beenden.
+// Guided tour as in SpeedScan Manager: dim the window, highlight the intended element and show a
+// speech bubble with an explanation next to it. Keys: Enter/→ next, ← back, Esc quit.
 export component TourCard inherits Rectangle {
     property <length> pad: 6px;
     property <bool> has: Hp.tour-spot && Hp.spot-w > 0px;
@@ -469,7 +469,7 @@ export component TourCard inherits Rectangle {
     if !root.has: Rectangle {
         background: root.dim;
     }
-    // Abdunklung mit Loch (vier Flächen um das Element)
+    // Dimming with a hole (four areas around the element)
     if root.has: Rectangle {
         Rectangle {
             x: 0;
@@ -499,7 +499,7 @@ export component TourCard inherits Rectangle {
             height: root.sh;
             background: root.dim;
         }
-        // Leuchtender Rahmen
+        // Glowing frame
         Rectangle {
             x: root.sx - 4px;
             y: root.sy - 4px;
@@ -519,7 +519,7 @@ export component TourCard inherits Rectangle {
             border-color: Pal.accent;
         }
     }
-    // Sprechblase: unter dem Element, sonst darüber, sonst daneben
+    // Speech bubble: below the element, otherwise above it, otherwise next to it
     bubble := Rectangle {
         visible: Hp.tour-choice == 0;
         property <bool> below: root.has && root.sy + root.sh + 16px + self.height < root.height - 8px;
@@ -544,7 +544,7 @@ export component TourCard inherits Rectangle {
         border-color: Pal.accent;
         drop-shadow-blur: 30px;
         drop-shadow-color: #000000aa;
-        // Pfeil zum Element
+        // Arrow to the element
         if bubble.below || bubble.above: Rectangle {
             x: Math.clamp(root.sx + root.sw / 2 - bubble.x - 7px, 16px, bubble.width - 30px);
             y: bubble.below ? -7px : bubble.height - 7px;
@@ -555,7 +555,7 @@ export component TourCard inherits Rectangle {
             border-color: Pal.accent;
             transform-rotation: 45deg;
         }
-        // Kante unter dem Pfeil wieder füllen
+        // Refill the edge below the arrow
         if bubble.below || bubble.above: Rectangle {
             x: Math.clamp(root.sx + root.sw / 2 - bubble.x - 10px, 13px, bubble.width - 33px);
             y: bubble.below ? 1px : bubble.height - 8px;
@@ -563,7 +563,7 @@ export component TourCard inherits Rectangle {
             height: 7px;
             background: Pal.panel;
         }
-        // Klicks auf die Karte gehen nicht durch
+        // Clicks on the map do not pass through
         TouchArea { }
         bl := VerticalLayout {
             padding: 18px;
@@ -589,7 +589,7 @@ export component TourCard inherits Rectangle {
                 font-size: 13px;
                 wrap: word-wrap;
             }
-            // Fortschritt
+            // Progress
             HorizontalLayout {
                 spacing: 4px;
                 alignment: start;
@@ -629,7 +629,7 @@ export component TourCard inherits Rectangle {
             }
         }
     }
-    // Auswahl: kurz, ausführlich, später oder überspringen
+    // Selection: short, detailed, later or skip
     if Hp.tour-choice != 0: Rectangle {
         width: 440px;
         height: ch.preferred-height;
@@ -702,7 +702,7 @@ export component TourCard inherits Rectangle {
             if Hp.tour-choice != 0 {
                 return accept;
             }
-            // Beim Mitmachen gehören die Tasten dem Editor
+            // When participating, the keys belong to the editor
             if Hp.tour-task {
                 return reject;
             }

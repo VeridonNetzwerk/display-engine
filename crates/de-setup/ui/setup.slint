@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Installer und Deinstaller von Display Engine, aufgebaut wie der Installer von SpeedScan
-// Manager: eigene Titelleiste (Sprache, Hell/Dunkel, Minimieren, Schließen), Seitenleiste mit
-// Installieren / README / Support, Karten mit farbigen Symbolkacheln, Fußzeile.
-// Symbole aus der Windows-Schrift „Segoe MDL2 Assets“.
+// Installer and deinstaller of Display Engine, built like the installer of SpeedScan Manager: own
+// title bar (language, light/dark, minimize, close), sidebar with Install / README / Support, cards
+// with colored symbol tiles, footer. Symbols from the Windows font "Segoe MDL2 Assets".
 
 import { ScrollView } from "std-widgets.slint";
 
@@ -11,7 +10,7 @@ export global T {
     pure callback tr(string, int) -> string;
 }
 
-// Farben wie in der App (Design „Nachtpult“), hell und dunkel.
+// Colors as in the app (design "night desk"), light and dark.
 export global Sp {
     in-out property <bool> dark: true;
     out property <color> window: dark ? #1d2127 : #f4f5f7;
@@ -47,12 +46,12 @@ export global Sp {
 export struct CheckRow {
     title: string,
     detail: string,
-    // 0 erledigt, 1 Hinweis, 2 nicht gewählt
+    // 0 done, 1 notice, 2 not selected
     state: int,
 }
 
 export struct MdBlock {
-    // 1–3 Überschrift, 4 Absatz, 5 Aufzählung, 6 Code, 7 Linie, 8 Zitat
+    // 1 heading, 4 paragraph, 5 list, 6 code, 7 line, 8 quote
     kind: int,
     text: string,
     indent: int,
@@ -142,7 +141,7 @@ component SectionLabel inherits Text {
     font-weight: 600;
 }
 
-// Karte mit Symbolkachel links (Card + BigIconTile aus SpeedScan).
+// Card with symbol tile on the left (Card + BigIconTile from SpeedScan).
 component Card inherits Rectangle {
     in property <string> glyph;
     in property <color> tint;
@@ -171,11 +170,11 @@ component Card inherits Rectangle {
     }
 }
 
-// Flache Knöpfe (FlatButton: Secondary, Accent, Danger).
+// Flat buttons (FlatButton: Secondary, Accent, Danger).
 component FlatButton inherits Rectangle {
     in property <string> text;
     in property <string> glyph;
-    in property <int> kind; // 0 grau, 1 Akzent, 2 Gefahr
+    in property <int> kind; // 0 gray, 1 accent, 2 danger
     in property <bool> enabled: true;
     in property <length> min-w: 0px;
     callback clicked;
@@ -214,7 +213,7 @@ component FlatButton inherits Rectangle {
     }
 }
 
-// Kästchen mit Häkchen (FlatCheckBox).
+// Check boxes with check mark (FlatCheckBox).
 component CheckBox inherits Rectangle {
     in property <string> text;
     in property <bool> enabled: true;
@@ -347,7 +346,7 @@ component TitleButton inherits Rectangle {
     }
 }
 
-// Hell/Dunkel-Schalter: Sonne links (hell), Mond rechts (dunkel).
+// Light/dark toggle: sun on the left (light), moon on the right (dark).
 component ThemeSwitch inherits Rectangle {
     in property <bool> checked;
     callback toggled(bool);
@@ -406,7 +405,7 @@ component ThemeSwitch inherits Rectangle {
     }
 }
 
-// Eine Sprache in der Liste: Flagge und Name.
+// One language in the list: flag and name.
 component LanguageItem inherits Rectangle {
     in property <image> flag;
     in property <string> name;
@@ -440,7 +439,7 @@ component LanguageItem inherits Rectangle {
     }
 }
 
-// Sprachwahl in der Titelleiste: „Flagge Deutsch ▾“ mit Liste darunter.
+// Language selection in the title bar: "Flag German ▾" with list below.
 component LanguageButton inherits Rectangle {
     in property <int> lang;
     in property <[image]> flags;
@@ -479,7 +478,7 @@ component LanguageButton inherits Rectangle {
             popup.show();
         }
     }
-    // Zwei Sprachen nebeneinander, mehr untereinander.
+    // Two languages side by side, more below each other.
     popup := PopupWindow {
         x: root.width - self.width;
         y: root.height + 4px;
@@ -517,14 +516,14 @@ component LanguageButton inherits Rectangle {
     }
 }
 
-// Gemeinsamer Zustand beider Fenster (von Rust gesetzt).
+// Shared state of both windows (set from Rust).
 export global St {
     in property <int> lang;
-    // Flaggen aus dem Installer von SpeedScan Manager (vom selben Autor, GPL-3.0).
-    // Reihenfolge wie `LANGS` in i18n.rs.
+    // Flags from the installer of SpeedScan Manager (by the same author, GPL-3.0). Order as in
+    // `LANGS` in i18n.rs.
     out property <[image]> flags: [@image-url("flags/de-DE.png"), @image-url("flags/en-US.png"), @image-url("flags/es-ES.png"), @image-url("flags/fr-FR.png"), @image-url("flags/it-IT.png"), @image-url("flags/ja-JP.png"), @image-url("flags/ko-KR.png"), @image-url("flags/nl-NL.png"), @image-url("flags/pl-PL.png"), @image-url("flags/pt-BR.png"), @image-url("flags/ru-RU.png"), @image-url("flags/tr-TR.png"), @image-url("flags/zh-CN.png"), @image-url("flags/zh-TW.png")];
     out property <[string]> lang-names: ["Deutsch", "English", "Español", "Français", "Italiano", "日本語", "한국어", "Nederlands", "Polski", "Português (Brasil)", "Русский", "Türkçe", "简体中文", "繁體中文"];
-    // Nummern der Sprachen, die zur Auswahl stehen (übersetzt).
+    // Numbers of the languages available for selection (translated).
     in property <[int]> langs: [0, 1];
     out property <image> logo: @image-url("../../de-ui/ui/icon.png");
     in property <string> version;
@@ -685,7 +684,7 @@ component Footer inherits Rectangle {
     }
 }
 
-// Grüner Kopf der Fertig-Seiten (SuccessBanner).
+// Green header of the done pages (SuccessBanner).
 component SuccessBanner inherits Rectangle {
     in property <string> title;
     in property <string> text;
@@ -748,7 +747,7 @@ component SuccessBanner inherits Rectangle {
     }
 }
 
-// Zeile der Zusammenfassung (FinishPage.Row).
+// Summary row (FinishPage.Row).
 component CheckRowView inherits HorizontalLayout {
     in property <CheckRow> item;
     padding-top: 5px;
@@ -806,7 +805,7 @@ component Summary inherits Rectangle {
         SectionLabel {
             text: root.label;
         }
-        // Zwei Spalten wie UniformGrid(Columns=2).
+        // Two columns like UniformGrid(Columns=2).
         HorizontalLayout {
             VerticalLayout {
                 width: (parent.width) / 2;
@@ -829,7 +828,7 @@ component Summary inherits Rectangle {
     }
 }
 
-// Rückfrage über dem Inhalt (wie ConfirmOverlay).
+// Query above the content (like ConfirmOverlay).
 component Confirm inherits Rectangle {
     in property <string> title;
     in property <string> text;
@@ -898,7 +897,7 @@ component Confirm inherits Rectangle {
     }
 }
 
-// Fortschritt links, Knöpfe rechts.
+// Progress on the left, buttons on the right.
 component ProgressRow inherits HorizontalLayout {
     in property <bool> busy;
     in property <float> progress;
@@ -948,7 +947,7 @@ component ErrorBox inherits Rectangle {
     }
 }
 
-// Rahmen beider Fenster: 1-px-Rand, Titelleiste, Inhalt, Fußzeile.
+// Frame of both windows: 1-px border, title bar, content, footer.
 component Frame inherits Rectangle {
     in property <string> title;
     callback close();
@@ -975,19 +974,20 @@ component Frame inherits Rectangle {
 
 export component SetupWindow inherits Window {
     in property <bool> has-existing;
-    // 0 aktualisieren, 1 gleiche Version (reparieren), 2 neuere installiert
+    // 0 update, 1 same version (repair), 2 newer version installed
     in property <int> existing-kind;
     in property <string> existing-version;
     in-out property <string> dir;
     in-out property <bool> desktop: true;
     in-out property <bool> start-menu: true;
     in-out property <bool> autostart: true;
-    // Treiber PawnIO mitinstallieren (empfohlen, an)
+    // Install the PawnIO driver as well (recommended, on)
     in-out property <bool> pawnio: true;
     in-out property <bool> launch: true;
-    // Display Engine wird nach „Fertig“ gestartet (Virenscanner prüfen das manchmal lange)
+    // Display Engine is started after "Done" (antivirus scanners sometimes check this for a long
+    // time)
     in property <bool> starting;
-    // 0 Formular, 1 läuft, 2 fertig
+    // 0 form, 1 running, 2 done
     in property <int> stage;
     in property <float> progress;
     in property <string> status;
@@ -1018,7 +1018,7 @@ export component SetupWindow inherits Window {
             root.quit();
         }
         HorizontalLayout {
-            // Seitenleiste
+            // Sidebar
             Rectangle {
                 width: 210px;
                 background: Sp.sidebar;
@@ -1085,7 +1085,7 @@ export component SetupWindow inherits Window {
                     }
                 }
             }
-            // Inhalt
+            // Content
             Rectangle {
                 horizontal-stretch: 1;
                 background: Sp.window;
@@ -1442,7 +1442,7 @@ export component SetupWindow inherits Window {
 export component UninstallWindow inherits Window {
     in property <string> dir;
     in-out property <bool> remove-data;
-    // 0 Formular, 1 läuft, 2 fertig
+    // 0 form, 1 running, 2 done
     in property <int> stage;
     in property <float> progress;
     in property <string> status;

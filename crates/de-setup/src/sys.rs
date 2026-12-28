@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Windows-Aufrufe des Installers: Registrierung, bekannte Ordner, Verknüpfungen, laufende
-//! Prozesse, Links öffnen.
+//! Windows calls of the installer: registry, known folders, shortcuts, running processes, opening
+//! links.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -31,12 +31,12 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{GUID, HSTRING, Interface, PCWSTR, PWSTR, w};
 
-/// Bereich der Registrierung.
+/// Registry area.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hive {
-    /// `HKEY_LOCAL_MACHINE` (für alle Nutzer, braucht Adminrechte).
+    /// `HKEY_LOCAL_MACHINE` (for all users, requires admin rights).
     Machine,
-    /// `HKEY_CURRENT_USER` (Testumgebung).
+    /// `HKEY_CURRENT_USER` (test environment).
     User,
 }
 
@@ -47,15 +47,15 @@ fn root(h: Hive) -> HKEY {
     }
 }
 
-/// Wert für [`reg_write`].
+/// Value for [`reg_write`].
 pub enum Val<'a> {
     Str(&'a str),
     Dword(u32),
 }
 
-/// Legt den Schlüssel an und schreibt die Werte.
+/// Creates the key and writes the values.
 pub fn reg_write(hive: Hive, key: &str, values: &[(&str, Val)]) -> Result<(), String> {
-    // SAFETY: Gültige Zeichenketten und Puffer; der Schlüssel wird wieder geschlossen.
+    // SAFETY: Valid strings and buffers; the key is closed again.
     unsafe {
         let mut hk = HKEY::default();
         let r = RegCreateKeyExW(
@@ -100,9 +100,9 @@ pub fn reg_write(hive: Hive, key: &str, values: &[(&str, Val)]) -> Result<(), St
     }
 }
 
-/// Liest einen Text-Wert. `None`, wenn Schlüssel oder Wert fehlen.
+/// Reads a text value. `None` if the key or value is missing.
 pub fn reg_read(hive: Hive, key: &str, name: &str) -> Option<String> {
-    // SAFETY: Erst Größe abfragen, dann in einen passenden Puffer lesen.
+    // SAFETY: Query the size first, then read into a suitably sized buffer.
     unsafe {
         let (k, n) = (HSTRING::from(key), HSTRING::from(name));
         let mut size = 0u32;
@@ -136,9 +136,9 @@ pub fn reg_read(hive: Hive, key: &str, name: &str) -> Option<String> {
     }
 }
 
-/// Löscht einen Schlüssel samt Inhalt. Fehlt er, ist das kein Fehler.
+/// Deletes a key along with its contents. If it is missing, that is not an error.
 pub fn reg_delete(hive: Hive, key: &str) -> Result<(), String> {
-    // SAFETY: Einfacher Aufruf mit gültiger Zeichenkette.
+    // SAFETY: Simple call with a valid string.
     let r = unsafe { RegDeleteTreeW(root(hive), &HSTRING::from(key)) };
     if r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND {
         Ok(())
@@ -147,7 +147,7 @@ pub fn reg_delete(hive: Hive, key: &str) -> Result<(), String> {
     }
 }
 
-/// Bekannte Ordner von Windows.
+/// Known Windows folders.
 #[derive(Debug, Clone, Copy)]
 pub enum Folder {
     ProgramFiles,
@@ -165,7 +165,7 @@ pub fn folder(f: Folder) -> Option<PathBuf> {
         Folder::RoamingAppData => &FOLDERID_RoamingAppData,
         Folder::LocalAppData => &FOLDERID_LocalAppData,
     };
-    // SAFETY: Der zurückgegebene Puffer wird mit CoTaskMemFree freigegeben.
+    // SAFETY: The returned buffer is freed with CoTaskMemFree.
     unsafe {
         let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
         let s = p.to_string().ok();
@@ -174,17 +174,17 @@ pub fn folder(f: Folder) -> Option<PathBuf> {
     }
 }
 
-/// COM für diesen Thread (für Verknüpfungen). Mehrfacher Aufruf ist harmlos.
+/// COM for this thread (for shortcuts). Multiple calls are harmless.
 pub fn com_init() {
-    // SAFETY: Ohne Zeiger; ein zweiter Aufruf liefert nur S_FALSE.
+    // SAFETY: Without a pointer; a second call only returns S_FALSE.
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
 }
 
-/// Legt eine Verknüpfung `lnk` auf `target` an (ersetzt eine vorhandene).
+/// Creates a shortcut `lnk` pointing to `target` (replaces an existing one).
 pub fn shortcut(lnk: &Path, target: &Path, description: &str) -> Result<(), String> {
     com_init();
     let err = |e: windows::core::Error| format!("Verknüpfung {}: {e}", lnk.display());
-    // SAFETY: COM-Aufrufe mit gültigen Zeichenketten; die Objekte geben sich selbst frei.
+    // SAFETY: COM calls with valid strings; the objects free themselves.
     unsafe {
         let link: IShellLinkW =
             CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).map_err(err)?;
@@ -205,12 +205,12 @@ pub fn shortcut(lnk: &Path, target: &Path, description: &str) -> Result<(), Stri
     Ok(())
 }
 
-/// Prozesse, deren Programmdatei in `dir` liegt (außer diesem).
+/// Processes whose program file lies in `dir` (except this one).
 pub fn processes_in(dir: &Path) -> Vec<u32> {
     let me = std::process::id();
     let dir = crate::install::norm(dir);
     let mut out = Vec::new();
-    // SAFETY: Schnappschuss und Handles werden geschlossen; Puffer haben feste Größen.
+    // SAFETY: Snapshot and handles are closed; buffers have fixed sizes.
     unsafe {
         let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
             return out;
@@ -237,7 +237,7 @@ pub fn processes_in(dir: &Path) -> Vec<u32> {
 }
 
 fn image_path(pid: u32) -> Option<PathBuf> {
-    // SAFETY: Handle wird geschlossen; Puffer mit Länge.
+    // SAFETY: Handle is closed; buffer with length.
     unsafe {
         let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
         let mut buf = [0u16; 1024];
@@ -252,9 +252,9 @@ fn image_path(pid: u32) -> Option<PathBuf> {
     }
 }
 
-/// Bittet ein laufendes Display Engine, sich zu beenden (siehe `single.rs` der App).
+/// Asks a running Display Engine to terminate (see `single.rs` of the app).
 pub fn ask_app_to_quit() {
-    // SAFETY: Ereignis öffnen, setzen, schließen.
+    // SAFETY: Open event, set, close.
     unsafe {
         if let Ok(h) = OpenEventW(
             EVENT_MODIFY_STATE,
@@ -267,15 +267,15 @@ pub fn ask_app_to_quit() {
     }
 }
 
-/// Wartet, bis die Prozesse beendet sind. Gibt die zurück, die noch laufen.
+/// Waits until the processes have ended. Returns the ones still running.
 pub fn wait_exit(pids: &[u32], timeout: Duration) -> Vec<u32> {
     let end = Instant::now() + timeout;
     let mut left = Vec::new();
     for &pid in pids {
-        // SAFETY: Handle wird geschlossen.
+        // SAFETY: Handle is closed.
         unsafe {
             let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else {
-                continue; // schon beendet
+                continue; // already finished
             };
             let ms = end.saturating_duration_since(Instant::now()).as_millis() as u32;
             if WaitForSingleObject(h, ms).0 != 0 {
@@ -287,10 +287,10 @@ pub fn wait_exit(pids: &[u32], timeout: Duration) -> Vec<u32> {
     left
 }
 
-/// Beendet Prozesse hart (nur nach Rückfrage und wenn sauberes Beenden nicht klappte).
+/// Terminates processes forcefully (only after confirmation and if clean termination did not work).
 pub fn terminate(pids: &[u32]) {
     for &pid in pids {
-        // SAFETY: Handle wird geschlossen.
+        // SAFETY: Handle is closed.
         unsafe {
             if let Ok(h) = OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, false, pid) {
                 let _ = TerminateProcess(h, 1);
@@ -301,9 +301,9 @@ pub fn terminate(pids: &[u32]) {
     }
 }
 
-/// Öffnet einen Link im Standardbrowser.
+/// Opens a link in the default browser.
 pub fn open_url(url: &str) {
-    // SAFETY: Einfacher Shell-Aufruf mit gültigen Zeichenketten.
+    // SAFETY: Simple shell call with valid strings.
     unsafe {
         ShellExecuteW(
             None,
@@ -316,8 +316,8 @@ pub fn open_url(url: &str) {
     }
 }
 
-/// Löscht `exe` (das laufende Programm) und danach den Ordner, wenn er leer ist. Läuft nach dem
-/// Ende dieses Prozesses in einer unsichtbaren Eingabeaufforderung.
+/// Deletes `exe` (the running program) and then the folder, if it is empty. Runs after the end of
+/// this process in an invisible command prompt.
 pub fn delete_self_later(exe: &Path, dir: &Path) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -335,10 +335,10 @@ pub fn delete_self_later(exe: &Path, dir: &Path) {
         .spawn();
 }
 
-/// Liest einen DWORD-Wert. `None`, wenn Schlüssel oder Wert fehlen.
+/// Reads a DWORD value. `None` if the key or value is missing.
 pub fn reg_read_dword(hive: Hive, key: &str, name: &str) -> Option<u32> {
     use windows::Win32::System::Registry::RRF_RT_REG_DWORD;
-    // SAFETY: Puffer mit fester Größe 4.
+    // SAFETY: Buffer with fixed size 4.
     unsafe {
         let mut v = 0u32;
         let mut size = 4u32;
@@ -355,7 +355,7 @@ pub fn reg_read_dword(hive: Hive, key: &str, name: &str) -> Option<u32> {
     }
 }
 
-/// Dunkles Schema für Apps in den Windows-Einstellungen?
+/// Dark scheme for apps in the Windows settings?
 pub fn system_dark() -> bool {
     reg_read_dword(
         Hive::User,
@@ -364,13 +364,13 @@ pub fn system_dark() -> bool {
     ) == Some(0)
 }
 
-/// Abgerundete Ecken für das rahmenlose Fenster (Windows 11; älteres Windows ignoriert es).
+/// Rounded corners for the frameless window (Windows 11; older Windows ignores it).
 pub fn round_corners(hwnd: isize) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Dwm::{
         DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
     };
-    // SAFETY: Gültiges Fensterhandle, Wert mit passender Größe.
+    // SAFETY: Valid window handle, value with matching size.
     unsafe {
         let pref = DWMWCP_ROUND;
         let _ = DwmSetWindowAttribute(

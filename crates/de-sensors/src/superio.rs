@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Mainboard-Lüfter über den Super-I/O-Chip, mit dem PawnIO-Modul `LpcIO`.
+//! Mainboard fan via the Super I/O chip, using the PawnIO module `LpcIO`.
 //!
-//! Unterstützt ist nur der Nuvoton NCT6798D (z. B. ASUS ROG STRIX B550-F GAMING WIFI II).
-//! Erkennung, Register und Formeln wie in LibreHardwareMonitor (`LpcIO.cs`, `LpcPort.cs`,
+//! Only the Nuvoton NCT6798D is supported (e.g. ASUS ROG STRIX B550-F GAMING WIFI II). Detection,
+//! registers and formulas as in LibreHardwareMonitor (`LpcIO.cs`, `LpcPort.cs`,
 //! `Nct677X.cs`, MPL-2.0):
-//! - Konfigurationsmodus an Port 0x2E bzw. 0x4E: zweimal 0x87 schreiben, verlassen mit 0xAA.
-//! - Chip-ID-Register 0x20 = 0xD4, Revision 0x21 = 0x2B → NCT6798D.
-//! - Logisches Gerät 0x0B (Hardware-Monitor), Basisadresse aus 0x60/0x61.
-//! - Register lesen: Bank in Register 0x4E (über Basis+5/Basis+6), dann Register, Wert an
-//!   Basis+6.
-//! - Hersteller-Kennung aus 0x804F/0x004F muss 0x5CA3 (Nuvoton) sein, sonst wird nichts gelesen.
-//! - Lüfterzähler (13 Bit) an 0x4B0, 0x4B2 … 0x4BA, 0x4CC: `Drehzahl = 1 350 000 / Zähler`.
-//! - Ansteuerung der Lüfter (PWM-Ausgang, 0–255) an 0x001, 0x003, 0x011, 0x013, 0x015, 0xA09,
-//!   0xB09: `Prozent = Wert / 2,55` (in LibreHardwareMonitor „Control“).
+//! - Configuration mode at port 0x2E or 0x4E: write 0x87 twice, leave with 0xAA.
+//! - Chip ID register 0x20 = 0xD4, revision 0x21 = 0x2B → NCT6798D.
+//! - Logical device 0x0B (hardware monitor), base address from 0x60/0x61.
+//! - Read register: bank in register 0x4E (via base+5/base+6), then register, value at
+//!   base+6.
+//! - Manufacturer ID from 0x804F/0x004F must be 0x5CA3 (Nuvoton), otherwise nothing is read.
+//! - Fan counter (13 bit) at 0x4B0, 0x4B2 … 0x4BA, 0x4CC: `RPM = 1 350 000 / counter`.
+//! - Fan control (PWM output, 0–255) at 0x001, 0x003, 0x011, 0x013, 0x015, 0xA09,
+//!   0xB09: `Percent = value / 2.55` ("Control" in LibreHardwareMonitor).
 //!
-//! Geschrieben werden nur die Auswahl- und Adressbytes dieser Abfolge, nie Einstellungen des
-//! Chips (kein Lüftersteuern, kein Aufheben der Sperre).
+//! Only the selection and address bytes of this sequence are written, never chip settings (no fan
+//! control, no lifting of the lock).
 
 use super::pawnio::{Device, PciLock};
 
@@ -36,8 +36,7 @@ pub struct Board {
 }
 
 impl Board {
-    /// Sucht einen bekannten Super-I/O-Chip. `None`, wenn PawnIO fehlt oder der Chip nicht
-    /// unterstützt ist.
+    /// Looks for a known Super I/O chip. `None` if PawnIO is missing or the chip is not supported.
     pub fn open() -> Option<Self> {
         let dev = Device::open().ok()?;
         if !dev.load(LPC_MODULE) {
@@ -66,7 +65,7 @@ impl Board {
         self.dev.call1("ioctl_pio_inb", port).map(|v| v as u8)
     }
 
-    /// Ein Register des Hardware-Monitors (Bank im oberen Byte).
+    /// A register of the hardware monitor (bank in the upper byte).
     fn read(&self, address: u16) -> Option<u8> {
         let (bank, reg) = ((address >> 8) as u64, (address & 0xFF) as u64);
         self.outb(self.base + 5, 0x4E)?;
@@ -83,7 +82,7 @@ impl Board {
         )
     }
 
-    /// Drehzahlen aller Lüfteranschlüsse (Index 0 = „Fan #1“). `None` = nicht messbar.
+    /// RPM of all fan headers (index 0 = "Fan #1"). `None` = not measurable.
     pub fn fans(&self) -> Vec<Option<f64>> {
         let Some(_lock) = PciLock::isa() else {
             return vec![None; FAN_COUNT_REGS.len()];
@@ -98,7 +97,7 @@ impl Board {
             .collect()
     }
 
-    /// Ansteuerung aller Lüfteranschlüsse in Prozent (Index 0 = „Fan #1“), nur gelesen.
+    /// Control of all fan headers in percent (index 0 = "Fan #1"), read only.
     pub fn controls(&self) -> Vec<Option<f64>> {
         let Some(_lock) = PciLock::isa() else {
             return vec![None; PWM_OUT_REGS.len()];
@@ -110,7 +109,7 @@ impl Board {
     }
 }
 
-/// Konfigurationsmodus, Chip erkennen, Basisadresse lesen, Modus verlassen.
+/// Configuration mode, detect chip, read base address, leave mode.
 fn detect(dev: &Device, slot: u64, port: u64) -> Option<u64> {
     dev.call("ioctl_select_slot", &[slot], 0)?;
     let out = |v: u64| dev.call("ioctl_pio_outb", &[port, v], 0);
@@ -131,14 +130,14 @@ fn detect(dev: &Device, slot: u64, port: u64) -> Option<u64> {
     found
 }
 
-/// Basisadresse prüfen: zweimal gleich gelesen, plausibel, auf 8 ausgerichtet.
+/// Check base address: read twice identically, plausible, aligned to 8.
 fn valid_base(a: u64, b: u64) -> Option<u64> {
     let a = a & 0xFFFF;
     (a == (b & 0xFFFF) && (0x100..0xFFF8).contains(&a) && a & 7 == 0).then_some(a)
 }
 
-/// 13-Bit-Zähler wie in LibreHardwareMonitor (`Update13BitFan`): Zähler am Maximum heißt
-/// Stillstand, zu kleine Zähler sind ungültig.
+/// 13-bit counter as in LibreHardwareMonitor (`Update13BitFan`): counter at maximum means
+/// standstill, too small counters are invalid.
 fn fan_rpm(high: u8, low: u8) -> Option<f64> {
     let count = ((high as u32) << 5) | (low as u32 & 0x1F);
     if count >= MAX_FAN_COUNT {
@@ -156,7 +155,7 @@ mod tests {
 
     #[test]
     fn fan_counter() {
-        // 1000 U/min: Zähler 1350 = 0b101010_00110 → high 42, low 6.
+        // 1000 RPM: counter 1350 = 0b101010_00110 → high 42, low 6.
         assert_eq!(fan_rpm(42, 6), Some(1000.0));
         assert_eq!(fan_rpm(0xFF, 0x1F), Some(0.0), "Stillstand");
         assert_eq!(fan_rpm(0, 3), None);

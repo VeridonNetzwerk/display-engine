@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Sensorwerte, die Display Engine selbst ausliest – ohne Dienst und ohne Zusatzprogramm.
+//! Sensor values that the Display Engine reads itself – without a service and without an add-on
+//! program.
 //!
-//! Quellen (alle von Windows bzw. vom Grafiktreiber, nichts wird mitgeliefert):
-//! - Leistungsindikatoren (PDH), wie sie der Task-Manager nutzt: CPU-Last und -Takt, Netz, GPU-Last.
-//! - `GlobalMemoryStatusEx`, `GetTickCount64`, `GetDiskFreeSpaceExW`: RAM, Laufzeit, Laufwerke.
-//! - DXGI und D3DKMT, wie der Task-Manager: Haupt-GPU, VRAM, GPU-Temperatur, -Takt und
-//!   Lüfterdrehzahl für alle Hersteller.
-//! - NVML (`nvml.dll`, kommt mit dem NVIDIA-Treiber): nur für Lüfter in % und Leistung in Watt,
-//!   weil die Bibliothek rund 20 MB Speicher kostet.
+//! Sources (all from Windows or from the graphics driver, nothing is bundled):
+//! - Performance indicators (PDH), as used by Task Manager: CPU load and clock, network, GPU load.
+//! - `GlobalMemoryStatusEx`, `GetTickCount64`, `GetDiskFreeSpaceExW`: RAM, uptime, drives.
+//! - DXGI and D3DKMT, as in Task Manager: main GPU, VRAM, GPU temperature, clock and
+//!   fan speed for all manufacturers.
+//! - NVML (`nvml.dll`, comes with the NVIDIA driver): only for fans in % and power in watts,
+//!   because the library costs around 20 MB of memory.
 //!
-//! Gelesen wird nur, was angefragt wird. Werte, die es auf einem PC nicht gibt, fehlen einfach.
-//! - Core Audio: Lautstärke. `StorageDeviceTemperatureProperty`: Temperatur der Laufwerke.
+//! Only what is requested is read. Values that don't exist on a PC are simply missing.
+//! - Core Audio: volume. `StorageDeviceTemperatureProperty`: temperature of the drives.
 //!
-//! - PawnIO-Treiber (wenn installiert und mit Adminrechten): CPU-Temperatur, -Leistung und
-//!   -Spannung, Mainboard-Lüfter (Super-I/O).
-//! - NvAPI (`nvapi64.dll`, NVIDIA-Treiber): GPU-Kernspannung.
+//! - PawnIO driver (if installed and with admin rights): CPU temperature, power and
+//!   voltage, mainboard fan (Super-I/O).
+//! - NvAPI (`nvapi64.dll`, NVIDIA driver): GPU core voltage.
 
 use std::collections::BTreeMap;
 
@@ -42,7 +43,7 @@ mod superio;
 mod sys;
 pub mod weather;
 
-/// Einheit eines Sensorwerts. Bestimmt die Formatierung.
+/// Unit of a sensor value. Determines the formatting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Unit {
     Percent,
@@ -53,32 +54,32 @@ pub enum Unit {
     Watt,
     Seconds,
     Rpm,
-    /// Bilder pro Sekunde.
+    /// Frames per second.
     Fps,
-    /// Kilometer pro Stunde (Wind).
+    /// Kilometers per hour (wind).
     Kmh,
-    /// Ereignisse pro Minute (Eingaben).
+    /// Events per minute (input).
     PerMinute,
     Volt,
 }
 
-/// Ein Sensor, den es auf diesem PC gibt.
+/// A sensor that exists on this PC.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SensorInfo {
-    /// Standardisierter Name, z. B. `cpu.load`, `gpu.temp`, `disk.C.free`.
+    /// Standardized name, e.g. `cpu.load`, `gpu.temp`, `disk.C.free`.
     pub id: String,
     pub unit: Unit,
     pub label_de: String,
     pub label_en: String,
 }
 
-/// Anzahl der Lüfteranschlüsse am Mainboard (`board.fan.1` …), wie beim NCT6798D.
+/// Number of fan headers on the mainboard (`board.fan.1` …), as with the NCT6798D.
 pub const BOARD_FANS: u32 = 7;
-/// Anschluss des CPU-Lüfters (0 = „Fan #1“).
+/// Header of the CPU fan (0 = "Fan #1").
 #[cfg(windows)]
 const CPU_FAN_INDEX: usize = 1;
 
-/// Feste Sensoren: (id, Einheit, Deutsch, Englisch).
+/// Fixed sensors: (id, unit, German, English).
 const FIXED: &[(&str, Unit, &str, &str)] = &[
     ("cpu.load", Unit::Percent, "CPU-Last", "CPU load"),
     ("cpu.clock", Unit::Mhz, "CPU-Takt", "CPU clock"),
@@ -164,7 +165,7 @@ const FIXED: &[(&str, Unit, &str, &str)] = &[
     ("weather.wind", Unit::Kmh, "Wetter: Wind", "Weather: wind"),
 ];
 
-/// Sensoren, die es nur mit Treiber, laufendem Spiel oder Wetterabruf gibt.
+/// Sensors that only exist with a driver, a running game or a weather fetch.
 const ON_DEMAND: &[&str] = &[
     "cpu.temp",
     "cpu.power",
@@ -180,8 +181,8 @@ const ON_DEMAND: &[&str] = &[
     "weather.wind",
 ];
 
-/// Einheit eines Sensors anhand seines Namens (auch für Kerne und Laufwerke).
-/// Alle festen Sensornamen (ohne die mit Nummer oder Laufwerk, siehe [`unit_of`]).
+/// Unit of a sensor based on its name (also for cores and drives). All fixed sensor names
+/// (excluding those with a number or drive, see [`unit_of`]).
 pub fn fixed_ids() -> impl Iterator<Item = &'static str> {
     FIXED.iter().map(|f| f.0)
 }
@@ -223,7 +224,7 @@ fn info(id: String, de: String, en: String) -> SensorInfo {
     }
 }
 
-/// Zahl hübsch ausgeben, passend zur Einheit (deutsches Komma bei `de`).
+/// Format a number nicely, matching the unit (German comma for `de`).
 pub fn format(value: f64, unit: Unit, de: bool) -> String {
     let num = |v: f64, digits: usize| {
         let s = format!("{v:.digits$}");
@@ -269,10 +270,10 @@ pub fn format(value: f64, unit: Unit, de: bool) -> String {
     }
 }
 
-/// Physische Laufwerke, deren Temperatur gesucht wird (`drive.0.temp` …).
+/// Physical drives whose temperature is looked up (`drive.0.temp` …).
 const MAX_DRIVES: u32 = 8;
 
-/// Ist das Mikrofon stumm? Höchstens alle 300 ms neu gefragt.
+/// Is the microphone muted? Re-checked at most every 300 ms.
 pub fn mic_muted() -> Option<bool> {
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
@@ -291,8 +292,8 @@ pub fn mic_muted() -> Option<bool> {
     v
 }
 
-/// Texte über diesen PC für Themes: `cpu.name`, `gpu.name`, `mem.name`. Kurz geschrieben wie
-/// auf solchen Displays üblich („Ryzen 7 5700X3D“, „RTX 3080 Ti“, „32G“). Einmal gelesen.
+/// Texts about this PC for themes: `cpu.name`, `gpu.name`, `mem.name`. Written short as usual on
+/// such displays ("Ryzen 7 5700X3D", "RTX 3080 Ti", "32G"). Read once.
 pub fn system_text(key: &str) -> Option<String> {
     use std::sync::OnceLock;
     static NAMES: OnceLock<[Option<String>; 3]> = OnceLock::new();
@@ -321,8 +322,8 @@ pub fn system_text(key: &str) -> Option<String> {
     }
 }
 
-/// Herstellernamen und Zusätze weglassen: „AMD Ryzen 7 5700X3D 8-Core Processor“ →
-/// „Ryzen 7 5700X3D“, „NVIDIA GeForce RTX 3080 Ti“ → „RTX 3080 Ti“.
+/// Omit manufacturer names and additions: "AMD Ryzen 7 5700X3D 8-Core Processor" → "Ryzen 7
+/// 5700X3D", "NVIDIA GeForce RTX 3080 Ti" → "RTX 3080 Ti".
 pub fn short_name(s: &str) -> String {
     let mut s = s.replace("(R)", "").replace("(TM)", "").replace("(tm)", "");
     for cut in [" with Radeon Graphics", " CPU @", " Processor"] {
@@ -343,10 +344,10 @@ pub fn short_name(s: &str) -> String {
     words.join(" ")
 }
 
-/// Gelesene Werte, nach Name sortiert.
+/// Read values, sorted by name.
 pub type Readings = BTreeMap<String, f64>;
 
-/// Liest Sensoren. Quellen werden erst geöffnet, wenn ein Wert von ihnen gebraucht wird.
+/// Reads sensors. Sources are only opened when a value from them is needed.
 pub struct Hub {
     #[cfg(windows)]
     pdh: pdh::Pdh,
@@ -354,23 +355,23 @@ pub struct Hub {
     nvml: Option<Option<nvml::Nvml>>,
     #[cfg(windows)]
     gpu: Option<Option<gpu::MainGpu>>,
-    /// PawnIO, sobald er sich öffnen lässt. Ohne Treiber wird es höchstens jede Minute neu
-    /// versucht, damit eine Installation im laufenden Betrieb ohne Neustart wirkt.
+    /// PawnIO, as soon as it can be opened. Without the driver it is retried at most every minute,
+    /// so that an installation takes effect while running without a restart.
     #[cfg(windows)]
     cpu: Option<pawnio::Cpu>,
     #[cfg(windows)]
     cpu_tried: Option<std::time::Instant>,
-    /// ETW-Sitzung für `game.fps` und wann sie zuletzt gebraucht bzw. versucht wurde.
+    /// ETW session for `game.fps` and when it was last used or attempted.
     #[cfg(windows)]
     fps: Option<fps::Fps>,
     #[cfg(windows)]
     fps_used: Option<std::time::Instant>,
-    /// Zählung für `input.apm` und wann sie zuletzt gebraucht wurde.
+    /// Counting for `input.apm` and when it was last used.
     #[cfg(windows)]
     apm: Option<input::Apm>,
     #[cfg(windows)]
     apm_used: Option<std::time::Instant>,
-    /// Super-I/O des Mainboards (über PawnIO), Versuch wie bei `cpu`.
+    /// Super I/O of the motherboard (via PawnIO), attempt like for `cpu`.
     #[cfg(windows)]
     board: Option<superio::Board>,
     #[cfg(windows)]
@@ -420,7 +421,7 @@ impl Hub {
         self.nvml.get_or_insert_with(nvml::Nvml::load).as_ref()
     }
 
-    /// Alle Sensoren, die es auf diesem PC gibt. Öffnet dafür alle Quellen einmal.
+    /// All sensors that exist on this PC. Opens all sources once for that.
     pub fn list(&mut self) -> Vec<SensorInfo> {
         let mut ids: Vec<String> = FIXED.iter().map(|f| f.0.to_string()).collect();
         ids.extend((0..self.core_count()).map(|n| format!("cpu.core.{n}.load")));
@@ -432,12 +433,12 @@ impl Hub {
                 ids.push(format!("disk.{d}.{w}"));
             }
         }
-        // Werte, die erst bei Bedarf kommen (Treiber, Spiel, Internet), immer anbieten und
-        // nicht zur Probe lesen: das würde eine ETW-Sitzung oder einen Wetterabruf auslösen.
+        // Values that only come on demand (driver, game, internet), always offer and never read for
+        // probing: that would trigger an ETW session or a weather fetch.
         let (later, ids): (Vec<String>, Vec<String>) = ids
             .into_iter()
             .partition(|id| ON_DEMAND.contains(&id.as_str()) || id.starts_with("board.fan."));
-        // Zwei Messungen, damit auch Raten (Last, Netz) einen Wert haben.
+        // Two measurements, so that rates (load, network) also have a value.
         let _ = self.read(&ids);
         std::thread::sleep(std::time::Duration::from_millis(250));
         let have = self.read(&ids);
@@ -455,8 +456,8 @@ impl Hub {
         std::thread::available_parallelism().map_or(1, |n| n.get())
     }
 
-    /// Liest die angefragten Sensoren. Unbekannte oder nicht vorhandene fehlen im Ergebnis.
-    /// Raten (Last, Netz) brauchen zwei Aufrufe; beim ersten fehlen sie.
+    /// Reads the requested sensors. Unknown or non-existent ones are missing from the result. Rates
+    /// (load, network) need two calls; on the first call they are missing.
     pub fn read<S: AsRef<str>>(&mut self, ids: &[S]) -> Readings {
         let mut out = Readings::new();
         if ids.iter().any(|i| i.as_ref().starts_with("weather.")) {
@@ -554,8 +555,8 @@ impl Hub {
                 for (i, rpm) in b.fans().into_iter().enumerate() {
                     let Some(rpm) = rpm else { continue };
                     out.insert(format!("board.fan.{}", i + 1), rpm);
-                    // ASUS legt den CPU-Lüfter auf „Fan #2“ (wie in LibreHardwareMonitor bei
-                    // ASUS-Boards mit Nuvoton-Chip). Für jedes Board einzeln ist das ungeprüft.
+                    // ASUS puts the CPU fan on "Fan #2" (as in LibreHardwareMonitor for ASUS boards
+                    // with Nuvoton chip). This is unverified for each board individually.
                     if i == CPU_FAN_INDEX {
                         out.insert("cpu.fan".into(), rpm);
                     }
@@ -604,7 +605,7 @@ impl Hub {
                     }
                 }
             }
-            // NVML nur, wenn Werte gefragt sind, die Windows nicht liefert.
+            // NVML only if values are requested that Windows does not provide.
             let missing = |k: &str| has(k) && !out.contains_key(k);
             if (missing("gpu.fan")
                 || missing("gpu.power")
@@ -644,8 +645,8 @@ impl Hub {
 
 #[cfg(windows)]
 impl Hub {
-    /// Eingaben pro Minute. Die Zählung startet beim ersten Bedarf und endet, wenn 30 s lang
-    /// kein Theme den Wert braucht.
+    /// Inputs per minute. The counting starts at the first demand and ends when no theme needs the
+    /// value for 30 s.
     fn input_apm(&mut self, wanted: bool, out: &mut Readings) {
         use std::time::{Duration, Instant};
         let now = Instant::now();
@@ -672,8 +673,8 @@ impl Hub {
         }
     }
 
-    /// Spiel-FPS. Die Sitzung startet beim ersten Bedarf und endet, wenn 30 s lang kein Theme
-    /// den Wert braucht. Scheitert der Start (keine Rechte), wird es erst nach 60 s neu versucht.
+    /// Game FPS. The session starts at the first demand and ends when no theme needs the value for
+    /// 30 s. If the start fails (no permissions), it is retried only after 60 s.
     fn game_fps(&mut self, wanted: bool, out: &mut Readings) {
         use std::time::{Duration, Instant};
         let now = Instant::now();
@@ -702,19 +703,19 @@ impl Hub {
     }
 }
 
-/// Zustand des Treibers für CPU-Temperatur und -Leistung.
+/// State of the driver for CPU temperature and power.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CpuDriver {
-    /// PawnIO ist nicht installiert.
+    /// PawnIO is not installed.
     Missing,
-    /// PawnIO ist da, aber Display Engine läuft ohne Adminrechte.
+    /// PawnIO is present, but Display Engine runs without admin rights.
     NeedsAdmin,
-    /// PawnIO ist da, aber diese CPU wird nicht unterstützt.
+    /// PawnIO is present, but this CPU is not supported.
     Unsupported,
     Ready,
 }
 
-/// Prüft den PawnIO-Treiber (öffnet ihn kurz).
+/// Checks the PawnIO driver (opens it briefly).
 pub fn cpu_driver() -> CpuDriver {
     #[cfg(windows)]
     {
@@ -729,7 +730,7 @@ pub fn cpu_driver() -> CpuDriver {
     CpuDriver::Unsupported
 }
 
-/// Anzeigenamen für einen Sensor.
+/// Display names for a sensor.
 pub fn labels(id: &str) -> (String, String) {
     if let Some(f) = FIXED.iter().find(|f| f.0 == id) {
         return (f.2.into(), f.3.into());

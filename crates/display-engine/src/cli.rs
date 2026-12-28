@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Kommandozeile.
+//! Command line.
 
 use clap::{Parser, Subcommand, ValueEnum};
 use std::path::PathBuf;
@@ -18,76 +18,77 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Listet alle bekannten Display-Modelle mit Prüfstatus.
+    /// Lists all known display models with verification status.
     Models {
-        /// Ausgabe als JSON.
+        /// Output as JSON.
         #[arg(long)]
         json: bool,
     },
-    /// Listet angeschlossene Displays. Liest nur, sendet nichts.
+    /// Lists connected displays. Reads only, sends nothing.
     Devices {
-        /// Ausgabe als JSON.
+        /// Output as JSON.
         #[arg(long)]
         json: bool,
     },
-    /// Zeigt ein Bild auf einem Display (direkt, ohne laufendes Programm).
+    /// Shows an image on a display (directly, without a running program).
     Show(ShowArgs),
-    /// Stellt die Helligkeit ein, 0–100 % (direkt, ohne laufendes Programm).
+    /// Sets the brightness, 0–100 % (directly, without a running program).
     Brightness(BrightnessArgs),
-    /// Zeigt ein Testbild: `lineal` misst den sichtbaren Rand, `farben` prüft Farben und Drehung.
+    /// Shows a test image: `lineal` measures the visible edge, `farben` checks colors and rotation.
     Testpattern(TestpatternArgs),
-    /// Zeigt ein Bild dauerhaft und verbindet nach Ab- und Anstecken neu.
+    /// Shows an image permanently and reconnects after unplugging and plugging in.
     Play(PlayArgs),
-    /// Misst RAM und CPU, während ein Bild im Takt gerendert wird.
+    /// Measures RAM and CPU while an image is rendered in sync.
     Bench(BenchArgs),
-    /// Themes (.detheme) prüfen, packen und als Bild zeichnen.
+    /// Checks themes (.detheme), packs them and draws them as an image.
     #[command(subcommand)]
     Theme(ThemeCmd),
-    /// Zeigt alle Sensoren dieses PCs mit aktuellem Wert. Liest nur.
+    /// Shows all sensors of this PC with current value. Reads only.
     Sensors {
-        /// Jede Sekunde neu ausgeben (beenden mit Strg+C).
+        /// Output anew every second (quit with Ctrl+C).
         #[arg(long)]
         watch: bool,
-        /// Ausgabe als JSON (eine Zeile je Messung).
+        /// Output as JSON (one line per measurement).
         #[arg(long)]
         json: bool,
     },
-    // ---- Befehle an das laufende Programm (startet es bei Bedarf) ----
-    /// Laufendes Programm: alle Displays, was sie zeigen, Helligkeit.
+    // ---- Commands to the running program (starts it if needed) ----
+    /// Running program: all displays, what they show, brightness.
     Status {
         #[arg(long)]
         json: bool,
     },
-    /// Laufendes Programm: Bibliothek mit Nummern.
+    /// Running program: library with numbers.
     Library {
         #[arg(long)]
         json: bool,
     },
-    /// Laufendes Programm: Eintrag (Nummer, Name oder Datei) auf ein Display bringen.
+    /// Running program: bring an entry (number, name or file) to a display.
     Put {
         item: String,
-        /// Display: Nummer aus `de status`, Kennung oder Namensteil. Ohne: das gewählte.
+        /// Display: number from `de status`, identifier or part of the name. Without: the selected
+        /// one.
         #[arg(long)]
         on: Option<String>,
     },
-    /// Laufendes Programm: Helligkeit eines Displays (0–100 %).
+    /// Running program: brightness of a display (0–100 %).
     Light {
         #[arg(value_parser = clap::value_parser!(u8).range(0..=100))]
         percent: u8,
         #[arg(long)]
         on: Option<String>,
     },
-    /// Laufendes Programm: Profile auflisten, anwenden und speichern.
+    /// Running program: list, apply and save profiles.
     #[command(subcommand)]
     Profile(ProfileCmd),
-    /// Laufendes Programm: Autostart mit Windows abfragen oder ein-/ausschalten.
+    /// Running program: query or enable/disable autostart with Windows.
     Autostart {
         #[arg(value_enum)]
         state: Option<OnOff>,
     },
-    /// Fenster des laufenden Programms öffnen (startet es bei Bedarf).
+    /// Open the window of the running program (starts it if needed).
     Open {
-        /// bibliothek, editor, konverter, geraete oder einstellungen.
+        /// library, editor, converter, devices or settings.
         page: Option<String>,
     },
 }
@@ -104,57 +105,57 @@ pub enum ProfileCmd {
         #[arg(long)]
         json: bool,
     },
-    /// Profil anwenden.
+    /// Apply profile.
     Apply { name: String },
-    /// Was alle Displays gerade zeigen als Profil speichern.
+    /// Save what all displays are currently showing as a profile.
     Save { name: String },
 }
 
-/// Ziel: ein virtuelles Display oder ein echtes Gerät.
+/// Target: a virtual display or a real device.
 #[derive(clap::Args, Clone)]
 #[group(required = true, multiple = false)]
 pub struct Target {
-    /// Modell-ID des virtuellen Displays (siehe `models`).
+    /// Model ID of the virtual display (see `models`).
     #[arg(long = "virtual", value_name = "MODELL")]
     pub model: Option<String>,
-    /// Echtes Display: Seriennummer (siehe `devices`) oder `auto`.
+    /// Real display: serial number (see `devices`) or `auto`.
     #[arg(long, value_name = "GERÄT", num_args = 0..=1, default_missing_value = "auto")]
     pub device: Option<String>,
 }
 
 #[derive(clap::Args, Clone)]
 pub struct DeviceOpts {
-    /// Ungeprüfte Modelle trotzdem beschreiben (Zustimmung wird je Gerät gespeichert).
+    /// Describe unverified models anyway (consent is stored per device).
     #[arg(long)]
     pub allow_unverified: bool,
 }
 
 #[derive(clap::Args, Clone)]
 pub struct VirtualTarget {
-    /// Modell-ID des virtuellen Displays (siehe `models`).
+    /// Model ID of the virtual display (see `models`).
     #[arg(long = "virtual", value_name = "MODELL")]
     pub model: String,
 }
 
 #[derive(clap::Args, Clone)]
 pub struct PlacementArgs {
-    /// Einpassen: fill (füllen), contain (ganz zeigen), stretch (strecken).
+    /// Fit: fill (fill), contain (show in full), stretch (stretch).
     #[arg(long, value_enum, default_value_t = FitArg::Fill)]
     pub fit: FitArg,
-    /// Zoom in Prozent.
+    /// Zoom in percent.
     #[arg(long, default_value_t = 100, value_parser = clap::value_parser!(u32).range(10..=1000))]
     pub zoom: u32,
-    /// Versatz in Pixeln als X,Y (z. B. -20,15).
+    /// Offset in pixels as X,Y (e.g. -20,15).
     #[arg(long, value_parser = parse_offset, default_value = "0,0", allow_hyphen_values = true)]
     pub offset: (i32, i32),
-    /// Drehung in Grad: 0, 90, 180 oder 270.
+    /// Rotation in degrees: 0, 90, 180 or 270.
     #[arg(long, default_value_t = 0, value_parser = parse_rotation)]
     pub rotate: u32,
 }
 
 #[derive(clap::Args)]
 pub struct ShowArgs {
-    /// Bilddatei (PNG oder JPEG).
+    /// Image file (PNG or JPEG).
     pub image: PathBuf,
     #[command(flatten)]
     pub target: Target,
@@ -162,7 +163,7 @@ pub struct ShowArgs {
     pub device: DeviceOpts,
     #[command(flatten)]
     pub placement: PlacementArgs,
-    /// Helligkeit in Prozent (ohne Angabe bleibt sie beim echten Display, wie sie ist).
+    /// Brightness in percent (without specification it stays as it is on the real display).
     #[arg(long, value_parser = clap::value_parser!(u8).range(0..=100))]
     pub brightness: Option<u8>,
     #[command(flatten)]
@@ -171,17 +172,17 @@ pub struct ShowArgs {
 
 #[derive(clap::Args, Clone)]
 pub struct OutputArgs {
-    /// Speichert das Bild, so wie es ans Display ginge (Bildspeicher-Ausrichtung).
+    /// Saves the image, just as it would go to the display (image memory orientation).
     #[arg(long, value_name = "DATEI")]
     pub save: Option<PathBuf>,
-    /// Kein Vorschaufenster öffnen (nur beim virtuellen Display).
+    /// Don't open a preview window (only for the virtual display).
     #[arg(long)]
     pub no_window: bool,
 }
 
 #[derive(clap::Args)]
 pub struct BrightnessArgs {
-    /// Helligkeit in Prozent.
+    /// Brightness in percent.
     #[arg(value_parser = clap::value_parser!(u8).range(0..=100))]
     pub percent: u8,
     #[command(flatten)]
@@ -192,9 +193,10 @@ pub struct BrightnessArgs {
 
 #[derive(Copy, Clone, ValueEnum)]
 pub enum PatternArg {
-    /// Farbige Streifen am Rand des sichtbaren Bereichs (Pink ganz außen, außerhalb weiß).
+    /// Colored stripes at the edge of the visible area (pink completely on the outside, white
+    /// outside of that).
     Lineal,
-    /// Farbige Ecken, Pfeil nach oben und Rahmen um den sichtbaren Bereich.
+    /// Colored corners, arrow pointing up and frame around the visible area.
     Farben,
 }
 
@@ -206,7 +208,7 @@ pub struct TestpatternArgs {
     pub target: Target,
     #[command(flatten)]
     pub device: DeviceOpts,
-    /// Drehung des Designs (nur für `farben`).
+    /// Rotation of the design (only for `farben`).
     #[arg(long, default_value_t = 0, value_parser = parse_rotation)]
     pub rotate: u32,
     #[command(flatten)]
@@ -215,40 +217,39 @@ pub struct TestpatternArgs {
 
 #[derive(clap::Args)]
 pub struct PlayArgs {
-    /// Bild (PNG, JPEG), animiertes GIF oder Video (MP4, MOV, WMV …). GIF und Video laufen in
-    /// Schleife.
+    /// Image (PNG, JPEG), animated GIF or video (MP4, MOV, WMV …). GIF and video run in loop.
     pub image: PathBuf,
-    /// Echtes Display: Seriennummer (siehe `devices`) oder `auto`.
+    /// Real display: serial number (see `devices`) or `auto`.
     #[arg(long, value_name = "GERÄT", default_value = "auto")]
     pub device: String,
     #[command(flatten)]
     pub opts: DeviceOpts,
     #[command(flatten)]
     pub placement: PlacementArgs,
-    /// Helligkeit in Prozent.
+    /// Brightness in percent.
     #[arg(long, value_parser = clap::value_parser!(u8).range(0..=100))]
     pub brightness: Option<u8>,
 }
 
 #[derive(clap::Args)]
 pub struct BenchArgs {
-    /// Bild (PNG, JPEG), GIF oder Video. Bei GIF und Video kommt je Takt das nächste Bild.
+    /// Image (PNG, JPEG), GIF or video. For GIF and video, the next image is shown on each tick.
     pub image: PathBuf,
     #[command(flatten)]
     pub target: VirtualTarget,
-    /// Auch PNG-Kodierung messen (wie beim Senden an ein echtes Display).
+    /// Also measure PNG encoding (as when sending to a real display).
     #[arg(long)]
     pub encode: bool,
-    /// Messdauer in Sekunden.
+    /// Measurement duration in seconds.
     #[arg(long, default_value_t = 60)]
     pub seconds: u64,
-    /// Aufwärmzeit in Sekunden (wird nicht gemessen).
+    /// Warm-up time in seconds (not measured).
     #[arg(long, default_value_t = 10)]
     pub warmup: u64,
-    /// Bilder pro Sekunde.
+    /// Images per second.
     #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..=60))]
     pub fps: u32,
-    /// Ausgabe als JSON.
+    /// Output as JSON.
     #[arg(long)]
     pub json: bool,
 }
@@ -284,36 +285,36 @@ fn parse_rotation(s: &str) -> Result<u32, String> {
 
 #[derive(clap::Subcommand)]
 pub enum ThemeCmd {
-    /// Prüft ein Theme (Datei oder Ordner) und nennt Fehler mit Ebenennummer.
+    /// Checks a theme (file or folder) and reports errors with level number.
     Check { path: std::path::PathBuf },
-    /// Packt einen Theme-Ordner (theme.json + assets/) zu einer .detheme-Datei.
+    /// Packs a theme folder (theme.json + assets/) into a .detheme file.
     Pack {
         dir: std::path::PathBuf,
         out: std::path::PathBuf,
     },
-    /// Zeichnet ein Theme einmal mit den echten Sensorwerten dieses PCs als PNG.
+    /// Renders a theme once with the real sensor values of this PC as PNG.
     Render {
         path: std::path::PathBuf,
         #[arg(long)]
         out: std::path::PathBuf,
-        /// Englische Texte (Datum, Zahlen).
+        /// English texts (date, numbers).
         #[arg(long)]
         english: bool,
     },
-    /// Wandelt ein fremdes Theme (.turtheme, .data, Turing-theme.yaml, libre-panel-theme.json, .bezeltheme) in .detheme um
-    /// und zeigt, was übernommen, angenähert oder verloren wurde.
+    /// Converts a foreign theme (.turtheme, .data, Turing-theme.yaml, libre-panel-theme.json,
+    /// .bezeltheme) to .detheme and shows what was adopted, approximated or lost.
     Import {
         src: std::path::PathBuf,
         #[arg(long)]
         out: std::path::PathBuf,
-        /// Bericht auf Englisch.
+        /// Report in English.
         #[arg(long)]
         english: bool,
-        /// Zusätzlich ein Vorschaubild mit Beispielwerten speichern.
+        /// Additionally save a preview image with example values.
         #[arg(long)]
         preview: Option<std::path::PathBuf>,
     },
-    /// Schreibt ein .detheme als turing-smart-screen-Theme (Ordner mit theme.yaml).
+    /// Writes a .detheme as a turing-smart-screen theme (folder with theme.yaml).
     ExportTuring {
         path: std::path::PathBuf,
         #[arg(long)]

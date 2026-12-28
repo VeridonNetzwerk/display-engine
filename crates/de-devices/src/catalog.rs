@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Geräte-Katalog: eine TOML-Datei je Modell, eingebettet und von Platte ladbar.
+//! Device catalog: one TOML file per model, embedded and loadable from disk.
 
 use serde::Deserialize;
 use std::borrow::Cow;
@@ -29,24 +29,24 @@ pub struct UsbId {
     pub pid: u16,
 }
 
-/// Treiberfamilie. Neue Modelle einer bekannten Familie brauchen nur eine Katalog-Datei.
+/// Driver family. New models of a known family only need a catalog file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Family {
     TurzxUsb,
-    /// Turing Smart Screen 3,5" Rev. A (seriell)
+    /// Turing Smart Screen 3.5" Rev. A (serial)
     TuringRevA,
-    /// XuanFang 3,5" Rev. B (seriell)
+    /// XuanFang 3.5" Rev. B (serial)
     TuringRevB,
-    /// Turing 2,1" / 5" / 8,8" Rev. C (seriell)
+    /// Turing 2.1" / 5" / 8.8" Rev. C (serial)
     TuringRevC,
-    /// Kipye Qiye 3,5" Rev. D (seriell)
+    /// Kipye Qiye 3.5" Rev. D (serial)
     TuringRevD,
-    /// WeAct Studio Display FS 3,5" (seriell)
+    /// WeAct Studio Display FS 3.5" (serial)
     WeactA,
-    /// WeAct Studio Display FS 0,96" (seriell)
+    /// WeAct Studio Display FS 0.96" (serial)
     WeactB,
-    /// Thermalright mit eigenem Bulk-Protokoll (USB, WinUSB)
+    /// Thermalright with its own bulk protocol (USB, WinUSB)
     ThermalrightBulk,
     LianLiAio,
     LianLiTl,
@@ -54,12 +54,12 @@ pub enum Family {
 }
 
 impl Family {
-    /// Hängt das Display an einem COM-Port statt direkt am USB?
+    /// Does the display hang off a COM port instead of directly on USB?
     pub fn is_serial(self) -> bool {
         !matches!(self, Family::TurzxUsb | Family::ThermalrightBulk) && !self.is_hid()
     }
 
-    /// Meldet sich das Display als HID-Gerät?
+    /// Does the display report itself as an HID device?
     pub fn is_hid(self) -> bool {
         matches!(
             self,
@@ -68,15 +68,15 @@ impl Family {
     }
 }
 
-/// Wie gut ein Modell geprüft ist.
+/// How well a model has been tested.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
-    /// Mit Display Engine am Gerät geprüft.
+    /// Tested on a device with the Display Engine.
     Bestaetigt,
-    /// Ein anderes Projekt hat es am Gerät geprüft (Quelle in `sources`).
+    /// Tested on a device by another project (source in `sources`).
     ExternBestaetigt,
-    /// Nur aus Dokumentation oder Mitschnitten bekannt.
+    /// Known only from documentation or recordings.
     Ungeprueft,
 }
 
@@ -97,13 +97,14 @@ pub struct Model {
     pub name: String,
     pub family: Family,
     pub usb: Option<UsbId>,
-    /// Größe des Bildspeichers in seiner eigenen Ausrichtung.
+    /// Size of the image buffer in its own orientation.
     pub framebuffer: Size,
-    /// Sichtbarer Bereich im Bildspeicher (der Rest liegt hinter dem Rahmen).
+    /// Visible area within the image buffer (the rest lies behind the bezel).
     pub visible: Rect,
-    /// Pflichtbreite für JPEG-Bilder, falls sie von der Bildspeicherbreite abweicht.
+    /// Required width for JPEG images, if it differs from the image buffer width.
     pub jpeg_width: Option<u32>,
-    /// Seriennummern (Anfang genügt), an denen das Modell erkannt wird. Leer: VID/PID reicht.
+    /// Serial numbers (a prefix is enough) on which the model is recognized. Empty: VID/PID
+    /// suffices.
     pub usb_serial: Vec<String>,
     pub status: Status,
     pub sources: Vec<String>,
@@ -203,7 +204,7 @@ impl Catalog {
         Ok(Catalog { models })
     }
 
-    /// Der im Programm eingebettete Katalog.
+    /// The catalog embedded in the program.
     pub fn builtin() -> Self {
         Self::from_files(
             builtin::BUILTIN
@@ -213,7 +214,7 @@ impl Catalog {
         .expect("eingebetteter Katalog ist gültig (von Tests geprüft)")
     }
 
-    /// Lädt alle `*.toml` aus `dir` und seinen direkten Unterordnern.
+    /// Loads all `*.toml` from `dir` and its direct subfolders.
     pub fn load_dir(dir: &Path) -> Result<Self, CatalogError> {
         let io = |source| CatalogError::Io {
             dir: dir.display().to_string(),
@@ -252,9 +253,9 @@ impl Catalog {
         &self.models
     }
 
-    /// Modell zu einer USB-Kennung. Modelle mit Seriennummer-Liste passen nur, wenn die
-    /// Seriennummer passt; sie gehen den anderen vor. Ein Modell ohne `usb`, aber mit
-    /// Seriennummern, passt an der Seriennummer allein.
+    /// Model for a USB identifier. Models with a serial number list only match if the serial number
+    /// matches; they take precedence over the others. A model without
+    /// `usb` but with serial numbers matches on the serial number alone.
     pub fn match_usb(&self, vid: u16, pid: u16, serial: Option<&str>) -> Option<&Model> {
         let same = |m: &&Model| match m.usb {
             Some(u) => u.vid == vid && u.pid == pid,
@@ -280,7 +281,7 @@ impl Catalog {
         self.models.iter().find(|m| m.id.eq_ignore_ascii_case(id))
     }
 
-    /// Ähnliche Modell-IDs für eine unbekannte Eingabe (höchstens fünf).
+    /// Similar model IDs for an unknown input (at most five).
     pub fn suggest(&self, query: &str) -> Vec<&str> {
         let q = query.to_ascii_lowercase();
         let mut scored: Vec<(usize, &str)> = self

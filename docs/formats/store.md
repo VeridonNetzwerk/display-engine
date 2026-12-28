@@ -1,51 +1,51 @@
-# Theme-Sammlung für „Entdecken“ (`index.json`)
+# Theme Collection for "Discover" (`index.json`)
 
-„Entdecken“ zeigt Themes aus einem öffentlichen GitHub-Repository. Zum Herunterladen braucht es
-kein Konto und keine Bezahlung, und außer GitHub ist kein Server beteiligt. Display Engine liest eine Datei `index.json`
-und lädt Vorschaubilder und `.detheme`-Dateien, die neben ihr liegen.
+"Discover" shows themes from a public GitHub repository. Downloading them requires
+no account and no payment, and no server other than GitHub is involved. Display Engine reads a file `index.json`
+and loads preview images and `.detheme` files located alongside it.
 
-Standardadresse (beim Bauen änderbar mit `DE_STORE_URL`, die Repository-Seite mit
+Default address (changeable at build time with `DE_STORE_URL`, the repository page with
 `DE_STORE_PAGE`):
 
 ```
 https://raw.githubusercontent.com/VeridonNetzwerk/display-engine-themes/main/index.json
 ```
 
-## Teilen
+## Sharing
 
-Eigene Themes kommen über einen kleinen Server in die Sammlung (Quelltext und Einrichtung im
-Theme-Repository unter `server/`). In Display Engine: Bibliothek → Theme → „Auf „Entdecken“
-teilen …“.
+Your own themes enter the collection via a small server (source code and setup in the
+theme repository under `server/`). In Display Engine: Library → Theme → "Share on "Discover"
+…".
 
-1. **Anmelden** mit dem GitHub-Gerätecode-Verfahren. Die Client ID liefert der Server
-   (`GET /api/config`); der Scope ist leer, das Programm liest nur den öffentlichen Namen. Das
-   Token liegt in der Windows-Anmeldeinformationsverwaltung (Ziel `DisplayEngine/GitHub`).
-2. **Hochladen:** `POST /api/submissions`, Body ist die `.detheme`-Datei mit `preview.png`,
-   Angaben in den Kopfzeilen `X-DE-Title`, `X-DE-Description`, `X-DE-Tags`, `X-DE-Category`,
-   `X-DE-License` (Prozent-kodiert), Anmeldung per `Authorization: Bearer`. Der Server prüft Konto (Alter,
-   Sperre, Limits) und Datei; Fehler kommen als JSON mit `message` und `message_en`.
-3. **Stand:** `GET /api/submissions` listet die eigenen Einreichungen (wartend, freigegeben,
-   abgelehnt mit Grund).
-4. **Freigabe von Hand** im Dashboard des Servers. Erst dann schreibt der Server
-   `themes/<id>.detheme`, `previews/<id>.png` und `meta/<id>.json` ins Repository, und ein
-   Workflow baut `index.json` neu.
+1. **Sign in** using the GitHub device code flow. The client ID is provided by the server
+   (`GET /api/config`); the scope is empty, the program only reads the public name. The
+   token is stored in the Windows Credential Manager (target `DisplayEngine/GitHub`).
+2. **Upload:** `POST /api/submissions`, body is the `.detheme` file with `preview.png`,
+   details in the headers `X-DE-Title`, `X-DE-Description`, `X-DE-Tags`, `X-DE-Category`,
+   `X-DE-License` (percent-encoded), sign-in via `Authorization: Bearer`. The server checks the account (age,
+   ban, limits) and the file; errors come as JSON with `message` and `message_en`.
+3. **Status:** `GET /api/submissions` lists your own submissions (pending, approved,
+   rejected with reason).
+4. **Manual approval** in the server dashboard. Only then does the server write
+   `themes/<id>.detheme`, `previews/<id>.png` and `meta/<id>.json` into the repository, and a
+   workflow rebuilds `index.json`.
 
-Standardadresse des Servers: `https://themes.tabemono.me`, beim Bauen änderbar mit
-`DE_SHARE_URL`. Nur HTTPS.
+Default server address: `https://themes.tabemono.me`, changeable at build time with
+`DE_SHARE_URL`. HTTPS only.
 
-## Aufbau des Repositorys
+## Repository layout
 
 ```
-index.json            wird aus meta/ gebaut
-meta/<id>.json        ein Eintrag wie unten
+index.json            built from meta/
+meta/<id>.json        an entry like below
 themes/<id>.detheme
 previews/<id>.png
-previews/sized/<id>-<Breite>.jpg   verkleinerte Vorschaubilder (320, 640, 1280 px), von tools/index.py
-previews/<id>.gif                  Vorschau-Animation (freiwillig), vom Server aus dem Upload genommen
+previews/sized/<id>-<width>.jpg   downscaled previews (320, 640, 1280 px), by tools/index.py
+previews/<id>.gif                  preview animation (optional), taken from the upload by the server
 ```
 
-Einträge dürfen weitere Felder haben (der Server schreibt z. B. `submitted_by`);
-Display Engine ignoriert sie.
+Entries may have additional fields (the server writes e.g. `submitted_by`);
+Display Engine ignores them.
 
 ## `index.json`
 
@@ -66,7 +66,7 @@ Display Engine ignoriert sie.
       "file": "themes/nachtstadt.detheme",
       "preview": "previews/nachtstadt.png",
       "size": 1834221,
-      "sha256": "…64 Hex-Zeichen…",
+      "sha256": "…64 hex characters…",
       "license": "CC-BY-4.0",
       "added": "2026-11-30"
     }
@@ -74,32 +74,32 @@ Display Engine ignoriert sie.
 }
 ```
 
-| Feld | Pflicht | Bedeutung |
+| Field | Required | Meaning |
 |---|---|---|
-| `format` | ja | immer `1`; andere Werte werden abgelehnt |
-| `id` | ja | a–z, A–Z, 0–9, `-`, `_`, höchstens 64 Zeichen, eindeutig (Doppelte fallen weg) |
-| `file` | ja | relativer Pfad zur `.detheme`-Datei |
-| `sha256` | ja | SHA-256 der `.detheme`-Datei (Kleinbuchstaben oder Großbuchstaben) |
-| `title`, `author`, `description`, `license` | – | Text (gekürzt auf 80 / 60 / 1000 / 60 Zeichen) |
-| `display` | – | Katalog-Kennung des Displays, für das es gemacht ist; leer heißt „beliebig“ |
-| `width`, `height` | – | Größe in Pixeln, für „Nur passend für mein Display“ und den Filter „Displaygröße“. Fehlen sie, gilt die Bildspeichergröße von `display`. Hoch- und Querformat zählen gleich; Auflösungen mit gleicher langer Seite und höchstens 4 % Unterschied an der kurzen gehören zusammen (480×1920 und 464×1920: 8,8″ und 9,2″). Ohne Größe passt ein Theme in jede Größe. |
-| `tags` | – | höchstens 12 Stichwörter |
-| `category` | – | eine von `gaming`, `anime`, `scifi`, `monitor`, `minimal`, `nature`, `vehicles`, `abstract`, `other`. Fehlt sie oder ist sie unbekannt, leitet Display Engine sie aus Stichwörtern und Titel ab (sonst `other`). „Entdecken“ zeigt die Kategorien links mit Anzahl. |
-| `details` | – | Antworten aus dem Fragebogen beim Teilen, z. B. `{"anime": "Naruto", "character": "Itachi", "color": "red"}`. Schlüssel je Kategorie: gaming `game`, `character`; anime `anime`, `character`; scifi `franchise`, `character`; monitor `hardware`; minimal und abstract `style`; nature `motif`; vehicles `brand`, `model`; other `subject`; bei allen `color`: bekannte Farben als Schlüssel (`black`, `white`, `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`, `pink`, `colorful`), sonst freier Text wie bei den übrigen Fragen. Mehrere Antworten je Frage stehen kommagetrennt im Text (`"anime": "Naruto, One Piece"`, `"color": "red, blue"`), höchstens 6 je Frage und je Antwort höchstens 60 Zeichen; doppelte und Unbekanntes fallen weg. Ein Theme zählt in den Filtern bei jeder seiner Antworten. Die erste Frage der Kategorie ist in „Entdecken“ ein Unterfilter, die Farbe ein eigener Filter; die Suche findet alle Antworten. |
-| `preview` | – | relativer Pfad zu einem PNG- oder JPEG-Vorschaubild |
-| `preview_size` | – | `[Breite, Höhe]` des Vorschaubilds, damit die Vollansicht den Platz kennt, bevor das Bild geladen ist |
-| `sized` | – | verkleinerte Vorschaubilder, Breite → relativer Pfad, z. B. `{"320": "previews/sized/nachtstadt-320.jpg"}`. Display Engine lädt nur das kleinste, das für die Kachel bzw. die Vollansicht breit genug ist (sonst `preview`), und nur für die sichtbare Seite. Gespeichert wird kein Bild. |
-| `anim` | – | kurze Vorschau-Animation (GIF, z. B. `previews/nachtstadt.gif`, höchstens 4 MB und 1024 px). Display Engine erzeugt sie beim Teilen selbst (etwa 3 s, 12 Bilder/s, lange Seite 640 px, Sensoren mit Beispielwerten) und legt sie als `preview.gif` in die hochgeladene Datei; der Server nimmt sie dort heraus. In „Entdecken“ läuft nur die Animation der Kachel unter der Maus, sonst die des gewählten Themes; Bilder bleiben nur im Speicher. |
-| `size` | – | Größe in Bytes (nur zur Anzeige) |
-| `added` | – | Datum `JJJJ-MM-TT`, für „Neueste zuerst“ |
-| `ported_from`, `original_author` | – | nur bei umgewandelten Themes: Ursprungsformat (z. B. `TURZX (.turtheme)`) und Urheber des Originals (je höchstens 100 Zeichen) |
-| `fork_of` | – | nur bei Forks: Vorbild als `{"id", "title", "author"}` (`id` leer, wenn das Vorbild nicht in „Entdecken“ ist) |
+| `format` | yes | always `1`; other values are rejected |
+| `id` | yes | a–z, A–Z, 0–9, `-`, `_`, at most 64 characters, unique (duplicates are dropped) |
+| `file` | yes | relative path to the `.detheme` file |
+| `sha256` | yes | SHA-256 of the `.detheme` file (lowercase or uppercase) |
+| `title`, `author`, `description`, `license` | – | text (truncated to 80 / 60 / 1000 / 60 characters) |
+| `display` | – | catalog ID of the display it is made for; empty means "any" |
+| `width`, `height` | – | size in pixels, for "Only fits my display" and the "Display size" filter. If missing, the image storage size of `display` applies. Portrait and landscape count the same; resolutions with the same long side and at most 4 % difference on the short side belong together (480×1920 and 464×1920: 8.8″ and 9.2″). Without a size a theme fits any size. |
+| `tags` | – | at most 12 keywords |
+| `category` | – | one of `gaming`, `anime`, `scifi`, `monitor`, `minimal`, `nature`, `vehicles`, `abstract`, `other`. If missing or unknown, Display Engine derives it from keywords and title (otherwise `other`). "Discover" shows the categories on the left with counts. |
+| `details` | – | answers from the questionnaire when sharing, e.g. `{"anime": "Naruto", "character": "Itachi", "color": "red"}`. Key per category: gaming `game`, `character`; anime `anime`, `character`; scifi `franchise`, `character`; monitor `hardware`; minimal and abstract `style`; nature `motif`; vehicles `brand`, `model`; other `subject`; for all `color`: known colors as keys (`black`, `white`, `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`, `pink`, `colorful`), otherwise free text like the other questions. Multiple answers per question are comma-separated in the text (`"anime": "Naruto, One Piece"`, `"color": "red, blue"`), at most 6 per question and at most 60 characters per answer; duplicates and unknown values are dropped. A theme counts in the filters for each of its answers. The first question of the category is a sub-filter in "Discover", the color is its own filter; search finds all answers. |
+| `preview` | – | relative path to a PNG or JPEG preview image |
+| `preview_size` | – | `[width, height]` of the preview image, so the full view knows the space before the image is loaded |
+| `sized` | – | downscaled previews, width → relative path, e.g. `{"320": "previews/sized/nachtstadt-320.jpg"}`. Display Engine loads only the smallest one that is wide enough for the tile or the full view (otherwise `preview`), and only for the visible side. No image is stored. |
+| `anim` | – | short preview animation (GIF, e.g. `previews/nachtstadt.gif`, at most 4 MB and 1024 px). Display Engine generates it itself when sharing (about 3 s, 12 frames/s, long side 640 px, sensors with example values) and puts it as `preview.gif` into the uploaded file; the server takes it out there. In "Discover" only the animation of the tile under the mouse runs, otherwise that of the selected theme; images stay only in memory. |
+| `size` | – | size in bytes (only for display) |
+| `added` | – | date `YYYY-MM-DD`, for "Newest first" |
+| `ported_from`, `original_author` | – | only for converted themes: original format (e.g. `TURZX (.turtheme)`) and author of the original (each at most 100 characters) |
+| `fork_of` | – | only for forks: original as `{"id", "title", "author"}` (`id` empty if the original is not in "Discover") |
 
-### Begriffsgruppen (`terms`)
+### Term groups (`terms`)
 
-Neben `themes` kann `index.json` ein Feld `terms` haben: dieselbe Sache in mehreren Sprachen und
-Schreibweisen. Es kommt aus `terms.json` im Theme-Repository, das die Theme-Prüfung auf der Seite
-„Begriffe“ pflegt.
+In addition to `themes`, `index.json` can have a `terms` field: the same thing in several languages
+and spellings. It comes from `terms.json` in the theme repository, which maintains the theme check
+on the "Terms" page.
 
 ```json
 "terms": [
@@ -107,38 +107,38 @@ Schreibweisen. Es kommt aus `terms.json` im Theme-Repository, das die Theme-Prü
 ]
 ```
 
-| Feld | Bedeutung |
+| Field | Meaning |
 |---|---|
-| `id` | Kennung, `a-z`, `0-9`, `-`, höchstens 64 Zeichen |
-| `names` | Name je Sprache (Codes wie die Sprachdateien: `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt-BR`, `ru`, `tr`, `zh-CN`, `zh-TW`), je höchstens 60 Zeichen |
-| `aliases` | weitere Schreibweisen in beliebiger Sprache, auch Denglisch und Tippvarianten (höchstens 40) |
+| `id` | Identifier, `a-z`, `0-9`, `-`, at most 64 characters |
+| `names` | Name per language (codes like the language files: `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt-BR`, `ru`, `tr`, `zh-CN`, `zh-TW`), each at most 60 characters |
+| `aliases` | further spellings in any language, including Denglish and typing variants (at most 40) |
 
-Verglichen wird ohne Groß- und Kleinschreibung, Akzente, Leer- und Satzzeichen (ä = ae, ß = ss).
-Jede Schreibweise gehört zu höchstens einer Gruppe.
+Comparison is done without upper and lower case, accents, spaces and punctuation (ä = ae, ß = ss).
+Each spelling belongs to at most one group.
 
-Was Nutzer in `details` und `tags` eintragen, bleibt unverändert. Display Engine nutzt die
-Gruppen so:
+What users enter in `details` and `tags` remains unchanged. Display Engine uses the groups as
+follows:
 
-- **Suche:** Gesucht wird in allen Namen und Schreibweisen der Gruppe, egal welche Sprache
-  eingestellt ist.
-- **Filter:** Antworten derselben Gruppe zählen zusammen.
-- **Anzeige:** Gezeigt wird der Name in der eingestellten Sprache, sonst der englische, sonst
-  die Antwort, wie sie getippt wurde.
+- **Search:** The search is performed in all names and spellings of the group, regardless of which
+  language is set.
+- **Filter:** Answers from the same group are counted together.
+- **Display:** The name in the set language is shown, otherwise the English one, otherwise the
+  answer as it was typed.
 
-Ältere Versionen ignorieren das Feld.
+Older versions ignore the field.
 
-## Was Display Engine prüft
+## What Display Engine checks
 
-- Nur HTTPS. Pfade dürfen nicht mit `/` beginnen und kein `..`, `\`, `:`, `?` oder `#`
-  enthalten. Einträge mit ungültiger `id`, ungültigem Pfad, fehlender Prüfsumme oder einer
-  Datei, die nicht auf `.detheme` endet, fallen weg.
-- Größengrenzen: Liste 2 MB, Vorschaubild 3 MB, Theme 64 MB; höchstens 2000 Einträge.
-- Eine heruntergeladene Datei muss die angegebene SHA-256-Prüfsumme haben und als `.detheme`
-  gültig sein (dieselbe Prüfung wie beim Hinzufügen einer Datei). Erst dann wird sie im
-  Datenordner unter `Entdecken/<id>.detheme` gespeichert und in die Bibliothek aufgenommen.
+- HTTPS only. Paths must not start with `/` and must not contain `..`, `\`, `:`, `?` or `#`.
+  Entries with an invalid `id`, invalid path, missing checksum or a file that does not end in
+  `.detheme` are dropped.
+- Size limits: list 2 MB, preview image 3 MB, theme 64 MB; at most 2000 entries.
+- A downloaded file must have the specified SHA-256 checksum and be valid as `.detheme` (the same
+  check as when adding a file). Only then is it saved in the data folder under
+  `Entdecken/<id>.detheme` and added to the library.
 
-## Bewertungen
+## Ratings
 
-Likes und Dislikes stehen nicht in `index.json`, sondern kommen vom Freigabe-Server:
-`GET /api/votes` (für jeden lesbar) und `POST /api/votes` (nur mit GitHub-Anmeldung, eine Stimme
-pro Konto und Theme). Einzelheiten in `server/README.md` des Theme-Repositorys.
+Likes and dislikes are not stored in `index.json`, but come from the approval server:
+`GET /api/votes` (readable by everyone) and `POST /api/votes` (only with GitHub sign-in, one vote
+per account and theme). Details in `server/README.md` of the theme repository.

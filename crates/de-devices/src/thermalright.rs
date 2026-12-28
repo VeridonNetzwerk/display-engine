@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Thermalright-Displays mit eigenem USB-Bulk-Protokoll (`87AD:70DB`, z. B. GrandVision 360).
+//! Thermalright displays with their own USB bulk protocol (`87AD:70DB`, e.g. GrandVision 360).
 //!
-//! Ablauf aus thermalright-trcc-linux (GPL-3.0, `src/trcc/adapters/device/bulk_lcd.py` und
-//! `doc/PROTOCOL_USBLCDNEW.md`). **Mit Display Engine ist das nie an einem Gerät gelaufen.**
+//! Process from thermalright-trcc-linux (GPL-3.0, `src/trcc/adapters/device/bulk_lcd.py` and
+//! `doc/PROTOCOL_USBLCDNEW.md`). **With Display Engine this has never run on a single device.**
 //!
-//! Gesendet werden nur die Geräteabfrage (64 Byte) und ganze JPEG-Bilder. Helligkeit kennt
-//! dieses Protokoll nicht. Meldet das Gerät eine andere Größe als 480×480, wird danach nichts
-//! mehr gesendet.
+//! Only the device query (64 bytes) and whole JPEG images are sent. Brightness is unknown to this
+//! protocol. If the device reports a size other than 480×480, nothing more is sent afterwards.
 
 use crate::catalog::Model;
 use crate::display::{Display, DisplayError, check_size};
@@ -17,7 +16,7 @@ use std::time::Duration;
 const MAGIC: [u8; 4] = [0x12, 0x34, 0x56, 0x78];
 const CHUNK: usize = 16 * 1024;
 
-/// Geräteabfrage: Kennung, sonst Nullen, an Stelle 56 der Befehl 1.
+/// Device query: identifier, otherwise zeros, at position 56 of command 1.
 pub fn handshake() -> [u8; 64] {
     let mut b = [0u8; 64];
     b[..4].copy_from_slice(&MAGIC);
@@ -25,7 +24,7 @@ pub fn handshake() -> [u8; 64] {
     b
 }
 
-/// Kennungen (PM, SUB), für die die Vorlage eine andere Größe als 480×480 kennt.
+/// Identifiers (PM, SUB) for which the reference knows a size other than 480×480.
 pub fn other_size(pm: u8, sub: u8) -> Option<(u32, u32)> {
     Some(match (pm, sub) {
         (1, 48) => (1600, 720),
@@ -46,7 +45,7 @@ pub fn other_size(pm: u8, sub: u8) -> Option<(u32, u32)> {
     })
 }
 
-/// 64-Byte-Kopf vor einem JPEG-Bild.
+/// 64-byte header before a JPEG image.
 pub fn frame_header(w: u32, h: u32, jpeg_len: u32) -> [u8; 64] {
     let mut b = [0u8; 64];
     b[..4].copy_from_slice(&MAGIC);
@@ -83,7 +82,7 @@ impl<T: Transport> ThermalrightBulk<T> {
         Ok(Self { t, model, pm })
     }
 
-    /// Produktkennung (PM) aus der Antwort.
+    /// Product identifier (PM) from the response.
     pub fn firmware(&self) -> String {
         format!("PM {}", self.pm)
     }
@@ -123,7 +122,7 @@ impl<T: Transport> Display for ThermalrightBulk<T> {
         Ok(())
     }
 
-    /// Das Protokoll hat keinen Helligkeitsbefehl: bleibt wirkungslos.
+    /// The protocol has no brightness command: has no effect.
     fn set_brightness(&mut self, percent: u8) -> Result<(), DisplayError> {
         if percent > 100 {
             return Err(DisplayError::Brightness(percent));
@@ -199,7 +198,7 @@ mod tests {
         let s = &d.transport().sent;
         assert_eq!(s[0], handshake());
         assert_eq!(&s[1][..4], &MAGIC);
-        // JPEG beginnt direkt nach dem Kopf.
+        // JPEG starts directly after the header.
         assert_eq!(&s[1][64..66], &[0xFF, 0xD8]);
         let len = u32::from_le_bytes(s[1][60..64].try_into().unwrap()) as usize;
         let total: usize = s[1..].iter().map(Vec::len).sum();

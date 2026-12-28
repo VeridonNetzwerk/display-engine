@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Programmeinstellungen.
+//! Program settings.
 
 use crate::store::{self, Loaded, StoreError};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// Sprache der Oberfläche (dieselbe Auswahl wie bei SpeedScan Manager).
+/// Language of the UI (same selection as in SpeedScan Manager).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Language {
@@ -28,7 +28,7 @@ pub enum Language {
 }
 
 impl Language {
-    /// Alle Sprachen in fester Reihenfolge (Index = Nummer in `de_ui::i18n::Lang`).
+    /// All languages in fixed order (index = number in `de_ui::i18n::Lang`).
     pub const ALL: [Language; 14] = [
         Language::De,
         Language::En,
@@ -54,8 +54,8 @@ impl Language {
         Self::ALL.get(i).copied().unwrap_or_default()
     }
 
-    /// Sprache zu einer Windows-Sprachkennung (LANGID, z. B. von `GetUserDefaultUILanguage`).
-    /// Unbekannte Sprachen: Englisch.
+    /// Language to a Windows language identifier (LANGID, e.g. from `GetUserDefaultUILanguage`).
+    /// Unknown languages: English.
     pub fn from_windows(langid: u16) -> Self {
         match (langid & 0x3ff, langid >> 10) {
             (0x07, _) => Language::De,
@@ -69,18 +69,18 @@ impl Language {
             (0x16, _) => Language::PtBr,
             (0x19, _) => Language::Ru,
             (0x1f, _) => Language::Tr,
-            // Chinesisch: 0x0804 (VR China) und 0x1004 (Singapur) vereinfacht, sonst traditionell.
+            // Chinese: 0x0804 (PRC) and 0x1004 (Singapore) simplified, otherwise traditional.
             (0x04, 0x02 | 0x04) => Language::ZhCn,
             (0x04, _) => Language::ZhTw,
             _ => Language::En,
         }
     }
 
-    /// Sprache der Windows-Oberfläche.
+    /// Language of the Windows UI.
     pub fn of_system() -> Self {
         #[cfg(windows)]
         {
-            // SAFETY: Ohne Argumente.
+            // SAFETY: Without arguments.
             let id = unsafe { windows::Win32::Globalization::GetUserDefaultUILanguage() };
             Self::from_windows(id)
         }
@@ -106,48 +106,48 @@ mod language_tests {
     }
 }
 
-/// Aussehen des Programms.
+/// Appearance of the program.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Appearance {
     Dark,
     Light,
-    /// Wie in Windows eingestellt (hell oder dunkel für Apps).
+    /// As set in Windows (light or dark for apps).
     #[default]
     System,
 }
 
-/// Woher der Ort für das Wetter kommt.
+/// Where the location for the weather comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum WeatherMode {
-    /// Standort von Windows (wenn erlaubt), sonst der eingegebene Ort.
+    /// Windows location (if allowed), otherwise the entered location.
     #[default]
     Auto,
-    /// Nur der eingegebene Ort.
+    /// Only the entered location.
     Manual,
-    /// Kein Wetter, kein Abruf.
+    /// No weather, no retrieval.
     Off,
 }
 
-/// Zuletzt benutzte Filter in „Entdecken“.
+/// Last used filters in "Discover".
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DiscoverFilters {
     pub category: String,
     pub sub: String,
-    /// Größenklasse („480x1920“, „any“), leer: alle
+    /// Size class ("480x1920", "any"), empty: all
     pub size: String,
     pub color: String,
-    /// Sprache der Themes, leer: alle
+    /// Language of the themes, empty: all
     pub language: String,
-    /// „landscape“ oder „portrait“, leer: beide
+    /// "landscape" or "portrait", empty: both
     pub orientation: String,
     pub sort: i32,
     pub hide_installed: bool,
 }
 
-/// Breiten der Seitenleisten in Bibliothek und „Entdecken“ (px) und eingeklappte rechte Spalte.
+/// Widths of the sidebars in Library and "Discover" (px) and the collapsed right column.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Panes {
@@ -170,7 +170,7 @@ impl Default for Panes {
     }
 }
 
-/// Eigene Sammlung in „Entdecken“ (nur auf diesem Rechner): Name und Theme-Kennungen.
+/// Own collection in "Discover" (only on this computer): name and theme identifiers.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ThemeList {
@@ -178,98 +178,98 @@ pub struct ThemeList {
     pub ids: Vec<String>,
 }
 
-/// Ein Ort für das Wetter (aus der Ortssuche).
+/// A location for the weather (from the location search).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct WeatherPlace {
-    /// Anzeigename, z. B. „Berlin, Deutschland“.
+    /// Display name, e.g. "Berlin, Germany".
     pub name: String,
     pub lat: f64,
     pub lon: f64,
 }
 
-/// Zustand einer laufenden Routine.
+/// State of a running routine.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RoutineState {
-    /// Name der Routine.
+    /// Name of the routine.
     pub name: String,
-    /// Je Display: was vorher lief (Eintrag, Helligkeit).
+    /// Per display: what was running before (entry, brightness).
     pub before: std::collections::BTreeMap<String, crate::profiles::ProfileDisplay>,
 }
 
-/// Erlaubte Höchst-Bildraten (Bilder pro Sekunde an die Displays).
+/// Allowed maximum frame rates (images per second to the displays).
 pub const FPS_CHOICES: [u32; 6] = [10, 15, 20, 24, 30, 60];
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub language: Language,
-    /// Fenster schließen lässt das Programm im Infobereich weiterlaufen.
+    /// Closing the window lets the program keep running in the notification area.
     pub close_to_tray: bool,
-    /// Zuletzt gewähltes Display (Gerätekennung oder `virtual:<modell>`).
+    /// Last selected display (device identifier or `virtual:<model>`).
     pub selected_display: Option<String>,
-    /// Modell des virtuellen Displays (alte Einstellung, siehe `virtual_displays`).
+    /// Model of the virtual display (old setting, see `virtual_displays`).
     pub virtual_model: String,
-    /// Virtuelle Displays (Modell-IDs). `None`: eines mit `virtual_model`.
+    /// Virtual displays (model IDs). `None`: one with `virtual_model`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub virtual_displays: Option<Vec<String>>,
     pub displays: BTreeMap<String, DisplaySettings>,
-    /// Farbausgleich als Standard je Modell (Katalog-Kennung).
+    /// Color balance as default per model (catalog identifier).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub model_colors: BTreeMap<String, ColorCorrection>,
-    /// Die Einrichtung beim ersten Start ist erledigt.
+    /// The setup on first start is done.
     pub setup_done: bool,
-    /// Das Tutorial wurde gezeigt oder übersprungen.
+    /// The tutorial was shown or skipped.
     pub tutorial_done: bool,
-    /// Dasselbe für das Tutorial des Theme-Editors.
+    /// The same for the tutorial of the theme editor.
     pub editor_tutorial_done: bool,
-    /// Modelle, zu denen die Frage „Sieht alles richtig aus?“ schon beantwortet ist.
+    /// Models for which the question "Does everything look right?" has already been answered.
     pub display_asked: Vec<String>,
     pub appearance: Appearance,
-    /// Akzentfarbe (Index in der Farbauswahl der App; 0 = Standard).
+    /// Accent color (index in the app's color selection; 0 = default).
     pub accent: u8,
-    /// Höchstens so viele Bilder pro Sekunde an jedes Display (Videos, GIFs, Animationen).
+    /// At most this many images per second to each display (videos, GIFs, animations).
     pub max_fps: u32,
-    /// Equalizer in Themes ohne eigene Vorgabe: 0 weich, 1 direkt, 2 hart.
+    /// Equalizer in themes without their own setting: 0 soft, 1 direct, 2 hard.
     pub equalizer: u8,
-    /// Videos mit Hardware-Dekodierung (Media Foundation mit Hardware-Transformationen).
+    /// Videos with hardware decoding (Media Foundation with hardware transformations).
     pub video_hardware: bool,
-    /// Programm mit hoher Priorität laufen lassen.
+    /// Run the program with high priority.
     pub high_priority: bool,
-    /// Lautstärke für Ton aus Themes (0–100).
+    /// Volume for sound from themes (0–100).
     pub audio_volume: u8,
     pub audio_muted: bool,
-    /// Ton stumm, solange eine andere Anwendung Ton abspielt.
+    /// Mute sound while another application plays sound.
     pub audio_mute_others: bool,
-    /// Wetter: Ort automatisch, eingegeben oder aus.
+    /// Weather: location automatic, entered, or off.
     pub weather_mode: WeatherMode,
-    /// Eingegebener Ort für das Wetter.
+    /// Entered location for the weather.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub weather_place: Option<WeatherPlace>,
-    /// Bibliothek und „Entdecken“: Vollansicht (ganzes Bild) statt Kacheln.
+    /// Library and "Discover": full view (whole image) instead of tiles.
     pub library_full_view: bool,
     pub discover_full_view: bool,
-    /// Kachelgröße (kleinste Kante in px) in Bibliothek und „Entdecken“.
+    /// Tile size (smallest edge in px) in Library and "Discover".
     pub tile_size: u32,
-    /// Breiten der Seitenleisten, rechte Spalte eingeklappt.
+    /// Widths of the sidebars, right column collapsed.
     pub panes: Panes,
-    /// `None`: noch nie gefiltert, dann zeigt „Entdecken“ zuerst die eigene Displaygröße.
+    /// `None`: never filtered, then "Discover" shows the display's own size first.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub discover_filters: Option<DiscoverFilters>,
-    /// Beim Start auf GitHub nach einer neuen Version sehen.
+    /// Check GitHub at startup for a new version.
     pub check_updates: bool,
-    /// Zufällige Kennung dieser Installation für die anonymen Zahlen (kein Konto, kein Name).
+    /// Random identifier of this installation for the anonymous figures (no account, no name).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub stats_id: String,
-    /// Gerade aktive Routine und was die Displays vorher gezeigt haben (zum Zurückstellen,
-    /// auch nach einem Neustart des Programms).
+    /// Currently active routine and what the displays showed before (for resetting, after a program
+    /// restart as well).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub routine_state: Option<RoutineState>,
-    /// Eigene Sammlungen in „Entdecken“.
+    /// Own collections in "Discover".
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub collections: Vec<ThemeList>,
-    /// Version, deren Hinweis „Überspringen“ ausgeblendet hat.
+    /// Version whose "Skip" notice was hidden.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub skipped_update: String,
 }
@@ -316,20 +316,20 @@ impl Default for Settings {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct DisplaySettings {
-    /// Früher: Einbaulage (0, 90, 180 oder 270 Grad). Wird nicht mehr benutzt; die Ausrichtung
-    /// ergibt sich aus dem gezeigten Inhalt. Bleibt, damit alte Einstellungen lesbar sind.
+    /// Formerly: mounting orientation (0, 90, 180 or 270 degrees). No longer used; the orientation
+    /// follows from the content shown. Kept so that old settings remain readable.
     pub rotation: u32,
     /// 0–100 %.
     pub brightness: u8,
-    /// Zuletzt gezeigter Bibliothekseintrag.
+    /// Last shown library entry.
     pub last_item: Option<u64>,
-    /// Eigener Farbausgleich. `None`: Standard des Modells (falls gesetzt).
+    /// Own color balance. `None`: default of the model (if set).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub color: Option<ColorCorrection>,
 }
 
-/// Farbausgleich in Prozent: Verstärkung je Kanal, Sättigung, Gamma und Gamma je Kanal
-/// (100 = unverändert).
+/// Color balance in percent: gain per channel, saturation, gamma and gamma per channel (100 =
+/// unchanged).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ColorCorrection {
@@ -341,10 +341,10 @@ pub struct ColorCorrection {
     pub red_gamma: u16,
     pub green_gamma: u16,
     pub blue_gamma: u16,
-    /// Farbwärme: unter 100 kühler (weniger Rot), über 100 wärmer (weniger Blau). 40–160.
+    /// Color warmth: below 100 cooler (less red), above 100 warmer (less blue). 40–160.
     pub warmth: u16,
-    /// Farbton von Rot: über 100 mischt etwas Blau in rote Flächen (gegen „Rot wirkt orange“),
-    /// unter 100 etwas Grün (gegen „Rot wirkt pink“). 70–130.
+    /// Hue of red: above 100 mixes a little blue into red areas (against "red looks orange"), below
+    /// 100 a little green (against "red looks pink"). 70–130.
     pub red_hue: u16,
 }
 
@@ -370,8 +370,8 @@ impl ColorCorrection {
         *self == Self::default()
     }
 
-    /// In erlaubte Bereiche bringen (Kanäle 50–150, Sättigung 0–200, Gamma 50–200, Gamma je
-    /// Kanal 70–130).
+    /// Bring into allowed ranges (channels 50–150, saturation 0–200, gamma 50–200, gamma per
+    /// channel 70–130).
     pub fn clamped(self) -> Self {
         Self {
             red: self.red.clamp(50, 150),
@@ -425,10 +425,10 @@ impl Settings {
         store::save(&Self::file(dir), self)
     }
 
-    /// Höchstens so viele virtuelle Displays.
+    /// At most this many virtual displays.
     pub const MAX_VIRTUAL: usize = 4;
 
-    /// Modell-IDs der virtuellen Displays.
+    /// Model IDs of the virtual displays.
     pub fn virtual_list(&self) -> Vec<String> {
         match &self.virtual_displays {
             Some(v) => v.iter().take(Self::MAX_VIRTUAL).cloned().collect(),
@@ -440,7 +440,7 @@ impl Settings {
         self.displays.get(key).cloned().unwrap_or_default()
     }
 
-    /// Farbausgleich, der für ein Display gilt: eigener, sonst der des Modells.
+    /// Color balance that applies to a display: own one, otherwise the model's.
     pub fn color_for(&self, key: &str, model: Option<&str>) -> ColorCorrection {
         self.display(key)
             .color
@@ -466,7 +466,7 @@ mod tests {
             ..Default::default()
         };
         s.model_colors.insert("m".into(), warm);
-        // Ältere Einstellungen ohne Gamma je Kanal lesen sich als 100.
+        // Older settings without gamma per channel read as 100.
         let old: ColorCorrection = toml::from_str(
             "red = 90
 gamma = 110",

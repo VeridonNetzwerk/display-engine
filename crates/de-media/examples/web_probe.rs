@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Probiert den Browser-Helfer aus: `cargo run -p de-media --example web_probe -- <html-datei>`.
-//! Startet sich selbst als Helfer (ohne Adminrechte) und holt drei Bilder.
+//! Try out the browser helper: `cargo run -p de-media --example web_probe -- <html-file>`. Starts
+//! itself as a helper (without admin rights) and fetches three images.
 
 use de_media::FrameSource;
 use std::time::{Duration, Instant};
@@ -16,7 +16,7 @@ fn main() {
         eprintln!("Aufruf: web_probe <html-datei oder adresse>");
         std::process::exit(2);
     };
-    // SAFETY: einziger Thread zu diesem Zeitpunkt.
+    // SAFETY: the only thread at this point in time.
     unsafe { std::env::set_var("DISPLAY_ENGINE_WEB_HELPER", "1") };
     let t = Instant::now();
     let mut src = match de_media::web::WebSource::open(page, (640, 160), Duration::from_millis(200))

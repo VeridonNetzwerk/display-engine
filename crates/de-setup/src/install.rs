@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Installieren und Entfernen, ohne Oberfläche.
+//! Install and uninstall, without a GUI.
 //!
-//! Was der Installer anlegt (und der Deinstaller wieder entfernt):
-//! - die Dateien aus [`crate::pack::FILES`] im Zielordner (Standard `C:\Program Files\Display Engine`),
-//! - den Eintrag unter „Apps“ (`HKLM\…\Uninstall\DisplayEngine`),
-//! - auf Wunsch Verknüpfungen auf dem öffentlichen Desktop und im Startmenü für alle Nutzer,
-//! - auf Wunsch die Autostart-Aufgabe der App ([`de_core::autostart`]).
+//! What the installer creates (and the uninstaller removes again):
+//! - the files from [`crate::pack::FILES`] in the target folder (default `C:\Program Files\Display Engine`),
+//! - the entry under "Apps" (`HKLM\...\Uninstall\DisplayEngine`),
+//! - optionally shortcuts on the public desktop and in the Start menu for all users,
+//! - optionally the app's autostart task ([`de_core::autostart`]).
 //!
-//! Außerdem installiert er den Treiber PawnIO (offizielles Setup, liegt als
-//! `PawnIO_setup.exe` im Programmordner), falls er fehlt oder älter als 2.0 ist. Display Engine
-//! liest damit CPU-Temperatur und -Leistung. Der Deinstaller lässt PawnIO stehen, weil andere
-//! Programme ihn auch nutzen können; entfernen lässt er sich unter „Apps“.
+//! It also installs the PawnIO driver (official setup, shipped as
+//! `PawnIO_setup.exe` in the program folder), if it is missing or older than 2.0. Display Engine
+//! uses it to read CPU temperature and power. The uninstaller leaves PawnIO in place, because other
+//! programs may use it too; it can be removed under "Apps".
 //!
-//! Einstellungen und Themes in `%APPDATA%\Display Engine` (und der Browser-Speicher in
-//! `%LOCALAPPDATA%\Display Engine`) legt erst die App an. Der Deinstaller löscht sie nur, wenn
-//! man das ausdrücklich auswählt.
+//! Settings and themes in `%APPDATA%\Display Engine` (and the browser cache in
+//! `%LOCALAPPDATA%\Display Engine`) are created by the app itself first. The uninstaller deletes them only
+//! if you explicitly opt in.
 
 use std::path::{Path, PathBuf};
 
@@ -29,27 +29,27 @@ pub const APP_EXE: &str = "display-engine.exe";
 pub const UNINSTALL_EXE: &str = "uninstall.exe";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\DisplayEngine";
-/// Offizielles Setup des Treibers PawnIO (im Paket, siehe `tools/build-installer.ps1`).
+/// Official setup of the PawnIO driver (in the package, see `tools/build-installer.ps1`).
 pub const PAWNIO_SETUP: &str = "PawnIO_setup.exe";
 const PAWNIO_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO";
 
-/// Was mit dem Treiber PawnIO passiert ist.
+/// What happened to the PawnIO driver.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Pawnio {
-    /// War schon da (Version).
+    /// Was already present (version).
     Present(String),
-    /// Neu installiert; `reboot`: Windows will einen Neustart.
+    /// Newly installed; `reboot`: Windows wants a restart.
     Installed { reboot: bool },
-    /// Ging nicht; Display Engine läuft trotzdem, nur ohne CPU-Temperatur.
+    /// Failed; Display Engine still runs, just without CPU temperature.
     Failed(String),
-    /// Nicht gewählt.
+    /// Not chosen.
     NotWanted,
-    /// Testumgebung: nichts am System geändert.
+    /// Test environment: nothing changed on the system.
     Skipped,
 }
 
-/// Reicht die installierte PawnIO-Version (`DisplayVersion`)? Die eingebetteten Module
-/// brauchen Version 2.
+/// Is the installed PawnIO version (`DisplayVersion`) sufficient? The embedded modules require
+/// version 2.
 pub fn pawnio_ok(version: &str) -> bool {
     version
         .split('.')
@@ -58,7 +58,7 @@ pub fn pawnio_ok(version: &str) -> bool {
         .is_some_and(|m| m >= 2)
 }
 
-/// Installiert PawnIO, falls nötig. Fehler brechen die Installation nicht ab.
+/// Installs PawnIO if needed. Errors do not abort the installation.
 #[cfg(windows)]
 fn ensure_pawnio(dir: &Path, wanted: bool, p: &Places) -> Pawnio {
     if p.sandbox.is_some() {
@@ -76,7 +76,7 @@ fn ensure_pawnio(dir: &Path, wanted: bool, p: &Places) -> Pawnio {
     if !setup.is_file() {
         return Pawnio::Failed(format!("{PAWNIO_SETUP} fehlt"));
     }
-    // Schalter wie bei anderen Programmen, die PawnIO mitbringen (z. B. ZenTimings).
+    // Switch as in other programs that ship PawnIO (e.g. ZenTimings).
     match std::process::Command::new(&setup)
         .args(["-install", "-silent"])
         .current_dir(dir)
@@ -89,7 +89,7 @@ fn ensure_pawnio(dir: &Path, wanted: bool, p: &Places) -> Pawnio {
     }
 }
 
-/// Wo Dateien, Verknüpfungen und Einträge landen.
+/// Where files, shortcuts and entries end up.
 #[derive(Debug, Clone)]
 pub struct Places {
     #[cfg(windows)]
@@ -98,14 +98,14 @@ pub struct Places {
     pub default_dir: PathBuf,
     pub desktop: PathBuf,
     pub programs: PathBuf,
-    /// Ordner mit Einstellungen und Zwischenspeicher der App.
+    /// Folder with the app's settings and cache.
     pub data: Vec<PathBuf>,
-    /// Testumgebung: kein Autostart über die Aufgabenplanung, kein Start der App.
+    /// Test environment: no autostart via Task Scheduler, no launch of the app.
     pub sandbox: Option<PathBuf>,
 }
 
 impl Places {
-    /// Echte Orte für alle Nutzer.
+    /// Real locations for all users.
     #[cfg(windows)]
     pub fn system() -> Self {
         let f = |x| sys::folder(x).unwrap_or_default();
@@ -123,7 +123,7 @@ impl Places {
         }
     }
 
-    /// Alles unter `root` und in `HKCU`, für Tests und Bildschirmfotos (Debug-Builds mit
+    /// Everything under `root` and in `HKCU`, for tests and screenshots (debug builds with
     /// `DE_SETUP_SANDBOX`).
     pub fn sandbox(root: &Path, key: &str) -> Self {
         Self {
@@ -151,14 +151,14 @@ impl Places {
     }
 }
 
-/// Vergleichbare Form eines Pfads: Kleinbuchstaben, `\`, ohne `\` am Ende.
+/// Comparable form of a path: lowercase, `\`, no trailing `\`.
 pub fn norm(p: &Path) -> String {
     let s = p.display().to_string().replace('/', "\\").to_lowercase();
     let s = s.strip_prefix(r"\\?\").unwrap_or(&s);
     s.trim_end_matches('\\').to_string()
 }
 
-/// Vorhandene Installation.
+/// Existing installation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Existing {
     pub dir: PathBuf,
@@ -175,16 +175,16 @@ pub fn existing(p: &Places) -> Option<Existing> {
     Some(Existing { dir, version })
 }
 
-/// Warum ein Zielordner nicht geht.
+/// Why a target folder is not usable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DirProblem {
-    /// Kein vollständiger Pfad.
+    /// Not a full path.
     Relative,
-    /// Laufwerk, Windows-, Programm- oder Benutzerordner selbst.
+    /// The drive, Windows, program or user folder itself.
     Protected,
-    /// Eine Datei statt eines Ordners.
+    /// A file instead of a folder.
     NotDir,
-    /// Enthält schon andere Dateien.
+    /// Already contains other files.
     NotEmpty,
 }
 
@@ -211,14 +211,14 @@ fn protected_dirs(p: &Places) -> Vec<String> {
     v
 }
 
-/// Prüft den Zielordner. Ein vorhandener Ordner muss leer sein oder schon Display Engine
-/// enthalten (Aktualisieren).
+/// Checks the target folder. An existing folder must be empty or already contain Display Engine
+/// (update).
 pub fn check_dir(dir: &Path, p: &Places) -> Result<(), DirProblem> {
     if !dir.is_absolute() {
         return Err(DirProblem::Relative);
     }
     let n = norm(dir);
-    // Laufwerk („c:“) oder Freigabe ohne Unterordner.
+    // Drive ("c:") or share without a subfolder.
     if dir.parent().is_none() || n.len() <= 3 || n.matches('\\').count() < 1 {
         return Err(DirProblem::Protected);
     }
@@ -240,21 +240,21 @@ pub fn check_dir(dir: &Path, p: &Places) -> Result<(), DirProblem> {
     Ok(())
 }
 
-/// Auswahl im Installer.
+/// Selection in the installer.
 #[derive(Debug, Clone)]
 pub struct Options {
     pub dir: PathBuf,
     pub desktop: bool,
     pub start_menu: bool,
     pub autostart: bool,
-    /// Treiber PawnIO mitinstallieren (falls er fehlt).
+    /// Install the PawnIO driver as well (if it is missing).
     pub pawnio: bool,
 }
 
-/// Fortschritt: Anteil 0–1, Schlüssel des Texts, Zusatz (z. B. Dateiname).
+/// Progress: fraction 0-1, key of the text, extra (e.g. file name).
 pub type Progress<'a> = &'a mut dyn FnMut(f32, &'static str, &str);
 
-/// Installiert oder aktualisiert.
+/// Installed or updated.
 #[cfg(windows)]
 pub fn install(
     payload: &[u8],
@@ -342,8 +342,8 @@ pub fn install(
     Ok(pawnio)
 }
 
-/// Entfernt die Installation in `dir`. `Ok(true)`: Das laufende Programm liegt selbst dort und
-/// muss nach dem Beenden gelöscht werden ([`sys::delete_self_later`]).
+/// Removes the installation in `dir`. `Ok(true)`: the running program resides there itself and must
+/// be deleted after exiting ([`sys::delete_self_later`]).
 #[cfg(windows)]
 pub fn uninstall(
     dir: &Path,
@@ -396,7 +396,7 @@ pub fn uninstall(
             }
         }
     }
-    // Nur wenn leer; fremde Dateien bleiben liegen.
+    // Only if empty; foreign files remain.
     let _ = std::fs::remove_dir(dir);
     progress(1.0, "p.removed", "");
     Ok(self_delete)
@@ -460,7 +460,7 @@ mod tests {
                 .ends_with("uninstall.exe\"")
         );
 
-        // Aktualisieren ohne Desktop-Verknüpfung und Autostart.
+        // Update without desktop shortcut and autostart.
         let o2 = Options {
             desktop: false,
             autostart: false,
@@ -471,7 +471,7 @@ mod tests {
         assert!(!p.desktop_link().exists() && p.programs_link().is_file());
         assert!(!root.join("autostart.txt").exists());
 
-        // Eigene Datei im Ordner und Daten der App.
+        // Own file in the folder and the app's data.
         std::fs::write(o.dir.join("eigene.txt"), b"x").unwrap();
         std::fs::create_dir_all(&p.data[0]).unwrap();
         std::fs::write(p.data[0].join("settings.toml"), b"x").unwrap();
@@ -483,7 +483,7 @@ mod tests {
         assert_eq!(existing(&p), None);
         assert_eq!(sys::reg_read(p.hive, &p.uninstall_key, "DisplayName"), None);
 
-        // Noch einmal, diesmal mit Daten.
+        // Once more, this time with data.
         std::fs::remove_file(o.dir.join("eigene.txt")).unwrap();
         install(&payload(), &o, &p, &mut |_, _, _| {}).unwrap();
         uninstall(&o.dir, false, &p, &mut |_, _, _| {}).unwrap();

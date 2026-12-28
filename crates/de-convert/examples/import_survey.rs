@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Entwicklerwerkzeug: alle Themes unter einem Ordner umwandeln und zählen, was verloren
-//! geht oder angenähert wird (Element ohne Nummer + Grund).
+//! Developer tool: convert all themes under one folder and count what is lost or approximated
+//! (element without number + reason).
 use std::collections::BTreeMap;
 
 fn walk(d: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {

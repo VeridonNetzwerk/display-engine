@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Benannte Farben: .NET `KnownColor` (für TURZX) und Farbnamen wie in Pillow (für Turing).
+//! Named colors: .NET `KnownColor` (for TURZX) and color names as in Pillow (for Turing).
 
-/// Die 140 Webfarben in der Reihenfolge von `KnownColor` (AliceBlue = 28 … YellowGreen = 167).
+/// The 140 web colors in the order of `KnownColor` (AliceBlue = 28 … YellowGreen = 167).
 const WEB: &[(&str, u32)] = &[
     ("AliceBlue", 0xF0F8FF),
     ("AntiqueWhite", 0xFAEBD7),
@@ -145,8 +145,8 @@ const WEB: &[(&str, u32)] = &[
     ("YellowGreen", 0x9ACD32),
 ];
 
-/// Farbe eines .NET-`KnownColor`-Werts als `[r, g, b, a]`.
-/// Systemfarben (1–26, 168–174) hängen vom Windows-Design ab; dafür ein neutrales Grau.
+/// Color of a .NET `KnownColor` value as `[r, g, b, a]`. System colors (1–26, 168–174) depend on
+/// the Windows design; use a neutral gray for these.
 pub fn known(k: i64) -> Option<[u8; 4]> {
     match k {
         27 => Some([255, 255, 255, 0]),
@@ -159,12 +159,12 @@ pub fn known(k: i64) -> Option<[u8; 4]> {
     }
 }
 
-/// `true`, wenn der Wert eine Systemfarbe ist (Ersatzfarbe, im Bericht „angenähert“).
+/// `true` if the value is a system color (substitute color, marked as "approximated" in the report).
 pub fn is_system(k: i64) -> bool {
     matches!(k, 1..=26 | 168..=174)
 }
 
-/// Farbname wie in Pillow/CSS (Groß-/Kleinschreibung egal, `grey` = `gray`).
+/// Color name as in Pillow/CSS (case-insensitive, `grey` = `gray`).
 pub fn named(name: &str) -> Option<[u8; 3]> {
     let n = name.trim().to_ascii_lowercase().replace("grey", "gray");
     if n == "rebeccapurple" {
@@ -175,7 +175,7 @@ pub fn named(name: &str) -> Option<[u8; 3]> {
         .map(|(_, v)| [(v >> 16) as u8, (v >> 8) as u8, *v as u8])
 }
 
-/// Farbe als `#rrggbb` bzw. `#rrggbbaa`.
+/// Color as `#rrggbb` or `#rrggbbaa`.
 pub fn hex(c: [u8; 4]) -> String {
     if c[3] == 255 {
         format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])

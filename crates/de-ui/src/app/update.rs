@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Hinweis auf eine neue Version. Beim Start (einmal je Programmlauf, abschaltbar) fragt
-//! Display Engine die neueste Veröffentlichung auf GitHub ab. Heruntergeladen oder installiert
-//! wird nichts: Der Hinweis öffnet nur die Seite der Veröffentlichung im Browser.
+//! Notice about a new version. At startup (once per program run, can be disabled) the Display
+//! Engine queries the latest release on GitHub. Nothing is downloaded or installed: the notice only
+//! opens the release page in the browser.
 
 use super::*;
 use crate::St;
@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const LATEST: &str = "https://api.github.com/repos/VeridonNetzwerk/display-engine/releases/latest";
-/// Nur Seiten unter dieser Adresse werden geöffnet.
+/// Only pages under this address are opened.
 const PAGE_PREFIX: &str = "https://github.com/VeridonNetzwerk/display-engine/releases/";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -23,7 +23,8 @@ struct Release {
 static CHECKED: AtomicBool = AtomicBool::new(false);
 static FOUND: Mutex<Option<Release>> = Mutex::new(None);
 
-/// „v1.2.3“, „1.2“ → [1, 2, 3] / [1, 2, 0]. Vorabversionen („1.2.0-beta“) und Unlesbares: `None`.
+/// "v1.2.3", "1.2" → [1, 2, 3] / [1, 2, 0]. Pre-releases ("1.2.0-beta") and unreadable values:
+/// `None`.
 fn parse_version(s: &str) -> Option<[u64; 3]> {
     let s = s.trim().trim_start_matches(['v', 'V']);
     if s.contains('-') || s.is_empty() {
@@ -40,7 +41,7 @@ fn parse_version(s: &str) -> Option<[u64; 3]> {
     Some(out)
 }
 
-/// Antwort von `releases/latest` → Veröffentlichung, wenn sie neuer als `current` ist.
+/// Response from `releases/latest` → release, if it is newer than `current`.
 fn newer_release(v: &Value, current: &str) -> Option<Release> {
     if v["draft"].as_bool() == Some(true) || v["prerelease"].as_bool() == Some(true) {
         return None;
@@ -75,7 +76,7 @@ fn fetch() -> Result<Option<Release>, String> {
         None,
         512 * 1024,
     )?;
-    // 404: noch keine Veröffentlichung.
+    // 404: no release yet.
     if status == 404 {
         return Ok(None);
     }
@@ -87,21 +88,21 @@ fn fetch() -> Result<Option<Release>, String> {
 }
 
 impl App {
-    /// Einmal je Programmlauf im Hintergrund nachsehen (wenn eingeschaltet).
+    /// Check once per program run in the background (if enabled).
     pub(super) fn update_check(&mut self) {
         self.push_update();
         if !self.settings.check_updates || CHECKED.swap(true, Ordering::SeqCst) {
             return;
         }
         std::thread::spawn(|| {
-            // Fehler (offline, GitHub-Limit) bleiben still: Es gibt dann einfach keinen Hinweis.
+            // Errors (offline, GitHub rate limit) stay silent: there is then simply no notice.
             if let Ok(found) = fetch() {
                 post(move |a| a.update_result(Ok(found)));
             }
         });
     }
 
-    /// „Jetzt suchen“ unter „Über“.
+    /// "Check now" under "About".
     fn update_check_now(&mut self) {
         let Some(w) = &self.window else { return };
         w.global::<St>().set_update_state(1);
@@ -131,7 +132,7 @@ impl App {
         self.push_update();
     }
 
-    /// Hinweis zeigen, wenn eine neue Version bekannt und nicht übersprungen ist.
+    /// Show notice when a new version is known and has not been skipped.
     fn push_update(&mut self) {
         let Some(w) = &self.window else { return };
         w.global::<St>()

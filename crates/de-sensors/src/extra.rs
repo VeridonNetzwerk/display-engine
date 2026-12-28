@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Weitere Werte ohne Treiber: Lautstärke (Core Audio), Temperatur der Laufwerke (wie die
-//! Windows-Einstellungen unter „Datenträger“, `StorageDeviceTemperatureProperty`) und der Name
-//! des Prozessors (Registrierung).
+//! Other values without a driver: volume (Core Audio), drive temperature (like the Windows settings
+//! under "Disk drives", `StorageDeviceTemperatureProperty`) and the name of the processor
+//! (registry).
 
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
@@ -22,10 +22,10 @@ use windows::Win32::System::Ioctl::{
 use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
 use windows::core::{HSTRING, w};
 
-/// Lautstärke des Standard-Lautsprechers in Prozent (0 bei Stumm).
+/// Volume of the default speaker in percent (0 when muted).
 pub fn volume() -> Option<f64> {
     unsafe {
-        // Schon initialisiert (auch in anderer Art) ist kein Fehler für uns.
+        // Already initialized (also in another way) is not an error for us.
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
         let en: IMMDeviceEnumerator =
             CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
@@ -38,7 +38,8 @@ pub fn volume() -> Option<f64> {
     }
 }
 
-/// Ist das Standard-Mikrofon stumm? `None` ohne Mikrofon. Liest nur den Schalter, keinen Ton.
+/// Is the default microphone muted? `None` without a microphone. Reads only the switch, not the
+/// sound.
 pub fn mic_muted() -> Option<bool> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
@@ -50,11 +51,11 @@ pub fn mic_muted() -> Option<bool> {
     }
 }
 
-/// Temperatur des physischen Laufwerks `n` (`\\.\PhysicalDriveN`) in °C. Braucht keinen
-/// Treiber; NVMe- und die meisten SATA-Laufwerke melden sie.
+/// Temperature of the physical drive `n` (`\\.\PhysicalDriveN`) in °C. Needs no driver; NVMe and
+/// most SATA drives report it.
 pub fn drive_temp(n: u32) -> Option<f64> {
     unsafe {
-        // Ohne Lese-/Schreibrechte geöffnet: reicht für Abfragen und braucht keinen Admin.
+        // Opened without read/write rights: sufficient for queries and needs no admin.
         let h: HANDLE = CreateFileW(
             &HSTRING::from(format!(r"\\.\PhysicalDrive{n}")),
             0,
@@ -92,13 +93,13 @@ pub fn drive_temp(n: u32) -> Option<f64> {
         if d.InfoCount == 0 {
             return None;
         }
-        // Erster Eintrag = das Laufwerk selbst. Werte unter -50 oder über 150 sind ungültig.
+        // First entry = the drive itself. Values below -50 or above 150 are invalid.
         let t = d.TemperatureInfo[0].Temperature as f64;
         (-50.0..=150.0).contains(&t).then_some(t)
     }
 }
 
-/// Name des Prozessors, wie Windows ihn kennt (z. B. „AMD Ryzen 7 5700X3D 8-Core Processor“).
+/// Name of the processor, as Windows knows it (e.g. "AMD Ryzen 7 5700X3D 8-Core Processor").
 pub fn cpu_name() -> Option<String> {
     let mut buf = [0u16; 256];
     let mut len = (buf.len() * 2) as u32;

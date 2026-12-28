@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Jeder benutzte Schlüssel existiert in beiden Sprachen, und beide haben dieselben Schlüssel.
+//! Every key used exists in both languages, and both have the same keys.
 
 use de_ui::i18n::{self, DE_JSON, EN_JSON, Lang};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Die Sprache ist global: Tests, die sie umstellen, laufen nacheinander.
+/// The language is global: tests that switch it run sequentially.
 static LANG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn keys(json: &str) -> BTreeSet<String> {
@@ -26,7 +26,7 @@ fn looks_like_key(k: &str) -> bool {
     ok(parts.next()) && ok(parts.next()) && parts.next().is_none()
 }
 
-/// Sucht `T.tr("…"` in .slint und Zeichenketten der Form `"bereich.schluessel"` im Rust-Code.
+/// Search for `T.tr("…"` in .slint and strings of the form `"area.key"` in the Rust code.
 fn used_keys() -> BTreeSet<String> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut out = BTreeSet::new();
@@ -56,7 +56,7 @@ fn used_keys() -> BTreeSet<String> {
             }
         }
     }
-    // Rust-Dateinamen u. Ä. sind keine Schlüssel.
+    // Rust file names and the like are not keys.
     out.retain(|k| {
         ![".rs", ".png", ".json", ".exe", ".xml", ".detheme"]
             .iter()
@@ -104,7 +104,7 @@ fn placeholders_are_replaced_and_language_switches() {
     assert_eq!(i18n::t("gibt.es.nicht"), "gibt.es.nicht");
 }
 
-/// Platzhalter `{name}` in einem Text, sortiert.
+/// Placeholders `{name}` in a text, sorted.
 fn placeholders(s: &str) -> Vec<String> {
     let mut v = Vec::new();
     let mut rest = s;
@@ -121,8 +121,8 @@ fn placeholders(s: &str) -> Vec<String> {
     v
 }
 
-/// Übersetzungen (auch halb fertige): gültiges JSON, nur Schlüssel aus de.json, dieselben
-/// Platzhalter, Kalenderlisten mit 7 bzw. 12 Namen.
+/// Translations (including half-finished ones): valid JSON, only keys from de.json, same
+/// placeholders, calendar lists with 7 resp. 12 names.
 #[test]
 fn translations_fit_the_german_source() {
     let de: BTreeMap<String, String> = serde_json::from_str(DE_JSON).unwrap();

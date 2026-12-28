@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Fenster des virtuellen Displays (Phase 0, wird in Phase 2 durch die Slint-Oberfläche ersetzt).
+//! Window of the virtual display (Phase 0, replaced by the Slint UI in Phase 2).
 
 use de_devices::catalog::Model;
 pub use de_render::preview::preview_image;

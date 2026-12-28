@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Erzeugt das eigene Programmsymbol (PNG und ICO). Aufruf: python tools/make-icon.py"""
+"""Generates the program's own icon (PNG and ICO). Usage: python tools/make-icon.py"""
 
 from pathlib import Path
 
@@ -23,7 +23,7 @@ def icon(size: int) -> Image.Image:
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     img.paste(grad, (0, 0), mask)
     d = ImageDraw.Draw(img)
-    # Breites Display als weißer Balken mit dunklem Bildbereich.
+    # Wide display as a white bar with a dark image area.
     d.rounded_rectangle((s * 0.16, s * 0.36, s * 0.84, s * 0.64), radius=s * 0.06, fill=(255, 255, 255, 255))
     d.rounded_rectangle((s * 0.21, s * 0.41, s * 0.79, s * 0.59), radius=s * 0.03, fill=(20, 18, 40, 255))
     d.rectangle((s * 0.25, s * 0.45, s * 0.52, s * 0.55), fill=(0x22, 0xD3, 0xEE, 255))

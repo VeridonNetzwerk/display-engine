@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Mehrere Displays: Profile, virtuelle Displays, Autostart und die
-//! Befehle von `de.exe`.
+//! Multiple displays: profiles, virtual displays, autostart and the commands of `de.exe`.
 
 use super::*;
 use crate::{Pr, PrItem, Vd};
@@ -10,7 +9,7 @@ use de_devices::catalog::Catalog;
 use serde_json::json;
 use slint::TimerMode;
 
-/// Auftragsnummer für Bilder, die nur ans Display gehen (nicht in die Vorschau).
+/// Job number for images that go only to the display (not into the preview).
 const BACKGROUND_SEQ: u64 = u64::MAX;
 
 fn profile_summary(p: &Profile) -> String {
@@ -26,9 +25,9 @@ fn profile_summary(p: &Profile) -> String {
 }
 
 impl App {
-    // ------------------------------------------------------------------ Takt
+    // ------------------------------------------------------------------ Clock
 
-    /// Startet den Sekundentakt für zeitgesteuerte Profile.
+    /// Starts the one-second tick for time-controlled profiles.
     pub fn start_player(&mut self) {
         self.player_timer
             .start(TimerMode::Repeated, Duration::from_secs(1), || {
@@ -53,10 +52,10 @@ impl App {
         self.routine_tick();
     }
 
-    // ------------------------------------------------------------------ Bild an ein Display
+    // ------------------------------------------------------------------ Image to a display
 
-    /// Zeigt einen Bibliothekseintrag auf einem bestimmten Display (mit dessen Drehung und
-    /// Helligkeit). `false`, wenn Display oder Eintrag fehlen.
+    /// Shows a library entry on a specific display (with its rotation and brightness). `false` if
+    /// the display or entry is missing.
     pub(super) fn render_to(&mut self, key: &str, id: u64) -> bool {
         let Some(model) = self.device(key).and_then(|d| d.info.model.clone()) else {
             return false;
@@ -142,7 +141,7 @@ impl App {
         g.set_can_add(self.settings.virtual_list().len() < Settings::MAX_VIRTUAL);
     }
 
-    // ------------------------------------------------------------------ Virtuelle Displays
+    // ------------------------------------------------------------------ Virtual displays
 
     pub fn add_virtual(&mut self, model_id: &str) -> Result<String, String> {
         let mut list = self.settings.virtual_list();
@@ -173,9 +172,9 @@ impl App {
         self.push_virtual();
     }
 
-    // ------------------------------------------------------------------ Profile
+    // ------------------------------------------------------------------ Profiles
 
-    /// Was jedes bekannte Display gerade zeigt.
+    /// What each known display is currently showing.
     fn capture(&self, name: &str) -> Profile {
         let mut displays = std::collections::BTreeMap::new();
         for d in &self.devices {
@@ -234,8 +233,8 @@ impl App {
         ))
     }
 
-    /// Profil anwenden; Displays, die fehlen (oder ungeprüft ohne Zustimmung sind), bekommen
-    /// es, sobald sie erscheinen. Ergebnis: Zahl der sofort bedienten Displays.
+    /// Apply profile; displays that are missing (or unchecked without consent) get it as soon as
+    /// they appear. Result: number of displays served immediately.
     pub(super) fn apply_profile_value(&mut self, p: &Profile) -> usize {
         let mut shown = 0;
         for (key, pd) in &p.displays {
@@ -339,8 +338,8 @@ impl App {
             .unwrap_or_else(|| key.to_string())
     }
 
-    /// Display aus Nummer (wie in `de status`), Kennung oder Namensteil. Ohne Angabe: das
-    /// im Fenster gewählte.
+    /// Display by number (as in `de status`), identifier or name part. Without specification: the
+    /// one selected in the window.
     fn resolve_display(&self, q: Option<&str>) -> Result<String, String> {
         let Some(q) = q.map(str::trim).filter(|q| !q.is_empty()) else {
             return self.current_key().ok_or_else(|| t("cli.err.no_display"));
@@ -368,7 +367,7 @@ impl App {
         }
     }
 
-    /// Eintrag aus Nummer, Dateipfad (wird dann aufgenommen) oder Name.
+    /// Entry by number, file path (then it is added) or name.
     fn resolve_item(&mut self, q: &str) -> Result<u64, String> {
         let q = q.trim();
         if let Ok(id) = q.parse::<u64>()
@@ -457,7 +456,7 @@ impl App {
         Response::ok(lines.join("\n")).with_data(json!({ "displays": data }))
     }
 
-    /// Bearbeitet eine Anfrage von `de.exe`.
+    /// Handles a request from `de.exe`.
     pub fn handle_request(&mut self, req: Request) -> Response {
         let r = match req {
             Request::Status => return self.status(),
@@ -583,7 +582,7 @@ impl App {
     }
 }
 
-/// Verbindet die Rückrufe von Profilen und virtuellen Displays.
+/// Links the callbacks of profiles and virtual displays.
 pub fn wire(w: &AppWindow) {
     let pr = w.global::<Pr>();
     pr.on_save(|name| {

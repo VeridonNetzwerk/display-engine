@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Erkennt laufende Hersteller-Apps, die ein Display exklusiv belegen.
+//! Detects running manufacturer apps that exclusively occupy a display.
 
-/// Namen laufender Prozesse, die nach einer Hersteller-App aussehen.
+/// Names of running processes that look like a manufacturer app.
 pub fn vendor_apps_running() -> Vec<String> {
     process_names()
         .into_iter()
@@ -9,8 +9,8 @@ pub fn vendor_apps_running() -> Vec<String> {
         .collect()
 }
 
-/// TURZX-App, L-Connect (Lian Li), iCUE (Corsair) sowie `TRCC.exe` und `USBLCDNEW.exe`
-/// (Namen laut thermalright-trcc-linux).
+/// TURZX-App, L-Connect (Lian Li), iCUE (Corsair) as well as `TRCC.exe` and `USBLCDNEW.exe` (names
+/// according to thermalright-trcc-linux).
 fn is_vendor_app(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
     n.contains("turzx")
@@ -26,7 +26,7 @@ fn process_names() -> Vec<String> {
         TH32CS_SNAPPROCESS,
     };
     let mut names = Vec::new();
-    // SAFETY: Snapshot-Handle wird geschlossen; Struktur hat die richtige Größe.
+    // SAFETY: Snapshot handle is closed; structure has the correct size.
     unsafe {
         let Ok(snap) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
             return names;

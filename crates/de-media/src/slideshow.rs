@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Diashow: Bilder eines Ordners nacheinander, jedes für eine feste Zeit.
+//! Slideshow: images of a folder one after another, each for a fixed amount of time.
 
 use crate::{Frame, FrameSource, MediaError, MediaKind, kind_of, load_still};
 use std::path::{Path, PathBuf};
@@ -11,7 +11,7 @@ pub struct Slideshow {
     interval: Duration,
 }
 
-/// Alle Standbilder eines Ordners (nicht rekursiv), nach Name sortiert.
+/// All still images of a folder (not recursive), sorted by name.
 pub fn images_in(dir: &Path) -> Result<Vec<PathBuf>, MediaError> {
     let rd = std::fs::read_dir(dir).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => MediaError::Missing(dir.to_path_buf()),
@@ -48,7 +48,7 @@ impl Slideshow {
 }
 
 impl FrameSource for Slideshow {
-    /// Unlesbare Bilder werden übersprungen; nur wenn keines geht, kommt ein Fehler.
+    /// Unreadable images are skipped; an error only occurs if none works.
     fn next_frame(&mut self) -> Result<Frame, MediaError> {
         let mut last_err = MediaError::Empty;
         for _ in 0..self.files.len() {

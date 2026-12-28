@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Konverter für fremde Theme-Formate.
+//! Converter for foreign theme formats.
 //!
-//! Jeder Import liefert ein `.detheme`-Paket und einen [`Report`], der für jedes Element sagt,
-//! ob es übernommen, angenähert oder verloren wurde – mit Grund. Fremde Dateien sind reine
-//! Daten: Es wird nichts ausgeführt und kein Objekt aus Typnamen der Datei erzeugt.
+//! Every import yields a `.detheme` package and a [`Report`] that says for each element, whether it
+//! was adopted, approximated or lost – with the reason. Foreign files are pure data: nothing is
+//! executed and no object is created from type names in the file.
 //!
 //! | Format | Import | Export |
 //! |---|---|---|
-//! | TURZX `.turtheme` | ja | ja (App 4.2.1.3) |
-//! | TURZX `.data` (alte 3,5″-Themes) | ja | nein |
-//! | turing-smart-screen-python `theme.yaml` | ja | ja |
-//! | libre-panel `theme.json` | ja | ja |
-//! | Bezel `.bezeltheme` / `theme.json` | ja | ja |
+//! | TURZX `.turtheme` | yes | yes (App 4.2.1.3) |
+//! | TURZX `.data` (old 3.5″ themes) | yes | no |
+//! | turing-smart-screen-python `theme.yaml` | yes | yes |
+//! | libre-panel `theme.json` | yes | yes |
+//! | Bezel `.bezeltheme` / `theme.json` | yes | yes |
 
 mod colors;
 mod common;
@@ -91,7 +91,7 @@ pub enum ConvertError {
 }
 
 impl ConvertError {
-    /// Meldung in der gewünschten Sprache.
+    /// Message in the requested language.
     pub fn message(&self, german: bool) -> String {
         if german {
             return self.to_string();
@@ -123,16 +123,16 @@ impl From<nrbf::NrbfError> for ConvertError {
     }
 }
 
-/// Alle lesbaren Formate (für Meldungen).
+/// All readable formats (for messages).
 pub const SUPPORTED: &str = "TURZX (.turtheme, .data), turing-smart-screen (theme.yaml), \
 libre-panel (theme.json), Bezel (.bezeltheme)";
 
-/// Format an Endung bzw. Ordnerinhalt erkennen; bei fremder oder fehlender Endung am Inhalt.
+/// Detect format by extension or folder contents; for foreign or missing extension, by content.
 pub fn detect(path: &Path) -> Option<Format> {
     detect_by_name(path).or_else(|| sniff_content(path))
 }
 
-/// Inhalt ansehen: NRBF (TURZX), Zip mit `theme.json` (Bezel), JSON oder Turing-YAML.
+/// Inspect content: NRBF (TURZX), Zip with `theme.json` (Bezel), JSON or Turing-YAML.
 fn sniff_content(path: &Path) -> Option<Format> {
     use std::io::Read;
     let m = std::fs::metadata(path).ok()?;
@@ -142,7 +142,7 @@ fn sniff_content(path: &Path) -> Option<Format> {
     let mut head = [0u8; 512];
     let n = std::fs::File::open(path).ok()?.read(&mut head).ok()?;
     let head = &head[..n];
-    // NRBF beginnt mit SerializedStreamHeader (Satz 0, Wurzel, Kopf, Version 1.0).
+    // NRBF starts with SerializedStreamHeader (Satz 0, root, header, version 1.0).
     if head.len() >= 17 && head[0] == 0 && head[9..17] == [1, 0, 0, 0, 0, 0, 0, 0] {
         let bytes = std::fs::read(path).ok()?;
         let g = nrbf::parse(&bytes).ok()?;
@@ -168,7 +168,7 @@ fn sniff_content(path: &Path) -> Option<Format> {
     if text.starts_with('{') {
         return sniff_json(path);
     }
-    // Turing: YAML mit `display:` und `static_images:`/`STATS:`
+    // Turing: YAML with `display:` and `static_images:`/`STATS:`
     if m.len() <= 1 << 20 {
         let s = std::fs::read_to_string(path).ok()?;
         if s.lines().any(|l| l.starts_with("display:"))
@@ -199,7 +199,7 @@ fn detect_by_name(path: &Path) -> Option<Format> {
     }
 }
 
-/// JSON-Datei kurz ansehen: libre-panel, Bezel oder nichts davon.
+/// Briefly inspect JSON file: libre-panel, Bezel or neither.
 fn sniff_json(p: &Path) -> Option<Format> {
     let m = std::fs::metadata(p).ok()?;
     if !m.is_file() || m.len() > 4 * 1024 * 1024 {
@@ -209,15 +209,15 @@ fn sniff_json(p: &Path) -> Option<Format> {
     jsonthemes::sniff(&v)
 }
 
-/// Fremdes Theme lesen und umwandeln. Das Ergebnis ist geprüft.
-/// Was der Nutzer selbst nachreicht, wenn der Konverter es nicht gefunden hat.
+/// Read and convert a foreign theme. The result is checked. What the user supplies themselves when
+/// the converter did not find it.
 #[derive(Debug, Clone, Default)]
 pub struct Extras {
-    /// Hintergrundvideo (nur `.turtheme`).
+    /// Background video (only `.turtheme`).
     pub video: Option<std::path::PathBuf>,
-    /// Schriftdateien (TTF, OTF, TTC), die nicht installiert sind; zugeordnet über ihren Namen.
+    /// Font files (TTF, OTF, TTC) that are not installed; matched by their name.
     pub fonts: Vec<std::path::PathBuf>,
-    /// Für eine Schriftfamilie ausgewählte Datei (Familie → Datei), auch wenn sie anders heißt.
+    /// File chosen for a font family (family → file), even if it has a different name.
     pub font_for: std::collections::BTreeMap<String, std::path::PathBuf>,
 }
 
@@ -228,7 +228,7 @@ thread_local! {
         const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
 }
 
-/// Ausgewählte Datei für eine Schriftfamilie (siehe [`Extras::font_for`]).
+/// Selected file for a font family (see [`Extras::font_for`]).
 pub(crate) fn chosen_font(family: &str) -> Option<std::path::PathBuf> {
     FONT_FOR.with(|m| {
         m.borrow()
@@ -238,13 +238,13 @@ pub(crate) fn chosen_font(family: &str) -> Option<std::path::PathBuf> {
     })
 }
 
-/// Schriftquellen der laufenden Umwandlung (siehe [`import_with`]).
+/// Font sources of the running conversion (see [`import_with`]).
 pub(crate) fn extra_font_sources() -> Vec<std::path::PathBuf> {
     FONT_SOURCES.with(|f| f.borrow().clone())
 }
 
-/// Wo Schriften liegen können, die nicht installiert sind: neben der Theme-Datei, in deren
-/// Unterordnern `font`/`fonts` und die selbst gewählten Dateien.
+/// Where fonts that are not installed may be located: next to the theme file, in its subfolders
+/// `font`/`fonts` and the self-chosen files.
 fn font_sources(path: &Path, extras: &Extras) -> Vec<std::path::PathBuf> {
     let mut v = Vec::new();
     if let Some(dir) = path.parent().filter(|_| path.is_file()).or(Some(path)) {
@@ -258,7 +258,7 @@ fn font_sources(path: &Path, extras: &Extras) -> Vec<std::path::PathBuf> {
                 v.push(d);
             }
         }
-        // Geteilte Ordner: Paket/theme/x.turtheme neben Paket/fonts/, auch mit Unterordnern.
+        // Shared folder: package/theme/x.turtheme next to package/fonts/, also with subfolders.
         for base in [Some(dir), dir.parent()].into_iter().flatten() {
             for sub in ["font", "fonts"] {
                 let d = base.join(sub);
@@ -283,7 +283,7 @@ pub fn import(path: &Path) -> Result<Imported, ConvertError> {
     import_with(path, &Extras::default())
 }
 
-/// Wie [`import`], mit selbst gewähltem Hintergrundvideo und Schriften.
+/// Like [`import`], with self-chosen background video and fonts.
 pub fn import_with(path: &Path, extras: &Extras) -> Result<Imported, ConvertError> {
     FONT_SOURCES.with(|f| *f.borrow_mut() = font_sources(path, extras));
     FONT_FOR.with(|f| *f.borrow_mut() = extras.font_for.clone());
@@ -323,7 +323,7 @@ fn import_inner(path: &Path, extras: &Extras) -> Result<Imported, ConvertError> 
         }
         Format::LibrePanel | Format::Bezel => jsonthemes::import(path)?,
     };
-    // Umgewandelt: Beim Teilen wird nach dem ursprünglichen Urheber gefragt.
+    // Converted: when sharing, the original author is asked for.
     out.package.theme.meta.origin = format.name().to_string();
     out.package
         .validate()
@@ -331,27 +331,27 @@ fn import_inner(path: &Path, extras: &Extras) -> Result<Imported, ConvertError> 
     Ok(out)
 }
 
-/// Theme als turing-smart-screen-Theme in den Ordner `dir` schreiben.
+/// Write theme as turing-smart-screen theme into folder `dir`.
 pub fn export_turing(pkg: &Package, dir: &Path) -> Result<Report, ConvertError> {
     turing::export(pkg, dir)
 }
 
-/// Theme als TURZX-Theme (`.turtheme`) in die Datei `out` schreiben.
+/// Write theme as TURZX theme (`.turtheme`) into file `out`.
 pub fn export_turzx(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
     turzx_export::export(pkg, out)
 }
 
-/// Theme als libre-panel-Theme in den Ordner `dir` schreiben.
+/// Write theme as libre-panel theme into folder `dir`.
 pub fn export_libre_panel(pkg: &Package, dir: &Path) -> Result<Report, ConvertError> {
     jsonexport::export_libre_panel(pkg, dir)
 }
 
-/// Theme als Bezel-Theme schreiben (`.bezeltheme`, sonst Ordner).
+/// Write theme as Bezel theme (`.bezeltheme`, otherwise folder).
 pub fn export_bezel(pkg: &Package, out: &Path) -> Result<Report, ConvertError> {
     jsonexport::export_bezel(pkg, out)
 }
 
-/// Beispielwerte für Vorschaubilder (überall gleich, damit Bilder vergleichbar sind).
+/// Example values for preview images (same everywhere, so images are comparable).
 pub fn sample_values() -> de_sensors::Readings {
     let mut v = de_sensors::Readings::new();
     for (k, x) in [
@@ -393,7 +393,7 @@ pub fn sample_values() -> de_sensors::Readings {
     ] {
         v.insert(k.into(), x);
     }
-    // Kerne, Laufwerke und Mainboard-Lüfter, damit auch diese Werte etwas zeigen.
+    // Cores, drives and mainboard fans, so that these values show something too.
     for n in 0..16 {
         v.insert(format!("cpu.core.{n}.load"), 20.0 + (n * 7 % 60) as f64);
     }

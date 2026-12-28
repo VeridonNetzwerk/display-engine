@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Testassistent für Geräte, Rundgang beim ersten Start und eingebaute Hilfe.
+//! Test assistant for devices, first-run tour and built-in help.
 
 use super::*;
 use crate::{Hp, Ta};
 use de_core::report::{Answer, DeviceReport};
 use de_devices::catalog::Family;
 
-/// GitHub-Projekt für Meldungen. Beim Bauen überschreibbar mit `DE_ISSUE_REPO=https://github.com/…`;
-/// ein leerer Wert schaltet „Auf GitHub melden“ ab.
+/// GitHub project for reports. Overridable at build time with `DE_ISSUE_REPO=https://github.com/…`;
+/// an empty value disables "Report on GitHub".
 pub const ISSUE_REPO: Option<&str> = match option_env!("DE_ISSUE_REPO") {
     Some(r) if r.is_empty() => None,
     Some(r) => Some(r),
     None => Some("https://github.com/VeridonNetzwerk/display-engine"),
 };
 
-/// Fragen des Assistenten: Kurzname, Anzahl Antworten. Antwort 0 heißt immer „richtig“.
+/// Assistant questions: short name, number of answers. Answer 0 always means "correct".
 const STEPS: [(&str, usize); 4] = [("colors", 4), ("tone", 3), ("ruler", 5), ("light", 3)];
 
-/// Themen der Hilfe (Schlüssel `help.<name>.title` und `help.<name>.text`).
+/// Help topics (keys `help.<name>.title` and `help.<name>.text`).
 const TOPICS: [&str; 8] = [
     "start",
     "library",
@@ -29,7 +29,7 @@ const TOPICS: [&str; 8] = [
     "cli",
 ];
 
-/// Schritte des Rundgangs; außer `welcome` zeigt jeder auf ein Element (siehe app.slint).
+/// Tour steps; except for `welcome`, each one points at an element (see app.slint).
 pub struct Assist {
     key: String,
     step: usize,
@@ -40,7 +40,7 @@ pub struct Assist {
     prev_brightness: u8,
     prev_item: Option<u64>,
     preview: Option<image::RgbaImage>,
-    /// Eigener Farbausgleich vor dem Test (zum Zurücksetzen beim Abbrechen).
+    /// Own color adjustment before the test (for restoring on abort).
     prev_color: Option<de_core::settings::ColorCorrection>,
 }
 
@@ -48,13 +48,13 @@ fn reports_dir() -> Option<PathBuf> {
     crate::editor::themes_dir().and_then(|t| t.parent().map(|p| p.join("Berichte")))
 }
 
-/// Öffnet eine Adresse oder einen Ordner mit dem Standardprogramm von Windows.
+/// Opens an address or a folder with the default Windows program.
 #[cfg(windows)]
 pub(crate) fn open_external(target: &str) {
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     use windows::core::{HSTRING, w};
-    // SAFETY: gültige, nullterminierte Zeichenketten; Rückgabe wird nur geprüft.
+    // SAFETY: valid, null-terminated strings; the return value is only checked.
     unsafe {
         ShellExecuteW(
             None,
@@ -87,7 +87,7 @@ fn family_name(f: Family) -> &'static str {
 }
 
 impl App {
-    // ------------------------------------------------------------------ Testassistent
+    // ------------------------------------------------------------------ Test assistant
 
     pub(super) fn assist_start(&mut self, key: &str) {
         let Some(d) = self.device(key) else { return };
@@ -97,7 +97,7 @@ impl App {
         if self.assist.is_some() {
             self.assist_close();
         }
-        // Ohne Helligkeitsbefehl (Thermalright, Corsair) fällt der letzte Schritt weg.
+        // Without a brightness command (Thermalright, Corsair) the last step is omitted.
         let total = if matches!(model.family, Family::ThermalrightBulk | Family::CorsairLcd) {
             3
         } else {
@@ -130,7 +130,7 @@ impl App {
                 self.test_pattern(&key, 14)
                     .map(|img| self.visible_part(&key, img))
             }
-            // Vorschau nur des sichtbaren Bereichs: So soll es auf dem Display aussehen.
+            // Preview of only the visible area: this is how it should look on the display.
             Some("ruler") => self.test_pattern(&key, 0).map(|img| {
                 match self.device(&key).and_then(|d| d.info.model.clone()) {
                     Some(m) => {
@@ -173,7 +173,7 @@ impl App {
         }
         let finished = a.step > a.total;
         if finished {
-            // Vorheriger Zustand zurück, bevor der Bericht entsteht.
+            // Restore the previous state before the report is created.
             self.assist_restore();
         } else {
             self.assist_show_step();
@@ -200,7 +200,7 @@ impl App {
         self.push_assist();
     }
 
-    /// Stellt Helligkeit und Inhalt von vor dem Test wieder her.
+    /// Restores brightness and content from before the test.
     fn assist_restore(&mut self) {
         let Some(a) = &self.assist else { return };
         let (key, b, item) = (a.key.clone(), a.prev_brightness, a.prev_item);
@@ -211,7 +211,7 @@ impl App {
         self.restore_content(&key, item);
     }
 
-    /// Zeigt wieder, was vor einem Testbild auf dem Display lief.
+    /// Shows again what was running on the display before a test image.
     pub(super) fn restore_content(&mut self, key: &str, item: Option<u64>) {
         if let Some(id) = item {
             self.render_to(key, id);
@@ -223,7 +223,7 @@ impl App {
             && a.step <= a.total
             && a.step >= 1
         {
-            // Abgebrochen: auch die Farben von vorher.
+            // Aborted: also the colors from before.
             let (key, c) = (a.key.clone(), a.prev_color);
             self.settings.display_mut(&key).color = c;
             self.schedule_save();
@@ -235,7 +235,7 @@ impl App {
         self.push_assist();
     }
 
-    /// Sichtbarer Ausschnitt eines Testbilds (für die Vorschau im Fenster).
+    /// Visible section of a test image (for the preview in the window).
     fn visible_part(&self, key: &str, img: image::RgbaImage) -> image::RgbaImage {
         match self.device(key).and_then(|d| d.info.model.clone()) {
             Some(m) => {
@@ -247,7 +247,7 @@ impl App {
         }
     }
 
-    /// Farbregler des Assistenten auf die Werte des Displays setzen.
+    /// Set the assistant's color sliders to the display's values.
     fn push_tone(&self) {
         let (Some(a), Some(w)) = (&self.assist, &self.window) else {
             return;
@@ -260,7 +260,7 @@ impl App {
         g.set_saturation(c.saturation as f32);
     }
 
-    /// Farbregler im Assistenten geändert: sofort auf das Display.
+    /// Color sliders in the assistant changed: apply to the display immediately.
     fn assist_tone(&mut self) {
         let (Some(a), Some(w)) = (&self.assist, &self.window) else {
             return;
@@ -371,7 +371,7 @@ impl App {
 
     fn assist_issue(&mut self) {
         let Some(repo) = ISSUE_REPO else { return };
-        // Erst speichern: Die Adresse kann den Bericht kürzen, die Datei nicht.
+        // Save first: the address can shorten the report, the file cannot.
         if self.assist.as_ref().is_some_and(|a| a.saved.is_none()) {
             self.assist_save();
         }
@@ -438,7 +438,7 @@ impl App {
         );
     }
 
-    // ------------------------------------------------------------------ Hilfe und Rundgang
+    // ------------------------------------------------------------------ Help and tour
 
     pub(super) fn push_help(&mut self) {
         let Some(w) = &self.window else { return };

@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Eigene Sammlungen in „Entdecken“ und die Autorenseite. Sammlungen liegen nur in den
-//! Einstellungen dieses Rechners; der Server erfährt davon nichts.
+//! Custom collections in "Discover" and the author page. Collections are stored only in this
+//! machine's settings; the server learns nothing about them.
 
 use super::*;
 use crate::Dc;
 use de_core::settings::{Settings, ThemeList};
 use de_ui::store;
 
-/// Längster Name einer Sammlung (Zeichen).
+/// Longest name of a collection (characters).
 const NAME_MAX: usize = 40;
-/// Höchstens so viele Sammlungen.
+/// At most this many collections.
 const LISTS_MAX: usize = 50;
 
-/// Filter-Schlüssel „c<Nummer>“ → Nummer.
+/// Filter key "c<number>" → number.
 pub(super) fn list_index(key: &str) -> Option<usize> {
     key.strip_prefix('c')?.parse().ok()
 }
 
-/// Theme in Sammlung `i` an- oder abwählen.
+/// Select or deselect a theme in collection `i`.
 fn toggle_in_list(s: &mut Settings, i: usize, id: &str) {
     let Some(l) = s.collections.get_mut(i) else {
         return;
@@ -30,8 +30,8 @@ fn toggle_in_list(s: &mut Settings, i: usize, id: &str) {
     }
 }
 
-/// Sammlung anlegen (gleicher Name, ohne Groß/klein: die vorhandene) und `id` hinzufügen,
-/// falls nicht leer. Gibt die Nummer der Sammlung zurück.
+/// Create a collection (same name, ignoring case: the existing one) and add `id`, if not empty.
+/// Returns the number of the collection.
 fn new_list(s: &mut Settings, name: &str, id: &str) -> Option<usize> {
     let name: String = name
         .trim()
@@ -65,7 +65,7 @@ fn new_list(s: &mut Settings, name: &str, id: &str) -> Option<usize> {
     Some(i)
 }
 
-/// Filter-Schlüssel nach dem Löschen von Sammlung `gone` (spätere rücken nach).
+/// Filter key after deleting collection `gone` (later ones shift up).
 fn key_after_delete(key: &str, gone: usize) -> String {
     match list_index(key) {
         Some(i) if i == gone => String::new(),
@@ -116,7 +116,7 @@ impl App {
     }
 
     fn dc_open_author(&mut self, login: String) {
-        // GitHub-Namen: Buchstaben, Ziffern, Bindestrich, höchstens 39 Zeichen.
+        // GitHub names: letters, digits, hyphen, at most 39 characters.
         let ok = !login.is_empty()
             && login.len() <= 39
             && login.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');

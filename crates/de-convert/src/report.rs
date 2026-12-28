@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Verlustbericht: Was aus der fremden Datei übernommen, angenähert oder verloren wurde.
+//! Loss report: what was carried over, approximated, or lost from the foreign file.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Status {
-    /// Wie im Original.
+    /// As in the original.
     Taken,
-    /// Da, sieht aber etwas anders aus oder verhält sich anders.
+    /// Present, but looks somewhat different or behaves differently.
     Approx,
-    /// Fehlt im Ergebnis.
+    /// Missing in the result.
     Lost,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
-    /// Welches Element der Quelle (z. B. `CPU.PERCENTAGE.GRAPH` oder `#3 Data CPULOAD`).
+    /// Which element of the source (e.g. `CPU.PERCENTAGE.GRAPH` or `#3 Data CPULOAD`).
     pub element: String,
     pub status: Status,
-    /// Begründung auf Deutsch und Englisch (leer bei „übernommen“ ohne Besonderheit).
+    /// Rationale in German and English (empty for "carried over" without special circumstances).
     pub de: String,
     pub en: String,
 }
@@ -24,9 +24,9 @@ pub struct Entry {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Report {
     pub entries: Vec<Entry>,
-    /// Hinweise zum ganzen Theme (nicht an ein Element gebunden).
+    /// Notes about the whole theme (not tied to a single element).
     pub notes: Vec<(String, String)>,
-    /// Schriftfamilien, die weder installiert noch auffindbar waren (ersetzt), je einmal.
+    /// Font families that were neither installed nor findable (substituted), once each.
     pub fonts_missing: Vec<String>,
 }
 
@@ -55,13 +55,13 @@ impl Report {
         }
     }
 
-    /// (übernommen, angenähert, verloren)
+    /// (carried over, approximated, lost)
     pub fn counts(&self) -> (usize, usize, usize) {
         let c = |s| self.entries.iter().filter(|e| e.status == s).count();
         (c(Status::Taken), c(Status::Approx), c(Status::Lost))
     }
 
-    /// Als Text, z. B. für die Kommandozeile.
+    /// As text, e.g. for the command line.
     pub fn to_text(&self, german: bool) -> String {
         let (t, a, l) = self.counts();
         let mut out = if german {

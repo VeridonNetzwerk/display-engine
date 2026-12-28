@@ -1,5 +1,5 @@
-// Misst nur die Kosten der Gerätesuche (Auflisten von USB, COM-Ports und Prozessen).
-// Sendet nichts an Geräte.
+// Only measures the cost of device discovery (listing USB, COM ports and processes). Sends nothing
+// to devices.
 fn main() {
     let cat = de_devices::catalog::Catalog::builtin();
     let n = 20;

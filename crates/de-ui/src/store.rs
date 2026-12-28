@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! „Entdecken“: Themes aus einem öffentlichen GitHub-Repository.
+//! "Discover": themes from a public GitHub repository.
 //!
-//! Die Liste ist eine Datei `index.json` (Format in `docs/formats/store.md`). Geladen wird nur,
-//! wenn der Nutzer „Entdecken“ öffnet oder etwas herunterlädt, nur über HTTPS und nur von der
-//! festen Adresse unten. Jede Datei hat eine Größengrenze; Themes werden mit SHA-256 geprüft und
-//! wie jede andere `.detheme`-Datei vor dem Hinzufügen geprüft. Geld spielt keine Rolle.
+//! The list is a file `index.json` (format in `docs/formats/store.md`). It is only loaded when the
+//! user opens "Discover" or downloads something, only over HTTPS and only from the fixed address
+//! below. Every file has a size limit; themes are checked with SHA-256 and validated like any other
+//! `.detheme` file before being added. Money plays no role.
 
 use serde::Deserialize;
 
-/// Adresse der Liste. Beim Bauen überschreibbar mit `DE_STORE_URL=https://…/index.json`.
+/// Address of the list. Overridable at build time with `DE_STORE_URL=https://…/index.json`.
 pub const INDEX_URL: &str = match option_env!("DE_STORE_URL") {
     Some(u) => u,
     None => {
@@ -16,20 +16,21 @@ pub const INDEX_URL: &str = match option_env!("DE_STORE_URL") {
     }
 };
 
-/// Seite des Repositorys (zum Hochladen eigener Themes).
+/// Page of the repository (for uploading your own themes).
 pub const REPO_PAGE: &str = match option_env!("DE_STORE_PAGE") {
     Some(u) => u,
     None => "https://github.com/VeridonNetzwerk/display-engine-themes",
 };
 
-/// Server, der eigene Themes annimmt (`server/` im Theme-Repository). Beim Bauen änderbar mit
+/// Server that accepts your own themes (`server/` in the theme repository). Changeable at build
+/// time with
 /// `DE_SHARE_URL=https://…`.
 pub const SHARE_URL: &str = match option_env!("DE_SHARE_URL") {
     Some(u) => u,
     None => "https://themes.tabemono.me",
 };
 
-/// Adresse des Freigabe-Servers. Debug-Builds nehmen zum Testen `DE_SHARE_TEST_URL`.
+/// Address of the sharing server. Debug builds use `DE_SHARE_TEST_URL` for testing.
 pub fn share_url() -> String {
     #[cfg(debug_assertions)]
     if let Ok(u) = std::env::var("DE_SHARE_TEST_URL") {
@@ -40,7 +41,7 @@ pub fn share_url() -> String {
 
 pub const MAX_INDEX: usize = 2 * 1024 * 1024;
 pub const MAX_PREVIEW: usize = 3 * 1024 * 1024;
-/// Größte Vorschau-Animation (GIF).
+/// Largest preview animation (GIF).
 pub const MAX_ANIM: usize = 4 * 1024 * 1024;
 pub const MAX_THEME: usize = 64 * 1024 * 1024;
 pub const MAX_ENTRIES: usize = 2000;
@@ -50,7 +51,7 @@ pub struct Index {
     pub format: u32,
     #[serde(default)]
     pub themes: Vec<Entry>,
-    /// Begriffsgruppen (siehe [`crate::terms`]).
+    /// Term groups (see [`crate::terms`]).
     #[serde(default)]
     pub terms: Vec<crate::terms::Group>,
 }
@@ -62,60 +63,60 @@ pub struct Entry {
     pub title: String,
     pub author: String,
     pub description: String,
-    /// Katalog-Kennung des Displays, für das es gemacht ist (leer: beliebig).
+    /// Catalog identifier of the display it is made for (empty: any).
     pub display: String,
     pub width: u32,
     pub height: u32,
     pub tags: Vec<String>,
-    /// Pfad der `.detheme`-Datei, relativ zur Liste.
+    /// Path of the `.detheme` file, relative to the list.
     pub file: String,
-    /// Vorschaubild (PNG/JPEG), relativ zur Liste.
+    /// Preview image (PNG/JPEG), relative to the list.
     pub preview: String,
     pub size: u64,
     pub sha256: String,
     pub license: String,
     pub added: String,
-    /// Umgewandelt aus einem fremden Format (leer: eigenes Theme) und dessen Urheber.
+    /// Converted from a foreign format (empty: own theme) and its author.
     pub ported_from: String,
     pub original_author: String,
-    /// Erste Kategorie (siehe [`CATEGORIES`]); fehlt sie oder ist sie unbekannt, wird sie aus
-    /// den Stichwörtern abgeleitet. Ältere Versionen kennen nur dieses Feld.
+    /// First category (see [`CATEGORIES`]); if it is missing or unknown, it is derived from the
+    /// keywords. Older versions only know this field.
     pub category: String,
-    /// Alle Kategorien (ein Theme kann zu mehreren gehören); die erste ist `category`.
+    /// All categories (a theme can belong to several); the first one is `category`.
     pub categories: Vec<String>,
-    /// Antworten aus dem Fragebogen beim Teilen (siehe [`QUESTIONS`], [`COLORS`]), z. B.
-    /// `{"anime": "Naruto", "color": "red"}`. Unbekannte Schlüssel fallen weg.
+    /// Answers from the questionnaire when sharing (see [`QUESTIONS`], [`COLORS`]), e.g.
+    /// `{"anime": "Naruto", "color": "red"}`. Unknown keys are dropped.
     pub details: std::collections::BTreeMap<String, String>,
-    /// Größe des Vorschaubilds `[Breite, Höhe]` (leer: unbekannt), damit die Vollansicht den
-    /// Platz kennt, bevor das Bild da ist.
+    /// Size of the preview image `[width, height]` (empty: unknown), so the full view knows the
+    /// space before the image is there.
     pub preview_size: Vec<u32>,
-    /// Verkleinerte Vorschaubilder: Breite → relativer Pfad (`{"320": "previews/sized/x-320.jpg"}`).
+    /// Scaled-down preview images: width → relative path (`{"320": "previews/sized/x-320.jpg"}`).
     pub sized: std::collections::BTreeMap<String, String>,
-    /// Kurze Vorschau-Animation (GIF), relativ zur Liste (leer: keine).
+    /// Short preview animation (GIF), relative to the list (empty: none).
     pub anim: String,
-    /// Eigene Version eines anderen Themes: dessen Kennung, Name und Urheber.
+    /// Own version of another theme: its identifier, name and author.
     pub fork_of: Option<ForkOf>,
 }
 
-/// Vorbild eines Forks in der Liste. Eigene, nachsichtige Form (unbekannte Felder werden
-/// übergangen), damit neuere Listen ältere Versionen nicht stören.
+/// Model of a fork in the list. Own, lenient form (unknown fields are skipped), so that newer lists
+/// do not disturb older versions.
 #[derive(Debug, Clone, Deserialize, PartialEq, Default)]
 #[serde(default)]
 pub struct ForkOf {
     pub id: String,
-    /// Name des Vorbilds („title“ wie bei den Einträgen).
+    /// Name of the model ("title" as with the entries).
     #[serde(alias = "name")]
     pub title: String,
     pub author: String,
 }
 
 impl Entry {
-    /// Gehört zur Kategorie `c`?
+    /// Belongs to category `c`?
     pub fn in_category(&self, c: &str) -> bool {
         self.categories.iter().any(|x| x == c) || self.category == c
     }
 
-    /// Alle Antworten auf eine Frage (mehrere möglich, siehe [`detail_values`]).
+    /// All answers to one question (several possible, see [`detail_values`]).
     pub fn values(&self, key: &str) -> Vec<String> {
         self.details
             .get(key)
@@ -123,7 +124,7 @@ impl Entry {
             .unwrap_or_default()
     }
 
-    /// Haupt- und Akzentfarben zusammen (ohne doppelte).
+    /// Main and accent colors together (without duplicates).
     pub fn all_colors(&self) -> Vec<String> {
         let mut v = self.values("color");
         for c in self.values("accent") {
@@ -134,15 +135,15 @@ impl Entry {
         v
     }
 
-    /// Hat eine Antwort auf `key`, die zu `folded` passt (schon mit [`crate::terms::key`]: gleiche
-    /// Begriffsgruppe oder gleicher [`fold_key`])?
+    /// Has an answer to `key` that matches `folded` (already via [`crate::terms::key`]: same term
+    /// group or same [`fold_key`])?
     pub fn has_value(&self, key: &str, folded: &str) -> bool {
         self.values(key)
             .iter()
             .any(|v| crate::terms::key(v) == folded)
     }
 
-    /// Seitenverhältnis des Vorschaubilds (Breite / Höhe), falls bekannt.
+    /// Aspect ratio of the preview image (width / height), if known.
     pub fn preview_aspect(&self) -> Option<f32> {
         match self.preview_size[..] {
             [w, h] if w > 0 && h > 0 => Some(w as f32 / h as f32),
@@ -150,8 +151,8 @@ impl Entry {
         }
     }
 
-    /// Das kleinste Vorschaubild, das mindestens `need` Pixel breit ist (sonst das größte):
-    /// (Breite, relativer Pfad). Breite 0 heißt: das Original. `None`: kein Vorschaubild.
+    /// The smallest preview image that is at least `need` pixels wide (otherwise the largest):
+    /// (width, relative path). Width 0 means: the original. `None`: no preview image.
     pub fn preview_for(&self, need: u32) -> Option<(u32, &str)> {
         let full = self.preview_size.first().copied().unwrap_or(0);
         let mut sized: Vec<(u32, &str)> = self
@@ -166,14 +167,14 @@ impl Entry {
         if self.preview.is_empty() {
             return sized.last().copied();
         }
-        // Das Original ist größer als jede Stufe (oder es gibt keine).
+        // The original is larger than every level (or there are none).
         let _ = full;
         Some((0, self.preview.as_str()))
     }
 }
 
-/// Vergleichsform für Suche und Filter: klein, ä → ae, Akzente weg, Satzzeichen werden zu
-/// Leerzeichen (mehrere zusammengefasst). „Genshin-Impact“ und „genshin  impact“ werden gleich.
+/// Comparison form for search and filter: lowercase, ä → ae, accents removed, punctuation becomes
+/// space (multiple ones merged). "Genshin-Impact" and "genshin  impact" become equal.
 pub fn fold(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut space = true;
@@ -212,14 +213,14 @@ pub fn fold(s: &str) -> String {
     out
 }
 
-/// Schlüssel zum Zusammenfassen gleicher Antworten (ohne Leerzeichen): „Genshin Impact“,
-/// „genshin-impact“ und „GenshinImpact“ sind eins.
+/// Key for merging identical answers (without spaces): "Genshin Impact", "genshin-impact" and
+/// "GenshinImpact" are one.
 pub fn fold_key(s: &str) -> String {
     fold(s).replace(' ', "")
 }
 
-/// Abstand mit vertauschten Nachbarn als einem Fehler („freiren“ → „frieren“), höchstens
-/// `max + 1` (für Tippfehler in der Suche).
+/// Distance with swapped neighbours counts as one error ("freiren" → "frieren"), at most
+/// `max + 1` (for typos in the search).
 fn edit_distance(a: &str, b: &str, max: usize) -> usize {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     if a.len().abs_diff(b.len()) > max {
@@ -248,8 +249,8 @@ fn edit_distance(a: &str, b: &str, max: usize) -> usize {
     prev[b.len()]
 }
 
-/// Wie gut ein Suchwort (schon mit [`fold`]) zu einem Text (schon mit [`fold`]) passt:
-/// 3 ganzes Wort, 2 Wortanfang, 1 irgendwo darin oder mit kleinem Tippfehler, 0 gar nicht.
+/// How well a search term (already with [`fold`]) matches a text (already with [`fold`]): 3 whole
+/// word, 2 word start, 1 somewhere inside it or with a small typo, 0 not at all.
 fn token_match(token: &str, text: &str) -> u32 {
     let mut best = 0;
     for word in text.split(' ') {
@@ -259,7 +260,7 @@ fn token_match(token: &str, text: &str) -> u32 {
         if word.starts_with(token) {
             best = best.max(2);
         } else if best < 1 && token.chars().count() >= 4 {
-            // Tippfehler: ein Zeichen bei kurzen, zwei bei langen Wörtern.
+            // Typos: one character for short words, two for long words.
             let max = if token.chars().count() >= 8 { 2 } else { 1 };
             let prefix: String = word.chars().take(token.chars().count()).collect();
             if edit_distance(token, word, max) <= max || edit_distance(token, &prefix, max) <= max {
@@ -273,8 +274,8 @@ fn token_match(token: &str, text: &str) -> u32 {
     best
 }
 
-/// Durchsuchbare Felder eines Eintrags mit Gewicht. `extra` sind übersetzte Namen (Kategorie,
-/// Farbe), damit „Rot“ oder „Natur“ auch findet.
+/// Searchable fields of an entry with weight. `extra` are translated names (category, colour), so
+/// that "Red" or "Nature" is also found.
 pub fn search_fields(e: &Entry, extra: &[String]) -> Vec<(String, u32)> {
     let mut v = vec![(fold(&e.title), 10), (fold(&e.author), 4)];
     v.extend(
@@ -285,7 +286,7 @@ pub fn search_fields(e: &Entry, extra: &[String]) -> Vec<(String, u32)> {
     );
     v.extend(e.tags.iter().map(|x| (fold(x), 4)));
     v.extend(extra.iter().map(|x| (fold(x), 3)));
-    // Andere Sprachen und Schreibweisen derselben Sache (Begriffsgruppen).
+    // Other languages and spellings of the same thing (term groups).
     crate::terms::with(|t| {
         for x in e
             .details
@@ -301,7 +302,7 @@ pub fn search_fields(e: &Entry, extra: &[String]) -> Vec<(String, u32)> {
     v
 }
 
-/// Treffer für eine Suche: jedes Wort muss irgendwo passen. Größer ist besser; `None` passt nicht.
+/// Match for a search: every word must match somewhere. Higher is better; `None` does not match.
 pub fn search_score(query: &str, fields: &[(String, u32)]) -> Option<u32> {
     let q = fold(query);
     let mut total = 0;
@@ -319,8 +320,8 @@ pub fn search_score(query: &str, fields: &[(String, u32)]) -> Option<u32> {
     Some(total)
 }
 
-/// Untere Grenze des Wilson-Intervalls (95 %): „Beliebt“ ohne dass 1 Like und 0 Dislikes vor
-/// 40 Likes und 3 Dislikes stehen.
+/// Lower bound of the Wilson interval (95 %): "Popular" without 1 Like and 0 Dislikes standing
+/// ahead of 40 Likes and 3 Dislikes.
 pub fn wilson(up: u32, down: u32) -> f64 {
     let n = (up + down) as f64;
     if n == 0.0 {
@@ -332,8 +333,8 @@ pub fn wilson(up: u32, down: u32) -> f64 {
         / (1.0 + z * z / n)
 }
 
-/// Fragebogen beim Teilen: je Kategorie die Fragen (Schlüssel), alle freiwillig. Die erste Frage
-/// ist der Unterfilter in „Entdecken“ (z. B. welcher Anime). Dazu kommt bei allen `color`.
+/// Questionnaire when sharing: per category the questions (keys), all optional. The first question
+/// is the sub-filter in "Discover" (e. g. which anime). Added for all is `color`.
 pub const QUESTIONS: &[(&str, &[&str])] = &[
     ("gaming", &["game", "character"]),
     ("anime", &["anime", "character"]),
@@ -349,7 +350,7 @@ pub const QUESTIONS: &[(&str, &[&str])] = &[
     ("other", &["subject"]),
 ];
 
-/// Fragen zu mehreren Kategorien, jede Frage einmal: (Kategorie, deren Text gilt, Schlüssel).
+/// Questions for several categories, each question once: (category, whose text applies, key).
 pub fn questions_for<S: AsRef<str>>(cats: &[S]) -> Vec<(&'static str, &'static str)> {
     let mut v: Vec<(&'static str, &'static str)> = Vec::new();
     for c in cats {
@@ -365,8 +366,8 @@ pub fn questions_for<S: AsRef<str>>(cats: &[S]) -> Vec<(&'static str, &'static s
     v
 }
 
-/// Übergeordnete Fragen zu `key` in den gewählten Kategorien: die erste Frage einer Kategorie,
-/// wenn `key` dort eine spätere ist (Figur → Spiel bzw. Anime, Modell → Marke).
+/// Parent questions for `key` in the selected categories: the first question of a category, when
+/// `key` is a later one there (figure → game or anime, model → brand).
 pub fn parent_questions<S: AsRef<str>>(cats: &[S], key: &str) -> Vec<&'static str> {
     let mut v = Vec::new();
     for c in cats {
@@ -382,11 +383,11 @@ pub fn parent_questions<S: AsRef<str>>(cats: &[S], key: &str) -> Vec<&'static st
     v
 }
 
-/// Höchstens so viele Kategorien je Theme.
+/// At most this many categories per theme.
 pub const MAX_CATEGORIES: usize = 3;
 
-/// Kategorien eines Eintrags: die bekannten aus `cats` (ohne doppelte, höchstens
-/// [`MAX_CATEGORIES`]), sonst wie [`category_of`] genau eine.
+/// Categories of an entry: the known ones from `cats` (without duplicates, at most
+/// [`MAX_CATEGORIES`]), otherwise exactly one as in [`category_of`].
 pub fn categories_of(cats: &[String], category: &str, tags: &[String], title: &str) -> Vec<String> {
     let mut v: Vec<String> = Vec::new();
     for c in cats
@@ -398,7 +399,7 @@ pub fn categories_of(cats: &[String], category: &str, tags: &[String], title: &s
             v.push(c.to_string());
         }
     }
-    // „Sonstiges“ nur, wenn sonst nichts passt.
+    // "Other" only if nothing else fits.
     if v.len() > 1 {
         v.retain(|c| c != "other");
     }
@@ -430,7 +431,7 @@ mod color_tests {
     }
 }
 
-/// Farben für den Fragebogen: Hauptfarben (Schlüssel `color`) und Akzentfarben (`accent`).
+/// Colours for the questionnaire: main colours (key `color`) and accent colours (`accent`).
 pub const COLORS: &[(&str, u32)] = &[
     ("black", 0x1e1f22),
     ("white", 0xf2f3f5),
@@ -451,9 +452,9 @@ pub const COLORS: &[(&str, u32)] = &[
     ("colorful", 0),
 ];
 
-/// Farbe zu einem frei eingegebenen Namen („Dunkelblau“, „light grey“, „Türkis-Grün“):
-/// Grundfarbe aus dem Namen (bei mehreren die letzte, wie im Deutschen „Blaugrün“ = grün),
-/// aufgehellt oder abgedunkelt nach „hell“/„dunkel“. `None`: keine Farbe erkannt.
+/// Colour for a freely entered name ("Dark blue", "light grey", "turquoise-green"): base colour
+/// from the name (with several, the last one, as in German "Blaugrün" = green), lightened or
+/// darkened according to "hell"/"dunkel". `None`: no colour recognised.
 pub fn guess_color(name: &str) -> Option<u32> {
     const BASES: &[(&str, u32)] = &[
         ("schwarz", 0x1e1f22),
@@ -515,20 +516,20 @@ pub fn guess_color(name: &str) -> Option<u32> {
     })
 }
 
-/// Sprache der festen Texte in einem Theme. `none`: keine (nur Werte, Uhrzeit, Datum, Kürzel).
+/// Language of the fixed texts in a theme. `none`: none (only values, time, date, abbreviations).
 pub const LANGUAGE_KEY: &str = "language";
 pub const LANGUAGES: &[&str] = &[
     "none", "en", "de", "ja", "zh", "ko", "ru", "es", "fr", "it", "pt", "pl", "tr", "nl",
 ];
 
-/// Fragen mit Farben als Antwort: Hauptfarben (`color`) und Akzentfarben (`accent`).
+/// Questions with colours as answers: main colours (`color`) and accent colours (`accent`).
 pub const COLOR_KEYS: [&str; 2] = ["color", "accent"];
 
 pub fn is_color_key(key: &str) -> bool {
     COLOR_KEYS.contains(&key)
 }
 
-/// Fragen zu einer Kategorie.
+/// Questions for a category.
 pub fn questions(category: &str) -> &'static [&'static str] {
     QUESTIONS
         .iter()
@@ -536,11 +537,11 @@ pub fn questions(category: &str) -> &'static [&'static str] {
         .map_or(&[], |(_, q)| q)
 }
 
-/// Höchstens so viele Antworten (Tags) je Frage.
+/// At most as many answers (tags) per question.
 pub const MAX_VALUES: usize = 6;
 
-/// Kennzeichen eines Albums: derselbe Name vom selben Urheber, egal für welche Größe.
-/// Größenwörter am Ende zählen nicht („Slate Hardware“ = „Slate Hardware Large“).
+/// Identifier of an album: same name from the same author, regardless of size. Size words at the
+/// end don't count ("Slate Hardware" = "Slate Hardware Large").
 pub fn album_key(e: &Entry) -> String {
     const SIZE_WORDS: [&str; 10] = [
         "vertical",
@@ -575,8 +576,8 @@ pub fn album_key(e: &Entry) -> String {
     )
 }
 
-/// Mehrere Antworten auf eine Frage stehen kommagetrennt in einem Text („Naruto, One Piece“);
-/// so zeigen auch ältere Versionen sie als eine Zeile an.
+/// Multiple answers to one question are comma-separated in a single text ("Naruto, One Piece");
+/// older versions display them as one line as well.
 pub fn detail_values(v: &str) -> Vec<String> {
     v.split(',')
         .map(str::trim)
@@ -585,18 +586,18 @@ pub fn detail_values(v: &str) -> Vec<String> {
         .collect()
 }
 
-/// Antworten wieder zu einem Text zusammensetzen.
+/// Reassemble answers back into a single text.
 pub fn join_values<S: AsRef<str>>(v: &[S]) -> String {
     v.iter().map(AsRef::as_ref).collect::<Vec<_>>().join(", ")
 }
 
-/// Gültiger Antwort-Schlüssel (irgendeine Frage oder `color`).
+/// Valid answer key (any question or `color`).
 pub fn known_detail(key: &str) -> bool {
     key == LANGUAGE_KEY || is_color_key(key) || QUESTIONS.iter().any(|(_, q)| q.contains(&key))
 }
 
-/// Antworten bereinigen: nur bekannte Schlüssel, je Antwort höchstens
-/// 60 Zeichen und je Frage höchstens [`MAX_VALUES`] (doppelte fallen weg), leere fallen weg.
+/// Sanitize answers: only known keys, at most 60 characters per answer and at most [`MAX_VALUES`]
+/// per question (duplicates are dropped), empty ones are dropped.
 pub fn clean_details(
     d: std::collections::BTreeMap<String, String>,
 ) -> std::collections::BTreeMap<String, String> {
@@ -617,8 +618,8 @@ pub fn clean_details(
         .collect()
 }
 
-/// Feste Kategorien für „Entdecken“ (Kennung, Stichwörter zum Ableiten). Reihenfolge wie in der
-/// Seitenleiste; `other` fängt alles Übrige.
+/// Fixed categories for "Discover" (identifier, keywords for deriving). Order as in the sidebar;
+/// `other` catches everything else.
 pub const CATEGORIES: &[(&str, &[&str])] = &[
     (
         "gaming",
@@ -742,8 +743,8 @@ pub const CATEGORIES: &[(&str, &[&str])] = &[
     ("other", &[]),
 ];
 
-/// Kategorie eines Eintrags: die angegebene, wenn bekannt, sonst aus Stichwörtern und Titel
-/// abgeleitet, sonst `other`.
+/// Category of an entry: the specified one, if known, otherwise derived from keywords and title,
+/// otherwise `other`.
 pub fn category_of(category: &str, tags: &[String], title: &str) -> &'static str {
     if let Some((k, _)) = CATEGORIES.iter().find(|(k, _)| *k == category) {
         return k;
@@ -759,14 +760,14 @@ pub fn category_of(category: &str, tags: &[String], title: &str) -> &'static str
         .map_or("other", |(k, _)| k)
 }
 
-/// Größenklasse einer Auflösung: (kurze Seite, lange Seite). Hoch- und Querformat zählen
-/// gleich, weil Themes gedreht werden. `None`, wenn keine Größe bekannt ist.
+/// Size class of a resolution: (short side, long side). Portrait and landscape count equally,
+/// because themes are rotated. `None` if no size is known.
 pub fn size_class(w: u32, h: u32) -> Option<(u32, u32)> {
     (w > 0 && h > 0).then(|| (w.min(h), w.max(h)))
 }
 
-/// Zollangabe in einem Modellnamen (`Smart Screen 8,8" (Rev. C)` → `8,8`), so wie sie dort
-/// steht: die Zahl direkt vor dem ersten Zollzeichen.
+/// Inch value in a model name (`Smart Screen 8,8" (Rev. C)` → `8,8`), as it appears there: the
+/// number directly before the first inch character.
 pub fn inch_of(name: &str) -> Option<&str> {
     let end = name.find(['"', '″'])?;
     let head = &name[..end];
@@ -777,12 +778,12 @@ pub fn inch_of(name: &str) -> Option<&str> {
     num.starts_with(|c: char| c.is_ascii_digit()).then_some(num)
 }
 
-/// Zollzahl zum Sortieren.
+/// Inch number for sorting.
 pub fn inch_value(s: &str) -> f32 {
     s.replace(',', ".").parse().unwrap_or(0.0)
 }
 
-/// Liste lesen und unbrauchbare Einträge verwerfen.
+/// Read a list and discard unusable entries.
 pub fn parse_index(bytes: &[u8]) -> Result<Vec<Entry>, String> {
     let idx: Index = serde_json::from_slice(bytes).map_err(|e| format!("Liste unlesbar: {e}"))?;
     if idx.format != 1 {
@@ -839,7 +840,7 @@ pub fn valid_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
 }
 
-/// Relativer Pfad ohne Ausbruch (kein `..`, kein `/` am Anfang, keine Rückstriche).
+/// Relative path without escape (no `..`, no `/` at the start, no backslashes).
 pub fn safe_rel(p: &str) -> bool {
     !p.is_empty()
         && p.len() <= 200
@@ -851,7 +852,7 @@ pub fn safe_rel(p: &str) -> bool {
         && p.split('/').all(|s| !s.is_empty() && s != "." && s != "..")
 }
 
-/// Adresse einer Datei neben der Liste.
+/// Address of a file next to the list.
 pub fn url_of(rel: &str) -> String {
     let base = INDEX_URL.rsplit_once('/').map_or(INDEX_URL, |(b, _)| b);
     let enc: String = rel
@@ -873,7 +874,7 @@ pub fn hex(bytes: &[u8]) -> String {
 pub fn sha256(data: &[u8]) -> Option<String> {
     use windows::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
     let mut out = [0u8; 32];
-    // SAFETY: Ein- und Ausgabe sind gültige Puffer; der Pseudo-Handle braucht kein Öffnen.
+    // SAFETY: input and output are valid buffers; the pseudo-handle needs no opening.
     let st = unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, data, &mut out) };
     (st.0 == 0).then(|| hex(&out))
 }
@@ -883,7 +884,7 @@ pub fn sha256(_data: &[u8]) -> Option<String> {
     None
 }
 
-/// Datei per HTTPS laden (höchstens `max` Bytes). Nur Antwort 200 gilt als Erfolg.
+/// Load a file via HTTPS (at most `max` bytes). Only response 200 counts as success.
 pub fn get(url: &str, max: usize) -> Result<Vec<u8>, String> {
     let (status, body) = request("GET", url, &[], None, max)?;
     if status != 200 {
@@ -892,8 +893,8 @@ pub fn get(url: &str, max: usize) -> Result<Vec<u8>, String> {
     Ok(body)
 }
 
-/// HTTPS-Anfrage mit Kopfzeilen und optionalem Inhalt. Gibt Status und Antwort zurück
-/// (höchstens `max` Bytes). Nur `https://`.
+/// HTTPS request with headers and optional content. Returns status and response (at most `max`
+/// bytes). Only `https://`.
 #[cfg(windows)]
 pub fn request(
     method: &str,
@@ -905,7 +906,7 @@ pub fn request(
     use windows::Win32::Networking::WinHttp::*;
     use windows::core::PCWSTR;
 
-    // Nur in Debug-Builds: lokaler Test-Server ohne TLS (http://127.0.0.1:<port>/…).
+    // Debug builds only: local test server without TLS (http://127.0.0.1:<port>/…).
     let (host, path, secure, port) = if let Some(rest) = url.strip_prefix("https://") {
         let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
         (host, path, true, INTERNET_DEFAULT_HTTPS_PORT)
@@ -946,13 +947,13 @@ pub fn request(
     impl Drop for H {
         fn drop(&mut self) {
             if !self.0.is_null() {
-                // SAFETY: Handle stammt von WinHTTP und wird genau einmal geschlossen.
+                // SAFETY: handle comes from WinHTTP and is closed exactly once.
                 let _ = unsafe { WinHttpCloseHandle(self.0) };
             }
         }
     }
-    // SAFETY: Alle Zeichenketten und Puffer leben bis zum Ende der Funktion; Handles werden
-    // über `H` geschlossen.
+    // SAFETY: all strings and buffers live until the end of the function; handles are closed via
+    // `H`.
     unsafe {
         let s = H(WinHttpOpen(
             PCWSTR(agent.as_ptr()),
@@ -995,7 +996,7 @@ pub fn request(
             0,
         )
         .map_err(|e| e.message())?;
-        // Inhalt in Stücken senden, damit große Uploads nicht an einer Zeitgrenze scheitern.
+        // Send content in chunks so that large uploads don't fail at a time limit.
         if let Some(b) = body {
             for chunk in b.chunks(256 * 1024) {
                 let mut sent = 0u32;
@@ -1049,7 +1050,7 @@ pub fn request(
     Err("nur unter Windows".into())
 }
 
-/// Für Formulare und Kopfzeilen: alles außer A–Z, a–z, 0–9 und `-_.~` als %XX (UTF-8).
+/// For form fields and headers: everything except A–Z, a–z, 0–9 and `-_.~` as %XX (UTF-8).
 pub fn pct(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
@@ -1063,7 +1064,7 @@ pub fn pct(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    /// `parse_index` setzt die globale Begriffsliste; Tests, die es aufrufen, nacheinander.
+    /// `parse_index` sets the global term list; tests that call it, sequentially.
     pub(super) static INDEX_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     use super::*;
@@ -1117,7 +1118,7 @@ mod tests {
         assert!(search_score("Freiren", &f).is_some(), "Tippfehler");
         assert!(search_score("monit", &f).is_some(), "Wortanfang");
         assert!(search_score("xy", &f).is_none());
-        // Titel zählt mehr als Beschreibung.
+        // Title counts more than description.
         assert!(search_score("neon", &f) > search_score("gpu", &f));
         assert_eq!(search_score("", &f), Some(0));
     }
@@ -1183,7 +1184,7 @@ mod tests {
     #[test]
     fn several_categories() {
         let s = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        // Bekannte in Reihenfolge, ohne doppelte und ohne „Sonstiges“ neben anderen.
+        // Known ones in order, without duplicates and without "Other" alongside others.
         assert_eq!(
             categories_of(
                 &s(&["music", "quatsch", "anime", "music", "other"]),
@@ -1193,7 +1194,7 @@ mod tests {
             ),
             s(&["music", "anime"])
         );
-        // Alte Einträge: nur `category`.
+        // Old entries: only `category`.
         assert_eq!(categories_of(&[], "film", &[], "x"), s(&["film"]));
         assert_eq!(
             categories_of(&[], "", &s(&["halloween"]), "x"),
@@ -1207,14 +1208,14 @@ mod tests {
             categories_of(&s(&["gaming", "anime", "film", "music"]), "", &[], "x").len(),
             MAX_CATEGORIES
         );
-        // Figuren hängen am Spiel bzw. Anime, die erste Frage an nichts.
+        // Figures attach to the game or anime respectively, the first question to nothing.
         assert_eq!(
             parent_questions(&["gaming", "anime"], "character"),
             vec!["game", "anime"]
         );
         assert_eq!(parent_questions(&["anime"], "anime"), Vec::<&str>::new());
         assert_eq!(parent_questions(&["vehicles"], "model"), vec!["brand"]);
-        // Fragen beider Kategorien, „Figur“ nur einmal.
+        // Questions of both categories, "Figure" only once.
         assert_eq!(
             questions_for(&["anime", "film"]),
             vec![
@@ -1246,7 +1247,7 @@ mod tests {
             album_key(&e("Landscape Technology", "x")),
             album_key(&e("Technology", "x"))
         );
-        // Ein Größenwort allein bleibt der Name.
+        // A size word alone remains the name.
         assert!(album_key(&e("Large", "x")).starts_with("large\n"));
     }
 
@@ -1267,7 +1268,7 @@ mod tests {
         assert_eq!(c["color"], "red");
         let bad = [("evil".to_string(), "x".to_string())].into();
         assert!(clean_details(bad).is_empty());
-        // Mehrere Antworten: doppelte (anders geschrieben) und falsche Farben fallen weg.
+        // Multiple answers: duplicates (spelled differently) and wrong colors are dropped.
         let multi = [
             (
                 "anime".to_string(),
@@ -1278,7 +1279,7 @@ mod tests {
         .into();
         let c = clean_details(multi);
         assert_eq!(c["anime"], "Naruto, one piece, Bleach");
-        // Farben sind freier Text wie die übrigen Antworten (bekannte als Schlüssel).
+        // Colors are free text like the other answers (known as keys).
         assert_eq!(c["color"], "red, lila, blue");
         assert_eq!(detail_values(&c["anime"]).len(), 3);
         let many = [(

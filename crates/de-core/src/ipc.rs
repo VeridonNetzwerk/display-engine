@@ -1,25 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Verbindung zwischen `de.exe` und dem laufenden Programm: eine Named Pipe, je Anfrage eine
-//! Zeile JSON hin und eine zurück.
+//! Connection between `de.exe` and the running program: a named pipe, one JSON line per request
+//! going out and one coming back.
 //!
-//! - Die Pipe ist nur für den angemeldeten Nutzer (und SYSTEM) offen und nimmt keine
-//!   Verbindungen über das Netz an.
-//! - Ihr Name enthält die Sitzungsnummer, damit mehrere angemeldete Nutzer sich nicht stören.
-//! - Es gibt nur die Befehle in [`Request`]; das Programm führt nichts anderes aus.
+//! - The pipe is open only for the logged-in user (and SYSTEM) and accepts no
+//!   connections over the network.
+//! - Its name contains the session number, so multiple logged-in users do not
+//!   interfere with each other.
+//! - Only the commands in [`Request`] exist; the program executes nothing else.
 
 use serde::{Deserialize, Serialize};
 
-/// Längste Anfrage in Bytes.
+/// Longest request in bytes.
 pub const MAX_REQUEST: usize = 64 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum Request {
-    /// Displays und was sie zeigen.
+    /// Displays and what they show.
     Status,
-    /// Bibliothek mit Nummern.
+    /// Library with numbers.
     Library,
-    /// Eintrag (Nummer, Name oder Dateipfad) auf einem Display zeigen.
+    /// Show an entry (number, name or file path) on a display.
     Show {
         item: String,
         #[serde(default)]
@@ -34,16 +35,16 @@ pub enum Request {
     ProfileApply {
         name: String,
     },
-    /// Aktuellen Zustand aller Displays als Profil speichern.
+    /// Save the current state of all displays as a profile.
     ProfileSave {
         name: String,
     },
-    /// `None` fragt nur ab.
+    /// `None` only queries.
     Autostart {
         #[serde(default)]
         enable: Option<bool>,
     },
-    /// Fenster öffnen, optional auf einer Seite.
+    /// Open a window, optionally on one side.
     Open {
         #[serde(default)]
         page: Option<String>,
@@ -53,9 +54,9 @@ pub enum Request {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Response {
     pub ok: bool,
-    /// Für Menschen, in der Sprache des Programms.
+    /// For humans, in the program's language.
     pub text: String,
-    /// Für Skripte.
+    /// For scripts.
     #[serde(default)]
     pub data: serde_json::Value,
 }
@@ -93,7 +94,7 @@ pub enum IpcError {
     Protocol(String),
 }
 
-/// Liest eine Anfrage-Zeile. Zu lang oder kaputt → Fehlertext für die Antwort.
+/// Reads a request line. Too long or broken → error text for the reply.
 pub fn parse_request(line: &str) -> Result<Request, String> {
     if line.len() > MAX_REQUEST {
         return Err("Anfrage zu lang".into());
@@ -131,19 +132,19 @@ mod imp {
     };
     use windows::core::{HSTRING, PCWSTR, PWSTR};
 
-    /// `\\.\pipe\DisplayEngine.Sitzung<n>`.
+    /// `\\.\pipe\DisplayEngine.Session<n>`.
     pub fn pipe_name() -> String {
         let mut session = 0u32;
-        // SAFETY: Ausgabe in eine lokale Variable.
+        // SAFETY: output into a local variable.
         unsafe {
             let _ = ProcessIdToSessionId(GetCurrentProcessId(), &mut session);
         }
         format!(r"\\.\pipe\DisplayEngine.Sitzung{session}")
     }
 
-    /// SID des Nutzers, dem dieser Prozess gehört (auch mit Adminrechten derselbe Nutzer).
+    /// SID of the user this process belongs to (same user even with admin rights).
     fn user_sid() -> Option<String> {
-        // SAFETY: Puffer mit der von Windows genannten Größe; alle Handles werden geschlossen.
+        // SAFETY: buffer with the size given by Windows; all handles are closed.
         unsafe {
             let mut token = HANDLE::default();
             OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).ok()?;
@@ -169,14 +170,14 @@ mod imp {
     }
 
     struct Pipe(HANDLE);
-    // SAFETY: Ein Pipe-Handle darf von jedem Thread benutzt werden; es gehört genau einem.
+    // SAFETY: a pipe handle may be used by any thread; it belongs to exactly one.
     unsafe impl Send for Pipe {}
 
-    /// Legt eine Instanz der Pipe an: nur der eigene Nutzer und SYSTEM, nur lokal.
+    /// Creates an instance of the pipe: only the own user and SYSTEM, local only.
     fn create(name: &str, sid: &str) -> Result<Pipe, String> {
         let sddl = HSTRING::from(format!("D:P(A;;GA;;;{sid})(A;;GA;;;SY)"));
         let mut sd = PSECURITY_DESCRIPTOR::default();
-        // SAFETY: SDDL ist ein gültiger String; der Deskriptor wird nach dem Anlegen freigegeben.
+        // SAFETY: SDDL is a valid string; the descriptor is released after creation.
         unsafe {
             ConvertStringSecurityDescriptorToSecurityDescriptorW(
                 PCWSTR(sddl.as_ptr()),
@@ -208,13 +209,13 @@ mod imp {
         }
     }
 
-    /// Startet den Server-Thread. `handle` läuft in diesem Thread und darf blockieren.
+    /// Starts the server thread. `handle` runs in this thread and may block.
     pub fn serve(
         handle: impl Fn(Request) -> Response + Send + 'static,
     ) -> Result<std::thread::JoinHandle<()>, String> {
         let sid = user_sid().ok_or("Nutzerkennung nicht lesbar")?;
         let name = pipe_name();
-        // Einmal vorab anlegen: Fehler (z. B. Name schon belegt) sofort melden.
+        // Create once up front: report errors (e.g. name already taken) immediately.
         let first = create(&name, &sid)?;
         std::thread::Builder::new()
             .name("pipe".into())
@@ -231,7 +232,7 @@ mod imp {
                             }
                         },
                     };
-                    // SAFETY: gültiges Pipe-Handle; blockiert bis ein Client kommt.
+                    // SAFETY: valid pipe handle; blocks until a client arrives.
                     let connected = unsafe { ConnectNamedPipe(p.0, None) };
                     let ok = match connected {
                         Ok(()) => true,
@@ -240,7 +241,7 @@ mod imp {
                     if ok {
                         answer(p.0, &handle);
                     }
-                    // SAFETY: Handle gehört uns; danach geschlossen.
+                    // SAFETY: handle belongs to us; closed afterwards.
                     unsafe {
                         let _ = FlushFileBuffers(p.0);
                         let _ = DisconnectNamedPipe(p.0);
@@ -252,7 +253,7 @@ mod imp {
     }
 
     fn answer(h: HANDLE, handle: &impl Fn(Request) -> Response) {
-        // SAFETY: Die Datei leiht sich das Handle nur; `forget` verhindert das Schließen.
+        // SAFETY: the file only borrows the handle; `forget` prevents closing it.
         let file = unsafe { std::fs::File::from_raw_handle(h.0 as _) };
         let mut line = String::new();
         let read = BufReader::new((&file).take(MAX_REQUEST as u64 + 1)).read_line(&mut line);
@@ -270,7 +271,7 @@ mod imp {
         std::mem::forget(file);
     }
 
-    /// Schickt eine Anfrage an das laufende Programm.
+    /// Sends a request to the running program.
     pub fn send(req: &Request, wait: Duration) -> Result<Response, IpcError> {
         let name = pipe_name();
         let until = Instant::now() + wait;
@@ -331,7 +332,8 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn pipe_round_trip() {
-        // Eigener Name je Testlauf ist nicht nötig: der Test läuft nur, wenn kein Programm läuft.
+        // A separate name per test run is not needed: the test only runs when no program is
+        // running.
         if send(&Request::Status, std::time::Duration::ZERO).is_ok() {
             return;
         }

@@ -1,52 +1,52 @@
-# Phase 2 – Oberfläche: Implementierungsplan
+# Phase 2 – UI: Implementation Plan
 
-**Ziel:** Slint-Fenster nach Mockup mit Tray, Bibliothek, Vorschau, Display-Auswahl, DE/EN,
-Leer- und Fehlerzuständen. Ein Bild ist in höchstens 3 Klicks auf dem Display.
+**Goal:** Slint window matching the mockup with tray, library, preview, display selection, DE/EN,
+and empty and error states. An image is on the display in at most 3 clicks.
 
-**Spec:** docs/design/2026-11-28-display-engine-design.md (Abschnitte 3, 4, 5)
+**Spec:** docs/design/2026-11-28-display-engine-design.md (sections 3, 4, 5)
 
-## Aufteilung
+## Breakdown
 
-| Crate | Neu/Änderung |
+| Crate | New/Changed |
 |---|---|
-| `de-core` (neu) | `paths` (Einstellungsordner, `DISPLAY_ENGINE_CONFIG_DIR` für Tests), `settings` (Sprache, In-Tray-schließen, je Display Drehung/Helligkeit), `library` (Einträge mit Pfad und Platzierung), `consent` (aus der CLI verschoben). TOML, atomar geschrieben. |
-| `de-devices` | `procs::vendor_apps_running()` (aus der CLI verschoben) |
-| `de-render` | `preview::preview_image()` (aus `window.rs` verschoben) |
-| `display-engine` | Binärdatei heißt jetzt `de` (Kommandozeile, ohne Admin) |
-| `de-ui` (neu) | Binärdatei `display-engine` (Fenster + Tray). Admin-Manifest nur im Release-Build; `DE_AS_INVOKER=1` beim Bauen schaltet es für Messungen ab. |
+| `de-core` (new) | `paths` (settings directory, `DISPLAY_ENGINE_CONFIG_DIR` for tests), `settings` (language, close-to-tray, per-display rotation/brightness), `library` (entries with path and placement), `consent` (moved out of the CLI). TOML, written atomically. |
+| `de-devices` | `procs::vendor_apps_running()` (moved out of the CLI) |
+| `de-render` | `preview::preview_image()` (moved out of `window.rs`) |
+| `display-engine` | Binary is now called `de` (command line, without admin) |
+| `de-ui` (new) | Binary `display-engine` (window + tray). Admin manifest only in the release build; `DE_AS_INVOKER=1` at build time switches it off for measurements. |
 
 ## Engine (`de-ui/src/engine.rs`)
 
-Eigener Thread, besitzt alle Displays. Generisch über `trait Backend { fn scan(); fn open(key) }`,
-damit Tests mit virtuellen Displays laufen.
+Own thread, owns all displays. Generic over `trait Backend { fn scan(); fn open(key) }`,
+so that tests can run with virtual displays.
 
-- Befehle: `Show { key, frame }`, `Brightness { key, value }`, `Rescan`, `Grant { key }`, `Quit`.
-- Ereignisse an die UI: `Devices(Vec<DeviceState>)`, `Shown { key }`, `Failed { key, message, detail }`.
-- Alle 2 s Scan. Verschwundenes Gerät → Verbindung weg. Wiederkehrendes Gerät mit letztem Bild →
-  neu verbinden und Bild + Helligkeit erneut senden.
-- Verbinden erst beim ersten Senden. Ungeprüfte Modelle ohne Zustimmung → `Failed` mit Hinweis.
-- Virtuelles Display `virtual:<modell>` ist immer in der Liste.
+- Commands: `Show { key, frame }`, `Brightness { key, value }`, `Rescan`, `Grant { key }`, `Quit`.
+- Events to the UI: `Devices(Vec<DeviceState>)`, `Shown { key }`, `Failed { key, message, detail }`.
+- Scan every 2 s. Device that vanished → connection dropped. Device that reappears with the last image →
+  reconnect and send image + brightness again.
+- Connect only on the first send. Unverified models without consent → `Failed` with a note.
+- Virtual display `virtual:<model>` is always in the list.
 
-Tests: Show auf virtuell; Gerät verschwindet und kommt wieder → Bild erneut gesendet;
-ungeprüft ohne Zustimmung → nichts geöffnet; Zustimmung → gesendet.
+Tests: Show on virtual; device disappears and comes back → image sent again;
+unverified without consent → nothing opened; consent → sent.
 
-## Übersetzungen
+## Translations
 
-`de-ui/lang/de.json`, `en.json` (Schlüssel → Text). In Slint: `T.tr("schluessel", T.rev)`.
-Test: beide Dateien haben dieselben Schlüssel; jeder Schlüssel aus den `.slint`-Dateien und aus
-`t("…")` im Rust-Code existiert.
+`de-ui/lang/de.json`, `en.json` (key → text). In Slint: `T.tr("schluessel", T.rev)`.
+Test: both files have the same keys; every key from the `.slint` files and from
+`t("…")` in the Rust code exists.
 
-## Fenster
+## Window
 
-Reiter Bibliothek / Editor (Phase 4) / Konverter (Phase 5) / Geräte; Display-Auswahl oben rechts;
-Zahnrad = Einstellungen. Bibliothek: Filter links (Suche, Ausrichtung, nur passende), Kacheln im
-Seitenverhältnis des Displays, rechts echte Vorschau + Karten (Einpassen, Zoom, Versatz, Drehung des
-Displays, Helligkeit) + „Anzeigen“. Doppelklick auf Kachel sendet sofort. Leerzustände: keine
-Bilder; kein Display (3 Prüfschritte + „Virtuelles Display verwenden“); Hersteller-App läuft.
-Fehler: Klartext + aufklappbare Details.
+Tabs Library / Editor (Phase 4) / Converter (Phase 5) / Devices; display selection at top right;
+gear = settings. Library: filters on the left (search, orientation, only matching), tiles in the
+aspect ratio of the display, on the right real preview + cards (fit, zoom, offset, rotation of the
+display, brightness) + "Show". Double-click on a tile sends immediately. Empty states: no
+images; no display (3 check steps + "Use virtual display"); manufacturer app running.
+Errors: plain text + expandable details.
 
-Schließen → Fenster wird freigegeben, Tray bleibt. Tray: Öffnen, Helligkeit je Display, Beenden.
+Close → window is released, tray remains. Tray: Open, brightness per display, Quit.
 
-## Abschluss
+## Wrap-up
 
-Screenshots, Messung (Tray allein, Fenster offen), `docs/phases/phase-2.md` mit Testschritten.
+Screenshots, measurement (tray alone, window open), `docs/phases/phase-2.md` with test steps.

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Macht einen Screenshot des Fensters eines laufenden Prozesses (für docs/screenshots).
-# Aufruf: powershell -File tools/capture-window.ps1 -ProcessName display-engine -Out bild.png
+# Takes a screenshot of the window of a running process (for docs/screenshots). Usage: powershell
+# -File tools/capture-window.ps1 -ProcessName display-engine -Out bild.png
 param(
     [Parameter(Mandatory)] [string] $ProcessName,
     [Parameter(Mandatory)] [string] $Out,
-    # Optional: Fenstertitel, falls der Prozess mehrere Fenster hat
+    # Optional: window title, if the process has multiple windows
     [string] $Title = ""
 )
 Add-Type -AssemblyName System.Drawing
@@ -30,7 +30,7 @@ if ($Title -ne "") { $hwnd = [W]::FindWindow([NullString]::Value, $Title) }
 [W]::SetForegroundWindow($hwnd) | Out-Null
 Start-Sleep -Milliseconds 800
 $r = New-Object W+RECT
-# DWMWA_EXTENDED_FRAME_BOUNDS = 9: Fensterrahmen ohne unsichtbaren Schatten
+# DWMWA_EXTENDED_FRAME_BOUNDS = 9: window frame without the invisible shadow
 [W]::DwmGetWindowAttribute($hwnd, 9, [ref]$r, 16) | Out-Null
 $w = $r.R - $r.L; $h = $r.B - $r.T
 $bmp = New-Object System.Drawing.Bitmap $w, $h

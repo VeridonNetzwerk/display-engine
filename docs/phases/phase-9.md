@@ -1,79 +1,59 @@
-# Phase 9 – Entdecken, neue Einstellungen, Ton in Themes
+# Phase 9 – Discover, new settings, sound in themes
 
-Stand: 2026-11-30. **An dein Display habe ich nichts Neues gesendet.** Es gibt keine neuen
-Gerätebefehle; alles hier betrifft Oberfläche, Dateien und den PC selbst.
+As of: 2026-11-30. **I haven't sent anything new to your display.** There are no new
+device commands; everything here concerns the UI, files and the PC itself.
 
-## Was jetzt geht
+## What works now
 
-- **„Entdecken“ statt „Editor“** als zweiter Reiter: Themes aus einem öffentlichen
-  GitHub-Repository durchsuchen (Suche, Sortierung, „Nur passend für mein Display“), Vorschau
-  und Beschreibung ansehen, mit einem Klick kostenlos herunterladen. Jede Datei wird mit
-  SHA-256 und der normalen Theme-Prüfung geprüft, bevor sie in die Bibliothek kommt. Format
-  der Liste: [`docs/formats/store.md`](../formats/store.md). Es gibt nichts zu kaufen und kein
-  Konto.
-- **Der Theme-Editor** öffnet sich über „Theme-Editor“ unten in der Bibliothek und erscheint
-  dann als eigener Reiter.
-- **Die Wiedergabeliste ist entfernt.** Gespeicherte Wiedergabelisten werden beim Laden
-  verworfen.
-- **Einstellungen neu**, links eine Navigation wie in Wallpaper Engine:
-  - *Allgemein:* Sprache als Auswahlliste, Design (Dunkel, Hell, Wie Windows), mit Windows
-    starten, beim Schließen im Infobereich weiterlaufen, hohe Priorität.
-  - *Leistung:* höchste Bildrate (10–60 Bilder/s) für Videos, GIFs und Animationen;
-    Video-Framework (Media Foundation mit oder ohne Hilfe der Grafikkarte).
-  - *Audio:* Lautstärke, Stumm, „Stumm, wenn eine andere Anwendung Ton abspielt“.
-  - *Erweitert:* Profile, Datenordner.
-  - *Über:* Version, Beschreibung, Links zu GitHub, Fehlermeldung und Lizenz, verwendete
-    Bibliotheken und Datenschutz.
-- **Ton in Themes:** Im Editor unter der Leinwand lässt sich eine Tondatei (MP3, WAV, M4A, AAC,
-  WMA, FLAC, OGG) mit eigener Lautstärke einfügen. Sie läuft in Schleife über die Lautsprecher
-  des PCs, solange das Theme auf einem Display gezeigt wird. Format:
+- **"Discover" instead of "Editor"** as the second tab: search themes from a public
+  GitHub repository (search, sorting, "Only suitable for my display"), view preview
+  and description, download for free with one click. Every file is checked with
+  SHA-256 and the normal theme validation before it enters the library. Format
+  of the list: [`docs/formats/store.md`](../formats/store.md). There is nothing to buy and no
+  account.
+- **The theme editor** opens via "Theme editor" at the bottom of the library and then
+  appears as its own tab.
+- **The playlist has been removed.** Saved playlists are discarded on load.
+- **Settings redesigned**, navigation on the left as in Wallpaper Engine:
+  - *General:* language as a selection list, design (dark, light, like Windows), start
+    with Windows, keep running in the notification area when closing, high priority.
+  - *Performance:* highest frame rate (10–60 frames/s) for videos, GIFs and animations;
+    video framework (Media Foundation with or without GPU assistance).
+  - *Audio:* volume, mute, "Mute when another application plays sound".
+  - *Advanced:* profiles, data folder.
+  - *About:* version, description, links to GitHub, error message and license, libraries
+    used and privacy.
+- **Sound in themes:** In the editor, below the canvas, you can insert a sound file (MP3,
+  WAV, M4A, AAC, WMA, FLAC, OGG) with its own volume. It plays in a loop through the
+  PC's speakers as long as the theme is shown on a display. Format:
   [`docs/formats/detheme.md`](../formats/detheme.md#ton-audio).
 
-- **Eigene Themes teilen, direkt im Programm:** Bibliothek → Theme → „Auf „Entdecken“
-  teilen …“. Einmal mit GitHub anmelden (Code im Browser bestätigen), Name, Beschreibung,
-  Stichwörter und Lizenz eintragen, Rechte bestätigen, Hochladen. Ein eigener Server
-  (`server/` im Theme-Repository) prüft Konto und Datei (nur erlaubte Dateien, Inhalt passt
-  zur Endung, Größen, JSON-Schema, Konto mindestens 7 Tage alt, höchstens 3 wartende Themes)
-  und hebt sie auf. Im Dashboard des Servers siehst du Vorschau, jedes Bild, Video und jeden
-  Ton und alle Texte und kannst freigeben, ablehnen oder sperren. Erst die Freigabe schreibt
-  das Theme ins Repository. Den Stand sieht der Nutzer im selben Fenster.
-- **JSON-Schema korrigiert:** Zwei Muster für Videodateien waren keine gültigen regulären
-  Ausdrücke, und `gdi`, `crop` sowie drei Datumsformate fehlten.
+- **Share your own themes directly in the program:** Library → Theme → "Share via "Discover …"". Sign in with GitHub once (confirm the code in the browser), enter name, description, keywords and license, confirm the rights, upload. A dedicated server (`server/` in the theme repository) checks the account and the file (only permitted file types, content matches the extension, sizes, JSON schema, account at least 7 days old, at most 3 pending themes) and uploads them. In the server dashboard you see the preview, every image, video and every sound and all texts, and can approve, reject or block. Only approval writes the theme into the repository. The user sees the status in the same window.
+- **JSON schema fixed:** Two patterns for video files were not valid regular expressions, and `gdi`, `crop` as well as three date formats were missing.
 
-## Testassistent und Farben (Nachtrag)
+## Test assistant and colors (addendum)
 
-- **Randbild statt Lineal:** Am Rand des Bereichs, den der Katalog als sichtbar angibt, liegen
-  vier farbige Streifen zu je 10 Pixeln (Pink, Gelb, Cyan, Grün), außerhalb ist das Bild weiß.
-  Pink überall ganz außen heißt: Der Katalog stimmt. Fehlt Pink, ist mehr abgeschnitten (die
-  äußerste Farbe sagt, wie viel); ist Weiß zu sehen, zeigt das Display mehr. Der Assistent
-  zeigt jetzt oben eine Vorschau des Testbilds, damit klar ist, worauf man achten soll.
-- **Farben kalibrieren nach Auge:** Eigenschaften → Farbausgleich → „Kalibrieren …“. Vier
-  Testbilder auf dem Display, die Regler wirken sofort: Gamma (Linien gegen graues Feld),
-  Gamma je Farbe (dasselbe in Rot, Grün, Blau), Farbstich an acht Grautönen und Sättigung mit
-  dunklen und hellen Stufen. Neu ist Gamma je Farbe im Farbausgleich (ältere Einstellungen
-  lesen sich als 1,0). Abbrechen stellt die alten Werte wieder her. Ohne Messgerät ist das eine
-  Einstellung nach Auge, keine Messung; ein Colorimeter wird nicht unterstützt.
-- Debug-Builds mit `DISPLAY_ENGINE_VIRTUAL_ONLY` laufen jetzt neben dem normalen Programm
-  (eigene Instanz-Sperre).
+- **Border image instead of ruler:** At the edge of the area the catalog reports as visible there are four colored stripes of 10 pixels each (pink, yellow, cyan, green); outside the image is white. Pink everywhere at the very outside means: the catalog is correct. If pink is missing, more is cropped (the outermost color says how much); if white is visible, the display shows more. The assistant now shows a preview of the test image at the top, so it is clear what to look for.
+- **Calibrate colors by eye:** Properties → Color balance → "Calibrate …". Four test images on the display, the sliders take effect immediately: gamma (lines against a gray field), gamma per color (the same in red, green, blue), color cast at eight gray tones and saturation with dark and light steps. New is per-color gamma in the color balance (older settings read as 1.0). Cancel restores the old values. Without a measuring device this is an adjustment by eye, not a measurement; a colorimeter is not supported.
+- Debug builds with `DISPLAY_ENGINE_VIRTUAL_ONLY` now run alongside the normal program (own instance lock).
 
-## Was ich selbst geprüft habe und was nicht
+## What I verified myself and what I did not
 
-- **Geprüft:** Alles kompiliert ohne Clippy-Warnungen. Automatische Tests für die Liste
-  (unsichere Pfade, doppelte Kennungen, falsche Prüfsummen fallen weg) und für SHA-256.
-- **Im Fenster gesehen** (Release-Build, nur virtuelle Displays): Bibliothek und „Entdecken“
-  in Hell, Einstellungen „Allgemein“ (Dunkel und Hell), „Audio“ und „Über“. „Entdecken“ erreicht
-  GitHub und meldet erwartungsgemäß „Server antwortet mit 404“, weil die Sammlung fehlt.
-- **Nicht geprüft:**
-  - Die Sammlung ist noch leer. Herunterladen konnte ich deshalb nicht gegen echte Dateien
-    prüfen.
-  - Teilen habe ich nur gegen einen lokalen Testserver mit nachgebildetem GitHub geprüft:
-    Hochladen aus dem Programm, Fehlermeldungen, Liste der eigenen Einreichungen, Dashboard,
-    Freigeben (Commit-Inhalt), Ablehnen, Sperren. Nicht geprüft: echte GitHub-Anmeldung per
-    Code, das Speichern in der Windows-Anmeldeinformationsverwaltung, der echte Server hinter
-    HTTPS und ein echter Commit ins Repository.
-  - Tonwiedergabe habe ich nicht gehört, und „Stumm, wenn eine andere Anwendung Ton abspielt“
-    habe ich nicht mit einer anderen Anwendung geprüft.
-  - „Media Foundation (Hardware)“ habe ich nicht mit einer Grafikkarte verglichen.
-  - Randbild und Kalibrierung habe ich nur am virtuellen Display angesehen, nicht an deinem
-    TURZX 9,2". Ob die feinen Linien des Gamma-Bilds auf dem echten Panel sauber ankommen
-    (Videos gehen als JPEG hin, Standbilder nicht), ist ungeprüft.
+- **Verified:** Everything compiles without Clippy warnings. Automated tests for the list
+  (unsafe paths, duplicate identifiers, wrong checksums are dropped) and for SHA-256.
+- **Seen in the window** (release build, only virtual displays): library and "Discover"
+  in light mode, settings "General" (dark and light), "Audio" and "About". "Discover" reaches
+  GitHub and, as expected, reports "Server responds with 404", because the collection is missing.
+- **Not verified:**
+  - The collection is still empty. I therefore could not verify downloading against real files.
+  - I only tested sharing against a local test server with a simulated GitHub: uploading from the
+    program, error messages, list of one's own submissions, dashboard, release (commit content),
+    reject, lock. Not verified: real GitHub sign-in via code, saving in the Windows credential
+    manager, the real server behind HTTPS, and a real commit into the repository.
+  - I did not listen to audio playback, and I did not test "Mute when another application plays
+    audio" with another application.
+  - I did not compare "Media Foundation (hardware)" with a graphics card.
+  - I only viewed the border image and calibration on the virtual display, not on your
+    TURZX 9.2". Whether the fine lines of the gamma image come through cleanly on the real panel
+    (videos are sent as JPEG, still images are not) is unverified.
+

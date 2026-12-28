@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Farben, Übersetzung und kleine Bedienelemente (eigene Gestaltung).
+// Colors, translation and small controls (custom design).
 
 export global Pal {
-    // Design „Nachtpult“: dunkles Werkzeug-Grau mit Orange, kaum Rundung, sichtbare Linien.
-    // `light` schaltet auf die helle Fassung; den Akzent wählt man in den Einstellungen.
+    // Design "Night Desk": dark tool gray with orange, hardly any rounding, visible lines.
+    // `light` switches to the light variant; the accent is chosen in the settings.
     in-out property <bool> light: false;
-    // Gewählter Akzent; durchsichtig heißt „Standard“ (Orange)
+    // Chosen accent; transparent means "Standard" (orange)
     in-out property <color> accent-pick: transparent;
     out property <color> default-accent: Pal.light ? #a85400 : #ff9f45;
     out property <color> accent: Pal.accent-pick.alpha == 0 ? Pal.default-accent : Pal.accent-pick;
@@ -31,30 +31,30 @@ export global Pal {
     out property <color> text2: Pal.text;
     out property <color> muted: Pal.light ? #414a57 : #b4bdc9;
     out property <color> dim: Pal.light ? #56606e : #9aa5b3;
-    // Tinte: Hauptknöpfe, Schalter, Regler
+    // Ink: main buttons, switches, sliders
     out property <color> ink: Pal.accent;
     out property <color> ink-hover: Pal.accent.brighter(0.15);
     out property <color> ink-text: Pal.accent-text;
     out property <color> accent-hover: Pal.accent.brighter(0.12);
-    // zarte Fläche in der Akzentfarbe (aktiver Reiter, Auswahl)
+    // Subtle surface in the accent color (active tab, selection)
     out property <color> accent-soft: Pal.accent.with-alpha(Pal.light ? 0.18 : 0.22);
-    // Akzent als Schrift auf dem Hintergrund (gut lesbar in beiden Schemata)
+    // Accent as text on the background (readable in both schemes)
     out property <color> accent2: Pal.accent-pick.alpha == 0 ? Pal.default-accent : Pal.light ? Pal.accent.darker(0.35) : Pal.accent.mix(#ffffff, 0.6);
     out property <color> ok: Pal.light ? #15703a : #6fd39a;
     out property <color> info: Pal.light ? #0369a1 : #7dd3fc;
     out property <color> warn: Pal.light ? #7a5c00 : #f0cf6a;
     out property <color> bad: Pal.light ? #b3261e : #ff7a6b;
-    // Hintergrund von Vorschauen: in beiden Schemata dunkel, wie ein Display.
+    // Background of previews: dark in both schemes, like a display.
     out property <color> black: #0d0f13;
 }
 
-// Gemalte Landschaft hinter dem Fenster (lädt Rust zur Laufzeit).
+// Painted landscape behind the window (loads Rust at runtime).
 export global Scene {
     in property <image> day;
     in property <image> night;
 }
 
-// Zeichen „Zündung“: Displayrahmen, durch den ein Blitz schlägt (eine Farbe).
+// Icon "Ignition": display frame with a bolt striking through it (one color).
 export component Mark inherits Rectangle {
     in property <color> tint: Pal.text;
     in property <length> stroke: 2.2px;
@@ -83,7 +83,7 @@ export component Mark inherits Rectangle {
     }
 }
 
-// Schriftzug „DISPLAY ENGINE“: klein, weit gesperrt.
+// Lettering "DISPLAY ENGINE": small, widely spaced.
 export component Wordmark inherits Text {
     text: "DISPLAY ENGINE";
     color: Pal.text;
@@ -92,7 +92,7 @@ export component Wordmark inherits Text {
     letter-spacing: 4.6px;
 }
 
-// Glasfläche über der Landschaft.
+// Glass surface over the landscape.
 export component Glass inherits Rectangle {
     background: Pal.glass;
     border-radius: 4px;
@@ -103,13 +103,13 @@ export component Glass inherits Rectangle {
     drop-shadow-color: Pal.light ? #1e3a4a1c : #00000040;
 }
 
-// Übersetzung: T.tr("schluessel", T.rev). `rev` ändert sich beim Sprachwechsel.
+// Translation: T.tr("key", T.rev). `rev` changes when the language changes.
 export global T {
     in-out property <int> rev;
     pure callback tr(string, int) -> string;
 }
 
-// Einfache Strich-Symbole, 24×24.
+// Simple line symbols, 24×24.
 export global Icons {
     out property <string> cut: "M7 4 L15.5 16.5 M17 4 L8.5 16.5 M7 16.5 A2 2 0 1 0 7.01 16.5 M17 16.5 A2 2 0 1 0 17.01 16.5";
     out property <string> paste: "M9 4 L15 4 L15 7 L9 7 Z M9 5.5 L5 5.5 L5 21 L19 21 L19 5.5 L15 5.5";
@@ -201,12 +201,12 @@ export component Icon inherits Path {
     height: 18px;
 }
 
-// Hauptknopf in der Akzentfarbe, leicht leuchtend.
+// Main button in the accent color, slightly glowing.
 export component PrimaryButton inherits Rectangle {
     in property <string> text;
     in property <string> icon;
     in property <bool> enabled: true;
-    // Zweite Wahl neben einem anderen Hauptknopf: grau statt Akzent
+    // Second choice next to another main button: gray instead of accent
     in property <bool> secondary;
     property <color> fg: !root.enabled ? Pal.dim : root.secondary ? Pal.text : Pal.ink-text;
     callback clicked;
@@ -248,7 +248,7 @@ export component PrimaryButton inherits Rectangle {
     }
 }
 
-// Zweitknopf (grau, flach), optional mit Symbol.
+// Secondary button (gray, flat), optionally with a symbol.
 export component Button2 inherits Rectangle {
     in property <string> text;
     in property <string> icon;
@@ -294,7 +294,7 @@ export component Button2 inherits Rectangle {
     }
 }
 
-// Runder Symbolknopf (ohne Rahmen, Hintergrund nur beim Überfahren).
+// Round symbol button (no frame, background only on hover).
 export component IconButton inherits Rectangle {
     in property <string> icon;
     in property <string> tooltip;
@@ -318,7 +318,7 @@ export component IconButton inherits Rectangle {
     }
 }
 
-// Segment-Auswahl („Füllen | Ganz | Strecken“).
+// Segment selection ("Fill | Whole | Segments").
 export component Segmented inherits Rectangle {
     in property <[string]> options;
     in-out property <int> index;
@@ -355,7 +355,7 @@ export component Segmented inherits Rectangle {
     }
 }
 
-// Menüs wie ein aufgeräumtes Kontextmenü: Symbolspalte, Text, Zeile über die ganze Breite.
+// Menus like a tidy context menu: symbol column, text, line across the full width.
 export component MenuPanel inherits Rectangle {
     background: Pal.popup;
     border-radius: 6px;
@@ -376,7 +376,7 @@ export component MenuPanel inherits Rectangle {
 export component MenuItem inherits Rectangle {
     in property <string> text;
     in property <string> icon;
-    // Gewählter Eintrag einer Auswahl: Haken in der Symbolspalte
+    // Chosen entry of a selection: check mark in the symbol column
     in property <bool> current;
     in property <bool> icon-column: true;
     callback clicked;
@@ -421,7 +421,7 @@ export component MenuSeparator inherits Rectangle {
     }
 }
 
-// Auswahlliste (wie in SpeedScan Manager): Feld mit Pfeil, darunter eine aufklappende Liste.
+// Selection list (as in SpeedScan Manager): field with arrow, expanding list below it.
 export component Dropdown inherits Rectangle {
     in property <[string]> options;
     in-out property <int> index;
@@ -475,7 +475,7 @@ export component Dropdown inherits Rectangle {
     }
 }
 
-// Schalter (wie SpeedScan Manager: Akzentfarbe mit Haken, wenn an; grau mit ✕, wenn aus).
+// Switch (as in SpeedScan Manager: accent color with check mark when on; gray with ✕ when off).
 export component Toggle inherits Rectangle {
     in-out property <bool> checked;
     callback toggled(bool);
@@ -514,7 +514,7 @@ export component Toggle inherits Rectangle {
     }
 }
 
-// Schieberegler. `changed` kommt bei jeder Bewegung, `released` beim Loslassen.
+// Slider. `changed` fires on every movement, `released` when released.
 export component DSlider inherits Rectangle {
     in-out property <float> value;
     in property <float> minimum: 0;
@@ -572,8 +572,8 @@ export component DSlider inherits Rectangle {
     }
 }
 
-// Karte mit Titel (wie die Einstellungskarten in SpeedScan Manager). Mit `collapsible`
-// lässt sie sich wie ein Eigenschaftsabschnitt einklappen.
+// Card with title (like the settings cards in SpeedScan Manager). With `collapsible` it can be
+// collapsed like a property section.
 export component Card inherits Rectangle {
     in property <string> title;
     in property <bool> collapsible: false;
@@ -634,7 +634,7 @@ export component Card inherits Rectangle {
     }
 }
 
-// Kennzeichen (z. B. Prüfstatus).
+// Badge (e.g. test status).
 export component Badge inherits Rectangle {
     in property <string> text;
     in property <color> tint: Pal.info;
@@ -657,26 +657,26 @@ export component Label inherits Text {
     font-size: 12px;
 }
 
-// Kachelgröße in Bibliothek und „Entdecken“ (kleinste Kantenlänge in px, gespeichert),
-// Breiten der Seitenleisten und Live-Bild der Kachel unter der Maus.
+// Tile size in Library and "Discover" (smallest edge length in px, stored), widths of the sidebars
+// and live image of the tile under the mouse.
 export global Vw {
     in-out property <float> tile: 150;
     callback tile-done();
-    // Breiten in px: Bibliothek rechts und Filter links, „Entdecken“ links und rechts.
+    // Widths in px: Library right and Filter left, "Discover" left and right.
     in-out property <float> lib-right: 344;
     in-out property <float> lib-filter: 200;
     in-out property <float> dc-left: 180;
     in-out property <float> dc-right: 300;
-    // Rechte Spalte eingeklappt (Knopf in der Titelleiste).
+    // Right column collapsed (button in the title bar).
     in-out property <bool> right-collapsed: false;
     callback panes-done();
-    // Kachel unter der Maus („lib:<id>“ oder „dc:<id>“) und ihr Live-Bild mit echten Werten.
+    // Tile under the mouse ("lib:<id>" or "dc:<id>") and its live image with real values.
     callback hover(string, bool);
     in property <string> hover-shown;
     in property <image> hover-frame;
 }
 
-// Griff zum Ändern einer Spaltenbreite. `sign` −1, wenn Ziehen nach links die Spalte verbreitert.
+// Handle for changing a column width. `sign` −1 if dragging to the left widens the column.
 export component Splitter inherits Rectangle {
     in property <float> sign: 1;
     callback drag(length);
@@ -706,18 +706,18 @@ export component Splitter inherits Rectangle {
     }
 }
 
-// Karte für Bibliothek und „Entdecken“: Bild mit runden Ecken, darunter Titel und eine zweite
-// Zeile. Unter der Maus leicht hervorgehoben; Abzeichen und Knöpfe kommen als Kinder darüber
-// (Lage über `img-x`, `img-y`, `img-w`, `img-h`).
+// Card for Library and "Discover": image with rounded corners, below it title and a second line.
+// Slightly highlighted under the mouse; badges and buttons come as children on top (position via
+// `img-x`, `img-y`, `img-w`, `img-h`).
 export component CardShell inherits Rectangle {
     in property <bool> selected;
     in property <image> source;
     in property <bool> has-source;
     in property <string> title;
     in property <string> subtitle;
-    // Platz rechts unten für Herz bzw. Daumen
+    // Space at the bottom right for heart or thumb
     in property <length> footer-right: 0px;
-    // Maus über einem Knopf auf der Karte zählt als über der Karte
+    // Mouse over a button on the card counts as over the card
     in property <bool> hold-hover;
     out property <bool> hovered: ta.has-hover || root.hold-hover;
     out property <length> img-x: 7px;
@@ -792,7 +792,7 @@ export component CardShell inherits Rectangle {
     @children
 }
 
-// Haken für die Mehrfachauswahl (oben links auf einer Kachel).
+// Checkbox for multi-selection (top left on a tile).
 export component CheckDot inherits Rectangle {
     in property <bool> checked;
     out property <bool> hov: cta.has-hover;
@@ -823,7 +823,7 @@ export component CheckDot inherits Rectangle {
     }
 }
 
-// Kleiner dunkler Knopf auf einer Kachel (Installieren, Anzeigen …).
+// Small dark button on a tile (Install, View …).
 export component CardPill inherits Rectangle {
     in property <string> icon;
     in property <string> text;
@@ -867,7 +867,7 @@ export component CardPill inherits Rectangle {
     }
 }
 
-// Regler für die Kachelgröße (neben den Ansichtsknöpfen).
+// Slider for the tile size (next to the view buttons).
 export component TileSizeSlider inherits HorizontalLayout {
     spacing: 6px;
     width: 120px;
@@ -897,7 +897,7 @@ export component TileSizeSlider inherits HorizontalLayout {
     }
 }
 
-// Drehender Kreisbogen: zeigt, dass gerade etwas läuft.
+// Spinning arc: indicates that something is currently running.
 export component Spinner inherits Rectangle {
     in property <color> tint: Pal.accent2;
     width: 16px;
@@ -925,7 +925,7 @@ export component Spinner inherits Rectangle {
     }
 }
 
-// Eigene Bildlaufleiste statt der von Windows: ein schmaler Griff, der unter der Maus breiter wird.
+// Custom scrollbar instead of the Windows one: a thin handle that widens under the mouse.
 component ScrollThumb inherits Rectangle {
     in property <bool> horizontal;
     in property <length> content;
@@ -956,7 +956,7 @@ component ScrollThumb inherits Rectangle {
         pointer-event(e) => {
             if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
                 self.start = root.horizontal ? self.mouse-x : self.mouse-y;
-                // Klick neben den Griff springt dorthin.
+                // Clicking next to the handle jumps there.
                 if self.start < root.at || self.start > root.at + root.len {
                     root.go((self.start - 2px - root.len / 2) / max(1px, root.track - root.len) * root.over);
                 }
@@ -983,7 +983,7 @@ export component ScrollView inherits Rectangle {
     in-out property <length> content-x <=> flick.content-x;
     in-out property <length> content-y <=> flick.content-y;
     in property <bool> mouse-drag-pan-enabled <=> flick.mouse-drag-pan-enabled;
-    // Die alten Namen, die an manchen Stellen noch benutzt werden.
+    // The old names that are still used in some places.
     in-out property <length> viewport-x <=> flick.content-x;
     in-out property <length> viewport-y <=> flick.content-y;
     out property <length> viewport-width <=> flick.content-width;
@@ -1017,15 +1017,15 @@ export component ScrollView inherits Rectangle {
     }
 }
 
-// Rückfragen und Meldungen im eigenen Aussehen (statt der Windows-Fenster).
+// Prompts and messages in the custom look (instead of Windows dialogs).
 export global Ask {
     in-out property <bool> open;
     in property <string> title;
     in property <string> text;
     in property <[string]> buttons;
-    // Der erste Knopf löscht etwas: rot statt Akzent
+    // The first button deletes something: red instead of accent
     in property <bool> danger;
-    // -1 = abgebrochen (Esc oder Klick daneben)
+    // -1 = cancelled (Esc or click beside it)
     callback answer(int);
 }
 
@@ -1056,7 +1056,7 @@ export component AskDialog inherits Rectangle {
                 font-weight: 650;
                 wrap: word-wrap;
             }
-            // Lange Berichte (Export) lassen sich scrollen
+            // Long reports (export) can be scrolled
             Flickable {
                 height: Math.min(body.preferred-height, root.height - 190px);
                 viewport-height: body.preferred-height;
@@ -1073,7 +1073,7 @@ export component AskDialog inherits Rectangle {
                 spacing: 8px;
                 alignment: end;
                 for b[i] in Ask.buttons: Rectangle {
-                    // Der wichtigste Knopf steht rechts
+                    // The most important button is on the right
                     property <int> n: Ask.buttons.length - 1 - i;
                     property <bool> main: self.n == 0;
                     height: 34px;
@@ -1118,8 +1118,8 @@ export component AskDialog inherits Rectangle {
     }
 }
 
-// Kleines Zeichen oben rechts auf einer Kachel (grüner Punkt bzw. Warnung). Erst unter der
-// Maus klappt es zur Beschriftung auf; `right` ist die rechte Kante, an der es hängt.
+// Small marker at the top right on a tile (green dot or warning). It only expands into a label
+// under the mouse; `right` is the edge it hangs from.
 export component TileMark inherits Rectangle {
     in property <string> text;
     in property <bool> warn;

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Bildkodierung für TURZX-Displays.
+//! Image encoding for TURZX displays.
 //!
-//! - PNG immer als RGBA (Farbtyp 6): mit RGB verrechnet sich der Decoder (libre-panel, geprüft).
-//! - JPEG-Breite in 16er-Blöcken; beim 9,2" 464 statt 480 (libre-panel nach turzx-linux).
-//! - Nutzlast höchstens 950 000 Byte (Grenze aus TurzxOpenSource für Bilder).
+//! - PNG always as RGBA (color type 6): RGB is cheaper for the decoder (libre-panel, verified).
+//! - JPEG width in blocks of 16; on the 9.2" 464 instead of 480 (libre-panel after turzx-linux).
+//! - Payload at most 950 000 bytes (limit from TurzxOpenSource for images).
 
 use image::RgbaImage;
 
 pub const MAX_PAYLOAD: usize = 950_000;
-/// Wie oft der Windows-Kodierer ausgefallen ist (für das Messprotokoll).
+/// How often the Windows encoder has failed (for the measurement log).
 pub static FALLBACKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 const JPEG_QUALITIES: [u8; 4] = [90, 75, 60, 45];
 
@@ -39,24 +39,23 @@ pub fn png_rgba(img: &RgbaImage) -> Result<Vec<u8>, EncodeError> {
     Ok(out)
 }
 
-/// Völlig durchsichtiges PNG, um die obere Ebene zu leeren.
+/// Completely transparent PNG, to clear the upper layer.
 pub fn transparent_png(width: u32, height: u32) -> Result<Vec<u8>, EncodeError> {
     png_rgba(&RgbaImage::new(width, height))
 }
 
-/// Breite für JPEG-Bilder: aus dem Katalog, sonst auf 16 aufgerundet (ungeprüft).
+/// Width for JPEG images: from the catalog, otherwise rounded up to 16 (unverified).
 pub fn jpeg_width(catalog_width: Option<u32>, framebuffer_width: u32) -> u32 {
     catalog_width.unwrap_or(framebuffer_width.div_ceil(16) * 16)
 }
 
-/// JPEG der ersten `width` Spalten (fehlende Spalten schwarz), 4:2:0 (packt fast doppelt so
-/// schnell wie 4:4:4), Qualität absteigend,
-/// bis es unter `MAX_PAYLOAD` passt.
+/// JPEG of the first `width` columns (missing columns black), 4:2:0 (packs almost twice as fast as
+/// 4:4:4), quality descending, until it fits under `MAX_PAYLOAD`.
 pub fn jpeg(img: &RgbaImage, width: u32) -> Result<Vec<u8>, EncodeError> {
     jpeg_max(img, width, MAX_PAYLOAD)
 }
 
-/// Wie `jpeg`, mit eigener Obergrenze in Byte.
+/// Like `jpeg`, with its own limit in bytes.
 pub fn jpeg_max(img: &RgbaImage, width: u32, max: usize) -> Result<Vec<u8>, EncodeError> {
     #[cfg(windows)]
     for q in JPEG_QUALITIES {

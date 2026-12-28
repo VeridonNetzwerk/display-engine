@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Uhrzeit und Datum nach festen Mustern, mit eigenen Monats- und Tagesnamen (DE/EN).
+//! Time and date according to fixed patterns, with custom month and day names (DE/EN).
 
 use crate::model::ClockFormat;
 
@@ -8,7 +8,7 @@ pub struct LocalTime {
     pub year: u16,
     pub month: u8,
     pub day: u8,
-    /// 0 = Sonntag
+    /// 0 = Sunday
     pub weekday: u8,
     pub hour: u8,
     pub minute: u8,
@@ -62,12 +62,12 @@ const MONTHS_EN: [&str; 12] = [
     "December",
 ];
 
-/// Namen und Datumsmuster einer Sprache (aus den Sprachdateien der Oberfläche).
-/// Muster: `{d}` Tag, `{m}` Monat (beide zweistellig), `{y}` Jahr, `{day}` Tag ohne
-/// führende Null, `{weekday}` Wochentag, `{month}` Monatsname.
+/// Names and date pattern of a language (from the language files of the interface). Pattern: `{d}`
+/// day, `{m}` month (both two digits), `{y}` year, `{day}` day without leading zero, `{weekday}`
+/// weekday, `{month}` month name.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Names {
-    /// Ab Sonntag.
+    /// Starting from Sunday.
     pub days: [String; 7],
     pub days_short: [String; 7],
     pub months: [String; 12],
@@ -77,7 +77,7 @@ pub struct Names {
 
 static NAMES: std::sync::RwLock<Option<Names>> = std::sync::RwLock::new(None);
 
-/// Namen für alle folgenden Uhr-Ebenen; `None`: eingebaute Namen (Deutsch/Englisch).
+/// Names for all following clock levels; `None`: built-in names (German/English).
 pub fn set_names(n: Option<Names>) {
     if let Ok(mut g) = NAMES.write() {
         *g = n;
@@ -140,7 +140,7 @@ pub fn format(t: &LocalTime, f: ClockFormat, de: bool) -> String {
     }
 }
 
-/// Aktuelle Ortszeit.
+/// Current local time.
 #[cfg(windows)]
 pub fn now() -> LocalTime {
     let s = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };

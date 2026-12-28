@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// „Auf „Entdecken“ teilen“: mit GitHub anmelden, Angaben eintragen, hochladen.
-// Öffentlich wird ein Theme erst nach der Prüfung von Hand.
+// "Share via "Discover": sign in with GitHub, enter details, upload. A theme only becomes public
+// after manual review.
 
 import { LineEdit, TextEdit, CheckBox } from "std-widgets.slint";
 import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label } from "theme.slint";
 
 export struct ShSub {
     title: string,
-    // 0 wartet, 1 freigegeben, 2 abgelehnt
+    // 0 pending, 1 approved, 2 rejected
     status: int,
     reason: string,
 }
 
-// Eintrag der Auswahlliste: vorhandene Antwort mit Anzahl Themes und deren Likes, oder neu anlegen.
+// Entry in the selection list: existing answer with number of themes and their likes, or create a
+// new one.
 export struct ShOpt {
     text: string,
     count: int,
@@ -20,58 +21,58 @@ export struct ShOpt {
     new: bool,
 }
 
-// Eine Frage des Fragebogens (alle freiwillig).
+// A question from the questionnaire (all optional).
 export struct ShQ {
     key: string,
     label: string,
     hint: string,
-    // Gewählte Antworten (Tags, mehrere möglich)
+    // Selected answers (tags, multiple possible)
     values: [string],
-    // Gerade getippt, noch kein Tag (Enter oder Komma macht einen daraus)
+    // Just typed, not yet a tag (Enter or comma turns it into one)
     text: string,
-    // Auswahlliste: häufige Antworten anderer Themes, beim Tippen die passenden
+    // Selection list: frequent answers from other themes, the matching ones while typing
     options: [ShOpt],
 }
 
 
 export global Sh {
     in-out property <bool> open;
-    // 0 Theme teilen, 1 nur anmelden (zum Bewerten in „Entdecken“)
+    // 0 share theme, 1 only sign in (to rate in "Discover")
     in property <int> purpose;
-    // 0 lädt, 1 nicht angemeldet, 2 Code bestätigen, 3 Formular, 4 lädt hoch, 5 gesendet, 6 nicht verfügbar
+    // 0 loading, 1 not signed in, 2 confirm code, 3 form, 4 uploading, 5 sent, 6 unavailable
     in-out property <int> stage;
     in property <string> theme-name;
     in property <image> preview;
     in property <bool> has-preview;
     in property <string> login;
     in property <string> code;
-    // Code wurde in die Zwischenablage kopiert.
+    // Code was copied to the clipboard.
     in-out property <bool> copied;
     in property <string> message;
     in property <bool> message-error;
     in-out property <string> title;
     in-out property <string> description;
     in-out property <string> tags;
-    // Nummer in CATEGORIES
-    // Gewählte Kategorien (Namen), Suchtext, Auswahlliste, höchstens so viele
+    // Number in CATEGORIES Selected categories (names), search text, selection list, at most that
+    // many
     in property <[string]> cats;
     in-out property <string> cat-text;
     in property <[ShOpt]> cat-options;
     in property <int> cat-max: 3;
-    // Fragebogen zur Kategorie und Farben (Tags, mehrere je Frage)
+    // Questionnaire for category and colors (tags, multiple per question)
     in-out property <[ShQ]> questions;
     callback cat-typed(string);
     callback cat-add(string);
     callback cat-remove(string);
-    // Eingabe einer Frage geändert / Tag hinzufügen / Tag entfernen
+    // Input of a question changed / add tag / remove tag
     callback typed(int, string);
     callback add-tag(int, string);
     callback remove-tag(int, string);
-    // Fenster mit den Bedingungen (Lizenz, Rechte, Ablauf) offen
+    // Window with the terms (license, rights, expiry) open
     in-out property <bool> terms-open;
-    // Umgewandelt aus einem fremden Format (leer: eigenes Theme).
+    // Converted from a foreign format (empty: own theme).
     in property <string> origin;
-    // Fork: „Name“ (von Urheber) des Vorbilds, leer: kein Fork
+    // Fork: "Name" (by author) of the original, empty: no fork
     in property <string> fork;
     in-out property <string> original-author;
     in property <[ShSub]> subs;
@@ -82,11 +83,11 @@ export global Sh {
     callback submit();
     callback close();
     callback again();
-    // Formular geändert (Entwurf speichern)
+    // Form changed (save draft)
     callback changed();
 }
 
-// Gewählter Tag mit × zum Entfernen.
+// Selected tag with × to remove it.
 component TagChip inherits Rectangle {
     in property <string> text;
     in property <bool> enabled: true;
@@ -129,7 +130,7 @@ component TagChip inherits Rectangle {
     }
 }
 
-// Runder Knopf „+ Hinzufügen“ (wie bei Medal unter jeder Frage).
+// Round button "+ Add" (as with Medal under each question).
 component AddPill inherits Rectangle {
     in property <string> text;
     in property <bool> enabled: true;
@@ -169,8 +170,8 @@ component AddPill inherits Rectangle {
     }
 }
 
-// Suchfeld mit Liste darunter: vorhandene Antworten (mit Anzahl) oder neu anlegen.
-// Ausgewählt wird nur aus der Liste (Klick oder Enter für den obersten Eintrag).
+// Search field with list below: existing answers (with count) or create new. Only selected from the
+// list (click or Enter for the top entry).
 component TagSearch inherits VerticalLayout {
     in-out property <string> text;
     in property <[ShOpt]> options;
@@ -324,7 +325,7 @@ export component ShareDialog inherits Rectangle {
         clip: true;
         TouchArea { }
         VerticalLayout {
-            // ---- Kopf ----
+            // ---- Header ----
             Rectangle {
                 height: 52px;
                 background: Pal.header;
@@ -418,7 +419,7 @@ export component ShareDialog inherits Rectangle {
                             }
                         }
                     }
-                    // ---- Laden / nicht verfügbar ----
+                    // ---- Loading / unavailable ----
                     if Sh.stage == 0: Label {
                         text: T.tr("sh.loading", T.rev);
                         horizontal-alignment: center;
@@ -438,7 +439,7 @@ export component ShareDialog inherits Rectangle {
                             horizontal-stretch: 1;
                         }
                     }
-                    // ---- Anmelden ----
+                    // ---- Sign in ----
                     if Sh.stage == 1: VerticalLayout {
                         spacing: 10px;
                         Text {
@@ -482,7 +483,7 @@ export component ShareDialog inherits Rectangle {
                                 border-radius: 4px;
                                 width: ct.preferred-width + 36px;
                                 height: 56px;
-                                // Auswählbar, damit man den Code auch markieren kann.
+                                // Selectable, so that the code can also be marked.
                                 ct := TextInput {
                                     x: 18px;
                                     width: self.preferred-width;
@@ -520,7 +521,7 @@ export component ShareDialog inherits Rectangle {
                             font-size: 12px;
                         }
                     }
-                    // ---- Formular ----
+                    // ---- Form ----
                     if Sh.stage == 3 || Sh.stage == 4: VerticalLayout {
                         spacing: 12px;
                         Field {
@@ -556,7 +557,8 @@ export component ShareDialog inherits Rectangle {
                                 }
                             }
                         }
-                        // Kategorien wie die Fragen: Chips, „+ Hinzufügen“, Suchliste. Mehrere möglich.
+                        // Categories like the questions: chips, "+ Add", search list. Multiple
+                        // possible.
                         VerticalLayout {
                             property <bool> open;
                             spacing: 6px;
@@ -605,7 +607,7 @@ export component ShareDialog inherits Rectangle {
                                 }
                             }
                         }
-                        // ---- Fragebogen: freiwillig, macht das Theme in „Entdecken“ auffindbar ----
+                        // ---- Questionnaire: optional, makes the theme findable in "Discover" ----
                         if Sh.questions.length > 0: Rectangle {
                             background: Pal.card2;
                             border-radius: 4px;
@@ -678,7 +680,7 @@ export component ShareDialog inherits Rectangle {
                             wrap: word-wrap;
                             font-size: 12px;
                         }
-                        // Umgewandelte Themes: Wer hat das Original gemacht?
+                        // Converted themes: Who made the original?
                         if Sh.origin != "": VerticalLayout {
                             spacing: 8px;
                             Label {
@@ -708,7 +710,7 @@ export component ShareDialog inherits Rectangle {
                                     Sh.submit();
                                 }
                             }
-                            // „Mit „Hochladen“ akzeptierst du die Bedingungen.“ – Bedingungen ist ein Link.
+                            // "By clicking "Upload" you accept the terms." – terms is a link.
                             HorizontalLayout {
                                 horizontal-stretch: 1;
                                 alignment: start;
@@ -772,7 +774,7 @@ export component ShareDialog inherits Rectangle {
                         wrap: word-wrap;
                         font-size: 13px;
                     }
-                    // ---- Eigene Einreichungen ----
+                    // ---- Own submissions ----
                     if Sh.subs.length > 0 && Sh.stage >= 3 && Sh.stage <= 5: VerticalLayout {
                         spacing: 6px;
                         Rectangle {
@@ -811,7 +813,7 @@ export component ShareDialog inherits Rectangle {
                 }
             }
         }
-        // ---- Bedingungen: was „Hochladen“ bedeutet ----
+        // ---- Terms: what "Upload" means ----
         if Sh.terms-open: Rectangle {
             x: 0;
             y: 0;

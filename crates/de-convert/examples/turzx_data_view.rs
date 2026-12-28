@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Entwicklerwerkzeug: `.data` umwandeln, mit Beispielwerten zeichnen und die Zeichenzellen
-//! der Werte aus der Datei (posX/posY, interval × strLen, H) rot darüberlegen; doppelt groß.
+//! Developer tool: convert `.data`, draw with example values and overlay the drawing cells on top
+//! of the values from the file (posX/posY, interval × strLen, H); double size.
 use de_convert::nrbf::{Graph, Object, Value};
 
 fn list<'a>(g: &'a Graph, o: &'a Object, n: &str) -> Vec<&'a Object> {

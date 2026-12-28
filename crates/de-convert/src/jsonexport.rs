@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Export als libre-panel-Theme (Ordner mit `theme.json`) und als Bezel-Theme (`.bezeltheme`).
+//! Export as a libre-panel theme (folder with `theme.json`) and as a Bezel theme (`.bezeltheme`).
 //!
-//! Feldnamen und Bedeutungen laut `docs/THEMES.md` von libre-panel und
-//! `crates/bezel-themes/src/dto.rs` von Bezel (beide GPL-3.0); Code wurde nicht übernommen.
-//! Beide Formate kennen Bilder, Texte, Uhr, Messwerte, Balken, Ringe, Verläufe und Flächen,
-//! deshalb bleiben die Ebenen einzeln erhalten (nichts wird zu einem Bild gerendert).
-//! Mit den Programmen selbst ist das Ergebnis nicht geprüft; das steht auch im Bericht.
+//! Field names and meanings according to `docs/THEMES.md` from libre-panel and
+//! `crates/bezel-themes/src/dto.rs` from Bezel (both GPL-3.0); no code was taken over.
+//! Both formats know images, texts, clock, measurements, bars, rings, gradients and areas, so the
+//! layers are kept individually (nothing is rendered into an image). The result has not been
+//! verified with the programs themselves; this is also stated in the report.
 
 use crate::{ConvertError, Report};
 use de_theme::Package;
@@ -15,13 +15,13 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::Path;
 
-/// `#rrggbbaa` (klein), wie Bezel schreibt; libre-panel liest es auch.
+/// `#rrggbbaa` (lowercase), as Bezel writes it; libre-panel reads it as well.
 fn color(c: &str) -> String {
     let [r, g, b, a] = parse_color(c).unwrap_or([255, 255, 255, 255]);
     format!("#{r:02x}{g:02x}{b:02x}{a:02x}")
 }
 
-/// Muster für Uhr und Datum (bei beiden strftime-artig). `bool`: genau gleich.
+/// Pattern for clock and date (strftime-like in both). `bool`: exactly the same.
 fn clock_pattern(f: ClockFormat) -> (&'static str, bool) {
     match f {
         ClockFormat::Time => ("%H:%M", true),
@@ -41,7 +41,7 @@ fn clock_pattern(f: ClockFormat) -> (&'static str, bool) {
     }
 }
 
-/// Größen in Pixeln der Leinwand.
+/// Sizes in pixels of the canvas.
 struct Px {
     w: f32,
     h: f32,
@@ -58,7 +58,7 @@ impl Px {
     }
 }
 
-/// Gemeinsame Angaben einer Ebene: Name, ob sie zählt, und was an Effekten verloren geht.
+/// Common properties of a layer: name, whether it counts, and what is lost among the effects.
 fn entry_info(i: usize, e: &LayerEntry, why: &mut Vec<(&'static str, &'static str)>) -> String {
     let fx = &e.fx;
     if fx.anim != Default::default() {
@@ -101,7 +101,7 @@ fn write_file(path: &Path, bytes: &[u8]) -> Result<(), ConvertError> {
 
 // ---------------------------------------------------------------------- libre-panel
 
-/// Display-Engine-Sensor → libre-panel. `bool`: genau gleich.
+/// Display Engine sensor → libre-panel. `bool`: exactly the same.
 fn lp_sensor(s: &str) -> Option<(String, bool)> {
     let exact = |k: &str| Some((k.to_string(), true));
     match s {
@@ -114,7 +114,7 @@ fn lp_sensor(s: &str) -> Option<(String, bool)> {
         "gpu.vram.used" => exact("gpu.mem.used"),
         "gpu.vram.total" => exact("gpu.mem.total"),
         "uptime" => exact("sys.uptime"),
-        // libre-panel kennt nur „das“ Laufwerk (Systemlaufwerk).
+        // libre-panel only knows "the" drive (system drive).
         "disk.C.load" | "disk.C.used" | "disk.C.total" => {
             Some((format!("disk.{}", &s[7..]), false))
         }
@@ -128,7 +128,7 @@ fn lp_sensor(s: &str) -> Option<(String, bool)> {
     }
 }
 
-/// Format eines Messwerts für libre-panel. `bool`: genau gleich.
+/// Format of a measurement value for libre-panel. `bool`: exactly the same.
 fn lp_format(sensor: &str, f: ValueFormat) -> (String, bool) {
     let bytes = matches!(
         sensor,
@@ -158,7 +158,7 @@ struct LpOut {
 }
 
 impl LpOut {
-    /// Schrift und Textfelder: `x` hängt an `align`, `y` ist die Oberkante der Zeile.
+    /// Font and text fields: `x` depends on `align`, `y` is the top edge of the line.
     fn text_fields(
         &mut self,
         pkg: &Package,
@@ -168,7 +168,8 @@ impl LpOut {
     ) -> serde_json::Map<String, Value> {
         let (x, y, w, h) = self.px.r(rect);
         let size = (st.size * self.px.h).round().max(1.0);
-        // Display Engine setzt die Zeile senkrecht mittig ins Rechteck (Zeilenhöhe 1,25 em).
+        // Display Engine places the line vertically centered in the rectangle (line height 1.25
+        // em).
         let top = (y + (h - size * 1.25) / 2.0).round();
         let (ax, align) = match st.align {
             Align::Left => (x, "left"),
@@ -205,7 +206,7 @@ impl LpOut {
     }
 }
 
-/// Theme als libre-panel-Theme in den Ordner `dir` schreiben (`theme.json` + `assets/`).
+/// Write the theme as a libre-panel theme into the folder `dir` (`theme.json` + `assets/`).
 pub fn export_libre_panel(pkg: &Package, dir: &Path) -> Result<Report, ConvertError> {
     let t = &pkg.theme;
     let mut report = Report::default();
@@ -360,7 +361,7 @@ pub fn export_libre_panel(pkg: &Package, dir: &Path) -> Result<Report, ConvertEr
                 }
                 w.extend(out.text_fields(pkg, rect, style, &mut why));
                 w.insert("sensor".into(), json!(key));
-                // Klammern im festen Text würden als Platzhalter gelesen.
+                // Brackets in fixed text would be read as placeholders.
                 let esc = |s: &str| s.replace('{', "(").replace('}', ")");
                 w.insert(
                     "format".into(),
@@ -432,7 +433,7 @@ pub fn export_libre_panel(pkg: &Package, dir: &Path) -> Result<Report, ConvertEr
                     ));
                 }
                 rect_of(rect, &mut w);
-                // libre-panel: Grad im Uhrzeigersinn ab 3 Uhr; Display Engine: ab 12 Uhr.
+                // libre-panel: degrees clockwise from 3 o'clock; Display Engine: from 12 o'clock.
                 let s = start - 90.0;
                 w.insert("sensor".into(), json!(key));
                 w.insert("min".into(), json!(min));
@@ -520,7 +521,7 @@ pub fn export_libre_panel(pkg: &Package, dir: &Path) -> Result<Report, ConvertEr
     Ok(report)
 }
 
-/// Was beide Formate nicht kennen.
+/// What both formats do not know.
 fn lost_extras(pkg: &Package, report: &mut Report) {
     if !pkg.theme.properties.is_empty() {
         report.note(
@@ -539,7 +540,7 @@ fn lost_extras(pkg: &Package, report: &mut Report) {
 
 // ---------------------------------------------------------------------- Bezel
 
-/// Display-Engine-Sensor → Bezel. `bool`: genau gleich.
+/// Display Engine sensor → Bezel. `bool`: exactly the same.
 fn bz_sensor(s: &str) -> Option<(&'static str, bool)> {
     Some(match s {
         "cpu.load" => ("cpu.usage", true),
@@ -558,7 +559,7 @@ fn bz_sensor(s: &str) -> Option<(&'static str, bool)> {
         "net.down" => ("net.down", true),
         "net.up" => ("net.up", true),
         "uptime" => ("system.uptime", true),
-        // Bezel kennt das Hauptlaufwerk als „root“.
+        // Bezel knows the main drive as "root".
         "disk.C.used" => ("disk.root.used", false),
         "disk.C.total" => ("disk.root.total", false),
         "disk.C.free" => ("disk.root.free", false),
@@ -603,8 +604,8 @@ fn bz_style(
     })
 }
 
-/// Theme als Bezel-Theme schreiben: `.bezeltheme` (Zip) oder, bei anderer Endung, ein
-/// Ordner mit `theme.json` und `assets/`.
+/// Write the theme as a Bezel theme: `.bezeltheme` (zip) or, with a different extension, a folder
+/// with `theme.json` and `assets/`.
 pub fn export_bezel(pkg: &Package, out_path: &Path) -> Result<Report, ConvertError> {
     let t = &pkg.theme;
     let mut report = Report::default();
@@ -799,7 +800,7 @@ pub fn export_bezel(pkg: &Package, out_path: &Path) -> Result<Report, ConvertErr
                         "main drive instead of drive C:",
                     ));
                 }
-                // Bezel zählt wie Display Engine ab 12 Uhr im Uhrzeigersinn.
+                // Bezel counts clockwise from 12 o'clock like Display Engine.
                 json!({
                     "type": "ring",
                     "binding": bz_binding(key, *min, *max),
@@ -913,7 +914,7 @@ mod tests {
 
     #[test]
     fn sensor_tables_match_the_importers() {
-        // Was hier hinausgeht, muss der eigene Import wieder genauso lesen.
+        // What goes beyond this must be read again in exactly the same way by the own import.
         for s in [
             "cpu.load",
             "cpu.clock",

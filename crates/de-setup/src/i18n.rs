@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Texte des Installers: `lang/<code>.json` (Schlüssel → Text), Deutsch ist die Quelle.
-//! Fehlt ein Schlüssel, kommt Englisch, dann Deutsch. Halb übersetzte Sprachen stehen nicht
-//! zur Auswahl (siehe [`available`]).
+//! Installer texts: `lang/<code>.json` (key → text), German is the source. If a key is missing,
+//! English is used, then German. Half-translated languages are not offered for selection (see
+//! [`available`]).
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -10,7 +10,7 @@ use std::sync::{Mutex, OnceLock};
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 static VERSIONS: Mutex<(String, String)> = Mutex::new((String::new(), String::new()));
 
-/// (Code wie in Display Engine, Name in der eigenen Sprache, Inhalt der Datei)
+/// (Code as in Display Engine, name in the respective language, contents of the file)
 pub const LANGS: [(&str, &str, &str); 14] = [
     ("de", "Deutsch", include_str!("../lang/de.json")),
     ("en", "English", include_str!("../lang/en.json")),
@@ -32,7 +32,7 @@ pub const LANGS: [(&str, &str, &str); 14] = [
     ("zh-TW", "繁體中文", include_str!("../lang/zh-TW.json")),
 ];
 
-/// Ab diesem Anteil übersetzter Texte steht eine Sprache zur Auswahl.
+/// From this proportion of translated texts onward, a language is offered for selection.
 const MIN_COVERAGE: f32 = 0.9;
 
 fn tables() -> &'static Vec<HashMap<String, String>> {
@@ -52,7 +52,7 @@ fn tables() -> &'static Vec<HashMap<String, String>> {
     })
 }
 
-/// Sprache nach ihrer Nummer in [`LANGS`].
+/// Language by its number in [`LANGS`].
 pub fn set(index: usize) {
     CURRENT.store(index.min(LANGS.len() - 1) as u8, Ordering::Relaxed);
 }
@@ -68,14 +68,15 @@ fn coverage(i: usize) -> f32 {
     have as f32 / de.len().max(1) as f32
 }
 
-/// Nummern der Sprachen zur Auswahl: Deutsch, Englisch und ausreichend übersetzte.
+/// Numbers of the languages offered for selection: German, English and sufficiently translated
+/// ones.
 pub fn available() -> Vec<usize> {
     (0..LANGS.len())
         .filter(|i| *i < 2 || coverage(*i) >= MIN_COVERAGE)
         .collect()
 }
 
-/// Wie `available`, aber die Sprache selbst, wenn sie übersetzt ist, sonst Englisch.
+/// Like `available`, but the language itself if it is translated, otherwise English.
 pub fn usable(index: usize) -> usize {
     if available().contains(&index) {
         index
@@ -84,7 +85,7 @@ pub fn usable(index: usize) -> usize {
     }
 }
 
-/// Versionen für `{old}` (installiert) und `{new}` (dieser Installer).
+/// Versions for `{old}` (installed) and `{new}` (this installer).
 pub fn set_versions(old: &str, new: &str) {
     if let Ok(mut v) = VERSIONS.lock() {
         *v = (old.to_string(), new.to_string());

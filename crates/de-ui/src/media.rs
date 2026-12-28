@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Erstes Bild eines Bibliothekseintrags laden (mit Größengrenze) und Vorschaubilder.
+//! Load the first image of a library entry (with size limit) and thumbnails.
 
 use de_core::library::{Item, Kind};
 use de_media::MediaError;
@@ -35,8 +35,8 @@ fn address(item: &Item) -> Result<&str, LoadError> {
         .ok_or_else(|| LoadError::Unreadable("Adresse fehlt".into()))
 }
 
-/// Erstes Bild: Standbild, erstes GIF-/Videobild, erstes Diashow-Bild, die geladene Webseite
-/// (in `size`, der sichtbaren Displaygröße) oder das Fenster.
+/// First image: still image, first GIF/video frame, first slideshow image, the loaded web page (in
+/// `size`, the visible display size) or the window.
 pub fn load_first(item: &Item, size: (u32, u32)) -> Result<RgbaImage, LoadError> {
     use de_media::FrameSource;
     match item.kind {
@@ -62,7 +62,7 @@ pub fn load_first(item: &Item, size: (u32, u32)) -> Result<RgbaImage, LoadError>
             );
             match s.next_frame() {
                 Ok(f) => Ok(f.image),
-                // Ein festes Programm startet erst beim Anzeigen: bis dahin dunkel.
+                // A fixed program only starts when displayed: dark until then.
                 Err(_) if item.pinned => Ok(RgbaImage::from_pixel(
                     size.0.max(1),
                     size.1.max(1),
@@ -74,10 +74,10 @@ pub fn load_first(item: &Item, size: (u32, u32)) -> Result<RgbaImage, LoadError>
     }
 }
 
-/// Standbild für Kacheln: bei Themes ohne eigene Einstellungen das eingebettete
-/// `preview.png`, wenn es in voller Theme-Größe vorliegt (ältere Dateien haben nur 480 Pixel
-/// Breite und werden wie bisher gerendert). Spart das Laden aller Bilder und Videos des Themes.
-/// Sonst wie [`load_first`].
+/// Still image for tiles: for themes without their own settings, the embedded
+/// `preview.png`, if it is available at full theme size (older files only have 480 pixels
+/// of width and are rendered as before). Saves loading all images and videos of the theme.
+/// Otherwise like [`load_first`].
 pub fn load_still(item: &Item, size: (u32, u32)) -> Result<RgbaImage, LoadError> {
     if item.kind == Kind::Theme && item.props.is_empty() {
         let canvas = de_theme::Package::load_theme_only(&item.path)
@@ -105,8 +105,8 @@ pub fn load_still(item: &Item, size: (u32, u32)) -> Result<RgbaImage, LoadError>
     load_first(item, size)
 }
 
-/// Platzhalter für Kacheln von Webseiten (ein Browser je Kachel wäre zu teuer) und
-/// geschlossenen Fenstern: ruhiger Verlauf in den Farben der Oberfläche.
+/// Placeholder for tiles of web pages (a browser per tile would be too expensive) and closed
+/// windows: calm gradient in the colors of the interface.
 pub fn placeholder(w: u32, h: u32) -> RgbaImage {
     let (a, b) = ([27.0f32, 29.0, 42.0], [109.0f32, 91.0, 255.0]);
     RgbaImage::from_fn(w, h, |x, y| {
@@ -116,14 +116,14 @@ pub fn placeholder(w: u32, h: u32) -> RgbaImage {
     })
 }
 
-/// Kürzeste Seite eines Vorschaubilds: Die Kacheln schneiden quadratisch aus, bei breiten
-/// Themes (1920 × 480) ist also die kurze Seite zu sehen. Mit Reserve für 150 % Anzeigegröße.
+/// Shortest side of a thumbnail: The tiles crop to a square, so for wide themes (1920 × 480) the
+/// short side is what is shown. With a margin for 150 % display size.
 pub const THUMB_SHORT: u32 = 320;
-/// Obergrenze der langen Seite (Speicher).
+/// Upper limit of the long side (memory).
 pub const THUMB_LONG_MAX: u32 = 1280;
 
-/// Vorschaubild und die Originalgröße. Lange Seite mindestens `max`, kurze Seite mindestens
-/// [`THUMB_SHORT`] (lange Seite höchstens [`THUMB_LONG_MAX`]), nie größer als das Original.
+/// Thumbnail and the original size. Long side at least `max`, short side at least [`THUMB_SHORT`]
+/// (long side at most [`THUMB_LONG_MAX`]), never larger than the original.
 pub fn thumbnail(item: &Item, max: u32) -> Result<(RgbaImage, (u32, u32)), LoadError> {
     let img = match item.kind {
         Kind::Web => placeholder(max, max / 4),
@@ -139,7 +139,7 @@ pub fn thumbnail(item: &Item, max: u32) -> Result<(RgbaImage, (u32, u32)), LoadE
     Ok((image::imageops::thumbnail(&img, tw, th), dims))
 }
 
-/// Zielgröße eines Vorschaubilds (siehe [`thumbnail`]).
+/// Target size of a thumbnail (see [`thumbnail`]).
 pub fn thumb_size(w: u32, h: u32, max: u32) -> (u32, u32) {
     let (long, short) = (w.max(h).max(1) as f32, w.min(h).max(1) as f32);
     let s = (max as f32 / long)
@@ -161,7 +161,7 @@ mod thumb_tests {
         assert_eq!(thumb_size(1920, 480, 360), (1280, 320));
         assert_eq!(thumb_size(480, 1920, 360), (320, 1280));
         assert_eq!(thumb_size(1920, 1080, 360), (569, 320));
-        // nie vergrößern
+        // never upscale
         assert_eq!(thumb_size(200, 100, 360), (200, 100));
     }
 }
@@ -194,14 +194,14 @@ mod still_tests {
         assert_eq!(img.dimensions(), (1920, 480));
         assert_eq!(img.get_pixel(10, 10).0, [255, 0, 0, 255]);
 
-        // Alte Datei mit 480 Pixel breiter Vorschau: wird wie bisher gerendert.
+        // Old file with 480-pixel-wide preview: rendered as before.
         let small = RgbaImage::from_pixel(480, 120, Rgba([255, 0, 0, 255]));
         let item = theme_item(&dir, "old.detheme", &small);
         let img = load_still(&item, (0, 0)).unwrap();
         assert_eq!(img.dimensions(), (1920, 480));
         assert_ne!(img.get_pixel(10, 10).0, [255, 0, 0, 255]);
 
-        // Eigene Einstellungen im Eintrag: immer rendern.
+        // Own settings in the entry: always render.
         let mut item = theme_item(&dir, "props.detheme", &red);
         item.props.insert("x".into(), "1".into());
         assert_ne!(

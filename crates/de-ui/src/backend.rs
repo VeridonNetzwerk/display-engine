@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Echte Hardware für die Engine: USB-Geräte aus dem Katalog plus virtuelle Displays.
+//! Real hardware for the engine: USB devices from the catalog plus virtual displays.
 
 use crate::engine::{Backend, DeviceInfo, OpenError, Opened};
 use de_devices::catalog::{Catalog, Family, Model};
@@ -13,8 +13,8 @@ use std::collections::HashMap;
 
 pub const VIRTUAL_PREFIX: &str = "virtual:";
 
-/// Kennungen der virtuellen Displays: `virtual:<modell>`, weitere gleichen Modells
-/// `virtual:<modell>#2`, `#3` … So behält jedes seine Einstellungen.
+/// Identifiers of the virtual displays: `virtual:<model>`, further ones of the same model
+/// `virtual:<model>#2`, `#3` … This way each keeps its own settings.
 pub fn virtual_keys(models: &[String]) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for (i, m) in models.iter().enumerate() {
@@ -34,10 +34,10 @@ pub struct UsbBackend {
     virtual_models: Vec<String>,
     found: Vec<Found>,
     serial: Vec<SerialFound>,
-    /// Rev.-C-Displays, die dieses Programm aufgeweckt hat: neuer Port → alte Kennung und
-    /// Modell. Nach dem Aufwecken melden sie sich alle gleich, die Größe kennt nur der Katalog.
+    /// Rev.-C displays that woke up this program: new port → old identifier and model. After waking
+    /// up they all report the same thing; only the catalog knows the size.
     woken: HashMap<String, (String, Model)>,
-    /// `false`: nur das virtuelle Display (zum Ausprobieren, kein USB-Zugriff).
+    /// `false`: only the virtual display (for trying things out, no USB access).
     usb: bool,
 }
 
@@ -72,7 +72,7 @@ impl UsbBackend {
         };
         let (d, port) = serial_displays::open(&found).map_err(|e| {
             let text = e.to_string();
-            // „Busy“ nur, wenn der Port belegt war – dann hilft das Beenden anderer Programme.
+            // "Busy" only when the port was occupied – then quitting other programs helps.
             if text.contains("lässt sich nicht öffnen") {
                 OpenError::Busy(text)
             } else {
@@ -99,7 +99,7 @@ impl UsbBackend {
 
 impl Backend for UsbBackend {
     fn scan(&mut self) -> Vec<DeviceInfo> {
-        // Ein Fehler beim Auflisten heißt hier nur: gerade keine Geräte sichtbar.
+        // An error while listing means here only: no devices visible right now.
         self.found = if self.usb {
             discover(&self.catalog).unwrap_or_default()
         } else {

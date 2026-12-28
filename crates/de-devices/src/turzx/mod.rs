@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Treiber für TURZX-USB-Displays (VID 0x1CBE).
+//! Driver for TURZX-USB displays (VID 0x1CBE).
 
 mod display;
 pub mod encode;

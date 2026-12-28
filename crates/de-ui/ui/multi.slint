@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Profile, Autostart und virtuelle Displays.
+// Profile, autostart and virtual displays.
 
 import { LineEdit, ComboBox } from "std-widgets.slint";
 import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Toggle, DSlider, Card, Badge, Label } from "theme.slint";
@@ -23,7 +23,7 @@ export global Pr {
 }
 
 export global Vd {
-    // Anzeigenamen der Katalogmodelle für „Virtuelles Display hinzufügen“
+    // Display names of the catalog models for "Add virtual display"
     in property <[string]> models;
     in-out property <int> model-index: 0;
     in property <bool> can-add: true;
@@ -31,7 +31,7 @@ export global Vd {
     callback remove(string);
 }
 
-// ---------------------------------------------------------------- Einstellungen
+// ---------------------------------------------------------------- Settings
 
 export component StartupCard inherits VerticalLayout {
     spacing: 8px;
@@ -151,33 +151,33 @@ export component ProfilesCard inherits VerticalLayout {
     }
 }
 
-// ---------------------------------------------------------------- Routinen
+// ---------------------------------------------------------------- Routines
 
 export struct RoItem {
     name: string,
-    // „Mo–Fr · 22:00–07:00“ oder „solange game.exe läuft“
+    // "Mon–Fri · 22:00–07:00" or "as long as game.exe is running"
     when: string,
     profile: string,
     enabled: bool,
-    // gilt gerade
+    // currently applies
     active: bool,
-    // Profil fehlt oder Angaben ungültig
+    // Profile missing or entries invalid
     broken: bool,
 }
 
 export global Ro {
     in property <[RoItem]> list;
-    // Namen der Profile für die Auswahl
+    // Names of the profiles for selection
     in property <[string]> profiles;
-    // Programme mit offenem Fenster (zum Auswählen; erster Eintrag: Hinweistext)
+    // Programs with an open window (for selection; first entry: hint text)
     in property <[string]> programs;
     in-out property <string> new-name;
-    // 0 Zeitfenster, 1 Programm läuft
+    // 0 time window, 1 program running
     in-out property <int> new-kind: 0;
     in-out property <string> new-profile;
     in-out property <string> new-from: "22:00";
     in-out property <string> new-to: "07:00";
-    // Bit 0 = Montag … Bit 6 = Sonntag
+    // Bit 0 = Monday … Bit 6 = Sunday
     in-out property <int> new-days: 127;
     in-out property <string> new-exe;
     in property <string> error;
@@ -292,7 +292,7 @@ export component RoutinesCard inherits VerticalLayout {
             }
         }
     }
-    // Neue Routine
+    // New routine
     if Ro.profiles.length == 0: Label {
         text: T.tr("rt.no_profiles", T.rev);
         wrap: word-wrap;
@@ -368,7 +368,7 @@ export component RoutinesCard inherits VerticalLayout {
                     placeholder-text: T.tr("rt.exe", T.rev);
                     text <=> Ro.new-exe;
                 }
-                // Erster Eintrag ist der Hinweis „Laufendes wählen …“
+                // First entry is the hint "Select running …"
                 ComboBox {
                     width: 230px;
                     enabled: Ro.programs.length > 1;

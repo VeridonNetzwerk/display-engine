@@ -1,124 +1,124 @@
-# Phase 7 – Weitere Displays, Testassistent, Hilfe, mehr Theme-Formate
+# Phase 7 – More displays, test assistant, help, more theme formats
 
-Stand: 2026-11-29. **An dein Display habe ich nichts gesendet.** Getestet habe ich mit
-virtuellen Displays (`DISPLAY_ENGINE_VIRTUAL_ONLY=1`), ohne USB- oder COM-Zugriff.
+Status: 2026-11-29. **I sent nothing to your display.** I tested with
+virtual displays (`DISPLAY_ENGINE_VIRTUAL_ONLY=1`), without USB or COM access.
 
-## Was jetzt geht
+## What works now
 
-- **Treiber für weitere Displays – alle ungeprüft.** Geschrieben nach den Quellen von
-  turing-smart-screen-python und thermalright-trcc-linux (beide GPL-3.0). Code ist nicht
-  übernommen. Kein einziges dieser Geräte war hier angeschlossen.
+- **Drivers for additional displays – all unverified.** Written based on the sources from
+  turing-smart-screen-python and thermalright-trcc-linux (both GPL-3.0). No code was
+  taken over. Not a single one of these devices was connected here.
 
-  | Modell | Anschluss | Erkennung |
+  | Model | Connection | Detection |
   |---|---|---|
-  | Turing Smart Screen 3,5" (Rev. A) | COM-Port | 1A86:5722, Seriennummer `USB35INCHIPSV2` |
-  | XuanFang 3,5" (Rev. B) | COM-Port | 1A86:5722, Seriennummer `2017-2-25` |
-  | Turing 2,1" / 5" / 8,8" (Rev. C) | COM-Port | Seriennummer `CT21INCH`, `USB7INCH`, `CT88INCH` |
-  | Kipye Qiye 3,5" (Rev. D) | COM-Port | 454D:4E41 |
-  | WeAct Studio 3,5" und 0,96" | COM-Port | 1A86:FE0C, Seriennummer `AB…` bzw. `AD…` |
+  | Turing Smart Screen 3.5" (Rev. A) | COM port | 1A86:5722, serial number `USB35INCHIPSV2` |
+  | XuanFang 3.5" (Rev. B) | COM port | 1A86:5722, serial number `2017-2-25` |
+  | Turing 2.1" / 5" / 8.8" (Rev. C) | COM port | Serial number `CT21INCH`, `USB7INCH`, `CT88INCH` |
+  | Kipye Qiye 3.5" (Rev. D) | COM port | 454D:4E41 |
+  | WeAct Studio 3.5" and 0.96" | COM port | 1A86:FE0C, serial number `AB…` or `AD…` |
   | Thermalright Grand Vision 480 × 480 | USB | 87AD:70DB |
 
-  - Gesendet werden nur Bild, Ausrichtung und Helligkeit, mit festen Befehlen aus den Quellen.
-    Firmware-, Speicher- oder unbekannte Befehle gibt es nicht.
-  - Ungeprüfte Modelle beschreibt Display Engine erst, wenn du zustimmst (wie bisher).
-  - Seriell geht nur im Programm. `de show` und die anderen direkten Befehle bleiben TURZX.
-  - `de devices` listet jetzt auch COM-Ports mit passender Kennung.
-- **Bewusst nicht eingebaut**, weil die Quellen dafür nicht reichen oder es riskant wäre:
-  - Thermalright über Massenspeicher-Befehle (87CD:70DB, 0402:3922).
-  - Thermalright-HID 0416:5302 (Größe erst nach dem Handshake bekannt), 0418:5303/5304,
-    0416:5406, 0416:5408/5409 (die Quellen widersprechen sich bei den Endpunkten).
-  - BeadaPanel (keine Quelle).
-  - Turing-Geräte mit USB-Kennung 1CBE laufen schon über den TURZX-Treiber.
-  - Rev.-C-Geräte, die beim Suchen schon „wach“ sind, erscheinen als unbekannt.
-- **Testassistent** (Reiter „Geräte“ → „Testassistent“ an jedem Display):
-  - Drei Schritte: Farbbild, Linealbild, Helligkeit dunkel/hell. Bei jedem Schritt wählst du,
-    was du siehst. Dauert etwa eine Minute.
-  - Danach zeigt das Display wieder, was es vorher gezeigt hat, auch eine laufende Playlist.
-    Die Helligkeit wird zurückgestellt.
-  - Am Ende ein Bericht mit Modell, USB-Kennung, Firmware und deinen Antworten. Keine
-    Seriennummer, kein Nutzername, keine Pfade. „Bericht speichern“ legt eine `.md`- und eine
-    `.json`-Datei unter `Dokumente\Display Engine\Berichte` ab.
-  - „Auf GitHub melden“ öffnet eine vorausgefüllte Meldung im Browser; abschicken musst du
-    selbst. Ziel ist github.com/VeridonNetzwerk/display-engine.
-- **Rundgang:** Beim ersten Start fünf kurze Hinweise (Willkommen, Bibliothek, Anzeigen,
-  Editor und Konverter, Geräte). Er wechselt dabei die Reiter. Später wieder über das
-  Fragezeichen oben rechts → „Rundgang starten“.
-- **Hilfe:** Fragezeichen oben rechts. Acht Themen: Erste Schritte, Bibliothek, Displays,
-  Playlists und Profile, Editor, Konverter, Geräte und Sicherheit, Kommandozeile. Deutsch und
-  Englisch.
-- **Konverter liest zwei neue Formate:**
-  - libre-panel `theme.json` (Datei oder Ordner).
-  - Bezel `.bezeltheme` (Zip) oder dessen `theme.json`.
-  - Alle 138 Beispiel-Themes von libre-panel und alle 6 von Bezel lassen sich lesen. Was wie
-    umgerechnet wird und was verloren geht: [import.md](../formats/import.md).
-  - Viel geht bei libre-panel verloren, weil dessen Themes oft aus Sonderelementen bestehen
-    (Module, Wetter, Medien, Spiele-Berichte), die Display Engine nicht hat. Der Bericht sagt
-    das je Element.
-- **Tests:** 168 automatische Tests (vorher 149), Clippy ohne Warnungen. Neu sind unter anderem:
-  - Befehle der seriellen Treiber gegen die Quellen; falsche Größe, fehlende Antwort und
-    Helligkeit über 100 werden abgelehnt
-  - Zuordnung von COM-Ports zu Modellen über Seriennummer
-  - Bericht des Testassistenten (Markdown, GitHub-Adresse, keine Seriennummer)
-  - Import libre-panel und Bezel, Zip mit `../`-Namen, Pfade außerhalb des Theme-Ordners
+  - Only image, orientation and brightness are sent, using fixed commands from the sources.
+    There are no firmware, memory or unknown commands.
+  - Unverified models are described by Display Engine only when you agree (as before).
+  - Serial only works inside the program. `de show` and the other direct commands remain TURZX.
+  - `de devices` now also lists COM ports with a matching identifier.
+- **Deliberately not implemented**, because the sources are insufficient for it or it would be risky:
+  - Thermalright via mass storage commands (87CD:70DB, 0402:3922).
+  - Thermalright HID 0416:5302 (size only known after the handshake), 0418:5303/5304,
+    0416:5406, 0416:5408/5409 (the sources contradict each other on the endpoints).
+  - BeadaPanel (no source).
+  - Turing devices with USB identifier 1CBE already run via the TURZX driver.
+  - Rev. C devices that are already "awake" when searching appear as unknown.
+- **Test assistant** (tab "Devices" → "Test assistant" on every display):
+  - Three steps: color image, ruler image, brightness dark/bright. At each step you choose
+    what you see. Takes about a minute.
+  - Afterwards the display shows again what it showed before, including a running playlist.
+    The brightness is reset.
+  - At the end a report with model, USB identifier, firmware and your answers. No
+    serial number, no username, no paths. "Save report" writes a `.md` and a
+    `.json` file under `Documents\Display Engine\Reports`.
+  - "Report on GitHub" opens a pre-filled report in the browser; you have to submit it
+    yourself. The target is github.com/VeridonNetzwerk/display-engine.
+- **Tour:** On first start, five short hints (Welcome, Library, Displays,
+  Editor and Converter, Devices). It switches the tabs along the way. Later again via the
+  question mark at the top right → "Start tour".
+- **Help:** Question mark at the top right. Eight topics: First steps, Library, Displays,
+  Playlists and Profiles, Editor, Converter, Devices and Security, Command line. German and
+  English.
+- **Converter reads two new formats:**
+  - libre-panel `theme.json` (file or folder).
+  - Bezel `.bezeltheme` (zip) or its `theme.json`.
+  - All 138 example themes from libre-panel and all 6 from Bezel can be read. What gets
+    converted and what is lost: [import.md](../formats/import.md).
+  - Much is lost with libre-panel, because its themes often consist of special elements
+    (modules, weather, media, game reports) that Display Engine does not have. The report says
+    this for each element.
+- **Tests:** 168 automatic tests (previously 149), Clippy without warnings. New ones include:
+  - Commands of the serial drivers against the sources; wrong size, missing response and
+    brightness over 100 are rejected
+  - Assignment of COM ports to models via serial number
+  - Report of the test assistant (Markdown, GitHub address, no serial number)
+  - Import of libre-panel and Bezel, zip with `../` names, paths outside the theme folder
 
 ## Screenshots
 
 | | |
 |---|---|
-| Rundgang beim ersten Start | ![](../screenshots/phase-7/rundgang.png) |
-| Rundgang, letzter Schritt: Geräte mit „Testassistent“ | ![](../screenshots/phase-7/rundgang-geraete.png) |
-| Testassistent, erster Schritt | ![](../screenshots/phase-7/testassistent-frage.png) |
-| Testassistent, Ergebnis | ![](../screenshots/phase-7/testassistent-ergebnis.png) |
-| Hilfe | ![](../screenshots/phase-7/hilfe.png) |
+| Tour on first start | ![](../screenshots/phase-7/rundgang.png) |
+| Tour, last step: devices with "Test Assistant" | ![](../screenshots/phase-7/rundgang-geraete.png) |
+| Test Assistant, first step | ![](../screenshots/phase-7/testassistent-frage.png) |
+| Test Assistant, result | ![](../screenshots/phase-7/testassistent-ergebnis.png) |
+| Help | ![](../screenshots/phase-7/hilfe.png) |
 
-## Testschritte für dich (9,2")
+## Test steps for you (9.2")
 
-Vorher: Hersteller-App beenden, auch im Infobereich.
+Before: close the manufacturer app, including in the notification area.
 
-1. **Bauen:** `cargo build --release`.
-2. **Rundgang:** In `%APPDATA%\Display Engine\settings.toml` gibt es noch kein `tour_done`,
-   also kommt er beim nächsten Start von selbst. `display-engine.exe` starten.
-   **Erwartet:** Unten in der Mitte „Willkommen bei Display Engine 1/5“. „Weiter“ wechselt bis
-   zu „Geräte 5/5“ und dabei die Reiter. „Los geht's“ schließt ihn. Beim nächsten Start kommt
-   er nicht wieder.
-3. **Testassistent am echten Display:** Reiter „Geräte“ → bei deinem TURZX 9,2" (nicht dem
-   virtuellen) „Testassistent“ → „Test starten“.
-   **Erwartet:** Dein 9,2" zeigt das Farbbild. Wähle, was du siehst, dann „Weiter“.
-4. **Lineal:** **Erwartet:** Dein 9,2" zeigt das Linealbild. Wähle, was du siehst. Wenn etwas
-   fehlt, notiere die Zahl, bei der das Bild aufhört.
-5. **Helligkeit:** Ein paarmal zwischen „Dunkel“ und „Hell“ wechseln.
-   **Erwartet:** Das Display wird deutlich dunkler und heller. Antwort wählen → „Fertig“.
-6. **Zurück:** **Erwartet:** Dein 9,2" zeigt wieder, was vorher lief (auch eine Playlist), mit
-   der alten Helligkeit. Die Übersicht zeigt „3 / 3“, wenn alles gepasst hat.
-7. **Bericht:** Eine Anmerkung eintippen → „Bericht speichern“ → „Ordner öffnen“.
-   **Erwartet:** Zwei Dateien `geraetetest-turzx-9.2-usb-….md` und `.json`. In beiden steht
-   keine Seriennummer und kein Nutzername. Danach „Auf GitHub melden“.
-   **Erwartet:** Der Browser öffnet eine neue Meldung im Projekt mit dem Bericht. Wenn alles
-   „3 / 3“ war, trage ich das 9,2" danach als bestätigt ein.
-8. **Hilfe:** Fragezeichen oben rechts → jedes Thema einmal anklicken → oben rechts im Zahnrad
-   die Sprache auf Englisch → Hilfe erneut öffnen.
-   **Erwartet:** Alle Texte da, auf Englisch übersetzt.
-9. **Optional – libre-panel-Theme:** Falls du ein Theme von libre-panel hast: Reiter
-   „Konverter“ → „Öffnen“ → dessen `theme.json`.
-   **Erwartet:** Vorschau und Bericht. Was fehlt, steht als „verloren“ mit Grund da.
+1. **Build:** `cargo build --release`.
+2. **Tour:** In `%APPDATA%\Display Engine\settings.toml` there is no `tour_done` yet,
+   so it comes up by itself on the next start. Start `display-engine.exe`.
+   **Expected:** At the bottom in the middle "Welcome to Display Engine 1/5". "Next" switches
+   through to "Devices 5/5" and changes the tabs along the way. "Let's go" closes it. On the next start
+   it does not come back.
+3. **Test Assistant on the real display:** "Devices" tab → for your TURZX 9.2" (not the
+   virtual one) "Test Assistant" → "Start test".
+   **Expected:** Your 9.2" shows the color image. Choose what you see, then "Next".
+4. **Ruler:** **Expected:** Your 9.2" shows the ruler image. Choose what you see. If something
+   is missing, note the number at which the image stops.
+5. **Brightness:** Switch between "Dark" and "Bright" a few times.
+   **Expected:** The display becomes noticeably darker and brighter. Choose the answer → "Done".
+6. **Back:** **Expected:** Your 9.2" again shows what was running before (also a playlist), with
+   the old brightness. The overview shows "3 / 3" if everything matched.
+7. **Report:** Type a note → "Save report" → "Open folder".
+   **Expected:** Two files `geraetetest-turzx-9.2-usb-….md` and `.json`. Neither contains
+   a serial number and no user name. Then "Report on GitHub".
+   **Expected:** The browser opens a new issue in the project with the report. If everything
+   was "3 / 3", I will record the 9.2" as confirmed afterwards.
+8. **Help:** Question mark at the top right → click each topic once → in the gear at the top right
+   set the language to English → open Help again.
+   **Expected:** All texts there, translated into English.
+9. **Optional – libre-panel theme:** If you have a theme from libre-panel: "Converter" tab
+   → "Open" → its `theme.json`.
+   **Expected:** Preview and report. What is missing is listed as "lost" with a reason.
 
-## Was ich selbst geprüft habe und was nicht
+## What I verified myself and what I did not
 
-- **Geprüft** (Release-Build, virtuelle Displays):
-  - Rundgang alle fünf Schritte und Abschluss.
-  - Testassistent auf dem virtuellen 9,2": alle drei Schritte, Ergebnis „3 / 3“. Danach lief
-    die Playlist auf dem virtuellen Display weiter.
-  - Hilfe öffnen.
-  - Import aller Beispiel-Themes von libre-panel (138) und Bezel (6) per Test.
-  - Die seriellen Treiber und der Thermalright-Treiber nur mit nachgebauten Antworten im
-    Test, nicht an Geräten.
-- **Nicht geprüft:**
-  - **Alle neuen Treiber** (Turing Rev. A–D, WeAct, Thermalright). Hier gibt es kein
-    solches Gerät und keinen COM-Port. Auch die COM-Port-Suche selbst lief nur ohne Treffer.
-  - „Bericht speichern“ habe ich nicht angeklickt, damit nichts in deinem Dokumente-Ordner
-    landet. Gespeichert wird mit derselben Funktion wie im Test.
-  - „Auf GitHub melden“ habe ich nicht angeklickt (öffnet deinen Browser). Die Adresse ist
-    per Test geprüft.
-  - Der Testassistent am echten 9,2" (Schritte 3–7).
-  - Der Konverter-Reiter mit einem libre-panel- oder Bezel-Theme von Hand (der Dateidialog
-    braucht Maus und Fokus). Der Import selbst ist per Test geprüft.
+- **Verified** (release build, virtual displays):
+  - Walkthrough of all five steps and completion.
+  - Test assistant on the virtual 9,2": all three steps, result "3 / 3". Afterwards the
+    playlist continued running on the virtual display.
+  - Open help.
+  - Import of all example themes from libre-panel (138) and Bezel (6) via test.
+  - The serial drivers and the Thermalright driver only with simulated responses in the
+    test, not on devices.
+- **Not verified:**
+  - **All new drivers** (Turing Rev. A–D, WeAct, Thermalright). There is no such device
+    here and no COM port. Even the COM port search itself only ran without any hits.
+  - I did not click "Save report", so that nothing ends up in your Documents folder.
+    Saving works with the same function as in the test.
+  - I did not click "Report on GitHub" (it opens your browser). The address was
+    verified via test.
+  - The test assistant on the real 9,2" (steps 3–7).
+  - The converter tab with a libre-panel or Bezel theme by hand (the file dialog
+    needs mouse and focus). The import itself is verified via test.

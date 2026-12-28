@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Fehler mit Exit-Code: 2 = Bedienfehler, 1 = Laufzeitfehler.
+//! Error with exit code: 2 = usage error, 1 = runtime error.
 
 use std::fmt;
 
 #[derive(Debug)]
 pub enum AppError {
-    /// Falsche Eingabe des Nutzers (Exit-Code 2).
+    /// Incorrect input by the user (exit code 2).
     Usage(String),
-    /// Etwas ist beim Ausführen schiefgegangen (Exit-Code 1).
+    /// Something went wrong during execution (exit code 1).
     Runtime(String),
 }
 

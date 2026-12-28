@@ -1,31 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Schlüsselbilder: eine Ebene bekommt zu bestimmten Zeiten eine Lage, dazwischen wird
-//! übergeblendet. Die Werte sind Abweichungen von der Grundlage der Ebene – verschiebt man
-//! die Ebene selbst, wandert die ganze Animation mit.
+//! Keyframes: a layer gets a pose at certain times, and in between it is interpolated. The values
+//! are deviations from the layer's base – if you move the layer itself, the whole animation moves
+//! along with it.
 
 use serde::{Deserialize, Serialize};
 
 use crate::model::{Layer, LayerEntry, Rect};
 
-/// Mehr Schlüsselbilder je Ebene nimmt ein Theme nicht an.
+/// A theme does not accept more keyframes per layer.
 pub const MAX_KEYS: usize = 120;
-/// Längste Zeitleiste in Sekunden.
+/// Longest timeline in seconds.
 pub const MAX_DURATION: f32 = 120.0;
-/// Zwei Zeiten näher als das sind dasselbe Schlüsselbild.
+/// Two times closer than this are the same keyframe.
 pub const SAME_TIME: f32 = 0.05;
 
-/// Wie die Bewegung **zu** diesem Schlüsselbild läuft.
+/// How the motion **to** this keyframe runs.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Ease {
-    /// Sanft anfahren und abbremsen.
+    /// Ease in and brake gently.
     #[default]
     Smooth,
-    /// Gleichmäßig.
+    /// Uniform.
     Linear,
-    /// Sprung: bis zur Zeit bleibt alles stehen.
+    /// Jump: everything stays still until the time.
     Hold,
-    /// Schießt leicht übers Ziel und kommt zurück.
+    /// Slightly overshoots the target and comes back.
     Back,
 }
 
@@ -77,25 +77,25 @@ fn smooth(e: &Ease) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Key {
-    /// Sekunden ab Anfang der Zeitleiste.
+    /// Seconds from the start of the timeline.
     pub t: f32,
-    /// Verschiebung in Anteilen der Leinwand.
+    /// Offset in fractions of the canvas.
     #[serde(skip_serializing_if = "zero")]
     pub x: f32,
     #[serde(skip_serializing_if = "zero")]
     pub y: f32,
-    /// Größe als Vielfaches, um die Mitte.
+    /// Size as a multiple, around the centre.
     #[serde(skip_serializing_if = "one")]
     pub sx: f32,
     #[serde(skip_serializing_if = "one")]
     pub sy: f32,
-    /// Zusätzliche Drehung in Grad.
+    /// Additional rotation in degrees.
     #[serde(skip_serializing_if = "zero")]
     pub rotate: f32,
-    /// Deckkraft als Vielfaches.
+    /// Opacity as a multiple.
     #[serde(skip_serializing_if = "one")]
     pub opacity: f32,
-    /// Nur 3D-Objekte: zusätzliche Neigung und Drehung in Grad.
+    /// 3D objects only: additional tilt and rotation in degrees.
     #[serde(skip_serializing_if = "zero")]
     pub rx: f32,
     #[serde(skip_serializing_if = "zero")]
@@ -121,8 +121,8 @@ impl Default for Key {
     }
 }
 
-/// Lage zur Zeit `t`. Vor dem ersten und nach dem letzten Schlüsselbild bleibt alles stehen.
-/// `keys` muss nach Zeit sortiert sein.
+/// Pose at time `t`. Before the first and after the last keyframe everything stays still.
+/// `keys` must be sorted by time.
 pub fn sample(keys: &[Key], t: f32) -> Key {
     let (Some(first), Some(last)) = (keys.first(), keys.last()) else {
         return Key::default();
@@ -151,12 +151,12 @@ pub fn sample(keys: &[Key], t: f32) -> Key {
     }
 }
 
-/// Schlüsselbild bei `t`, falls eines (fast) genau dort liegt.
+/// Keyframe at `t`, if one lies (almost) exactly there.
 pub fn index_at(keys: &[Key], t: f32) -> Option<usize> {
     keys.iter().position(|k| (k.t - t).abs() < SAME_TIME)
 }
 
-/// Setzt ein Schlüsselbild (ersetzt eines zur selben Zeit). `false`: die Ebene ist voll.
+/// Sets a keyframe (replaces one at the same time). `false`: the layer is full.
 pub fn set(keys: &mut Vec<Key>, mut key: Key) -> bool {
     if let Some(i) = index_at(keys, key.t) {
         key.t = keys[i].t;
@@ -181,8 +181,8 @@ fn scaled(r: Rect, sx: f32, sy: f32) -> Rect {
     }
 }
 
-/// Die Ebene so, wie sie zur Zeit `t` aussieht: Lage, Größe, Drehung und Deckkraft stehen in
-/// der Ebene selbst, ohne Schlüsselbilder. Damit arbeitet der Editor wie mit jeder anderen.
+/// The layer the way it looks at time `t`: pose, size, rotation and opacity live in the layer
+/// itself, without keyframes. The editor then works with it like with any other.
 pub fn pose(e: &LayerEntry, t: f32) -> LayerEntry {
     let mut out = e.clone();
     if e.fx.keys.is_empty() {
@@ -204,12 +204,12 @@ pub fn pose(e: &LayerEntry, t: f32) -> LayerEntry {
     out
 }
 
-/// Übernimmt eine Änderung, die an der zur Zeit `t` gezeigten Ebene (`before` → `after`,
-/// beide aus [`pose`]) gemacht wurde, zurück in die Ebene mit Schlüsselbildern.
+/// Takes back into the keyframed layer a change that was made to the layer shown at time
+/// `t` (`before` → `after`, both from [`pose`]).
 ///
-/// Mit `record` wird daraus ein Schlüsselbild bei `t`. Ohne `record` ändert sich die
-/// Grundlage, und die Animation wandert mit. Alles, was nicht Lage, Größe, Drehung oder
-/// Deckkraft ist (Farbe, Text …), gilt immer für die ganze Ebene.
+/// With `record` this becomes a keyframe at `t`. Without `record` the base changes, and the
+/// animation moves along with it. Everything that is not pose, size, rotation or opacity (colour,
+/// text …) always applies to the whole layer.
 pub fn merge(
     base: &LayerEntry,
     before: &LayerEntry,
@@ -227,7 +227,7 @@ pub fn merge(
     let ((brx, bry), (arx, ary)) = (angles(before), angles(after));
     let dop = after.fx.opacity - before.fx.opacity;
     let drot = after.fx.rotate - before.fx.rotate;
-    // Grundlage wiederherstellen.
+    // Restore the base.
     let base_rect = crate::edit::rect_of(base);
     let restore = |out: &mut LayerEntry| {
         *crate::edit::rect_mut(out) = base_rect;
@@ -244,14 +244,14 @@ pub fn merge(
         restore(&mut out);
         return out;
     }
-    // Ganz am Anfang einer noch unbewegten Ebene gibt es nichts aufzunehmen.
+    // At the very beginning of a layer that has not moved yet there is nothing to take back.
     if record && !(base.fx.keys.is_empty() && t < SAME_TIME) {
         restore(&mut out);
         let mut k = sample(&base.fx.keys, t);
         k.t = t.max(0.0);
         k.sx *= a.w / b.w.max(1e-5);
         k.sy *= a.h / b.h.max(1e-5);
-        // Verschiebung der Mitte.
+        // Offset of the centre.
         k.x += (a.x + a.w / 2.0) - (b.x + b.w / 2.0);
         k.y += (a.y + a.h / 2.0) - (b.y + b.h / 2.0);
         k.rotate += drot;
@@ -260,8 +260,8 @@ pub fn merge(
         }
         k.rx += arx - brx;
         k.ry += ary - bry;
-        // Das erste Schlüsselbild nach dem Anfang: vorher stand die Ebene auf ihrer Grundlage,
-        // sonst gäbe es gar keine Bewegung.
+        // The first keyframe after the start: before it the layer stood on its base, otherwise
+        // there would be no motion at all.
         if out.fx.keys.is_empty() && k.t >= SAME_TIME {
             out.fx.keys.push(Key::default());
         }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Probe: Ortssuche und Wetter für einen Suchtext; meldet nur, ob Windows einen Standort gibt.
+//! Probe: Local search and weather for a search text; only reports whether Windows provides a
+//! location.
 //! `cargo run -p de-ui --example weather_probe -- Berlin`
 fn main() {
     let q = std::env::args().nth(1).unwrap_or_else(|| "Berlin".into());

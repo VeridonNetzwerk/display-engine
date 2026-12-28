@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Entwicklerwerkzeug: TURZX-Theme umwandeln und neben das gespeicherte Vorschaubild legen.
-//! `cargo run -p de-convert --example turzx_compare -- <datei.turtheme> <ausgabe.png>`
+//! Developer tool: convert the TURZX theme and place it next to the saved preview image.
+//! `cargo run -p de-convert --example turzx_compare -- <file.turtheme> <output.png>`
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -8,15 +8,14 @@ fn main() {
     let bytes = std::fs::read(src).expect("lesen");
     let g = de_convert::nrbf::parse(&bytes).expect("nrbf");
     let root = g.root().unwrap();
-    // Felder der Wurzel und Bilder darin
-    // Weitere Argumente: Schriftdateien, die nicht installiert sind.
+    // Fields of the root and images inside it Further arguments: font files that are not installed.
     let extras = de_convert::Extras {
         fonts: a[3..].iter().map(std::path::PathBuf::from).collect(),
         ..Default::default()
     };
     let imp = de_convert::import_with(std::path::Path::new(src), &extras).expect("import");
     let pkg = &imp.package;
-    // Mehrere Bilder mit schwankenden Werten, damit Verläufe etwas zeigen.
+    // Several images with fluctuating values, so that gradients show something.
     let mut r = de_theme::Renderer::new(pkg.clone(), true);
     let base = de_convert::sample_values();
     let mut ours = None;
@@ -28,8 +27,8 @@ fn main() {
         ours = Some(r.render(&v, &de_theme::clock::now()));
     }
     let mut ours = ours.unwrap();
-    // DE_CMP_PREVIEW=1: dieselben Werte wie im Vorschaubild der Hersteller-App (lauter 8er,
-    // 12:00, Samstag der 31.), damit beide Bilder pixelgenau vergleichbar sind.
+    // DE_CMP_PREVIEW=1: the same values as in the preview image of the manufacturer app (all 8s,
+    // 12:00, Saturday of the 31.), so that both images are comparable pixel-exactly.
     if std::env::var_os("DE_CMP_PREVIEW").is_some() {
         let mut v = base.clone();
         for (k, x) in [
@@ -61,7 +60,7 @@ fn main() {
             second: 0,
         };
         let mut r = de_theme::Renderer::new(pkg.clone(), true);
-        // DE_CMP_SCALE=2: so groß zeichnen wie der Editor (danach zurück auf Leinwandgröße)
+        // DE_CMP_SCALE=2: draw as large as the editor (then back to canvas size)
         if let Some(sc) = std::env::var("DE_CMP_SCALE")
             .ok()
             .and_then(|s| s.parse().ok())

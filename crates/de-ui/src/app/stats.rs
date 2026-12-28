@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Anonyme Zahlen für „Entdecken“: wie oft ein Theme heruntergeladen und als Favorit markiert
-//! wurde. Gesendet wird nur die Theme-Kennung, das Ereignis und eine zufällige Kennung dieser
-//! Installation (damit niemand doppelt zählt). Kein GitHub-Konto, kein Name. Abschaltbar in den
-//! Einstellungen; welche Themes man favorisiert hat, bleibt trotzdem nur in der Bibliothek.
+//! Anonymous numbers for "Discover": how often a theme was downloaded and marked as a favorite.
+//! Only the theme ID, the event, and a random identifier of this installation are sent (so that
+//! nobody counts duplicates). No GitHub account, no name. Can be turned off in the settings; which
+//! themes one has favorited still remains only in the library.
 
 use super::*;
 use de_ui::store;
 use std::path::Path;
 
-/// Zufällige Kennung (32 Hexzeichen) aus dem Zufallsgenerator von Windows.
+/// Random identifier (32 hex characters) from the Windows random number generator.
 #[cfg(windows)]
 fn random_id() -> Option<String> {
     use windows::Win32::Security::Cryptography::{
         BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom,
     };
     let mut b = [0u8; 16];
-    // SAFETY: gültiger Puffer; ohne Algorithmus-Handle mit SYSTEM_PREFERRED_RNG erlaubt.
+    // SAFETY: valid buffer; allowed with SYSTEM_PREFERRED_RNG without an algorithm handle.
     unsafe { BCryptGenRandom(None, &mut b, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }
         .ok()
         .ok()?;
@@ -27,7 +27,7 @@ fn random_id() -> Option<String> {
     None
 }
 
-/// Theme-Kennung aus dem Pfad einer heruntergeladenen Datei (`<Themes>/<id>.detheme`).
+/// Theme ID from the path of a downloaded file (`<Themes>/<id>.detheme`).
 pub(super) fn theme_id_of(themes: &Path, path: &Path) -> Option<String> {
     if path.parent()? != themes || path.extension()? != "detheme" {
         return None;
@@ -36,13 +36,13 @@ pub(super) fn theme_id_of(themes: &Path, path: &Path) -> Option<String> {
     store::valid_id(id).then(|| id.to_string())
 }
 
-/// JSON für `POST /api/stats`.
+/// JSON for `POST /api/stats`.
 fn body(theme: &str, event: &str, client: &str) -> String {
     serde_json::json!({ "theme": theme, "event": event, "client": client }).to_string()
 }
 
 impl App {
-    /// Kennung dieser Installation (beim ersten Mal erzeugt und gespeichert).
+    /// Identifier of this installation (generated and stored on first use).
     fn stats_client(&mut self) -> Option<String> {
         if self.settings.stats_id.len() != 32 {
             self.settings.stats_id = random_id()?;
@@ -51,7 +51,7 @@ impl App {
         Some(self.settings.stats_id.clone())
     }
 
-    /// Ereignis senden, im Hintergrund; Fehler bleiben still (es ist nur eine Zahl).
+    /// Send event, in the background; errors remain silent (it is just a number).
     pub(super) fn stats_send(&mut self, theme: &str, event: &'static str) {
         if !store::valid_id(theme) {
             return;
@@ -71,7 +71,7 @@ impl App {
         });
     }
 
-    /// Favorit in der Bibliothek geändert: zählt nur bei Themes aus „Entdecken“.
+    /// Favorite in the library changed: only counts for themes from "Discover".
     pub(super) fn stats_fav(&mut self, path: &Path, on: bool) {
         let Some(themes) = self.dir.as_ref().map(|d| super::discover::themes_dir(d)) else {
             return;

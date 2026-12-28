@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Einstellungsseite „Sensoren“: Zustand des PawnIO-Treibers, Ort für das Wetter.
+//! Settings page "Sensors": state of the PawnIO driver, location for the weather.
 
 use super::*;
 use crate::{MapTile, St};
@@ -9,15 +9,15 @@ use de_ui::weather::{self, Config};
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 use std::collections::{HashMap, HashSet};
 
-/// Kartenkachel (Zoom, x, y).
+/// Map tile (zoom, x, y).
 type TileKey = (u8, u32, u32);
-/// Höchstens so viele Kacheln laden gleichzeitig / bleiben im Speicher.
+/// At most this many tiles load at once / stay in memory.
 const MAP_PARALLEL: usize = 4;
 const MAP_CACHE: usize = 400;
 
-/// Karte zum Wählen des Wetter-Orts (OpenStreetMap-Kacheln, nur im Speicher).
+/// Map for choosing the weather location (OpenStreetMap tiles, memory only).
 pub struct MapState {
-    /// Mitte als Weltpixel bei `zoom`
+    /// Center as world pixel at `zoom`
     center: (f64, f64),
     zoom: u8,
     size: (f64, f64),
@@ -49,23 +49,22 @@ impl Default for MapState {
 pub struct State {
     tx: Option<Sender<Config>>,
     results: Vec<WeatherPlace>,
-    /// Treiberzustand; einmal je Programmlauf geprüft (nach der Installation braucht es
-    /// ohnehin einen Neustart).
+    /// Driver state; checked once per program run (after installation a restart is needed anyway).
     driver: Option<CpuDriver>,
     busy: bool,
-    /// Meldung der letzten Suche (z. B. nichts gefunden).
+    /// Message about the last search (e.g. nothing found).
     message: Option<String>,
-    /// PawnIO-Setup läuft gerade.
+    /// PawnIO setup is currently running.
     installing: bool,
-    /// Treiber wird gerade gesucht (eigener Faden, sichtbar in der Oberfläche).
+    /// Driver is currently being searched for (own thread, visible in the UI).
     checking: bool,
     map: MapState,
-    /// Zähler für die verzögerte Suche beim Tippen
+    /// Counter for the delayed search while typing
     typed: u64,
     locating: bool,
 }
 
-/// Das offizielle PawnIO-Setup, das der Installer neben das Programm legt.
+/// The official PawnIO setup that the installer places next to the program.
 fn pawnio_setup() -> Option<std::path::PathBuf> {
     let p = std::env::current_exe()
         .ok()?
@@ -91,7 +90,7 @@ impl App {
         }
     }
 
-    /// Wetterabruf starten (einmal beim Start).
+    /// Start weather fetch (once at startup).
     pub(super) fn start_weather(&mut self) {
         if self.sensors.tx.is_none() {
             self.sensors.tx = Some(weather::start(self.weather_config()));
@@ -109,8 +108,8 @@ impl App {
             return;
         };
         let g = w.global::<St>();
-        // Noch nicht geprüft: Prüfung anstoßen und solange „wird gesucht“ zeigen, statt kurz
-        // „nicht installiert“ aufblitzen zu lassen.
+        // Not checked yet: trigger the check and show "being searched" until then, instead of
+        // briefly flashing "not installed".
         let Some(driver) = self.sensors.driver else {
             g.set_cpu_driver(t("set.cpu_driver.checking").into());
             g.set_cpu_driver_checking(true);
@@ -138,7 +137,7 @@ impl App {
         self.push_weather();
     }
 
-    /// PawnIO suchen (im Hintergrund, mindestens kurz sichtbar).
+    /// Search for PawnIO (in the background, visible at least briefly).
     fn check_driver(&mut self) {
         if self.sensors.checking {
             return;
@@ -158,7 +157,7 @@ impl App {
         });
     }
 
-    /// Seite „Sensoren“ geöffnet: Treiber neu suchen (man sieht, dass geprüft wird).
+    /// "Sensors" page opened: search for the driver again (one can see that it is being checked).
     fn sensors_opened(&mut self) {
         if !self.sensors.installing {
             self.sensors.driver = None;
@@ -206,8 +205,8 @@ impl App {
         self.push_map();
     }
 
-    /// PawnIO installieren: mit dem mitgelieferten Setup (sichtbar, damit man sieht, was
-    /// passiert), sonst die Webseite öffnen.
+    /// Install PawnIO: with the bundled setup (visible, so one can see what is happening),
+    /// otherwise open the website.
     fn install_pawnio(&mut self) {
         let Some(setup) = pawnio_setup() else {
             help::open_external("https://pawnio.eu/");
@@ -221,7 +220,7 @@ impl App {
             let r = std::process::Command::new(&setup).arg("-install").status();
             post(move |a| {
                 a.sensors.installing = false;
-                // Neu prüfen; die Sensoren versuchen es innerhalb einer Minute selbst.
+                // Check again; the sensors try it themselves within a minute.
                 a.sensors.driver = None;
                 if let Ok(s) = r
                     && !matches!(s.code(), Some(0) | Some(3010))
@@ -288,8 +287,8 @@ impl App {
         self.set_weather_place(p);
     }
 
-    /// Ort übernehmen (Suche, Karte, eigener Standort). Ein gewählter Ort gilt dann auch:
-    /// Modus „nur eingegebener Ort“.
+    /// Take over location (search, map, own location). A chosen location then also applies: mode
+    /// "only entered location".
     fn set_weather_place(&mut self, p: WeatherPlace) {
         self.settings.weather_place = Some(p);
         self.settings.weather_mode = WeatherMode::Manual;
@@ -305,7 +304,7 @@ impl App {
 }
 
 impl App {
-    /// Beim Tippen suchen, aber erst, wenn kurz nichts mehr kommt.
+    /// Search while typing, but only once nothing more comes in for a short while.
     fn weather_typed(&mut self) {
         self.sensors.typed += 1;
         let n = self.sensors.typed;
@@ -318,7 +317,7 @@ impl App {
         });
     }
 
-    /// Standort von Windows übernehmen (wenn erlaubt), mit Ortsname.
+    /// Take over location from Windows (if allowed), with place name.
     fn weather_locate(&mut self) {
         if self.sensors.locating {
             return;
@@ -348,7 +347,7 @@ impl App {
         self.push_sensors();
     }
 
-    // ------------------------------------------------------------ Karte
+    // ------------------------------------------------------------ Map
 
     fn map_center_on(&mut self, lat: f64, lon: f64, zoom: u8) {
         let m = &mut self.sensors.map;
@@ -386,7 +385,7 @@ impl App {
         self.push_map();
     }
 
-    /// Klick (nicht nach dem Ziehen): Ort dort wählen, Name kommt nach.
+    /// Click (not after dragging): choose location there, name comes afterwards.
     fn map_click(&mut self, x: f32, y: f32) {
         let m = &self.sensors.map;
         if m.dragged > 4.0 {
@@ -405,7 +404,7 @@ impl App {
         std::thread::spawn(move || {
             let name = weather::reverse(lat, lon, german);
             post(move |a| {
-                // Nur, wenn inzwischen kein anderer Ort gewählt wurde.
+                // Only if no other location has been chosen in the meantime.
                 if let (Ok(name), Some(p)) = (name, a.settings.weather_place.clone())
                     && p.name == coords
                 {
@@ -415,7 +414,7 @@ impl App {
         });
     }
 
-    /// Zoomen um einen Punkt im Kartenfeld (der Punkt bleibt unter der Maus).
+    /// Zoom around a point in the map field (the point stays under the mouse).
     fn map_zoom(&mut self, dir: i32, x: f32, y: f32) {
         let m = &mut self.sensors.map;
         let z = (i32::from(m.zoom) + dir.signum()).clamp(2, 17) as u8;
@@ -432,7 +431,7 @@ impl App {
         self.push_map();
     }
 
-    /// Sichtbare Kacheln und Markierung zeigen, fehlende laden.
+    /// Show visible tiles and marker, load missing ones.
     fn push_map(&mut self) {
         let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
             return;
@@ -467,7 +466,7 @@ impl App {
                 }
             }
         }
-        // Speicher begrenzen: bei Überlauf alles außer dem Sichtbaren vergessen.
+        // Limit memory: on overflow forget everything except what is visible.
         if m.tiles.len() > MAP_CACHE {
             let keep: HashSet<TileKey> = (ty0..=ty1)
                 .flat_map(|ty| (tx0..=tx1).map(move |tx| (tx, ty)))
@@ -512,7 +511,7 @@ impl App {
         let marker = self.settings.weather_place.as_ref().map(|p| {
             let (px, py) = weather::to_px(p.lat, p.lon, z);
             let n = 256.0 * f64::from(count);
-            // Nächste Kopie der Welt (beim Ziehen über die Datumsgrenze)
+            // Next copy of the world (when dragging across the date line)
             let px = px + ((left + m.size.0 / 2.0 - px) / n).round() * n;
             ((px - left) as f32, (py - top) as f32)
         });

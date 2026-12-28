@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Videos über Windows Media Foundation (in Windows eingebaut, keine Zusatzsoftware).
+//! Videos via Windows Media Foundation (built into Windows, no additional software).
 //!
-//! Der Source Reader dekodiert und wandelt in RGB32 (BGRX) um. Am Dateiende wird die Datei
-//! neu geöffnet, so läuft das Video in Schleife. Ton wird nicht gelesen.
+//! The source reader decodes and converts to RGB32 (BGRX). At the end of the file the file is
+//! reopened, so the video loops. Audio is not read.
 
 #[allow(unused_imports)]
 use crate::{Frame, FrameSource, MAX_SIDE, MIN_DELAY, MediaError};
@@ -20,7 +20,7 @@ pub(crate) use imp::{ensure_mf as ensure_mf_pub, wide as wide_pub};
 
 static HARDWARE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Hardware-Dekodierung für Videos, die danach geöffnet werden (Einstellung „Video-Framework“).
+/// Hardware decoding for videos opened afterwards (setting "Video-Framework").
 pub fn set_hardware(on: bool) {
     HARDWARE.store(on, std::sync::atomic::Ordering::Relaxed);
 }
@@ -40,11 +40,11 @@ mod imp {
 
     thread_local!(static COM_READY: Cell<bool> = const { Cell::new(false) });
 
-    /// COM (MTA) für den aufrufenden Thread und Media Foundation für den Prozess starten.
+    /// Start COM (MTA) for the calling thread and Media Foundation for the process.
     pub(crate) fn ensure_mf() -> Result<(), MediaError> {
         COM_READY.with(|c| {
             if !c.get() {
-                // S_FALSE (schon initialisiert) und RPC_E_CHANGED_MODE (STA) sind beide brauchbar.
+                // S_FALSE (already initialized) and RPC_E_CHANGED_MODE (STA) are both usable.
                 let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
                 c.set(true);
             }
@@ -143,9 +143,9 @@ mod imp {
             Ok(())
         }
 
-        /// Nächstes Bild oder `None` am Dateiende.
+        /// Next image or `None` at the end of the file.
         fn read(&mut self) -> Result<Option<Frame>, MediaError> {
-            // Lücken im Strom liefern Aufrufe ohne Bild; endlos darf das nicht gehen.
+            // Gaps in the stream yield calls without an image; this must not happen endlessly.
             for _ in 0..10_000 {
                 let mut flags = 0u32;
                 let mut sample: Option<IMFSample> = None;
@@ -208,10 +208,10 @@ mod imp {
         }
     }
 
-    /// BGRX-Zeilen (Abstand `pitch`, auch negativ) nach RGBA, Alpha = 255.
+    /// BGRX rows (spacing `pitch`, may also be negative) to RGBA, alpha = 255.
     ///
     /// # Safety
-    /// `p` muss auf `h` Zeilen mit je mindestens `w * 4` Bytes im Abstand `pitch` zeigen.
+    /// `p` must point to `h` rows of at least `w * 4` bytes each at spacing `pitch`.
     unsafe fn copy_bgrx(p: *const u8, pitch: isize, w: usize, h: usize, out: &mut [u8]) {
         for y in 0..h {
             let row = unsafe { std::slice::from_raw_parts(p.offset(y as isize * pitch), w * 4) };
@@ -233,8 +233,8 @@ mod imp {
         shown_any: bool,
     }
 
-    // Der Source Reader ist freithreaded (MTA); jeder Thread, der ihn benutzt, ruft vorher
-    // `ensure_mf` auf.
+    // The source reader is free-threaded (MTA); every thread using it calls
+    // `ensure_mf` beforehand.
     unsafe impl Send for VideoSource {}
 
     impl VideoSource {
@@ -268,7 +268,7 @@ mod imp {
         }
     }
 
-    // Für Tests: kurzes Video mit einfarbigen Bildern schreiben (H.264 in MP4, Windows-Encoder).
+    // For tests: write a short video with solid-color images (H.264 in MP4, Windows encoder).
     #[doc(hidden)]
     pub fn write_test_video(
         path: &Path,

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! 3D-Objekte: fertige Formen oder eigene OBJ-/STL-Dateien, in Software zu einem flachen Bild
-//! gezeichnet (Tiefenpuffer, Licht von links oben, geglättete Kanten).
+//! 3D objects: finished shapes or custom OBJ/STL files, drawn into a flat image in software (depth
+//! buffer, light from upper left, smoothed edges).
 
 use std::collections::HashMap;
 
-/// Mehr Dreiecke würden das Zeichnen ausbremsen.
+/// More triangles would slow down drawing.
 pub const MAX_TRIANGLES: usize = 60_000;
 pub const EXTENSIONS: [&str; 2] = ["obj", "stl"];
-/// Vorsilbe für die eingebauten Formen in `Layer::Model::src`.
+/// Prefix for the built-in shapes in `Layer::Model::src`.
 pub const BUILTIN: &str = "builtin:";
 pub const SHAPES: [&str; 6] = ["cube", "sphere", "torus", "crystal", "cylinder", "cone"];
 
@@ -43,8 +43,8 @@ fn unit(a: V) -> V {
     }
 }
 
-/// Dreiecke mit Normale je Ecke, in eine Kugel mit Radius 1 um den Ursprung eingepasst.
-/// y zeigt nach oben, z zum Betrachter.
+/// Triangles with a normal per corner, fitted into a sphere of radius 1 around the origin. y points
+/// up, z toward the viewer.
 #[derive(Debug, Clone)]
 pub struct Mesh {
     tris: Vec<([V; 3], [V; 3])>,
@@ -55,7 +55,7 @@ impl Mesh {
         self.tris.len()
     }
 
-    /// Aus Eckpunkten und Dreiecken. Kanten bis 45° werden weich gezeichnet.
+    /// From corner points and triangles. Edges up to 45° are drawn smoothly.
     fn build(mut verts: Vec<V>, faces: Vec<[usize; 3]>) -> Option<Mesh> {
         if faces.is_empty() || verts.iter().any(|v| v.iter().any(|c| !c.is_finite())) {
             return None;
@@ -89,7 +89,7 @@ impl Mesh {
             let d = sub(*v, mid);
             *v = [d[0] / radius, d[1] / radius, d[2] / radius];
         }
-        // Gleiche Orte zusammenfassen (STL wiederholt jede Ecke je Dreieck).
+        // Merge identical locations (STL repeats every corner per triangle).
         let place = |v: V| v.map(|c| (c * 20_000.0).round() as i32);
         let flat: Vec<V> = faces
             .iter()
@@ -122,7 +122,7 @@ impl Mesh {
     }
 }
 
-/// Liest eine Modelldatei. `name` entscheidet nach der Endung.
+/// Reads a model file. `name` decides by the extension.
 pub fn load(name: &str, bytes: &[u8]) -> Result<Mesh, String> {
     let lower = name.to_ascii_lowercase();
     if lower.ends_with(".stl") {
@@ -176,7 +176,7 @@ fn parse_obj(bytes: &[u8]) -> Result<Mesh, String> {
                     }
                     corners.push(i as usize);
                 }
-                // Vielecke als Fächer.
+                // Polygons as fans.
                 for w in 1..corners.len().saturating_sub(1) {
                     faces.push([corners[0], corners[w], corners[w + 1]]);
                 }
@@ -192,7 +192,7 @@ fn parse_obj(bytes: &[u8]) -> Result<Mesh, String> {
 
 fn parse_stl(bytes: &[u8]) -> Result<Mesh, String> {
     let mut verts: Vec<V> = Vec::new();
-    // Binär: 80 Bytes Kopf, Anzahl, je Dreieck 50 Bytes.
+    // Binary: 80-byte header, count, 50 bytes per triangle.
     let count = bytes
         .get(80..84)
         .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize);
@@ -228,7 +228,7 @@ fn parse_stl(bytes: &[u8]) -> Result<Mesh, String> {
             verts.push(c);
         }
     }
-    // STL zeigt üblicherweise mit z nach oben.
+    // STL usually displays with z pointing up.
     for v in &mut verts {
         *v = [v[0], v[2], -v[1]];
     }
@@ -238,12 +238,12 @@ fn parse_stl(bytes: &[u8]) -> Result<Mesh, String> {
     Mesh::build(verts, faces).ok_or_else(unreadable)
 }
 
-/// Eine der fertigen Formen aus [`SHAPES`].
+/// One of the finished shapes from [`SHAPES`].
 pub fn builtin(shape: &str) -> Option<Mesh> {
     use std::f32::consts::TAU;
     let mut v: Vec<V> = Vec::new();
     let mut f: Vec<[usize; 3]> = Vec::new();
-    // Gitter aus `rows`×`cols` Feldern über eine Fläche (u, v in 0–1).
+    // Grid of `rows`×`cols` cells over a surface (u, v in 0–1).
     let mut grid = |cols: usize, rows: usize, at: &dyn Fn(f32, f32) -> V| {
         let start = v.len();
         for r in 0..=rows {
@@ -266,7 +266,7 @@ pub fn builtin(shape: &str) -> Option<Mesh> {
     };
     match shape {
         "cube" => {
-            // sechs Seiten: Normale, rechts, oben
+            // six sides: normals, right, top
             for (n, r, u) in [
                 ([0., 0., 1.], [1., 0., 0.], [0., 1., 0.]),
                 ([0., 0., -1.], [-1., 0., 0.], [0., 1., 0.]),
@@ -308,11 +308,11 @@ pub fn builtin(shape: &str) -> Option<Mesh> {
         }),
         _ => return None,
     }
-    // Entartete Dreiecke an den Polen stören nicht (Fläche 0 wird beim Zeichnen übersprungen).
+    // Degenerate triangles at the poles don't matter (area 0 is skipped when drawing).
     Mesh::build(v, f)
 }
 
-/// Wie das Objekt gedreht ist, in Grad.
+/// How the object is rotated, in degrees.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct View {
     pub rx: f32,
@@ -322,19 +322,19 @@ pub struct View {
 
 fn rotate(v: V, view: (f32, f32, f32, f32, f32, f32)) -> V {
     let (sx, cx, sy, cy, sz, cz) = view;
-    // erst um die eigene Achse (y), dann neigen (x), dann in der Bildebene (z)
+    // first around its own axis (y), then tilt (x), then in the image plane (z)
     let v = [v[0] * cy + v[2] * sy, v[1], -v[0] * sy + v[2] * cy];
     let v = [v[0], v[1] * cx - v[2] * sx, v[1] * sx + v[2] * cx];
     [v[0] * cz + v[1] * sz, -v[0] * sz + v[1] * cz, v[2]]
 }
 
-/// Zeichnet das Objekt in ein `w`×`h` großes Bild (vormultipliziertes RGBA). `color` hat eine
-/// gerade Deckkraft. `wire`: nur Kanten.
+/// Draws the object into an image of size `w`×`h` (premultiplied RGBA). `color` has an even
+/// opacity. `wire`: edges only.
 pub fn render(mesh: &Mesh, w: u32, h: u32, view: View, color: [u8; 4], wire: bool) -> Vec<u8> {
     const SS: usize = 2;
     let (w, h) = (w as usize, h as usize);
     let (sw, sh) = (w * SS, h * SS);
-    // Treffer je Unterpunkt: Tiefe und Helligkeit.
+    // Hit per subpoint: depth and brightness.
     let mut depth = vec![f32::MIN; sw * sh];
     let mut lit: Vec<[u8; 3]> = vec![[0; 3]; sw * sh];
     let trig = |d: f32| d.to_radians().sin_cos();
@@ -342,7 +342,7 @@ pub fn render(mesh: &Mesh, w: u32, h: u32, view: View, color: [u8; 4], wire: boo
     let rot = (sx, cx, sy, cy, sz, cz);
     let light = unit([-0.45, 0.6, 0.65]);
     let half = unit(add(light, [0.0, 0.0, 1.0]));
-    // Leichte Fluchtpunkt-Verkürzung.
+    // Slight vanishing-point foreshortening.
     const EYE: f32 = 4.5;
     let fit = (sw.min(sh) as f32) / 2.0 * ((EYE * EYE - 1.0).sqrt() / EYE);
     let project = |p: V| {
@@ -402,8 +402,8 @@ pub fn render(mesh: &Mesh, w: u32, h: u32, view: View, color: [u8; 4], wire: boo
                     continue;
                 }
                 depth[at] = z;
-                // Kantennetz: nur der schmale Rand eines Dreiecks zählt, das Innere verdeckt
-                // trotzdem, was dahinter liegt.
+                // Edge net: only the thin edge of a triangle counts, the interior still occludes
+                // what lies behind it.
                 if wire {
                     let len = |a: (f32, f32), b: (f32, f32)| (a.0 - b.0).hypot(a.1 - b.1);
                     let sides = [len(s[1], s[2]), len(s[2], s[0]), len(s[0], s[1])];
@@ -418,7 +418,7 @@ pub fn render(mesh: &Mesh, w: u32, h: u32, view: View, color: [u8; 4], wire: boo
                 let mut normal = unit(
                     [0, 1, 2].map(|a| bary[0] * n[0][a] + bary[1] * n[1][a] + bary[2] * n[2][a]),
                 );
-                // Offene Modelle zeigen auch ihre Innenseite.
+                // Open models also show their inside.
                 if normal[2] < 0.0 {
                     normal = normal.map(|c| -c);
                 }

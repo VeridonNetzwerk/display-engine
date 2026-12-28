@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Vorschau in „Entdecken“: Das gewählte Theme läuft im Detailbereich mit Beispielwerten, die
-//! hin und her gehen. Startet beim Auswählen eines Themes von selbst. Nicht installierte Themes
-//! werden dafür in einen Zwischenordner geladen (geprüft wie beim Installieren), nicht in die
-//! Bibliothek. Echte Messwerte zeigt nur das Display selbst.
+//! Preview in "Discover": The selected theme runs in the detail area with sample values that
+//! alternate back and forth. Starts automatically when a theme is selected. Themes that are not
+//! installed are loaded into a temporary folder for this (checked as during installation), not into
+//! the library. Only the display itself shows real measured values.
 
 use super::*;
 use crate::Dc;
@@ -14,21 +14,21 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-/// Jede gestartete Vorschau bekommt eine Nummer; ältere Fäden hören auf, sobald sie sich ändert.
+/// Each started preview gets a number; older threads stop as soon as it changes.
 static LIVE_GEN: AtomicU64 = AtomicU64::new(0);
-/// Höchstens so viele Bilder pro Sekunde (Vorschau, nicht das Display).
+/// At most this many images per second (preview, not the display).
 const MIN_FRAME: Duration = Duration::from_millis(100);
-/// Breite der Vorschau in Pixeln (lange Seite).
+/// Width of the preview in pixels (long side).
 const MAX_SIDE: u32 = 640;
-/// Nach so langer Zeit hört die Vorschau von selbst auf.
+/// After this much time the preview stops on its own.
 const MAX_RUN: Duration = Duration::from_secs(600);
 
-/// Zwischenordner für Themes, die nur angesehen werden.
+/// Temporary folder for themes that are only viewed.
 fn cache_dir() -> PathBuf {
     std::env::temp_dir().join("DisplayEngine-Live")
 }
 
-/// Bild verkleinern (lange Seite höchstens `MAX_SIDE`) und für Slint umwandeln.
+/// Downscale the image (long side at most `MAX_SIDE`) and convert it for Slint.
 fn to_buffer(img: &image::RgbaImage) -> SharedPixelBuffer<Rgba8Pixel> {
     let (w, h) = img.dimensions();
     let scale = (MAX_SIDE as f32 / w.max(h).max(1) as f32).min(1.0);
@@ -48,7 +48,7 @@ fn to_buffer(img: &image::RgbaImage) -> SharedPixelBuffer<Rgba8Pixel> {
 }
 
 impl App {
-    /// Vorschau für ein Theme starten.
+    /// Start a preview for a theme.
     fn live_start(&mut self, id: String) {
         self.live_stop();
         let Some(e) = self.discover_entry(&id) else {
@@ -85,9 +85,9 @@ impl App {
         }
     }
 
-    /// Theme ausgewählt: Vorschau starten, wenn sie nicht schon dafür läuft.
+    /// Theme selected: start the preview if it is not already running for it.
     pub(super) fn live_auto(&mut self, id: &str) {
-        // Nach einem Fehler (Zustand 3) startet erneutes Auswählen neu.
+        // After an error (state 3), selecting again restarts it.
         let running = self.window.as_ref().is_some_and(|w| {
             let g = w.global::<Dc>();
             g.get_live_id() == id && g.get_live_state() != 3
@@ -104,7 +104,7 @@ impl App {
         let Some(w) = self.window.as_ref().map(|w| w.clone_strong()) else {
             return;
         };
-        // Anderer Reiter oder Fenster versteckt: aufhören, statt im Hintergrund zu rechnen.
+        // Another tab or window hidden: stop instead of computing in the background.
         if w.get_tab() != 1 || !w.window().is_visible() {
             self.live_stop();
             return;
@@ -114,7 +114,7 @@ impl App {
         g.set_live_state(2);
     }
 
-    /// Fehler: Das Standbild bleibt, erneutes Auswählen versucht es wieder.
+    /// Error: The still image remains, selecting again tries it once more.
     fn live_failed(&mut self, run_id: u64) {
         if run_id != LIVE_GEN.load(Ordering::SeqCst) {
             return;
@@ -126,7 +126,7 @@ impl App {
     }
 }
 
-/// Theme-Datei in den Zwischenordner laden und wie beim Installieren prüfen.
+/// Load the theme file into the temporary folder and check it as during installation.
 pub(super) fn download(e: &store::Entry) -> Result<PathBuf, String> {
     let dir = cache_dir();
     let fin = dir.join(format!("{}.detheme", e.id));
@@ -148,7 +148,7 @@ pub(super) fn download(e: &store::Entry) -> Result<PathBuf, String> {
     Ok(fin)
 }
 
-/// Bilder erzeugen, bis eine neue Vorschau startet oder die Zeit um ist.
+/// Generate images until a new preview starts or the time is up.
 fn run(run_id: u64, path: PathBuf) {
     let Ok(src) = ThemeSource::open(&path, &Default::default()) else {
         post(move |a| a.live_failed(run_id));

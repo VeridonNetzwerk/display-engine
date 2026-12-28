@@ -9,10 +9,10 @@ Every screen we know of. "Tested" means it ran with Display Engine on real hardw
 
 | Model | Screen memory | Status |
 |---|---|---|
-| Elite LCD Pumpenkappe | 480×480 | untested |
-| Elite LCD Pumpenkappe (0C33) | 480×480 | untested |
-| Nautilus LCD Kappe | 480×480 | untested |
-| Nautilus LCD Kappe (0C55) | 480×480 | untested |
+| Elite LCD Pump Cap | 480×480 | untested |
+| Elite LCD Pump Cap (0C33) | 480×480 | untested |
+| Nautilus LCD Cap | 480×480 | untested |
+| Nautilus LCD Cap (0C55) | 480×480 | untested |
 | XC7 Elite LCD | 480×480 | untested |
 | iCUE LINK AIO LCD | 480×480 | untested |
 | iCUE LINK XD5 LCD | 480×480 | untested |
@@ -21,7 +21,7 @@ Every screen we know of. "Tested" means it ran with Display Engine on real hardw
 
 | Model | Screen memory | Status |
 |---|---|---|
-| Qiye Smart Display 3,5″ (Rev. D) | 320×480 | untested |
+| Qiye Smart Display 3.5″ (Rev. D) | 320×480 | untested |
 
 ### Lian Li
 
@@ -29,86 +29,86 @@ Every screen we know of. "Tested" means it ran with Display Engine on real hardw
 |---|---|---|
 | Galahad II LCD (AIO) | 480×480 | untested |
 | Galahad II Vision (AIO) | 480×480 | untested |
-| HydroShift II LCD (eckig) | 480×480 | untested |
+| HydroShift II LCD (square) | 480×480 | untested |
 | HydroShift LCD (AIO) | 480×480 | untested |
 | HydroShift LCD (AIO, 7399) | 480×480 | untested |
 | HydroShift LCD (AIO, 739A) | 480×480 | untested |
 | SL Infinity Flex LCD | 400×400 | untested |
 | Uni Fan TL LCD | 400×400 | untested |
-| Universal Screen 8,8″ | 480×1920 | untested |
+| Universal Screen 8.8″ | 480×1920 | untested |
 
 ### TURZX
 
 | Model | Screen memory | Status |
 |---|---|---|
-| 1,6″ USB | 400×400 | untested |
-| 1,8″ USB | 400×400 | untested |
+| 1.6″ USB | 400×400 | untested |
+| 1.8″ USB | 400×400 | untested |
 | 10″ USB | 1200×1920 | untested |
-| 11,3″ USB | 440×1920 | untested |
-| 12,3″ USB | 720×1920 | tested by another project |
-| 12,4″ USB | 2560×666 | untested |
-| 12,68″ USB | 1920×140 | untested |
-| 14,5″ USB | 2560×720 | untested |
-| 2,1″ rund (A021) USB | 480×480 | untested |
-| 2,1″ rund SLC USB | 480×480 | untested |
-| 2,1″ rund USB | 480×480 | untested |
-| 2,88″ rund USB | 480×480 | untested |
-| 2,8″ quadratisch USB | 400×400 | untested |
-| 2,8″ rund USB | 480×480 | untested |
-| 3,4″ rund SLC USB | 480×480 | untested |
-| 3,4″ rund USB | 480×480 | untested |
-| 3,5″ (WinUSB) USB | 640×480 | untested |
-| 3,92″ USB | 1080×1240 | untested |
-| 4,5″ USB | 1024×768 | untested |
-| 4,6″ USB | 320×960 | untested |
+| 11.3″ USB | 440×1920 | untested |
+| 12.3″ USB | 720×1920 | tested by another project |
+| 12.4″ USB | 2560×666 | untested |
+| 12.68″ USB | 1920×140 | untested |
+| 14.5″ USB | 2560×720 | untested |
+| 2.1″ round (A021) USB | 480×480 | untested |
+| 2.1″ round SLC USB | 480×480 | untested |
+| 2.1″ round USB | 480×480 | untested |
+| 2.88″ round USB | 480×480 | untested |
+| 2.8″ square USB | 400×400 | untested |
+| 2.8″ round USB | 480×480 | untested |
+| 3.4″ round SLC USB | 480×480 | untested |
+| 3.4″ round USB | 480×480 | untested |
+| 3.5″ (WinUSB) USB | 640×480 | untested |
+| 3.92″ USB | 1080×1240 | untested |
+| 4.5″ USB | 1024×768 | untested |
+| 4.6″ USB | 320×960 | untested |
 | 4″ USB | 720×720 | untested |
-| 5,2″ USB | 720×1280 | untested |
+| 5.2″ USB | 720×1280 | untested |
 | 5″ USB | 720×1280 | untested |
-| 6,2″ USB | 368×960 | untested |
-| 6,2″ V2 USB | 448×1280 | untested |
-| 6,2″ V3 USB | 480×1280 | untested |
-| 6,5″ (1568) USB | 720×1568 | untested |
-| 6,5″ USB | 720×1472 | untested |
-| 6,8″ (2288) USB | 1080×2288 | untested |
-| 6,8″ USB | 1080×2320 | untested |
+| 6.2″ USB | 368×960 | untested |
+| 6.2″ V2 USB | 448×1280 | untested |
+| 6.2″ V3 USB | 480×1280 | untested |
+| 6.5″ (1568) USB | 720×1568 | untested |
+| 6.5″ USB | 720×1472 | untested |
+| 6.8″ (2288) USB | 1080×2288 | untested |
+| 6.8″ USB | 1080×2320 | untested |
 | 7″ USB | 800×1280 | untested |
-| 8,8″ USB | 480×1920 | tested by another project |
+| 8.8″ USB | 480×1920 | tested by another project |
 | 8″ USB | 800×1280 | untested |
-| 9,2″ (A092) USB | 464×1920 | untested |
-| 9,2″ USB | 480×1920 | **tested** |
+| 9.2″ (A092) USB | 464×1920 | untested |
+| 9.2″ USB | 480×1920 | **tested** |
 
 ### Thermalright
 
 | Model | Screen memory | Status |
 |---|---|---|
-| GrandVision 360 und baugleiche (480×480, USB) | 480×480 | untested |
+| GrandVision 360 and identical models (480×480, USB) | 480×480 | untested |
 
 ### Turing
 
 | Model | Screen memory | Status |
 |---|---|---|
-| Smart Screen 2,1″ (Rev. C) | 480×480 | untested |
-| Smart Screen 3,5″ (Rev. A) | 320×480 | untested |
+| Smart Screen 2.1″ (Rev. C) | 480×480 | untested |
+| Smart Screen 3.5″ (Rev. A) | 320×480 | untested |
 | Smart Screen 5″ (Rev. C) | 800×480 | untested |
-| Smart Screen 8,8″ (Rev. C) | 480×1920 | untested |
+| Smart Screen 8.8″ (Rev. C) | 480×1920 | untested |
 
 ### WeAct Studio
 
 | Model | Screen memory | Status |
 |---|---|---|
-| Display FS 0,96″ | 80×160 | untested |
-| Display FS 3,5″ | 320×480 | untested |
+| Display FS 0.96″ | 80×160 | untested |
+| Display FS 3.5″ | 320×480 | untested |
 
 ### XuanFang
 
 | Model | Screen memory | Status |
 |---|---|---|
-| 3,5″ (Rev. B / Flagship) | 320×480 | untested |
+| 3.5″ (Rev. B / Flagship) | 320×480 | untested |
 
 ## Known, not supported yet
 
 Collected in December 2026 from community projects and reviews. Not checked by us; reviews sometimes
-disagree. Some of these may already answer to a driver above because they share a USB ID.
+disagree. Some of these may already be covered by a driver above because they share a USB ID.
 
 ### Thermalright
 

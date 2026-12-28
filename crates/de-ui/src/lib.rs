@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Display Engine – Engine, Hardware-Anbindung, Übersetzungen (ohne Fenster, testbar).
+//! Display Engine – Engine, hardware integration, translations (without window, testable).
 
 pub mod anim;
 pub use de_core::autostart;

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Bilder einzelner Dialoge ohne Bildschirm (Slint-Software-Renderer), zum Prüfen des Layouts.
+//! Images of individual dialogs without a screen (Slint software renderer), for checking the
+//! layout.
 //!
 //! `DE_SNAPSHOT_DIR=… cargo test -p de-ui --bin display-engine snapshot -- --ignored --test-threads=1`
-//! schreibt `share-form.png`, `share-terms.png` usw. dorthin.
+//! writes `share-form.png`, `share-terms.png` etc. there.
 
 use crate::i18n::{t, tf};
 use crate::{AppWindow, Dc, DcCat, DcItem, Ed, EdField, EdLayer, Sh, ShOpt, ShQ, T, TileData};
@@ -35,8 +36,8 @@ fn grab(win: &MinimalSoftwareWindow, size: (u32, u32), path: &std::path::Path) {
         .expect("PNG schreiben");
 }
 
-/// Farbübergänge (Tag/Nacht) zu Ende laufen lassen, damit der Schnappschuss nicht
-/// eine Zwischenfarbe zeigt.
+/// Let color transitions (day/night) run to completion, so that the snapshot does not show an
+/// intermediate color.
 fn settle() {
     slint::platform::update_timers_and_animations();
     std::thread::sleep(std::time::Duration::from_millis(450));
@@ -60,7 +61,7 @@ fn snapshot_share_dialog() {
     let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(Offscreen(win.clone()))).expect("Plattform");
     win.set_size(slint::PhysicalSize::new(size.0, size.1));
-    // README-Bilder sind englisch.
+    // README images are in English.
     i18n::set(if std::env::var_os("DE_README_PREVIEWS").is_some() {
         i18n::Lang::En
     } else {
@@ -120,7 +121,7 @@ fn snapshot_share_dialog() {
     g.set_stage(3);
     g.set_open(true);
     grab(&win, size, &dir.join("share-form.png"));
-    // Ans Ende des Formulars rollen.
+    // Scroll to the end of the form.
     for _ in 0..10 {
         win.dispatch_event(slint::platform::WindowEvent::PointerScrolled {
             position: slint::LogicalPosition::new(550.0, 500.0),
@@ -134,7 +135,7 @@ fn snapshot_share_dialog() {
     g.set_terms_open(false);
     g.set_open(false);
 
-    // Bibliothek: Kacheln und Vollansicht mit breitem, quadratischem und hohem Bild.
+    // Library: tiles and full view with a wide, square and tall image.
     let pic = |w: u32, h: u32, c: [u8; 3]| {
         let img = image::RgbaImage::from_fn(w, h, |x, y| {
             let t = (x + y) as f32 / (w + h) as f32;
@@ -211,18 +212,18 @@ fn snapshot_share_dialog() {
     w.set_tiles(ModelRc::new(VecModel::from(tiles.clone())));
     w.set_lib_full_view(true);
     grab(&win, size, &dir.join("library-full.png"));
-    // Ausgewählt, Display hochkant (464 × 1920) und liegend (1920 × 480).
+    // Selected, display portrait (464 × 1920) and landscape (1920 × 480).
     w.set_selected_id(3);
     w.set_selected_title("Hochkant 480 x 1920".into());
     w.set_preview(pic(464, 1920, [255, 200, 60]));
     w.set_has_preview(true);
-    // Verhältnis absichtlich falsch (liegend): die Höhe muss sich nach dem Bild richten.
+    // Ratio deliberately wrong (landscape): the height must follow the image.
     w.set_preview_aspect(4.0);
     grab(&win, size, &dir.join("library-preview-portrait.png"));
     w.set_preview(pic(1920, 480, [255, 80, 200]));
     w.set_preview_aspect(4.0);
     grab(&win, size, &dir.join("library-preview-wide.png"));
-    // Theme gewählt: Bearbeiten, Forken, Teilen.
+    // Theme chosen: Edit, Fork, Share.
     w.set_selected_kind(6);
     grab(&win, size, &dir.join("library-theme.png"));
     w.set_selected_kind(5);
@@ -233,7 +234,7 @@ fn snapshot_share_dialog() {
     w.set_has_preview(false);
     w.set_selected_id(-1);
 
-    // Entdecken in der Vollansicht.
+    // Discover in the full view.
     let items: Vec<DcItem> = tiles
         .iter()
         .map(|t| DcItem {
@@ -288,7 +289,7 @@ fn snapshot_share_dialog() {
     d.set_has_current(true);
     d.set_selected(items[0].id.clone());
     w.set_tab(1);
-    // Live-Vorschau mit einem Hinweis (Messwert ohne Wert auf diesem PC).
+    // Live preview with a note (measurement without a value on this PC).
     d.set_live_id(items[0].id.clone());
     d.set_live_state(2);
     grab(&win, size, &dir.join("discover-tiles.png"));
@@ -299,7 +300,7 @@ fn snapshot_share_dialog() {
     d.set_full_view(true);
     grab(&win, size, &dir.join("discover-full.png"));
 
-    // Favoriten, Sammlung, Autorenseite, Melden, Update.
+    // Favorites, collection, author page, report, update.
     d.set_full_view(false);
     let favs: Vec<DcItem> = items.to_vec();
     d.set_items(ModelRc::new(VecModel::from(favs.clone())));
@@ -355,7 +356,7 @@ fn snapshot_share_dialog() {
     d.set_author("".into());
     d.set_head_kind(0);
 
-    // Konverter: Export-Karte mit Theme-Auswahl.
+    // Converter: export card with theme selection.
     let cv = w.global::<crate::Cv>();
     cv.set_export_choices(strings(&[
         "Gerade umgewandelt: Call of the Night",
@@ -366,7 +367,7 @@ fn snapshot_share_dialog() {
     cv.set_formats("TURZX (*.turtheme) · Bezel (*.bezeltheme) · turing-smart-screen, Ordner mit theme.yaml (*.yaml) · libre-panel, Ordner mit theme.json (*.json) · Display Engine (*.detheme)".into());
     w.set_tab(2);
     grab(&win, size, &dir.join("converter.png"));
-    // Mit Bericht und Schriften-Liste (geladen, gewählt, gesucht, fehlt).
+    // With report and font list (loaded, selected, searched, missing).
     cv.set_has_result(true);
     cv.set_name("TURNZX ASUS ROG FRONT BASE MOD01".into());
     cv.set_size("800 × 480".into());
@@ -404,13 +405,13 @@ fn snapshot_share_dialog() {
     ])));
     cv.set_fonts_missing(true);
     grab(&win, size, &dir.join("converter-fonts.png"));
-    // hochkant: Vorschau wird höher
+    // portrait: preview becomes taller
     cv.set_preview(pic(480, 800, [120, 150, 170]));
     grab(&win, size, &dir.join("converter-portrait.png"));
     cv.set_has_result(false);
     w.set_tab(1);
 
-    // Editor: Menüband, Leinwand, Explorer und Eigenschaften.
+    // Editor: menu bar, canvas, explorer and properties.
     let e = w.global::<Ed>();
     e.set_has_theme(true);
     e.set_name("Neon Anime".into());
@@ -478,7 +479,7 @@ fn snapshot_share_dialog() {
     w.set_tab(4);
     grab(&win, size, &dir.join("editor.png"));
 
-    // Datei im Ordner „Assets“ gewählt: Vorschau und Angaben
+    // File selected in the "Assets" folder: preview and details
     let mut img = image::RgbaImage::new(320, 80);
     for (x, _, p) in img.enumerate_pixels_mut() {
         *p = image::Rgba([(x * 255 / 320) as u8, 40, 200, 255]);
@@ -503,7 +504,7 @@ fn snapshot_share_dialog() {
     e.set_asset_sel("assets/hintergrund.png".into());
     grab(&win, size, &dir.join("editor-asset.png"));
 
-    // Sensorauswahl mit Bereichen
+    // Sensor selection with areas
     let pick = |value: &str, label: &str, sub: &str, header: bool| crate::PickItem {
         value: value.into(),
         label: label.into(),
@@ -541,7 +542,7 @@ fn snapshot_share_dialog() {
     grab(&win, size, &dir.join("editor-picker.png"));
     e.set_picker_open(false);
 
-    // Einstellungen → Sensoren mit Karte (Kacheln als Farbflächen, ohne Netz)
+    // Settings → Sensors with map (tiles as color areas, without network)
     w.set_tab(0);
     w.set_settings_open(true);
     let st = w.global::<crate::St>();
@@ -587,7 +588,7 @@ fn snapshot_share_dialog() {
     st.set_page(2);
     grab(&win, size, &dir.join("settings-audio.png"));
 
-    // Einstellungen → Erweitert: Profile und Routinen
+    // Settings → Advanced: profiles and routines
     let pr = w.global::<crate::Pr>();
     pr.set_list(ModelRc::new(VecModel::from(vec![
         crate::PrItem {
@@ -668,7 +669,7 @@ fn snapshot_share_dialog() {
         slint::Color::from_rgb_u8(0xdb, 0x27, 0x77),
         slint::Color::from_rgb_u8(0xdc, 0x26, 0x26),
     ])));
-    // Helles Schema (Tag)
+    // Light scheme (day)
     let pal = w.global::<crate::Pal>();
     pal.set_light(true);
     st.set_accent(0);
@@ -685,7 +686,7 @@ fn snapshot_share_dialog() {
     grab(&win, size, &dir.join("settings-general.png"));
     w.set_settings_open(false);
 
-    // Rundgang: Sprechblase unter, über und neben dem gezeigten Element
+    // Tour: speech bubble below, above and beside the shown element
     w.set_settings_open(false);
     w.set_tab(1);
     w.global::<crate::Dc>().set_filters_open(true);
@@ -711,7 +712,7 @@ fn snapshot_share_dialog() {
     w.set_tab(0);
 
     w.set_setup_open(true);
-    // Das Logo gleitet herein: Zeitgeber und Übergang ablaufen lassen.
+    // The logo slides in: let the timer and transition run out.
     for pause in [0, 100, 900] {
         std::thread::sleep(std::time::Duration::from_millis(pause));
         grab(&win, size, &dir.join("setup-0.png"));
@@ -741,7 +742,7 @@ fn snapshot_share_dialog() {
     ask.set_open(false);
     hp.set_tour_open(true);
     let editor = w.global::<crate::Ed>();
-    // Name, Reiter, Schritt, mit Markierung, Karte unten rechts
+    // Name, tab, step, with marker, card at bottom right
     for (key, tab, spot, corner) in [
         ("picker", 0, true, false),
         ("props", 0, true, false),
@@ -766,7 +767,7 @@ fn snapshot_share_dialog() {
         hp.set_tour_corner(corner);
         hp.set_tour_title(i18n::t(&format!("tut.{key}.title")).into());
         hp.set_tour_text(i18n::t(&format!("tut.{key}.text")).into());
-        // Erst zeichnen (dabei entstehen neue Elemente), dann laufen ihre Melde-Zeitgeber.
+        // Draw first (new elements are created in the process), then run their report timers.
         grab(&win, size, &dir.join(format!("tut-{key}.png")));
         for _ in 0..4 {
             grab(&win, size, &dir.join(format!("tut-{key}.png")));
@@ -783,8 +784,8 @@ fn snapshot_share_dialog() {
     readme_shots(&w, &win, size, &dir);
 }
 
-/// Bilder für die README mit echten Theme-Vorschauen (eigene Themes, CC BY 4.0) aus
-/// `DE_README_PREVIEWS` (Ordner `previews` des Theme-Repos). Ohne die Variable: nichts.
+/// Images for the README with real theme previews (own themes, CC BY 4.0) from
+/// `DE_README_PREVIEWS` (`previews` folder of the theme repo). Without the variable: nothing.
 fn readme_shots(
     w: &AppWindow,
     win: &MinimalSoftwareWindow,
@@ -880,7 +881,7 @@ fn readme_shots(
     w.set_selected_fit(0);
     w.set_preview(tiles[1].thumb.clone());
     w.set_has_preview(true);
-    // Alle README-Bilder im dunklen Design.
+    // All README images in the dark design.
     pal.set_light(false);
     settle();
     grab(win, size, &dir.join("readme-library.png"));
@@ -899,12 +900,12 @@ fn readme_shots(
     settle();
     grab(win, size, &dir.join("readme-discover.png"));
     w.set_tab(4);
-    // Mit DE_README_THEME (eine .detheme) zeigt der Editor ein echtes Theme.
+    // With DE_README_THEME (one .detheme) the editor shows a real theme.
     let mut ed = crate::editor::Editor::default();
     if let Ok(theme) = std::env::var("DE_README_THEME") {
         let theme = std::path::Path::new(&theme);
         ed.open(theme, Some(w)).expect("Theme");
-        // Nur der Dateiname: der volle Pfad hat auf einem öffentlichen Bild nichts verloren.
+        // Only the file name: the full path has no place in a public image.
         let name = theme.file_name().unwrap_or_default().to_string_lossy();
         w.global::<crate::Ed>().set_file(name.as_ref().into());
     }
@@ -925,8 +926,9 @@ fn readme_shots(
     w.set_settings_open(false);
 }
 
-/// Spielt den Editor mit Maus und Tastatur durch (ohne Bildschirm) und prüft, was am Theme
-/// ankommt. `DE_SNAPSHOT_DIR=… cargo test -p de-ui --bin display-engine editor_input -- --ignored`
+/// Plays through the editor with mouse and keyboard (without a screen) and checks what arrives at
+/// the theme. `DE_SNAPSHOT_DIR=… cargo test -p de-ui --bin display-engine editor_input --
+/// --ignored`
 #[test]
 #[ignore = "braucht DE_SNAPSHOT_DIR; nur von Hand"]
 fn editor_input() {
@@ -962,14 +964,15 @@ fn editor_input() {
         e.push_all(w);
     });
 
-    // Lage der Leinwand im Fenster: an der Hintergrundfarbe erkennen.
+    // Position of the canvas in the window: recognize it by the background color.
     let canvas = |name: &str| -> (f32, f32, f32, f32) {
         settle();
         grab(&win, size, &dir.join(name));
         let img = image::open(dir.join(name)).expect("Bild").to_rgb8();
         let (mut x0, mut y0, mut x1, mut y1) = (size.0, size.1, 0, 0);
         for (x, y, p) in img.enumerate_pixels() {
-            // nur die Arbeitsfläche: rechts daneben gibt es Farbfelder derselben Farbe
+            // only the working area: to the right next to it there are color fields of the same
+            // color
             if x < 1030 && p.0[0] > 245 && p.0[1] < 10 && p.0[2] > 245 {
                 (x0, y0) = (x0.min(x), y0.min(y));
                 (x1, y1) = (x1.max(x + 1), y1.max(y + 1));
@@ -1044,18 +1047,18 @@ fn editor_input() {
     let k = dw / 1920.0;
     let at = |x: f32, y: f32| (ox + x * k, oy + y * k);
 
-    // Anklicken wählt, Ziehen verschiebt.
+    // Clicking selects, dragging moves.
     drag(at(450.0, 220.0), at(550.0, 260.0), Btn::Left);
     let l = layers();
     assert!(
         (l[0].0 - 400).abs() <= 3 && (l[0].1 - 160).abs() <= 3,
         "{l:?}"
     );
-    // Rechte Kante ziehen
+    // Drag the right edge
     drag(at(700.0, 260.0), at(800.0, 300.0), Btn::Left);
     let l = layers();
     assert!((l[0].2 - 400).abs() <= 6 && l[0].3 == 200, "{l:?}");
-    // Linke obere Ecke: die rechte untere bleibt stehen
+    // Upper left corner: the lower right one stays put
     let before = (l[0].0 + l[0].2, l[0].1 + l[0].3);
     drag(
         at(l[0].0 as f32, l[0].1 as f32),
@@ -1069,7 +1072,7 @@ fn editor_input() {
     );
     assert!(l[0].2 > 440 && l[0].3 > 230, "{l:?}");
     canvas("input-2.png");
-    // Drehgriff: nach rechts ziehen = 90°
+    // Rotation handle: drag to the right = 90°
     let c = at((l[0].0 + l[0].2 / 2) as f32, (l[0].1 + l[0].3 / 2) as f32);
     let top = at((l[0].0 + l[0].2 / 2) as f32, l[0].1 as f32);
     drag((top.0, top.1 - 20.0), (c.0 + 150.0, c.1), Btn::Left);
@@ -1077,7 +1080,7 @@ fn editor_input() {
     key("z".into(), true);
     assert_eq!(layers()[0].4, 0, "Rückgängig nach dem Drehen");
 
-    // Zwischenablage, alles wählen, löschen, zurück
+    // Clipboard, select all, delete, undo
     key("c".into(), true);
     key("v".into(), true);
     assert_eq!(layers().len(), 2);
@@ -1088,18 +1091,18 @@ fn editor_input() {
     assert_eq!(layers().len(), 0);
     key("z".into(), true);
     assert_eq!(layers().len(), 2);
-    // Pfeiltasten
+    // Arrow keys
     key("a".into(), true);
     let was = layers();
     key(Key::RightArrow.into(), false);
     assert_eq!(layers()[0].0, was[0].0 + 1);
-    // Auswahlrahmen über alles
+    // Selection frame over everything
     key(Key::Escape.into(), false);
     assert_eq!(w.global::<Ed>().get_sel_count(), 0);
     drag(at(20.0, 5.0), at(1900.0, 475.0), Btn::Left);
     assert_eq!(w.global::<Ed>().get_sel_count(), 2, "Auswahlrahmen");
 
-    // Mausrad zoomt, mittlere Taste verschiebt, F passt wieder ein
+    // Mouse wheel zooms, middle button pans, F fits again
     key(Key::Escape.into(), false);
     let m = at(960.0, 240.0);
     send(Ev::PointerMoved {
@@ -1125,7 +1128,7 @@ fn editor_input() {
         "Einpassen: {fit:?}"
     );
 
-    // Rechtsklick: Menü
+    // Right-click: menu
     let r = layers()[1].clone();
     let p = at((r.0 + r.2 - 20) as f32, (r.1 + r.3 - 20) as f32);
     down(p.0, p.1, Btn::Right);
@@ -1133,7 +1136,7 @@ fn editor_input() {
     canvas("input-menu.png");
     key(Key::Escape.into(), false);
 
-    // Farbwähler öffnen, im Feld klicken: die Farbe der Ebene ändert sich.
+    // Open the color picker, click in the field: the color of the layer changes.
     probe::with(|e, w| {
         e.new_blank(1920, 480, "", Some(w));
         e.add("rect", w);
@@ -1156,7 +1159,7 @@ fn editor_input() {
     assert_eq!(layers()[0].0, 125, "Zahl ziehen");
     w.global::<Ed>().set_cp_open(false);
 
-    // Echte Themes öffnen (z. B. aus dem Theme-Studio) und die größte Textebene wählen.
+    // Open real themes (e.g. from the Theme Studio) and select the largest text layer.
     if let Ok(files) = std::env::var("DE_EDITOR_THEMES") {
         for (n, file) in files.split(';').enumerate() {
             probe::with(|e, w| {
@@ -1170,7 +1173,7 @@ fn editor_input() {
         }
     }
 
-    // Zeitleiste und 3D: Objekt einfügen, zu Sekunde 2 gehen, mit der Maus verschieben.
+    // Timeline and 3D: insert an object, go to second 2, move it with the mouse.
     probe::with(|e, w| {
         e.new_blank(1920, 480, "", Some(w));
         e.field("canvas_bg", "#ff00ff", true, w);
@@ -1200,7 +1203,7 @@ fn editor_input() {
         (base.x + base.w / 2.0 - 0.5).abs() < 0.01,
         "Grundlage bleibt"
     );
-    // Zu einer dritten Zeit drehen; die Grundlage bleibt, ein Schlüsselbild kommt dazu.
+    // Rotate at a third point in time; the basis remains, a keyframe is added.
     probe::with(|e, w| {
         e.tl_seek(3.0, w);
         e.posed(w, |e, w| e.field("ry", "210", true, w));
@@ -1208,7 +1211,7 @@ fn editor_input() {
     let l = layer();
     assert_eq!(l.fx.keys.len(), 3, "{:?}", l.fx.keys);
     assert!((l.fx.keys[2].ry - 180.0).abs() < 1.0, "{:?}", l.fx.keys[2]);
-    // Rückgängig nimmt genau das letzte Schlüsselbild zurück.
+    // Undo removes exactly the last keyframe.
     probe::with(|e, w| e.undo(false, w));
     assert_eq!(layer().fx.keys.len(), 2);
     probe::with(|e, w| {
@@ -1228,7 +1231,7 @@ fn editor_input() {
             .validate()
             .expect("mit Schlüsselbildern gültig");
     });
-    // Alle fertigen Formen nebeneinander.
+    // All finished shapes side by side.
     probe::with(|e, w| {
         e.tl_toggle(w);
         e.new_blank(1920, 480, "", Some(w));
@@ -1245,7 +1248,7 @@ fn editor_input() {
     settle();
     grab(&win, size, &dir.join("shapes.png"));
 
-    // Die übrigen Reiter der Werkzeugleiste und das kleinste Fenster.
+    // The remaining tabs of the toolbar and the smallest window.
     for (name, x) in [("einfuegen", 96.0), ("anordnen", 167.0), ("ansicht", 232.0)] {
         for ev in [
             Ev::PointerPressed {
@@ -1273,7 +1276,7 @@ fn editor_input() {
     win.set_size(slint::PhysicalSize::new(size.0, size.1));
     settle();
 
-    // Bausteine auf breiter und hoher Leinwand (zum Ansehen)
+    // Building blocks on a wide and tall canvas (for viewing)
     for (name, size_) in [("wide", (1920, 480)), ("tall", (480, 1920))] {
         for kind in ["split_clock", "stacked_clock", "date_block", "music"] {
             probe::with(|e, w| {

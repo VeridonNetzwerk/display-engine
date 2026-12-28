@@ -110,7 +110,7 @@ fn suggest_finds_close_ids() {
 fn serial_models_match_by_serial_number() {
     let cat = Catalog::builtin();
     let id = |v, p, s: Option<&str>| cat.match_usb(v, p, s).map(|m| m.id.clone());
-    // Rev. A und B teilen sich VID/PID; nur die Seriennummer unterscheidet sie.
+    // Rev. A and B share VID/PID; only the serial number distinguishes them.
     assert_eq!(
         id(0x1A86, 0x5722, Some("USB35INCHIPSV2")).as_deref(),
         Some("turing-3.5-rev-a")
@@ -129,13 +129,13 @@ fn serial_models_match_by_serial_number() {
         id(0x1A86, 0xFE0C, Some("AD0001")).as_deref(),
         Some("weact-0.96-b")
     );
-    // Rev. C nur an der Seriennummer, ganz gleich welche VID/PID.
+    // Rev. C only by the serial number, regardless of which VID/PID.
     assert_eq!(
         id(0x1234, 0x5678, Some("USB7INCH")).as_deref(),
         Some("turing-5-rev-c")
     );
     assert_eq!(id(0x454D, 0x4E41, None).as_deref(), Some("kipye-3.5-rev-d"));
-    // TURZX bleibt unverändert.
+    // TURZX remains unchanged.
     assert_eq!(
         id(0x1CBE, 0x0092, Some("x")).as_deref(),
         Some("turzx-9.2-usb")

@@ -1,33 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Aktuelles Wetter als Sensorwerte und Text. Abgerufen wird es von der App (Open-Meteo,
-//! siehe `de-ui/src/weather.rs`); hier liegt nur der letzte Stand.
+//! Current weather as sensor values and text. It is fetched by the app (Open-Meteo, see
+//! `de-ui/src/weather.rs`); this only holds the latest state.
 //!
-//! Sensoren: `weather.temp`, `weather.feels` (°C), `weather.humidity` (%), `weather.wind`
-//! (km/h). Texte für Text-Ebenen: `{weather.text}` („Sonnig 20° Nordostwind“),
+//! Sensors: `weather.temp`, `weather.feels` (°C), `weather.humidity` (%), `weather.wind` (km/h).
+//! Texts for text layers: `{weather.text}` ("Sunny 20° northeast wind"),
 //! `{weather.condition}`, `{weather.place}`.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// Wetter an einem Ort zu einem Zeitpunkt.
+/// Weather at a location at a point in time.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Current {
-    /// Anzeigename des Orts (z. B. „Berlin“).
+    /// Display name of the location (e.g. "Berlin").
     pub place: String,
     pub temp: f64,
     pub feels: f64,
     pub humidity: f64,
     /// km/h
     pub wind: f64,
-    /// Woher der Wind kommt, in Grad (0 = Nord).
+    /// Where the wind comes from, in degrees (0 = north).
     pub wind_dir: f64,
-    /// WMO-Wettercode.
+    /// WMO weather code.
     pub code: u8,
 }
 
 static NOW: Mutex<Option<Current>> = Mutex::new(None);
-/// Wann zuletzt ein Theme Wetter brauchte (Sekunden seit 1970).
+/// When a theme last needed weather (seconds since 1970).
 static WANTED: AtomicU64 = AtomicU64::new(0);
 
 fn secs() -> u64 {
@@ -36,7 +36,7 @@ fn secs() -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-/// Neuen Stand setzen (`None`: kein Wetter, z. B. Ort unbekannt).
+/// Set a new state (`None`: no weather, e.g. location unknown).
 pub fn set(w: Option<Current>) {
     if let Ok(mut g) = NOW.lock() {
         *g = w;
@@ -47,22 +47,22 @@ pub fn get() -> Option<Current> {
     NOW.lock().ok()?.clone()
 }
 
-/// Merkt sich, dass gerade Wetter gezeigt wird.
+/// Records that weather is currently being shown.
 pub fn mark_wanted() {
     WANTED.store(secs(), Ordering::Relaxed);
 }
 
-/// Wurde Wetter in den letzten `within` Sekunden gebraucht?
+/// Was weather needed within the last `within` seconds?
 pub fn wanted_within(within: u64) -> bool {
     let t = WANTED.load(Ordering::Relaxed);
     t > 0 && secs().saturating_sub(t) <= within
 }
 
-/// Werte für den Sensor-Hub.
+/// Values for the sensor hub.
 pub(crate) fn values(out: &mut crate::Readings) {
     mark_wanted();
     if let Some(w) = get() {
-        // Fehlende Angaben (NaN) weglassen, statt „NaN“ anzuzeigen.
+        // Omit missing values (NaN) instead of displaying "NaN".
         for (k, v) in [
             ("weather.temp", w.temp),
             ("weather.feels", w.feels),
@@ -76,7 +76,7 @@ pub(crate) fn values(out: &mut crate::Readings) {
     }
 }
 
-/// Text für `{weather.text}`, `{weather.condition}`, `{weather.place}`.
+/// Text for `{weather.text}`, `{weather.condition}`, `{weather.place}`.
 pub fn text(key: &str, de: bool) -> Option<String> {
     mark_wanted();
     let w = get()?;
@@ -93,7 +93,7 @@ pub fn text(key: &str, de: bool) -> Option<String> {
     })
 }
 
-/// WMO-Wettercode in Worten (Liste laut Open-Meteo-Dokumentation).
+/// WMO weather code in words (list per the Open-Meteo documentation).
 pub fn condition(code: u8, de: bool) -> &'static str {
     let (d, e) = match code {
         0 => ("Klar", "Clear"),
@@ -119,7 +119,7 @@ pub fn condition(code: u8, de: bool) -> &'static str {
     if de { d } else { e }
 }
 
-/// Windrichtung (woher) als Wort, acht Richtungen.
+/// Wind direction (where it comes from) as a word, eight directions.
 pub fn wind_name(deg: f64, de: bool) -> &'static str {
     const DE: [&str; 8] = [
         "Nordwind",

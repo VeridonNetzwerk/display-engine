@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Einfacher Markdown-Leser für die README-Seite des Installers: Überschriften, Absätze,
-//! Aufzählungen, Code, Zitate, Linien und Tabellen (als Zeilen). Bilder und HTML werden
-//! ausgelassen, Links zeigen nur ihren Text.
+//! Simple Markdown reader for the README page of the installer: headings, paragraphs, lists, code,
+//! quotes, rules and tables (as rows). Images and HTML are omitted, links show only their text.
 
-/// Ein Block der README (Arten wie `MdBlock` in `setup.slint`).
+/// A block of the README (types like `MdBlock` in `setup.slint`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Block {
-    /// 1–3 Überschrift, 4 Absatz, 5 Aufzählung, 6 Code, 7 Linie, 8 Zitat
+    /// 1 heading, 4 paragraph, 5 list, 6 code, 7 rule, 8 quote
     pub kind: i32,
     pub text: String,
     pub indent: i32,
@@ -16,7 +15,7 @@ fn block(kind: i32, text: String, indent: i32) -> Block {
     Block { kind, text, indent }
 }
 
-/// Entfernt Inline-Auszeichnungen: `**fett**`, `` `code` ``, `[Text](Ziel)`, `![Bild](…)`.
+/// Removes inline markup: `**bold**`, `` `code` ``, `[Text](Target)`, `![Image](…)`.
 pub fn inline(s: &str) -> String {
     let mut out = String::new();
     let mut rest = s;
@@ -45,7 +44,7 @@ pub fn inline(s: &str) -> String {
         .replace('`', "")
 }
 
-/// Entfernt HTML-Tags und die üblichen Entities aus einer Zeile.
+/// Removes HTML tags and the usual entities from a line.
 fn strip_tags(s: &str) -> String {
     let mut out = String::new();
     let mut in_tag = false;
@@ -65,12 +64,12 @@ fn strip_tags(s: &str) -> String {
         .to_string()
 }
 
-/// Zerlegt Markdown in Blöcke.
+/// Splits Markdown into blocks.
 pub fn parse(src: &str) -> Vec<Block> {
     let mut out = Vec::new();
     let mut para = String::new();
     let mut code: Option<String> = None;
-    // Letzter Block ist eine Aufzählung, deren Text in der nächsten Zeile weitergehen kann.
+    // The last block is a list whose text may continue in the next line.
     let mut in_item = false;
     let flush = |para: &mut String, out: &mut Vec<Block>| {
         let text = inline(para.trim());
@@ -79,7 +78,7 @@ pub fn parse(src: &str) -> Vec<Block> {
         }
         para.clear();
     };
-    // Die vorige Zeile war eine Zitatzeile.
+    // The previous line was a quote line.
     let mut prev_quote = false;
     for raw in src.lines() {
         let line = raw.trim_end();
@@ -106,8 +105,8 @@ pub fn parse(src: &str) -> Vec<Block> {
             continue;
         }
         if t.starts_with('<') {
-            // HTML: Tags weg, Text bleibt. Sprunglinks innerhalb der Seite und reine
-            // Bild-/Badge-Zeilen tragen hier nichts bei.
+            // HTML: tags removed, text kept. Anchor links within the page and pure image/badge
+            // lines contribute nothing here.
             let text = strip_tags(t);
             if text.is_empty() || t.contains("href=\"#") {
                 flush(&mut para, &mut out);
@@ -138,7 +137,7 @@ pub fn parse(src: &str) -> Vec<Block> {
         }
         if let Some(q) = t.strip_prefix('>') {
             flush(&mut para, &mut out);
-            // Folgezeilen eines Zitats gehören zum selben Block.
+            // Continuation lines of a quote belong to the same block.
             match out.last_mut() {
                 Some(last) if last.kind == 8 && was_quote => {
                     last.text.push(' ');
@@ -179,7 +178,7 @@ pub fn parse(src: &str) -> Vec<Block> {
                 .iter()
                 .all(|c| c.chars().all(|ch| ch == '-' || ch == ':'))
             {
-                continue; // Trennzeile
+                continue; // Separator line
             }
             out.push(block(5, inline(&cells.join("  ·  ")), 0));
             continue;
@@ -237,7 +236,7 @@ Absatz
         let b = parse(include_str!("../../../README.md"));
         assert!(b.iter().any(|x| x.kind == 2));
         assert!(b.len() > 5);
-        // Text aus HTML-Tabellen bleibt erhalten, Sprunglinks und Tags nicht.
+        // Text from HTML tables is kept, anchor links and tags are not.
         assert!(
             b.iter()
                 .any(|x| x.kind == 3 && x.text == "Discover new themes")

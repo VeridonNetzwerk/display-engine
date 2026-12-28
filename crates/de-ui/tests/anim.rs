@@ -32,7 +32,7 @@ fn gif_animation_gives_framebuffer_frames_with_foreground() {
         }
     }
     let model = Catalog::builtin().find("turzx-9.2-usb").unwrap().clone();
-    // Vordergrund: linke Hälfte weiß, rechte durchsichtig (Design 1920×480 bei 90°).
+    // Foreground: left half white, right half transparent (design 1920×480 at 90°).
     let fg = RgbaImage::from_fn(1920, 480, |x, _| {
         if x < 960 {
             Rgba([255, 255, 255, 255])

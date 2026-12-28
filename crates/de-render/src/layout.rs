@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Geometrie zwischen Design-Leinwand und Bildspeicher.
+//! Geometry between the design canvas and the image buffer.
 //!
-//! **Konvention:** Die Design-Leinwand ist das, was der Nutzer sieht und gestaltet.
-//! Der Bildspeicher (`framebuffer`) ist die Ausrichtung, in der das Gerät Bilder erwartet.
-//! `Rotation::R90` heißt: Das Design wird um 90° **im Uhrzeigersinn** gedreht, um den
-//! Bildspeicher zu ergeben. Ein Design-Pixel `(dx, dy)` einer Leinwand der Höhe `H` landet
-//! dann bei `(H - 1 - dy, dx)` im Bildspeicher.
+//! **Convention:** The design canvas is what the user sees and designs.
+//! The image buffer (`framebuffer`) is the orientation in which the device expects images.
+//! `Rotation::R90` means: the design is rotated 90° **clockwise** to produce the
+//! image buffer. A design pixel `(dx, dy)` of a canvas of height `H` then lands at `(H - 1 - dy,
+//! dx)` in the image buffer.
 //!
-//! Beim 9,2" (Bildspeicher 480×1920 hochkant) ist „quer“ also `R90`; das deckt sich mit
-//! libre-panel (Design 1920×480 wird mit PIL `ROTATE_270` gedreht, also 90° im Uhrzeigersinn).
+//! On the 9.2" (image buffer 480×1920 portrait), "landscape" is therefore `R90`; this matches
+//! libre-panel (design 1920×480 is rotated with PIL `ROTATE_270`, i.e. 90° clockwise).
 
 use de_devices::catalog::{Rect, Size};
 
@@ -46,9 +46,9 @@ impl Rotation {
     }
 }
 
-/// Drehung, mit der Inhalt der Größe `content` (Breite, Höhe) auf diesem Bildspeicher in seiner
-/// eigenen Ausrichtung erscheint: Quer bleibt quer, hochkant bleibt hochkant. So bestimmt der
-/// Inhalt (z. B. die Leinwand eines Themes), wie das Display gedreht wird. Ohne Größe: quer.
+/// The rotation with which content of size `content` (width, height) appears on this image buffer
+/// in its own orientation: landscape stays landscape, portrait stays portrait. Thus the content
+/// (e.g. the canvas of a theme) determines how the display is rotated. Without size: landscape.
 pub fn rotation_for(framebuffer: Size, content: Option<(u32, u32)>) -> Rotation {
     let content_portrait = content.is_some_and(|(w, h)| h > w);
     let panel_portrait = framebuffer.height > framebuffer.width;
@@ -59,7 +59,7 @@ pub fn rotation_for(framebuffer: Size, content: Option<(u32, u32)>) -> Rotation 
     }
 }
 
-/// Größe der Design-Leinwand für einen Bildspeicher und eine Drehung.
+/// Size of the design canvas for an image buffer and a rotation.
 pub fn design_size(framebuffer: Size, rot: Rotation) -> Size {
     if rot.swaps() {
         Size {
@@ -71,7 +71,7 @@ pub fn design_size(framebuffer: Size, rot: Rotation) -> Size {
     }
 }
 
-/// Sichtbarer Bereich, umgerechnet von Bildspeicher- in Design-Koordinaten.
+/// Visible area, converted from image-buffer to design coordinates.
 pub fn visible_in_design(visible: Rect, framebuffer: Size, rot: Rotation) -> Rect {
     let d = design_size(framebuffer, rot);
     let Rect {
@@ -103,7 +103,7 @@ pub fn visible_in_design(visible: Rect, framebuffer: Size, rot: Rotation) -> Rec
     }
 }
 
-/// Bildspeicher-Koordinate eines Design-Pixels.
+/// Image-buffer coordinate of a design pixel.
 pub(crate) fn design_to_fb(dx: u32, dy: u32, design: Size, rot: Rotation) -> (u32, u32) {
     match rot {
         Rotation::R0 => (dx, dy),
@@ -113,18 +113,18 @@ pub(crate) fn design_to_fb(dx: u32, dy: u32, design: Size, rot: Rotation) -> (u3
     }
 }
 
-/// Wie gut eine Quelle auf den sichtbaren Bereich passt.
+/// How well a source fits the visible area.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FitState {
-    /// Gleiche Größe: wird 1:1 gezeigt.
+    /// Same size: shown 1:1.
     Exact,
-    /// Gleiches Seitenverhältnis (±2 %): wird nur größer oder kleiner gerechnet.
+    /// Same aspect ratio (±2 %): only scaled up or down.
     Scaled,
-    /// Anderes Seitenverhältnis: Einpassen nötig (abschneiden, Rand oder verzerren).
+    /// Different aspect ratio: fitting required (crop, letterbox or stretch).
     Mismatch,
 }
 
-/// Vergleicht Quellgröße und sichtbaren Bereich (beides Breite × Höhe in Design-Ausrichtung).
+/// Compares source size and visible area (both width × height in design orientation).
 pub fn fit_state(src: (u32, u32), target: (u32, u32)) -> FitState {
     if src == target {
         return FitState::Exact;

@@ -1,20 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Eigener, sicherer Leser für MS-NRBF (.NET `BinaryFormatter`).
+//! Own, safe reader for MS-NRBF (.NET `BinaryFormatter`).
 //!
-//! Der Leser erzeugt **keine** Objekte aus Typnamen der Datei. Er liest nur die Datensätze
-//! in einen einfachen Baum aus Werten. Jede Länge, jede Anzahl und die Tiefe sind begrenzt.
-//! Unbekannte Datensatzarten führen zum Abbruch. Hinter dem Ende-Datensatz (`0b`) wird nichts
-//! mehr gelesen (TURZX füllt die Datei dort mit Nullen auf).
+//! The reader creates **no** objects from type names in the file. It only reads the records into a
+//! simple tree of values. Every length, every count and the depth are bounded. Unknown record types
+//! cause abort. Nothing is read after the end record (`0b`) (TURZX pads the file with nulls there).
 
 use std::collections::HashMap;
 
-/// Höchstens so viele Bytes werden überhaupt angesehen.
+/// At most this many bytes are looked at at all.
 pub const MAX_INPUT: usize = 64 * 1024 * 1024;
 const MAX_OBJECTS: usize = 200_000;
 const MAX_MEMBERS: usize = 1024;
 const MAX_DEPTH: usize = 48;
 const MAX_STRING: usize = 1024 * 1024;
-/// Feldeinträge (ohne Byte-Felder) in der ganzen Datei.
+/// Field entries (without byte fields) in the whole file.
 const MAX_ELEMENTS: usize = 2_000_000;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -25,9 +24,9 @@ pub enum Value {
     UInt(u64),
     Float(f64),
     Str(String),
-    /// Verweis auf ein Objekt mit dieser Nummer.
+    /// Reference to an object with this number.
     Ref(i32),
-    /// Byte-Feld (z. B. PNG-Daten eines Bitmaps).
+    /// Byte field (e.g. PNG data of a bitmap).
     Bytes(Vec<u8>),
     Array(Vec<Value>),
     Object(Object),
@@ -41,19 +40,19 @@ pub struct Object {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NrbfError {
-    /// Datei endet mitten in einem Datensatz.
+    /// File ends in the middle of a record.
     Truncated,
-    /// Kein NRBF-Kopf.
+    /// No NRBF header.
     NoHeader,
-    /// Unbekannte oder nicht erlaubte Datensatzart.
+    /// Unknown or not allowed record type.
     Record(u8),
-    /// Eine Grenze wurde überschritten.
+    /// A limit was exceeded.
     Limit(&'static str),
-    /// Inhalt passt nicht zusammen (z. B. Verweis auf fehlende Klassenbeschreibung).
+    /// Content does not fit together (e.g. reference to a missing class description).
     Bad(&'static str),
 }
 
-/// Das gelesene Objektnetz.
+/// The read object network.
 #[derive(Debug, Default)]
 pub struct Graph {
     pub root: i32,
@@ -61,7 +60,7 @@ pub struct Graph {
 }
 
 impl Graph {
-    /// Verweise auflösen (höchstens ein paar Stufen, damit Ringe nicht hängen).
+    /// Resolve references (at most a few levels, so cycles don't hang).
     pub fn resolve<'a>(&'a self, mut v: &'a Value) -> &'a Value {
         for _ in 0..8 {
             match v {
@@ -89,7 +88,7 @@ impl Graph {
         }
     }
 
-    /// Alle Klassennamen im Netz (für die Positivliste).
+    /// All class names in the network (for the allow list).
     pub fn classes(&self) -> Vec<&str> {
         let mut out: Vec<&str> = self
             .objects
@@ -104,7 +103,7 @@ impl Graph {
         out
     }
 
-    /// Mitglied eines Objekts, aufgelöst.
+    /// Member of an object, resolved.
     pub fn get<'a>(&'a self, o: &'a Object, name: &str) -> &'a Value {
         match o.member(name) {
             Some(v) => self.resolve(v),
@@ -151,7 +150,7 @@ impl Graph {
         }
     }
 
-    /// Elemente einer `List<T>` bzw. `ObservableCollection<T>` (nur die ersten `_size`).
+    /// Elements of a `List<T>` or `ObservableCollection<T>` (only the first `_size`).
     pub fn list<'a>(&'a self, o: &'a Object) -> Vec<&'a Object> {
         let o = match self.obj(o, "Collection`1+items") {
             Some(inner) => inner,
@@ -168,7 +167,7 @@ impl Graph {
             .collect()
     }
 
-    /// PNG- (oder andere) Daten eines `System.Drawing.Bitmap`.
+    /// PNG (or other) data of a `System.Drawing.Bitmap`.
     pub fn bitmap<'a>(&'a self, o: &'a Object, name: &str) -> Option<&'a [u8]> {
         let b = self.obj(o, name)?;
         match self.get(b, "Data") {
@@ -179,14 +178,14 @@ impl Graph {
 }
 
 impl Object {
-    /// Mitglied über den Namen, auch als `<name>k__BackingField` oder mit Basisklasse `X+name`.
+    /// Member by name, also as `<name>k__BackingField` or with base class `X+name`.
     pub fn member(&self, name: &str) -> Option<&Value> {
         let backing = format!("<{name}>k__BackingField");
         let hit = |m: &str| {
             let tail = m.rsplit_once('+').map(|(_, t)| t).unwrap_or(m);
             tail == name || tail == backing
         };
-        // Eigene Mitglieder vor geerbten (die stehen mit `Basis+` dahinter).
+        // Own members before inherited ones (these come after with `Basis+`).
         self.members
             .iter()
             .find(|(m, _)| m == name || *m == backing)
@@ -195,7 +194,7 @@ impl Object {
     }
 }
 
-// ---------------------------------------------------------------------------- Lesen
+// ---------------------------------------------------------------------------- Reading
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Prim {
@@ -244,7 +243,7 @@ fn prim(b: u8) -> Result<Prim, NrbfError> {
 #[derive(Clone, Debug)]
 enum MemberType {
     Prim(Prim),
-    /// Alles andere steht als eigener Datensatz da.
+    /// Everything else stands as its own record.
     Record,
 }
 
@@ -252,7 +251,7 @@ enum MemberType {
 struct ClassMeta {
     name: String,
     members: Vec<String>,
-    /// `None`: ohne Typangaben (ClassWithMembers) – dann sind alle Werte Datensätze.
+    /// `None`: without type information (ClassWithMembers) – then all values are records.
     types: Option<Vec<MemberType>>,
 }
 
@@ -265,7 +264,7 @@ struct Reader<'a> {
     elements_total: usize,
 }
 
-/// Liest ein NRBF-Objektnetz. Alles nach dem Ende-Datensatz wird ignoriert.
+/// Reads an NRBF object network. Everything after the end record is ignored.
 pub fn parse(bytes: &[u8]) -> Result<Graph, NrbfError> {
     if bytes.len() > MAX_INPUT {
         return Err(NrbfError::Limit("input"));
@@ -318,7 +317,7 @@ impl<'a> Reader<'a> {
         usize::try_from(n).map_err(|_| NrbfError::Bad("negative count"))
     }
     fn string(&mut self) -> Result<String, NrbfError> {
-        // 7-Bit-Längenangabe, höchstens 5 Bytes.
+        // 7-bit length specification, at most 5 bytes.
         let mut len: usize = 0;
         for i in 0..5 {
             let b = self.u8()?;
@@ -349,7 +348,7 @@ impl<'a> Reader<'a> {
             Prim::Byte => Value::UInt(self.u8()? as u64),
             Prim::I8 => Value::Int(self.u8()? as i8 as i64),
             Prim::Char => {
-                // Ein UTF-8-Zeichen: Länge aus dem ersten Byte.
+                // A UTF-8 character: length from the first byte.
                 let first = self.u8()?;
                 let extra = match first {
                     0x00..=0x7f => 0,
@@ -435,8 +434,8 @@ impl<'a> Reader<'a> {
         Ok(out)
     }
 
-    /// Ein Wert an einer Stelle, an der ein ganzer Datensatz stehen muss.
-    /// Gibt zusätzlich zurück, wie viele Felder ein Null-Lauf überspringt.
+    /// A value at a position where a whole record must stand. Also returns how many fields a null
+    /// run skips.
     fn value_record(&mut self) -> Result<(Value, usize), NrbfError> {
         let t = self.u8()?;
         match t {
@@ -445,7 +444,7 @@ impl<'a> Reader<'a> {
             0x0e => Ok((Value::Null, self.count()?)),
             0x09 => Ok((Value::Ref(self.i32()?), 1)),
             0x0c => {
-                // BinaryLibrary vor dem eigentlichen Wert: überspringen.
+                // BinaryLibrary before the actual value: skip it.
                 self.i32()?;
                 self.string()?;
                 self.depth += 1;
@@ -504,7 +503,7 @@ impl<'a> Reader<'a> {
         {
             return Err(NrbfError::Truncated);
         }
-        // Null-Läufe können mit wenigen Bytes sehr viele Felder füllen: Gesamtzahl begrenzen.
+        // Null runs can fill very many fields with few bytes: limit the total count.
         self.elements_total = self.elements_total.saturating_add(n);
         if self.elements_total > MAX_ELEMENTS {
             return Err(NrbfError::Limit("array"));
@@ -540,7 +539,7 @@ impl<'a> Reader<'a> {
 
     fn record_inner(&mut self, t: u8) -> Result<Value, NrbfError> {
         match t {
-            // ClassWithId: Beschreibung einer früheren Klasse wiederverwenden.
+            // ClassWithId: reuse the description of an earlier class.
             0x01 => {
                 let id = self.i32()?;
                 let meta_id = self.i32()?;
@@ -551,7 +550,7 @@ impl<'a> Reader<'a> {
                     .ok_or(NrbfError::Bad("class metadata"))?;
                 self.object_with(id, meta)
             }
-            // SystemClassWithMembers / ClassWithMembers (ohne Typen)
+            // SystemClassWithMembers / ClassWithMembers (without types)
             0x02 | 0x03 => {
                 let (id, name, members) = self.class_info()?;
                 if t == 0x03 {
@@ -614,7 +613,7 @@ impl<'a> Reader<'a> {
                 self.store(id, Value::Array(v))
             }
             0x0c => {
-                // BinaryLibrary auf oberster Ebene: Name ist für uns ohne Bedeutung.
+                // BinaryLibrary at the top level: name is of no significance to us.
                 self.i32()?;
                 self.string()?;
                 Ok(Value::Null)
@@ -642,9 +641,9 @@ impl<'a> Reader<'a> {
     }
 }
 
-// ---------------------------------------------------------------------------- Schreiben (nur Tests)
+// ---------------------------------------------------------------------------- Writing (tests only)
 
-/// Kleiner NRBF-Schreiber, um in Tests synthetische Dateien zu bauen.
+/// Small NRBF writer, to build synthetic files in tests.
 #[doc(hidden)]
 pub mod build {
     pub struct W(pub Vec<u8>);
@@ -704,7 +703,7 @@ pub mod build {
         pub fn library(&mut self, id: i32, name: &str) -> &mut Self {
             self.u8(0x0c).i32(id).s(name)
         }
-        /// ClassWithMembersAndTypes. `members`: (Name, BinaryTypeEnum, Zusatz-Byte für Primitive).
+        /// ClassWithMembersAndTypes. `members`: (name, BinaryTypeEnum, extra byte for primitives).
         pub fn class(
             &mut self,
             id: i32,
@@ -800,26 +799,26 @@ mod tests {
         let mut w = W::new(1);
         w.u8(0x15);
         assert_eq!(parse(&w.end()).unwrap_err(), NrbfError::Record(0x15));
-        // Abgeschnitten
+        // Truncated
         let mut w = W::new(1);
         w.string(1, "x");
         let b = w.end();
         assert_eq!(parse(&b[..b.len() - 3]).unwrap_err(), NrbfError::Truncated);
-        // Riesige Feldlänge ohne Daten
+        // Huge field length without data
         let mut w = W::new(1);
         w.u8(0x0f).i32(1).i32(i32::MAX).u8(2);
         assert_eq!(parse(&w.end()).unwrap_err(), NrbfError::Truncated);
-        // Zu tief verschachtelt: Objekt in Objekt …
+        // Nested too deeply: object inside object …
         let mut w = W::new(1);
         for i in 0..100 {
             w.class(i + 1, "A", &[("x", 2, 0)], 2);
         }
         assert_eq!(parse(&w.end()).unwrap_err(), NrbfError::Limit("depth"));
-        // Null-Lauf über viele Millionen Felder
+        // Null run over many millions of fields
         let mut w = W::new(1);
         w.u8(0x10).i32(1).i32(50_000_000).u8(0x0e).i32(50_000_000);
         assert_eq!(parse(&w.end()).unwrap_err(), NrbfError::Limit("array"));
-        // Wurzel fehlt
+        // Root missing
         let mut w = W::new(7);
         w.string(1, "x");
         assert!(parse(&w.end()).is_err());
@@ -827,7 +826,7 @@ mod tests {
 
     #[test]
     fn never_panics_on_random_bytes() {
-        // Einfacher Zufall ohne Abhängigkeit.
+        // Simple chance without dependency.
         let mut x: u64 = 0x1234_5678;
         for len in 0..400 {
             let mut v = W::new(1).0;

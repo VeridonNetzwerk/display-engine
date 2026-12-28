@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Bettet alle Katalog-Dateien aus `catalog/` in das Programm ein.
+//! Embeds all catalog files from `catalog/` into the program.
 use std::{env, fs, path::PathBuf};
 
 fn main() {

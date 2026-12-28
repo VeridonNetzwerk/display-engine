@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Likes und Dislikes in „Entdecken“. Die Zahlen liegen auf dem Freigabe-Server
-//! (`store::SHARE_URL`), nicht in der Theme-Liste. Bewerten geht nur mit GitHub-Anmeldung (eine
-//! Stimme pro Konto und Theme); ansehen kann jeder.
+//! Likes and dislikes in "Discover". The numbers are stored on the sharing server
+//! (`store::SHARE_URL`), not in the theme list. Voting requires a GitHub login (one vote per
+//! account and theme); viewing is open to everyone.
 
 use super::share::server_message;
 use super::*;
@@ -9,18 +9,18 @@ use crate::Dc;
 use de_ui::store;
 use serde_json::Value;
 
-/// Antwort von `GET /api/votes`: Zahlen je Theme, eigene Stimmen, ob die Anmeldung gilt.
+/// Response from `GET /api/votes`: numbers per theme, own votes, whether the login is valid.
 struct Loaded {
     votes: HashMap<String, (u32, u32)>,
-    /// letzte 30 Tage (fehlt bei älteren Servern)
+    /// last 30 days (missing on older servers)
     trend: HashMap<String, (u32, u32)>,
     mine: HashMap<String, i32>,
-    /// anonyme Zahlen: Kennung → (Downloads, Favoriten); fehlt bei älteren Servern
+    /// anonymous numbers: identifier → (downloads, favorites); missing on older servers
     stats: Counts,
     signed_in: bool,
 }
 
-/// `[Likes, Dislikes, …]` ab Stelle `at` (0: alle, 2: letzte 30 Tage).
+/// `[Likes, Dislikes, …]` starting at index `at` (0: all, 2: last 30 days).
 fn counts(v: &Value, at: usize) -> Option<(u32, u32)> {
     let up = v.get(at)?.as_u64()?.min(u32::MAX as u64) as u32;
     let down = v.get(at + 1)?.as_u64()?.min(u32::MAX as u64) as u32;
@@ -54,7 +54,7 @@ fn parse(v: &Value) -> (Counts, Counts, HashMap<String, i32>) {
     (votes, trend, mine)
 }
 
-/// `"stats": {"id": [Downloads, Favoriten]}`.
+/// `"stats": {"id": [Downloads, Favorites]}`.
 fn parse_stats(v: &Value) -> Counts {
     v["stats"]
         .as_object()
@@ -76,7 +76,7 @@ fn fetch(token: Option<String>) -> Result<Loaded, String> {
     let url = format!("{}/api/votes", store::share_url());
     let (status, body) = store::request("GET", &url, &headers, None, 2 * 1024 * 1024)?;
     if status == 401 && token.is_some() {
-        // Anmeldung abgelaufen: Zahlen trotzdem zeigen.
+        // Login expired: still show the numbers.
         let mut r = fetch(None)?;
         r.signed_in = false;
         return Ok(r);
@@ -91,14 +91,14 @@ fn fetch(token: Option<String>) -> Result<Loaded, String> {
         trend,
         mine,
         stats: parse_stats(&v),
-        // `github_down`: Der Server konnte GitHub nicht fragen – angemeldet bleiben.
+        // `github_down`: The server could not query GitHub – stay logged in.
         signed_in: token.is_some()
             && (v["login"].is_string() || v["github_down"].as_bool() == Some(true)),
     })
 }
 
 impl App {
-    /// Zahlen (und eigene Stimmen, falls angemeldet) neu laden.
+    /// Reload numbers (and own votes, if logged in).
     pub(super) fn votes_reload(&mut self) {
         let token = self.auth_token();
         self.discover.signed_in = token.is_some();
@@ -113,7 +113,7 @@ impl App {
     }
 
     fn votes_loaded(&mut self, r: Result<Loaded, String>) {
-        // Server nicht erreichbar: Liste bleibt ohne Zahlen, Herunterladen geht weiter.
+        // Server unreachable: list stays without numbers, downloading still works.
         if let Ok(l) = r {
             self.discover.votes = l.votes;
             self.discover.trend = l.trend;
@@ -124,7 +124,7 @@ impl App {
         }
     }
 
-    /// Like (1) oder Dislike (-1); dieselbe Stimme noch einmal nimmt sie zurück.
+    /// Like (1) or dislike (-1); casting the same vote again takes it back.
     pub(super) fn vote(&mut self, id: String, v: i32) {
         let Some(token) = self.auth_token() else {
             self.vote_login();
@@ -135,7 +135,7 @@ impl App {
         }
         let old = self.discover.my_votes.get(&id).copied().unwrap_or(0);
         let new = if old == v { 0 } else { v };
-        // Sofort anzeigen, der Server bestätigt die echten Zahlen.
+        // Show immediately, the server confirms the real numbers.
         let c = self.discover.votes.entry(id.clone()).or_insert((0, 0));
         match old {
             1 => c.0 = c.0.saturating_sub(1),
@@ -198,11 +198,11 @@ impl App {
     }
 }
 
-/// Gründe für „Theme melden“, in der Reihenfolge des Dialogs (gleiche Schlüssel wie der Server).
+/// Reasons for "Report theme", in the order of the dialog (same keys as the server).
 pub(super) const REPORT_REASONS: [&str; 5] = ["copyright", "offensive", "broken", "spam", "other"];
 
-/// Meldung als JSON für `POST /api/reports`; `None` bei ungültigem Grund oder fehlendem Text
-/// bei „Etwas anderes“.
+/// Report as JSON for `POST /api/reports`; `None` for an invalid reason or missing text for
+/// "Something else".
 fn report_body(id: &str, reason: usize, text: &str) -> Option<String> {
     let key = REPORT_REASONS.get(reason)?;
     let text: String = text.trim().chars().take(500).collect();
@@ -213,7 +213,7 @@ fn report_body(id: &str, reason: usize, text: &str) -> Option<String> {
 }
 
 impl App {
-    /// Theme melden. Anmeldung ist freiwillig; wer angemeldet ist, schickt sie mit.
+    /// Report theme. Login is optional; logged-in users send it along.
     pub(super) fn report(&mut self, id: String, reason: i32, text: String) {
         let Some(body) = report_body(&id, reason.max(0) as usize, &text).filter(|_| reason >= 0)
         else {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// „Entdecken“: Themes aus dem öffentlichen Theme-Repository durchsuchen und herunterladen.
-// Kostenlos, ohne Konto und ohne Bezahlung.
+// "Discover": browse and download themes from the public theme repository. Free, without an account
+// and without payment.
 
 import { LineEdit, TextEdit } from "std-widgets.slint";
 import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label, Badge, Toggle, Vw, TileSizeSlider, CardShell, TileMark, Splitter } from "theme.slint";
@@ -9,54 +9,54 @@ export struct DcItem {
     id: string,
     title: string,
     author: string,
-    // Angezeigter Urheber: bei umgewandelten Themes zuerst wer das Original gemacht hat
-    // („varaci · umgewandelt von …“), sonst wie `author`.
+    // Displayed author: for converted themes, first who made the original ("varaci · converted from
+    // …"), otherwise like `author`.
     byline: string,
     description: string,
     tags: string,
-    // Name der Kategorie (übersetzt)
+    // Name of the category (translated)
     category: string,
     display: string,
-    // Größe, für die es passt („4:1 · 1920 × 480“)
+    // Size it fits ("4:1 · 1920 × 480")
     screen: string,
-    // nur das Seitenverhältnis (oder „beliebig“), für die Kachel
+    // only the aspect ratio (or "any"), for the tile
     screen-short: string,
     size: string,
     license: string,
-    // „Format · Urheber des Originals“, leer bei eigenen Themes.
+    // "Format · Author of the original", empty for own themes.
     ported: string,
-    // Fork: Name · Urheber des Vorbilds (leer: kein Fork)
+    // Fork: name · author of the source (empty: no fork)
     fork: string,
     preview: image,
     has-preview: bool,
     fits: bool,
-    // 0 neu, 1 lädt, 2 in der Bibliothek, 3 Fehler
+    // 0 new, 1 loading, 2 in the library, 3 error
     state: int,
-    // Antworten aus dem Fragebogen, eine pro Zeile
+    // Answers from the questionnaire, one per line
     details: string,
     up: int,
     down: int,
-    // eigene Stimme: 1, -1 oder 0
+    // own vote: 1, -1 or 0
     my-vote: int,
-    // anonym gezählt
+    // counted anonymously
     downloads: int,
     favs: int,
-    // Seitenverhältnis des Vorschaubilds (Breite / Höhe)
+    // Aspect ratio of the preview image (width / height)
     aspect: float,
-    // „3 Größen“, wenn die Kachel für ein Album steht (sonst leer)
+    // "3 sizes", if the tile is for an album (otherwise empty)
     album: string,
 }
 
-// Eintrag der Seitenleiste: Kategorie oder Displaygröße mit Anzahl (Kennung leer = alle).
+// Sidebar entry: category or display size with count (identifier empty = all).
 export struct DcCat {
     key: string,
     label: string,
-    // zweite Zeile (Auflösung), leer: keine
+    // second line (resolution), empty: none
     sub: string,
     count: int,
-    // Größe des gewählten Displays
+    // Size of the selected display
     mine: bool,
-    // Farbpunkt (Farbfilter)
+    // Color point (color filter)
     swatch: color,
     has-swatch: bool,
 }
@@ -66,12 +66,12 @@ export global Dc {
     in property <[DcCat]> cats;
     in-out property <string> category;
     in property <[DcCat]> sizes;
-    // Größenklasse „480x1920“, „any“ oder leer (alle)
+    // Size class "480x1920", "any" or empty (all)
     in-out property <string> size;
-    // Ausrichtung: „landscape“, „portrait“ oder leer (beide)
+    // Orientation: "landscape", "portrait" or empty (both)
     in property <[DcCat]> orients;
     in-out property <string> orient;
-    // Unterfilter der Kategorie (z. B. welcher Anime) und Farbe
+    // Sub-filter of the category (e.g. which anime) and color
     in property <[DcCat]> subs;
     in property <string> sub-title;
     in-out property <string> sub;
@@ -79,66 +79,66 @@ export global Dc {
     in property <[DcCat]> langs;
     in-out property <string> lang;
     in-out property <string> color;
-    // Mit GitHub angemeldet: Bewerten möglich
+    // Signed in with GitHub: rating possible
     in property <bool> signed-in;
-    // false: Kacheln, true: Vollansicht (ganzes Vorschaubild in voller Breite)
+    // false: tiles, true: full view (entire preview image at full width)
     in-out property <bool> full-view;
     callback vote(string, int);
-    // Angaben zum gewählten Bibliothekseintrag, wenn er aus „Entdecken“ stammt
+    // Information about the selected library entry, if it comes from "Discover"
     in property <string> lib-id;
     in property <string> lib-by;
     in property <int> lib-up;
     in property <int> lib-down;
     in property <int> lib-vote;
     callback sign-in();
-    // 0 noch nicht geladen, 1 lädt, 2 fertig, 3 Fehler
+    // 0 not yet loaded, 1 loading, 2 done, 3 error
     in property <int> state;
     in property <string> message;
     in property <int> total;
     in-out property <string> query;
     in-out property <int> sort;
     in-out property <string> selected;
-    // Laufende Vorschau-Animation: Kennung und aktuelles Bild (nur eine zur Zeit)
+    // Running preview animation: identifier and current image (only one at a time)
     in property <string> anim-id;
     in property <image> anim-frame;
-    // Maus über einer Kachel (Kennung, an/aus)
+    // Mouse over a tile (identifier, on/off)
     callback hover(string, bool);
-    // Nur Themes dieses Autors (leer: alle)
+    // Only themes by this author (empty: all)
     in-out property <string> author;
     in-out property <bool> hide-installed;
-    // Aktive Filter als Chips (key = Art: cat, sub, size, color, author, query, installed)
+    // Active filters as chips (key = type: cat, sub, size, color, author, query, installed)
     in property <[DcCat]> chips;
     callback chip-remove(string);
     callback reset-filters();
-    // Seiten: nur die Bilder der sichtbaren Seite werden geladen.
+    // Pages: only the images of the visible page are loaded.
     in-out property <int> page;
     in property <int> pages;
     callback page-changed();
-    // Gewähltes Theme für die rechte Spalte (auch wenn es nicht auf der Seite steht)
+    // Selected theme for the right column (even if it is not on the page)
     in property <DcItem> current;
     in property <bool> has-current;
-    // Andere Größen des gewählten Themes (Album); `mine` = gerade gewählt
+    // Other sizes of the selected theme (album); `mine` = currently selected
     in property <[DcCat]> variants;
     callback pick(string);
     callback opened();
     callback refresh();
     callback filter-changed();
     callback download(string);
-    // Installiertes Theme wieder entfernen
+    // Remove an installed theme again
     callback remove(string);
-    // Eigene Version anlegen und im Editor öffnen
+    // Create own version and open it in the editor
     callback fork(string);
     callback show-in-library(string);
     callback open-repo();
-    // Eigene Sammlungen: Filter „“ (alle) oder „c<Nummer>“.
+    // Own collections: filter "" (all) or "c<number>".
     in-out property <string> list;
     in property <[DcCat]> lists;
-    // Sammlungen mit Häkchen (mine) für das gewählte Theme
+    // Collections with checkmark (mine) for the selected theme
     in property <[DcCat]> current-lists;
     callback list-toggle(string, int);
     callback list-new(string, string);
     callback list-delete(int);
-    // Kopf über der Liste bei Autor oder Sammlung: 0 keiner, 1 Autor, 3 Sammlung
+    // Header above the list for author or collection: 0 none, 1 author, 3 collection
     in property <int> head-kind;
     in property <string> head-title;
     in property <string> head-initial;
@@ -146,13 +146,13 @@ export global Dc {
     in property <int> head-list;
     callback open-author(string);
     in-out property <bool> filters-open;
-    // Treffer mit den gewählten Filtern (alle Seiten)
+    // Matches with the selected filters (all pages)
     in property <int> found;
-    // Vorschau des gewählten Themes: 0 aus, 1 lädt, 2 läuft, 3 Fehler
+    // Preview of the selected theme: 0 off, 1 loading, 2 running, 3 error
     in property <string> live-id;
     in property <int> live-state;
     in property <image> live-frame;
-    // „Theme melden“: Dialog, Grund (Index in ReportDialog.keys), Freitext.
+    // "Report theme": dialog, reason (index in ReportDialog.keys), free text.
     in-out property <bool> report-open;
     in-out property <int> report-reason: -1;
     in-out property <string> report-text;
@@ -160,10 +160,10 @@ export global Dc {
     callback report(string, int, string);
 }
 
-// Knopf rechts unten auf Kachel und Vollansicht: Installieren / Lädt / Installiert (→ Entfernen).
+// Button at the bottom right on tile and full view: Install / Loading / Installed (→ Remove).
 component InstallPill inherits Rectangle {
     in property <int> state;
-    // Kachel, auf der der Knopf liegt (Maus darüber zählt als über der Kachel)
+    // Tile on which the button lies (mouse over it counts as over the tile)
     in property <string> item-id;
     callback install;
     callback remove;
@@ -205,8 +205,8 @@ component InstallPill inherits Rectangle {
     }
 }
 
-// Kachel: dieselbe Karte wie in der Bibliothek, darunter Name und Urheber. Unter der Maus läuft
-// das Theme mit den echten Werten dieses PCs.
+// Tile: same card as in the library, below it name and author. Under the mouse the theme runs with
+// the real values of this PC.
 component DcCard inherits Rectangle {
     in property <DcItem> item;
     in property <bool> active;
@@ -233,7 +233,7 @@ component DcCard inherits Rectangle {
         hover-changed(on) => {
             Dc.hover(root.item.id, on);
         }
-        // Passt nicht zur Displaygröße
+        // Does not fit the display size
         if !root.item.fits: TileMark {
             changed hov => {
                 root.mark-hov = self.hov;
@@ -297,8 +297,7 @@ component DcCard inherits Rectangle {
     }
 }
 
-// Like/Dislike-Knopf mit Anzahl.
-// Kennzahl im Detailbereich: Symbol, Zahl, Beschriftung darunter.
+// Like/Dislike button with count. Figure in the detail area: symbol, number, label below.
 component StatChip inherits VerticalLayout {
     in property <string> icon;
     in property <int> value;
@@ -366,7 +365,7 @@ export component VoteButton inherits Rectangle {
     }
 }
 
-// Eintrag der Vollansicht: das ganze Vorschaubild so breit wie die Liste.
+// Full-view entry: the entire preview image as wide as the list.
 component DcFull inherits Rectangle {
     in property <DcItem> item;
     in property <bool> active;
@@ -449,7 +448,7 @@ component DcFull inherits Rectangle {
                 font-size: 12px;
                 vertical-alignment: center;
             }
-            // Platz für den Knopf
+            // Space for the button
             Rectangle {
                 width: 110px;
             }
@@ -541,8 +540,8 @@ export component DcCatRow inherits Rectangle {
     }
 }
 
-// Filterfenster wie bei Shops: links die Gruppen, rechts die Werte mit Trefferzahl. Jede Wahl
-// wirkt sofort auf die Zahlen der anderen Gruppen; Werte ohne Treffer verschwinden.
+// Filter window like in shops: groups on the left, values with hit count on the right. Every choice
+// immediately affects the numbers of the other groups; values without hits disappear.
 export component FilterGroup inherits Rectangle {
     in property <string> text;
     in property <string> value;
@@ -583,7 +582,7 @@ export component FilterGroup inherits Rectangle {
 }
 
 export component FilterDialog inherits Rectangle {
-    // 0 Kategorie, 1 Unterfilter, 2 Format, 3 Farbe, 4 Sammlungen, 5 Weiteres
+    // 0 Category, 1 Sub-filter, 2 Format, 3 Colour, 4 Collections, 5 Further
     in-out property <int> group: 0;
     background: #000000aa;
     TouchArea {
@@ -729,7 +728,7 @@ export component FilterDialog inherits Rectangle {
                                 active: Dc.orient == c.key;
                                 clicked => {
                                     Dc.orient = c.key;
-                                    // Ein Format der anderen Ausrichtung ergäbe nichts.
+                                    // A format of the other orientation would yield nothing.
                                     if c.key != "" {
                                         Dc.size = "";
                                     }
@@ -802,7 +801,7 @@ export component FilterDialog inherits Rectangle {
                     }
                 }
             }
-            // Aktive Wahl auf einen Blick
+            // Active choice at a glance
             if Dc.chips.length > 0: ScrollView {
                 height: 34px;
                 HorizontalLayout {
@@ -844,7 +843,7 @@ export component FilterDialog inherits Rectangle {
 export component DiscoverPage inherits HorizontalLayout {
     spacing: 12px;
     vertical-stretch: 1;
-    // ---- Liste ----
+    // ---- List ----
     VerticalLayout {
         horizontal-stretch: 1;
         spacing: 8px;
@@ -916,7 +915,7 @@ export component DiscoverPage inherits HorizontalLayout {
             Rectangle {
                 horizontal-stretch: 1;
             }
-            // Kachelgröße: gemeinsamer Regler in der Bibliothek (Vw.tile)
+            // Tile size: shared slider in the library (Vw.tile)
             HorizontalLayout {
                 spacing: 2px;
                 IconButton {
@@ -1121,7 +1120,7 @@ export component DiscoverPage inherits HorizontalLayout {
                     for it in Dc.items: DcFull {
                         item: it;
                         active: Dc.selected == it.id;
-                        // Hochkant-Themes nicht endlos hoch: höchstens 3/4 der sichtbaren Höhe.
+                        // Portrait themes not endlessly tall: at most 3/4 of the visible height.
                         max-image-height: max(160px, fv.visible-height * 0.75);
                         clicked => {
                             Dc.selected = it.id;
@@ -1204,7 +1203,7 @@ export component DiscoverPage inherits HorizontalLayout {
             }
         }
     }
-    // ---- Einzelheiten ----
+    // ---- Details ----
     if !Vw.right-collapsed: rpanel := Rectangle {
         min-width: 240px;
         preferred-width: Vw.dc-right * 1px;
@@ -1212,7 +1211,7 @@ export component DiscoverPage inherits HorizontalLayout {
         horizontal-stretch: 0;
         background: Pal.card.with-alpha(Pal.light ? 0.55 : 0.35);
         border-radius: 4px;
-        // Inhalt scrollt, die Knöpfe bleiben unten stehen.
+        // Content scrolls, the buttons stay fixed at the bottom.
         if Dc.has-current: VerticalLayout {
           dsv := ScrollView {
             vertical-stretch: 1;
@@ -1574,7 +1573,7 @@ export component DiscoverPage inherits HorizontalLayout {
     }
 }
 
-// „Theme melden“: Grund wählen, optional beschreiben (bei „Etwas anderes“ Pflicht).
+// "Report theme": choose a reason, optionally describe it (mandatory for "Something else").
 export component ReportDialog inherits Rectangle {
     property <[string]> keys: ["copyright", "offensive", "broken", "spam", "other"];
     background: #000000aa;

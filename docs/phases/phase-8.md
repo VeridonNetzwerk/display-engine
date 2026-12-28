@@ -1,69 +1,68 @@
-# Phase 8 – Neues Layout, mehrere Displays, Effekte und eigene Eigenschaften
+# Phase 8 – New layout, multiple displays, effects and custom properties
 
-Stand: 2026-11-29. **An dein Display habe ich nichts gesendet.** Getestet habe ich mit
-virtuellen Displays (`DISPLAY_ENGINE_VIRTUAL_ONLY=1`), ohne USB- oder COM-Zugriff.
+Status: 2026-11-29. **I haven't sent anything to your display.** I tested with
+virtual displays (`DISPLAY_ENGINE_VIRTUAL_ONLY=1`), without USB or COM access.
 
-## Was jetzt geht
+## What works now
 
-- **Layout wie eine Wallpaper-Bibliothek:** kleine quadratische Kacheln, Suche und Filter
-  oben, Wiedergabeliste und Knöpfe unten, rechts Vorschau und Eigenschaften. Farben und
-  Bedienelemente wie in SpeedScan Manager.
-- **Passt es aufs Display?** Jede Kachel zeigt ein orangefarbenes Warnzeichen, wenn Seitenverhältnis
-  oder Größe nicht zum gewählten Display passen. Rechts steht dann „Passt nicht“ mit beiden
-  Größen. Nur dann erscheinen „Einpassen“, Zoom und Versatz. Themes und Webseiten passen sich
-  selbst an und zeigen keine Warnung. Das gilt für jedes gewählte Display, nicht nur für das 9,2".
-- **Neue Eigenschaften rechts:** Geschwindigkeit (GIF und Video, 25–400 %), Bildfilter
-  (Graustufen, Sepia, Negativ, Warm, Kalt, Kräftig, Blass) und Spiegeln (waagerecht, senkrecht).
-- **Editor: Einfach / Erweitert.** „Einfach“ zeigt nur Lage, Größe und Aussehen der Ebenen.
-  „Erweitert“ zeigt zusätzlich:
-  - **Effekte und Animation** je Ebene: Name, Ausblenden, Deckkraft, Drehung, Animation
-    (Pulsieren, Blinken, Drehen, Laufschrift in vier Richtungen, Wackeln, Schweben, Atmen)
-    mit Dauer und Stärke. Die Vorschau im Editor läuft mit.
-  - **Eigene Eigenschaften** des Themes: Farbe, Schalter, Regler, Text. Eine Ebene kann ihre
-    Farbe, ihren Text, ihre Sichtbarkeit oder ihre Deckkraft daraus nehmen.
-- **Bibliothek:** Bei einem Theme mit eigenen Eigenschaften stehen diese rechts unter
-  „Eigenschaften“ und lassen sich je Eintrag einstellen, ohne das Theme zu ändern.
-  „Standardwerte“ setzt sie zurück.
-- Format: siehe [detheme.md](../formats/detheme.md), Abschnitte `fx` und `properties`. Ältere
-  Themes laden unverändert.
-- **Video-Ebene in Themes:** Ein Theme kann jetzt Videos enthalten (`video`-Ebene, das Video
-  liegt in der `.detheme`-Datei). Im Editor über „Video“ hinzufügen; die Vorschau läuft mit.
-- **Konverter (.turtheme):** Das Hintergrundvideo wird gesucht und eingepackt: neben der
-  Theme-Datei, in den Ordnern, die in der Datei stehen (nur lokale Laufwerke), und im Ordner
-  `video\<größe>` der Hersteller-App. Rohe `.h264`-Dateien der Hersteller-App lassen sich
-  nicht abspielen; dann bleibt es beim Standbild, und der Bericht sagt das.
-- **Schriften mit Schnitt** wie „Yu Gothic Light“ werden jetzt gefunden, statt durch Segoe UI
-  ersetzt zu werden.
-- **„Gemacht für“:** Themes speichern, für welches Display sie gemacht sind. Neue Themes haben
-  die volle Bildspeichergröße des gewählten Displays. Inhalte in genau dieser Größe (z. B. ein
-  1920 × 480-Video oder -Theme beim 9,2″) gelten als passend und werden 1:1 gezeigt wie in der
-  Hersteller-App; der Teil hinter dem Rahmen fällt weg.
-- **Datumsformate wie in der Hersteller-App:** „2026-11-29“ und kurzer englischer Wochentag
-  („Sun“) werden aus `.turtheme`-Dateien übernommen und stehen auch im Editor zur Wahl.
-- **Text aus .turtheme wie in der Hersteller-App:** Texte aus TURZX-Themes zeichnet Display
-  Engine unter Windows jetzt mit GDI+, wie die Hersteller-App. Lage, Breite und Höhe sind
-  pixelgleich mit dem Vorschaubild, das die Hersteller-App in der Datei speichert.
-- **Video-Zoom aus .turtheme:** Der Ausschnitt, den die Hersteller-App aus dem Video schneidet,
-  wird übernommen (Video-Ebene `crop`). Bei „Call of the Night“ ist das Video so 1,16-fach
-  vergrößert, oben links angelegt, wie auf dem Display mit der Hersteller-App.
-- **Farbausgleich je Display** (rechte Spalte, „Farbe“ → „Farbausgleich …“): Rot, Grün, Blau,
-  Sättigung und Gamma. Werte lassen sich als **Standard für das Modell** speichern; jedes
-  Display dieses Modells ohne eigene Werte nutzt dann diesen Standard. „Zurücksetzen“ lässt das
-  Display wieder dem Standard folgen. Die Korrektur rechnet das Programm, bevor das Bild
-  gesendet wird. Die Vorschau im Programm zeigt das Bild ohne Korrektur.
-  - Automatisch geht das nicht: Für diese USB-Displays ist kein Befehl bekannt, mit dem sie
-    ihre Farbwerte melden (anders als Monitore über EDID). Unbekannte Befehle sende ich nicht.
+- **Layout like a wallpaper library:** small square tiles, search and filter
+  at the top, playback list and buttons at the bottom, preview and properties on the right. Colors and
+  controls like in SpeedScan Manager.
+- **Does it fit the display?** Each tile shows an orange warning sign if the aspect ratio
+  or size doesn't match the selected display. On the right it then says "Doesn't fit" with both
+  sizes. Only then do "Fit", zoom and offset appear. Themes and websites adapt themselves
+  and show no warning. This applies to every selected display, not just the 9.2".
+- **New properties on the right:** speed (GIF and video, 25–400 %), image filters
+  (grayscale, sepia, negative, warm, cool, vivid, pale) and mirroring (horizontal, vertical).
+- **Editor: Simple / Advanced.** "Simple" shows only position, size and appearance of the layers.
+  "Advanced" additionally shows:
+  - **Effects and animation** per layer: name, fade out, opacity, rotation, animation
+    (pulse, blink, rotate, ticker in four directions, wobble, float, breathe)
+    with duration and strength. The preview in the editor runs along with it.
+  - **Custom properties** of the theme: color, switch, slider, text. A layer can take its
+    color, its text, its visibility or its opacity from them.
+- **Library:** For a theme with custom properties these appear on the right under
+  "Properties" and can be set per entry without changing the theme.
+  "Default values" resets them.
+- Format: see [detheme.md](../formats/detheme.md), sections `fx` and `properties`. Older
+  themes load unchanged.
+- **Video layer in themes:** A theme can now contain videos (`video` layer, the video
+  is stored in the `.detheme` file). Add it in the editor via "Video"; the preview runs along with it.
+- **Converter (.turtheme):** The background video is searched for and packaged: next to the
+  theme file, in the folders listed in the file (local drives only), and in the folder
+  `video\<size>` of the manufacturer app. Raw `.h264` files of the manufacturer app can't
+  be played; then it stays with the still image, and the report says so.
+- **Fonts with a cut** like "Yu Gothic Light" are now found instead of being replaced by
+  Segoe UI.
+- **"Made for":** Themes store which display they are made for. New themes have
+  the full image memory size of the selected display. Content in exactly this size (e.g. a
+  1920 × 480 video or theme at the 9.2″) counts as fitting and is shown 1:1 as in the
+  manufacturer app; the part behind the frame is dropped.
+- **Date formats like in the manufacturer app:** "2026-11-29" and a short English weekday
+  ("Sun") are taken over from `.turtheme` files and are also available for selection in the editor.
+- **Text from .turtheme like in the manufacturer app:** Text from TURZX themes is now drawn
+  by Display Engine under Windows with GDI+, like the manufacturer app. Position, width and height are
+  pixel-identical with the preview image that the manufacturer app stores in the file.
+- **Video zoom from .turtheme:** The crop that the manufacturer app cuts out of the video
+  is taken over (video layer `crop`). At "Call of the Night" the video is thus enlarged 1.16-fold,
+  placed at the top left, as on the display with the manufacturer app.
+- **Color correction per display** (right column, "Color" → "Color correction …"): red, green, blue,
+  saturation and gamma. Values can be saved as **default for the model**; every
+  display of this model without its own values then uses this default. "Reset" makes the
+  display follow the default again. The correction is computed by the program before the image
+  is sent. The preview in the program shows the image without correction.
+  - Automatic isn't possible: For these USB displays no command is known with which they
+    report their color values (unlike monitors via EDID). I don't send unknown commands.
 
-## Was ich selbst geprüft habe und was nicht
+## What I verified myself and what I did not
 
-- **Geprüft:** Automatische Tests (Format, Zeichnen mit Deckkraft, Ausblenden, Verknüpfungen,
-  Laufschrift, Prüfung ungültiger Verknüpfungen). Screenshots im Release-Build: Bibliothek mit
-  Warnzeichen und „Passt nicht“, Editor im Modus „Erweitert“ mit einer neuen
-  Schalter-Eigenschaft und dem Bereich „Effekte und Animation“ einer Textebene.
-- **Nicht geprüft:**
-  - Die Eigenschaften eines Themes in der rechten Spalte der Bibliothek habe ich nicht im
-    Fenster gesehen. Dafür muss ein Theme mit Eigenschaften über den Dateidialog gespeichert
-    und hinzugefügt werden; das geht hier nicht ohne Maus und Fokus.
-  - Animationen auf dem echten 9,2".
-  - Farbausgleich auf dem echten 9,2" (getestet nur mit einem Test-Display im Speicher: das
-    korrigierte Bild kommt dort an und wird nach einer Änderung neu gesendet).
+- **Verified:** Automated tests (format, drawing with opacity, fading out, links,
+  scrolling text, checking invalid links). Screenshots in the release build: library with
+  warning icon and "Does not fit", editor in "Advanced" mode with a new
+  toggle property and the "Effects and animation" section of a text layer.
+- **Not verified:**
+  - I did not see the properties of a theme in the right column of the library. For that, a theme with properties must be saved via the file dialog
+    and added; that is not possible here without mouse and focus.
+  - Animations on the real 9.2".
+  - Color matching on the real 9.2" (tested only with a test display in memory: the
+    corrected image arrives there and is re-sent after a change).

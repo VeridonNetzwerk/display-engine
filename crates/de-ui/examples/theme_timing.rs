@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Zeitaufteilung je Bild eines Themes (ohne USB): Theme zeichnen, einpassen, JPEG.
-//! `cargo run --release -p de-ui --example theme_timing -- <theme.detheme> [bilder]`
+//! Time allocation per image of a theme (without USB): draw theme, fit, JPEG.
+//! `cargo run --release -p de-ui --example theme_timing -- <theme.detheme> [images]`
 
 use de_devices::catalog::Catalog;
 use de_devices::turzx::encode;
@@ -45,7 +45,7 @@ fn main() {
     );
 }
 
-/// Aufteilung innerhalb des Themes: Video holen, zeichnen.
+/// Allocation within the theme: fetch video, draw.
 #[allow(dead_code)]
 fn split(path: &std::path::Path, n: u32) {
     let pkg = de_theme::Package::load(path).unwrap();

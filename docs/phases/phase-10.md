@@ -1,135 +1,133 @@
-# Phase 10 – Ausrichtung aus dem Theme, bessere TURZX-Umwandlung, schneller, eine Lizenz
+# Phase 10 – Orientation derived from the theme, better TURZX conversion, faster, one license
 
-Stand: 2026-12-01. **An dein Display habe ich nichts Neues gesendet.** Es gibt keine neuen
-Gerätebefehle.
+Status: 2026-12-01. **I haven't sent anything new to your display.** There are no new
+device commands.
 
-## Was sich geändert hat
+## What has changed
 
-- **Die Ausrichtung bestimmt der Inhalt.** Die Einstellung „Einbau“ (0/90/180/270°) ist weg.
-  Ein quer angelegtes Theme oder Video läuft quer, ein hochkantes hochkant
-  (`de_render::rotation_for`). Webseiten werden quer gezeichnet. Spiegeln bleibt einstellbar.
-- **Videos können gedreht werden:** `rotate` (0, 90, 180, 270, im Uhrzeigersinn, nach dem
-  Ausschnitt) in Video-Ebenen, siehe [`detheme.md`](../formats/detheme.md).
-- **TURZX-Umwandlung:**
-  - Die TURZX-App speichert Videos für quer gezeigte Themes hochkant. Display Engine liest die
-    Videogröße aus der MP4-Datei und dreht das Video zurück (geprüft am ersten Bild von „APEX“
-    gegen das Standbild im Theme).
-  - Schriften, die nicht installiert sind, werden im Ordner `fonts` der Hersteller-App auf
-    diesem PC gesucht und ins Theme gepackt. Mitgeliefert wird keine.
-  - Einzelne Datums- und Zeitteile (Jahr, Monat, Tag, Stunde, Minute) als eigene Uhr-Formate.
-  - Neuer Sensor `gpu.vram.load` (VRAM-Auslastung in %).
-  - Neue Werte ohne Treiber: freier RAM (`mem.free`), Lautstärke (`audio.volume`),
-    Laufwerkstemperatur (`drive.<n>.temp`) und die Namen von CPU, GPU und RAM als Text
-    (`{cpu.name}` usw.).
-  - Schnitte variabler Schriften wie „Bahnschrift SemiBold“ werden erkannt und gezeichnet.
-  - Zahlen wie im Original: Die TURZX-Themes enthalten Beispielwerte („62°“, „4800M“,
-    „888KB/s“). Danach richtet sich das Format; Netzgeschwindigkeit in ganzen KB/s.
-  - Probe mit allen 28 Themes für 9,2": 382 übernommen, 102 angenähert, 28 verloren (vorher
-    342, 68, 102). Verloren sind nur noch CPU-Lüfter und CPU-/GPU-Spannung.
-- **Schneller:**
-  - Das Videobild wird pro Ebene einmal in einem Durchgang gedreht und ohne Kopie gezeichnet.
-  - JPEG nutzt die SIMD-Befehle der CPU.
-  - Animierte Themes laufen mit bis zu 30 statt 20 Bildern/s.
-  - Ein Bild von „APEX“ (Release-Build, ohne USB): Theme 17 ms, JPEG 12 ms. Vorher 320 ms nur
-    für das Theme.
-  - Auch der Entwickler-Build ist optimiert. Vorher brauchte er dort fast 1 s je Bild.
-  - Alle Themes teilen sich einen Sensor-Hub. Öffnen plus erstes Bild dauert etwa 65 ms statt
+- **The orientation is determined by the content.** The "Built-in" setting (0/90/180/270°) is gone.
+  A landscape-oriented theme or video runs landscape, a portrait one portrait
+  (`de_render::rotation_for`). Web pages are drawn landscape. Mirroring remains configurable.
+- **Videos can be rotated:** `rotate` (0, 90, 180, 270, clockwise, after cropping) in video
+  layers, see [`detheme.md`](../formats/detheme.md).
+- **TURZX conversion:**
+  - The TURZX app stores videos for landscape themes in portrait. The display engine reads the
+    video size from the MP4 file and rotates the video back (verified on the first image of "APEX"
+    against the still image in the theme).
+  - Fonts that are not installed are looked up in the `fonts` folder of the manufacturer app on
+    this PC and packed into the theme. None are shipped.
+  - Individual date and time parts (year, month, day, hour, minute) as separate clock formats.
+  - New sensor `gpu.vram.load` (VRAM usage in %).
+  - New values without a driver: free RAM (`mem.free`), volume (`audio.volume`),
+    drive temperature (`drive.<n>.temp`) and the names of CPU, GPU and RAM as text
+    (`{cpu.name}` etc.).
+  - Variable-font cuts like "Bahnschrift SemiBold" are recognized and drawn.
+  - Numbers as in the original: the TURZX themes contain example values ("62°", "4800M",
+    "888KB/s"). The format then follows suit; network speed in whole KB/s.
+- **Faster:**
+  - The video image is rotated once per layer in a single pass and drawn without a copy.
+  - JPEG uses the CPU's SIMD instructions.
+  - Animated themes run at up to 30 instead of 20 images/s.
+  - One image from "APEX" (release build, without USB): theme 17 ms, JPEG 12 ms. Before, 320 ms just
+    for the theme.
+  - The developer build is optimized too. Before, it needed almost 1 s per image there.
+  - All themes share one sensor hub. Opening plus the first image takes about 65 ms instead of
     700 ms.
-- **Flüssige Videos auf dem Display:**
-  - Bilder knapp unter dem Takt (33 statt 33,3 ms) wurden halbiert; jetzt gilt 2 ms Spielraum.
-  - JPEG-Kodierung läuft in einem eigenen Thread, während das vorige Bild über USB geht.
-  - Feiner Windows-Zeitgeber (1 ms) nur, solange etwas animiert läuft.
-  - Videos laufen im eigenen Takt (24 Bilder/s bleiben 24).
-  - Gemessen am 9,2"-Display mit „APEX“: 24,2 Bilder/s (Video hat 24). Senden je Bild etwa
-    19 ms (USB) plus 12 ms JPEG, jetzt überlappend. Vorher 15 Bilder/s.
-  - `DE_FRAME_LOG=<datei>` schreibt alle 5 s Bildrate, Sende- und Wartezeiten je Display.
-- **Grafikkarte:** Zeichnen kostet bei „APEX“ etwa 17 ms in einem eigenen Thread, Videos
-  dekodiert auf Wunsch die GPU („Video-Framework: Hardware“). Die Grenze ist der USB-Versand
-  (etwa 19 ms je Bild). Ein GPU-Renderer (DirectX/Vulkan) würde daran nichts ändern; deshalb
-  gibt es keinen.
-- **Neue Seite „Sensoren“ in den Einstellungen:**
-  - CPU-Temperatur und -Leistung über den Treiber PawnIO (pawnio.eu), mit Zustand und Link.
-    Der Treiber wird nicht mitgeliefert.
-  - Spiel-FPS (`game.fps`) über Windows-Ereignisse, wie PresentMon.
-  - Wetter von Open-Meteo: Ort automatisch über Windows oder per Ortssuche, oder aus.
-  - Neue Sensoren und Texte siehe [`detheme.md`](../formats/detheme.md).
-- **PawnIO gehört dazu:**
-  - Der Installer legt das offizielle PawnIO-Setup (2.2.0) in den Programmordner und führt es
-    still aus (`-install -silent`), wenn PawnIO fehlt oder älter als 2.0 ist. Klappt das
-    nicht, läuft die Installation trotzdem weiter und zeigt einen Hinweis.
-  - `tools/build-installer.ps1` lädt das Setup einmal von GitHub und nimmt es nur, wenn
-    Größe, SHA-256 und Signatur stimmen.
-  - In der App: „PawnIO installieren“ unter Einstellungen → Sensoren startet dasselbe Setup.
-    Die Sensoren prüfen jede Minute neu; ein Neustart ist nicht nötig.
-  - Wo Windows denselben Wert genauso genau liefert, bleibt Windows die Quelle: Der CPU-Takt
-    kommt wie im Task-Manager aus denselben CPU-Zählern (APERF/MPERF), die PawnIO lesen würde.
-    PawnIO liefert nur, was Windows nicht hat (Temperatur, Leistung).
-- **Kein Konsolenfenster** mehr, auch nicht im Debug-Build.
-- **Teilen:**
-  - Der GitHub-Code lässt sich kopieren.
-  - Alle Themes stehen unter **CC BY 4.0**: nutzen, ändern und weitergeben erlaubt, wenn der
-    Urheber genannt wird. Es gibt keine Auswahl mehr, sondern eine kurze Erklärung mit Link.
-  - Umgewandelte Themes tragen `meta.origin`. Beim Teilen fragt Display Engine nach dem
-    ursprünglichen Urheber und der Erlaubnis. „Entdecken“ zeigt beides an
-    (`ported_from`, `original_author`, siehe [`store.md`](../formats/store.md)).
+- **Smooth videos on the display:**
+  - Images just below the cadence (33 instead of 33.3 ms) were halved; now 2 ms of leeway applies.
+  - JPEG encoding runs in its own thread while the previous image goes over USB.
+  - Fine Windows timer (1 ms) only while something animated is running.
+  - Videos run at their own cadence (24 images/s stay 24).
+  - Measured on the 9.2" display with "APEX": 24.2 images/s (video has 24). Sending per image about
+    19 ms (USB) plus 12 ms JPEG, now overlapping. Before, 15 images/s.
+  - `DE_FRAME_LOG=<file>` writes frame rate, send and wait times per display every 5 s.
+- **Graphics card:** Drawing costs about 17 ms on "APEX" in its own thread; videos are decoded on
+  the GPU if desired ("Video framework: Hardware"). The limit is the USB transfer (about 19 ms per
+  image). A GPU renderer (DirectX/Vulkan) wouldn't change that; hence there isn't one.
+- **New "Sensors" page in the settings:**
+  - CPU temperature and power via the PawnIO driver (pawnio.eu), with status and link.
+    The driver is not shipped.
+  - Game FPS (`game.fps`) via Windows events, like PresentMon.
+  - Weather from Open-Meteo: location automatically via Windows or by location search, or off.
+  - New sensors and texts see [`detheme.md`](../formats/detheme.md).
+- **PawnIO belongs with it:**
+  - The installer places the official PawnIO setup (2.2.0) in the program folder and runs it
+    silently (`-install -silent`) if PawnIO is missing or older than 2.0. If that doesn't work,
+    the installation still continues and shows a notice.
+  - `tools/build-installer.ps1` downloads the setup once from GitHub and takes it only if
+    size, SHA-256 and signature match.
+  - In the app: "Install PawnIO" under Settings → Sensors starts the same setup.
+    The sensors re-check every minute; a restart isn't necessary.
+  - Where Windows delivers the same value just as precisely, Windows remains the source: the CPU
+    clock comes, as in Task Manager, from the same CPU counters (APERF/MPERF) that PawnIO would
+    read. PawnIO only provides what Windows doesn't have (temperature, power).
+- **No console window** anymore, not even in the debug build.
+- **Sharing:**
+  - The GitHub code can be copied.
+  - All themes are under **CC BY 4.0**: use, modify and pass on allowed if the author is credited.
+    There is no more choice, but a short explanation with a link.
+  - Converted themes carry `meta.origin`. When sharing, Display Engine asks for the original
+    author and the permission. "Discover" shows both
+    (`ported_from`, `original_author`, see [`store.md`](../formats/store.md)).
 
-### Farbwärme und Farbton im Testassistenten
+### Color temperature and color tint in the test assistant
 
-- Neuer Schritt „Farben einstellen“ (zweiter Schritt): Das Display zeigt eine Farbtafel (Weiß,
-  Grau, Rot, Orange, Gelb, Grün, Blau, Hautton, darunter Graustufen). Drei Regler wirken sofort:
-  **Farbwärme**, **Farbton Rot** und **Sättigung**. Beim Abbrechen gilt wieder der Farbausgleich
-  von vorher; die Werte stehen im Bericht.
-- Farbwärme schwächt nur ab, nie verstärkt: wärmer = weniger Blau (und etwas Grün), kühler =
-  weniger Rot. Weiß wird so nicht abgeschnitten.
-- Farbton Rot verschiebt nur den Anteil, um den Rot die anderen Kanäle übersteigt: nach Blau
-  (gegen „Rot wirkt orange“) oder nach Grün (gegen „Rot wirkt pink“). Grau und Weiß bleiben.
-- Beide Regler auch im Dialog „Farbausgleich“.
+- New step "Adjust colors" (second step): The display shows a color chart (white,
+  gray, red, orange, yellow, green, blue, skin tone, and below that grayscale). Three sliders take effect immediately:
+  **color temperature**, **red tint** and **saturation**. On cancel, the previous color balance applies again; the values are shown in the report.
+- Color temperature only attenuates, never amplifies: warmer = less blue (and a little green), cooler =
+  less red. White is not clipped this way.
+- Red tint only shifts the amount by which red exceeds the other channels: toward blue
+  (against "red looks orange") or toward green (against "red looks pink"). Gray and white remain unchanged.
+- Both sliders are also available in the "Color balance" dialog.
 
-### 9,2″: Hersteller-Themes gestaucht statt abgeschnitten (Test)
+### 9.2": Manufacturer themes squeezed instead of cropped (test)
 
-- Bisher wurden Themes in Hersteller-Größe (1920 × 480) 1:1 gezeigt; die 18 Pixel hinter dem
-  Rahmen (im Querformat oben) fielen weg, alles saß etwas zu tief.
-- Jetzt wie in TurzxOpenSource: Ausgabe 464 × 1920 (statt 462 sichtbar laut libre-panel), und
-  Inhalte in Hersteller-Größe werden auf diese 464 gestaucht (480 → 464, nur in dieser Richtung).
-  Nichts fällt mehr weg, Positionen verschieben sich anteilig wie beim Hersteller.
-- Vorschaubilder der Bibliothek: kurze Seite jetzt mindestens 320 Pixel (vorher 90 bei breiten
-  Themes), daher nicht mehr pixelig.
+- So far themes were shown 1:1 at manufacturer size (1920 × 480); the 18 pixels behind the
+  frame (at the top in landscape) were lost, and everything sat slightly too low.
+- Now as in TurzxOpenSource: output 464 × 1920 (instead of 462 visible according to libre-panel), and
+  content at manufacturer size is squeezed to these 464 (480 → 464, only in this direction).
+  Nothing is lost anymore, positions shift proportionally as with the manufacturer.
+- Library thumbnails: short side now at least 320 pixels (previously 90 for wide
+  themes), so no longer pixelated.
 
-### CPU-Lüfter, CPU-Spannung, GPU-Spannung
+### CPU fan, CPU voltage, GPU voltage
 
-- Die TURZX-App ist nicht quelloffen (TurzxOpenSource ist ein Nachbau ohne echte Messwerte).
-  Quelle für Register und Formeln ist deshalb LibreHardwareMonitor (MPL-2.0).
-- **CPU-Spannung** (`cpu.voltage`): SVI2-Telemetrie über PawnIO (`AMDFamily17`), AMD Zen bis
-  Zen 3. Zen 4/5 und Intel liefern keinen Wert.
-- **GPU-Spannung** (`gpu.voltage`): NvAPI `ClientVoltRailsGetStatus`, nur NVIDIA. Am Test-PC
-  ausprobiert: 0,790 V im Leerlauf (RTX 5060 Ti).
-- **Mainboard-Lüfter** (`board.fan.1` … `7`) und **CPU-Lüfter** (`cpu.fan` = Anschluss 2, wie
-  bei ASUS üblich): PawnIO-Modul `LpcIO`, nur Nuvoton NCT6798D (z. B. ASUS ROG STRIX
+- The TURZX app is not open source (TurzxOpenSource is a reimplementation without real measured values).
+  The source for registers and formulas is therefore LibreHardwareMonitor (MPL-2.0).
+- **CPU voltage** (`cpu.voltage`): SVI2 telemetry via PawnIO (`AMDFamily17`), AMD Zen up to
+  Zen 3. Zen 4/5 and Intel provide no value.
+- **GPU voltage** (`gpu.voltage`): NvAPI `ClientVoltRailsGetStatus`, NVIDIA only. Tested on the
+  test PC: 0.790 V at idle (RTX 5060 Ti).
+- **Mainboard fan** (`board.fan.1` … `7`) and **CPU fan** (`cpu.fan` = header 2, as
+  usual on ASUS): PawnIO module `LpcIO`, only Nuvoton NCT6798D (e.g. ASUS ROG STRIX
   B550-F GAMING WIFI II).
-- Neues Zahlenformat „Zahl mit 2 Nachkommastellen“ für Spannungen. Der Konverter übernimmt
-  CPUFAN, CPUVOLTAGE und GPUVOLTAGE jetzt (angenähert, mit Hinweis).
+- New number format "number with 2 decimal places" for voltages. The converter now handles
+  CPUFAN, CPUVOLTAGE and GPUVOLTAGE (approximated, with a note).
 
-## Ungeprüft
+## Unverified
 
-- Ob das Original über 999 KB/s auf MB/s umschaltet, ist nicht bekannt; alle Beispielwerte
-  liegen darunter.
-- Bei „HDDTEMP“ ist angenommen, dass die Nummer der Laufwerksnummer in Windows entspricht.
-- **CPU-Temperatur und -Leistung:** PawnIO ist auf dem Test-PC nicht installiert. Geprüft
-  sind nur die Formeln (Tests) und dass ohne Treiber nichts passiert.
-- **Spiel-FPS:** ohne Adminrechte nicht ausprobiert. Welche DxgKrnl-Ereignisse Vulkan- und
-  OpenGL-Spiele genau auslösen, ist nicht geprüft; dort kann der Wert abweichen.
-- **Wetter:** Ortssuche und Abruf für Berlin ausprobiert. Der Windows-Standort war erreichbar.
-  Die Koordinaten wurden beim Test nur lokal abgefragt, nicht ausgegeben und nicht gesendet.
-- **Installer mit PawnIO:** nicht ausgeführt (braucht Adminrechte und richtet einen Treiber
-  ein). Geprüft sind nur Versionsvergleich und Testumgebung.
-- **Farbschritt:** Am Gerät reichte ±30 bei der Farbwärme nicht, daher jetzt ±60 (40–160).
-  Ob das genügt, ist noch offen.
-- **Stauchen auf 464:** am Gerät noch nicht angesehen. Ob die Hersteller-App genau so
-  staucht, ist nicht belegt (sie ist nicht quelloffen); TurzxOpenSource gibt nur die Größen an.
-- **CPU-Spannung und Lüfter:** brauchen Adminrechte; ohne sie nicht ausprobiert. Ob der
-  CPU-Lüfter bei diesem Board wirklich an Anschluss 2 hängt, ist ungeprüft.
+- Whether the original switches from over 999 KB/s to MB/s is not known; all example values
+  lie below it.
+- For "HDDTEMP" it is assumed that the number corresponds to the drive number in Windows.
+- **CPU temperature and performance:** PawnIO is not installed on the test PC. Only the formulas
+  (tests) and the fact that nothing happens without the driver have been verified.
+- **Game FPS:** not tried without admin rights. Which DxgKrnl events Vulkan and OpenGL games
+  trigger exactly has not been verified; there the value may differ.
+- **Weather:** location search and retrieval for Berlin tried out. The Windows location was
+  reachable. The coordinates were only queried locally during the test, not output and not sent.
+- **Installer with PawnIO:** not executed (requires admin rights and installs a driver).
+  Only version comparison and test environment have been verified.
+- **Color step:** on the device ±30 was not enough for color warmth, hence now ±60 (40–160).
+  Whether that is sufficient is still open.
+- **Squeezing to 464:** not yet viewed on the device. Whether the manufacturer app squeezes
+  exactly the same way is not proven (it is not open source); TurzxOpenSource only gives the
+  sizes.
+- **CPU voltage and fan:** require admin rights; not tried without them. Whether the CPU fan
+  is really connected to port 2 on this board is unverified.
 
-## Für später
+## For later
 
-- **Portable Version:** soll PawnIO ebenfalls voraussetzen. Beim ersten Start prüfen und das
-  mitgelieferte Setup anbieten, wie in den Einstellungen.
+- **Portable version:** should also require PawnIO. Check on first start and offer the
+  bundled setup, as in the settings.
+

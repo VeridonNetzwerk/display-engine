@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Geräte: Katalog, gemeinsame Schnittstelle, Treiber.
+//! Devices: catalog, common interface, driver.
 
 pub mod catalog;
 pub mod display;
