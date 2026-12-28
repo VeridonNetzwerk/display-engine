@@ -1,0 +1,26 @@
+name: My display is not detected
+description: A display that is missing or does not show a picture.
+labels: [bug]
+body:
+  - type: input
+    id: display
+    attributes:
+      label: Brand and model
+      placeholder: Lian Li HydroShift II
+    validations:
+      required: true
+  - type: input
+    id: hwid
+    attributes:
+      label: USB hardware ID
+      description: Device Manager → the device → Details → Hardware Ids. Copy only the VID_xxxx&PID_xxxx part.
+      placeholder: VID_1CBE&PID_0092
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: Does it show up in Display Engine? Which vendor software normally drives it?
+    validations:
+      required: true

@@ -29,7 +29,7 @@
   <a href="#displays">Displays</a> &nbsp;·&nbsp;
   <a href="#quick-start">Quick Start</a> &nbsp;·&nbsp;
   <a href="#build-from-source">Build from source</a> &nbsp;·&nbsp;
-  <a href="#reporting-issues">Report Issues</a>
+  <a href="#help-and-reporting-issues">Help</a>
 </p>
 
 > **Status:** early version. So far only the TURZX 9.2″ over USB has been tested. More in
@@ -41,10 +41,7 @@
 
 ## Features
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/library-night.webp">
-  <img alt="Library with themes, preview of the selected theme on the right" src="docs/assets/screens/library.webp">
-</picture>
+<img alt="Library with themes, preview of the selected theme on the right" src="docs/assets/screens/library.webp">
 
 ### Everything with one click on the display
 
@@ -263,11 +260,17 @@ online for "Discover", for websites on the display, for weather and map, and for
 updates, which you can turn off. The details are in the program under
 *Settings → About*.
 
-## Reporting Issues
+## Help and reporting issues
 
 <p align="center">
-  <a href="https://github.com/VeridonNetzwerk/display-engine/issues/new?labels=bug"><img alt="Report a bug" src="https://img.shields.io/badge/Report_a_bug-c4485e?style=for-the-badge&logo=github&logoColor=white"></a>
-  <a href="https://github.com/VeridonNetzwerk/display-engine/issues/new?labels=enhancement"><img alt="Suggest an idea" src="https://img.shields.io/badge/Suggest_an_idea-e8862f?style=for-the-badge&logo=github&logoColor=white"></a>
+  <b>Need help?</b> Ask on Discord.<br><br>
+  <a href="https://discord.gg/CmCXZhAr59"><img alt="Join the Discord" src="https://img.shields.io/badge/Join_the_Discord-5865f2?style=for-the-badge&logo=discord&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/VeridonNetzwerk/display-engine/issues/new?template=bug_report.yml"><img alt="Report a bug" src="https://img.shields.io/badge/Report_a_bug-c4485e?style=for-the-badge&logo=github&logoColor=white"></a>
+  <a href="https://github.com/VeridonNetzwerk/display-engine/issues/new?template=display_support.yml"><img alt="Display not detected" src="https://img.shields.io/badge/Display_not_detected-5d6b78?style=for-the-badge&logo=usb&logoColor=white"></a>
+  <a href="https://github.com/VeridonNetzwerk/display-engine/issues/new?template=feature_request.yml"><img alt="Suggest an idea" src="https://img.shields.io/badge/Suggest_an_idea-e8862f?style=for-the-badge&logo=github&logoColor=white"></a>
 </p>
 
 <table>

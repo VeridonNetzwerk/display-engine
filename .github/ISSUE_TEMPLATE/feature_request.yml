@@ -1,0 +1,11 @@
+name: Suggest an idea
+description: A feature or an improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What should Display Engine do, and what would you use it for?
+    validations:
+      required: true

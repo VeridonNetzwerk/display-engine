@@ -880,13 +880,10 @@ fn readme_shots(
     w.set_selected_fit(0);
     w.set_preview(tiles[1].thumb.clone());
     w.set_has_preview(true);
-    for (light, name) in [(true, "readme-library"), (false, "readme-library-night")] {
-        pal.set_light(light);
-        settle();
-        grab(win, size, &dir.join(format!("{name}.png")));
-    }
-    pal.set_light(true);
+    // Alle README-Bilder im dunklen Design.
+    pal.set_light(false);
     settle();
+    grab(win, size, &dir.join("readme-library.png"));
     let d = w.global::<Dc>();
     d.set_items(ModelRc::new(VecModel::from(items.clone())));
     d.set_chips(ModelRc::new(VecModel::from(Vec::<DcCat>::new())));
