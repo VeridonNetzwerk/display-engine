@@ -690,6 +690,22 @@ fn snapshot_share_dialog() {
     w.set_tab(1);
     w.global::<crate::Dc>().set_filters_open(true);
     w.global::<crate::Dc>().set_found(42);
+    let orients = [
+        ("", "dc.orient.all", 42),
+        ("landscape", "dc.orient.landscape", 30),
+        ("portrait", "dc.orient.portrait", 12),
+    ];
+    w.global::<crate::Dc>()
+        .set_orients(slint::ModelRc::new(slint::VecModel::from(
+            orients
+                .map(|(k, l, n)| crate::DcCat {
+                    key: k.into(),
+                    label: de_ui::i18n::t(l).into(),
+                    count: n,
+                    ..Default::default()
+                })
+                .to_vec(),
+        )));
     grab(&win, size, &dir.join("discover-filter.png"));
     w.global::<crate::Dc>().set_filters_open(false);
     w.set_tab(0);

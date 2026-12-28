@@ -1072,6 +1072,7 @@ impl App {
             g.set_size(f.size.clone().into());
             g.set_color(f.color.clone().into());
             g.set_lang(f.language.clone().into());
+            g.set_orient(f.orientation.clone().into());
             g.set_sort(f.sort.clamp(0, 6));
             g.set_hide_installed(f.hide_installed);
         }
@@ -1090,6 +1091,7 @@ impl App {
             size: g.get_size().into(),
             color: g.get_color().into(),
             language: g.get_lang().into(),
+            orientation: g.get_orient().into(),
             sort: g.get_sort(),
             hide_installed: g.get_hide_installed(),
         };
@@ -1119,6 +1121,7 @@ impl App {
             "size" => g.set_size("".into()),
             "color" => g.set_color("".into()),
             "lang" => g.set_lang("".into()),
+            "orient" => g.set_orient("".into()),
             "author" => g.set_author("".into()),
             "list" => g.set_list("".into()),
             "installed" => g.set_hide_installed(false),
@@ -1134,6 +1137,7 @@ impl App {
             "size",
             "color",
             "lang",
+            "orient",
             "author",
             "installed",
             "list",
@@ -1165,7 +1169,11 @@ impl App {
                 .entries
                 .iter()
                 .any(|e| class_key(class_of(e)) == k);
-            g.set_size(if any { k.as_str() } else { "" }.into());
+            // Eine gewählte Ausrichtung, zu der das Display nicht passt, bleibt bestehen.
+            let orient = g.get_orient();
+            let fits_orient =
+                orient.is_empty() || mine.is_some_and(|(w, h)| (h > w) == (orient == "portrait"));
+            g.set_size(if any && fits_orient { k.as_str() } else { "" }.into());
             g.set_page(0);
             self.discover.size_for = k;
             self.discover.feed.clear();
@@ -1198,7 +1206,7 @@ impl App {
         };
         // Suche: jedes Wort muss passen; Treffer im Titel zählen mehr.
         let mut scores: HashMap<&str, u32> = HashMap::new();
-        let base: Vec<&Entry> = self
+        let mut base: Vec<&Entry> = self
             .discover
             .entries
             .iter()
@@ -1263,6 +1271,33 @@ impl App {
             color.is_empty() || e.has_value("color", &color) || e.has_value("accent", &color)
         };
         let in_color = |e: &Entry| in_tone(e) && in_lang(e);
+
+        // Ausrichtung gilt für alles Weitere; ihre eigenen Zahlen zählen ohne das Format,
+        // denn ein Format hat schon eine Ausrichtung. Themes für jede Größe passen immer.
+        let orient = g.get_orient().to_string();
+        let turned = |e: &Entry, o: &str| {
+            o.is_empty() || class_of(e).is_none_or(|(w, h)| (h > w) == (o == "portrait"))
+        };
+        let for_orient: Vec<&Entry> = base
+            .iter()
+            .copied()
+            .filter(|e| in_cat(e) && in_sub(e) && in_color(e))
+            .collect();
+        let orients: Vec<DcCat> = [
+            ("", "dc.orient.all"),
+            ("landscape", "dc.orient.landscape"),
+            ("portrait", "dc.orient.portrait"),
+        ]
+        .into_iter()
+        .map(|(k, label)| DcCat {
+            key: k.into(),
+            label: t(label).into(),
+            count: for_orient.iter().filter(|e| turned(e, k)).count() as i32,
+            ..Default::default()
+        })
+        .collect();
+        g.set_orients(ModelRc::new(VecModel::from(orients)));
+        base.retain(|e| turned(e, &orient));
 
         let for_cats: Vec<&Entry> = base
             .iter()
@@ -1525,6 +1560,9 @@ impl App {
                 class_label(size_class).0
             };
             chips.push(chip("size", label));
+        }
+        if !orient.is_empty() {
+            chips.push(chip("orient", t(&format!("dc.orient.{orient}"))));
         }
         if !lang.is_empty() {
             chips.push(chip("lang", lang_label(&lang)));

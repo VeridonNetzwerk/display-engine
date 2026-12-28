@@ -68,6 +68,9 @@ export global Dc {
     in property <[DcCat]> sizes;
     // Größenklasse „480x1920“, „any“ oder leer (alle)
     in-out property <string> size;
+    // Ausrichtung: „landscape“, „portrait“ oder leer (beide)
+    in property <[DcCat]> orients;
+    in-out property <string> orient;
     // Unterfilter der Kategorie (z. B. welcher Anime) und Farbe
     in property <[DcCat]> subs;
     in property <string> sub-title;
@@ -637,6 +640,13 @@ export component FilterDialog inherits Rectangle {
                         }
                     }
                     FilterGroup {
+                        text: T.tr("dc.orient", T.rev);
+                        active: root.group == 7;
+                        clicked => {
+                            root.group = 7;
+                        }
+                    }
+                    FilterGroup {
                         text: T.tr("dc.sizes", T.rev);
                         active: root.group == 2;
                         clicked => {
@@ -708,6 +718,21 @@ export component FilterDialog inherits Rectangle {
                                 active: Dc.sub == c.key;
                                 clicked => {
                                     Dc.sub = c.key;
+                                    Dc.filter-changed();
+                                }
+                            }
+                        }
+                        if root.group == 7: VerticalLayout {
+                            spacing: 2px;
+                            for c in Dc.orients: DcCatRow {
+                                cat: c;
+                                active: Dc.orient == c.key;
+                                clicked => {
+                                    Dc.orient = c.key;
+                                    // Ein Format der anderen Ausrichtung ergäbe nichts.
+                                    if c.key != "" {
+                                        Dc.size = "";
+                                    }
                                     Dc.filter-changed();
                                 }
                             }

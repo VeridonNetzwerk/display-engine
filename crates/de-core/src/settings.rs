@@ -141,6 +141,8 @@ pub struct DiscoverFilters {
     pub color: String,
     /// Sprache der Themes, leer: alle
     pub language: String,
+    /// „landscape“ oder „portrait“, leer: beide
+    pub orientation: String,
     pub sort: i32,
     pub hide_installed: bool,
 }
