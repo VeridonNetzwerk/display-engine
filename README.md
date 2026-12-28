@@ -93,22 +93,40 @@ your library. Brightness, colour, filters and mirroring are set separately for e
 
 | Display | Status |
 |---|---|
+| AISHICHEN | unsupported |
 | Ajazz | unsupported |
 | ASUS | unsupported |
+| Cooler Master | unsupported |
 | Corsair | untested |
+| darkFlash | unsupported |
 | DeepCool | unsupported |
+| Gigabyte | unsupported |
+| HYTE | unsupported |
+| ID-Cooling | unsupported |
+| Jonsbo | unsupported |
 | Jungle Leopard | unsupported |
+| Kipye | unsupported |
 | Lian Li | untested |
 | LovingCool | unsupported |
+| MSI | unsupported |
 | NZXT | unsupported |
 | Ocypus | unsupported |
+| PCCooler | unsupported |
+| RAIDMAX | unsupported |
+| ROADOM | unsupported |
 | Thermalright | untested |
 | Thermaltake | unsupported |
 | TRYX | unsupported |
 | Turing Smart Screen and identical models | untested |
 | TURZX | 9.2″ tested, other sizes untested |
+| Valkyrie | unsupported |
+| VSDISPLAY | unsupported |
 | Waveshare | unsupported |
+| WeAct Studio | unsupported |
 | WeAct | untested |
+| WOWNOVA | unsupported |
+| XuanFang | unsupported |
+| ZHAOCAILIN | unsupported |
 
 [Full list of every model](docs/displays.md). Untested means: the driver is written, but it hasn't
 run on a real device yet. Close L-Connect or iCUE first. If your display is untested, the app asks
