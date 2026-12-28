@@ -128,7 +128,7 @@ fn models_lists_92_with_status() {
     assert!(out.status.success());
     let s = String::from_utf8_lossy(&out.stdout);
     assert!(s.contains("turzx-9.2-usb"));
-    assert!(s.contains("extern bestätigt"));
+    assert!(s.contains("bestätigt"));
 }
 
 #[test]
@@ -138,7 +138,7 @@ fn models_json_is_valid() {
     let arr = v.as_array().unwrap();
     assert!(
         arr.iter()
-            .any(|m| m["id"] == "turzx-9.2-usb" && m["status"] == "extern_bestaetigt")
+            .any(|m| m["id"] == "turzx-9.2-usb" && m["status"] == "bestaetigt")
     );
 }
 

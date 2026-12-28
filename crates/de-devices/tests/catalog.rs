@@ -27,7 +27,7 @@ fn builtin_has_turzx_92() {
         }
     );
     assert_eq!(m.jpeg_width, Some(464));
-    assert_eq!(m.status, Status::ExternBestaetigt);
+    assert_eq!(m.status, Status::Bestaetigt);
     let usb = m.usb.expect("USB-ID fehlt");
     assert_eq!((usb.vid, usb.pid), (0x1CBE, 0x0092));
     assert!(!m.sources.is_empty());

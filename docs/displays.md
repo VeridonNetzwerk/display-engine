@@ -75,7 +75,7 @@ Every screen we know of. "Tested" means it ran with Display Engine on real hardw
 | 8,8″ USB | 480×1920 | tested by another project |
 | 8″ USB | 800×1280 | untested |
 | 9,2″ (A092) USB | 464×1920 | untested |
-| 9,2″ USB | 480×1920 | tested by another project |
+| 9,2″ USB | 480×1920 | **tested** |
 
 ### Thermalright
 
