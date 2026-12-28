@@ -175,6 +175,44 @@ disagree. Some of these may already be covered by a driver above because they sh
 
 | Model | Screen | Source |
 |---|---|---|
-| USB Monitor 2.1″, 2.8″, 5″, 7″ | see source | [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python) |
+| USB Monitor 2.1″, 2.8″, 3.4″, 7″, 8″, 8.8″ | see source | [wiki](https://www.waveshare.com/wiki/2.8inch-USB-Monitor) |
+| USB Monitor 5″ | 800×480 (from a review) | [review](https://boundbyflame.com/best-5-inch-usb-c-pcs-sensor-panels/) |
+
+### Ajazz
+
+| Model | Screen | Source |
+|---|---|---|
+| AKP02 9.2″ | 1920×464 | [manual](https://manuals.plus/ae/1005011732915824) |
+| NKP02 9.16″ | 1920×464 | [listing](https://www.alibaba.com/product-detail/AJAZZ-NKP02-Intelligent-Secondary-Screen-9_1601974199712.html) |
+
+### LovingCool (Hongtai)
+
+| Model | Screen | Source |
+|---|---|---|
+| AIO coolers with LCD (USB 33c3:7791) | see source | [hongtai-panel](https://github.com/Fitertom/hongtai-panel) |
+
+### Jungle Leopard
+
+| Model | Screen | Source |
+|---|---|---|
+| TZMRIT PF360 LCD | see source | [JL-LCD-AIO](https://github.com/yughias/JL-LCD-AIO) |
+
+### ID-Cooling
+
+| Model | Screen | Source |
+|---|---|---|
+| SL360 PRO SE (reported to be a Turing Smart Screen 2.1″ inside, so the Turing driver may work) | 2.1″ | [aio-lcd](https://github.com/Lamiore/aio-lcd) |
+
+### Thermaltake
+
+| Model | Screen | Source |
+|---|---|---|
+| LA240-S | see source | [tt-lcd-controller](https://github.com/riberomr/tt-lcd-controller) |
+
+### Ocypus
+
+| Model | Screen | Source |
+|---|---|---|
+| Iota A40 LCD | see source | [Ocypus-A40-LCD](https://github.com/MikhailNikitin99/Ocypus-A40-LCD) |
 
 Missing one? [Tell us](https://github.com/VeridonNetzwerk/display-engine/issues/new?template=display_support.yml).
