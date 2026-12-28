@@ -8,6 +8,8 @@
 use image::RgbaImage;
 
 pub const MAX_PAYLOAD: usize = 950_000;
+/// Wie oft der Windows-Kodierer ausgefallen ist (für das Messprotokoll).
+pub static FALLBACKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 const JPEG_QUALITIES: [u8; 4] = [90, 75, 60, 45];
 
 #[derive(Debug, thiserror::Error)]
@@ -84,6 +86,8 @@ pub fn jpeg_max(img: &RgbaImage, width: u32, max: usize) -> Result<Vec<u8>, Enco
             last = out.len();
             continue;
         }
+        #[cfg(windows)]
+        FALLBACKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut out = Vec::new();
         let mut enc = jpeg_encoder::Encoder::new(&mut out, q);
         enc.set_sampling_factor(jpeg_encoder::SamplingFactor::R_4_2_0);

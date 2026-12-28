@@ -11,6 +11,7 @@ use de_devices::display::Display;
 use image::RgbaImage;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
@@ -186,7 +187,13 @@ impl Pipe {
             .name("encode".into())
             .spawn(move || {
                 while let Ok((img, color)) = jobs.recv() {
+                    let t = Instant::now();
                     let r = enc(&corrected(&img, color));
+                    ENCODE_US.fetch_add(t.elapsed().as_micros() as u64, Ordering::Relaxed);
+                    ENCODE_SIZE.store(
+                        u64::from(img.width()) << 32 | u64::from(img.height()),
+                        Ordering::Relaxed,
+                    );
                     if done.send((img, r)).is_err() {
                         return;
                     }
@@ -225,6 +232,9 @@ impl Pipe {
     }
 }
 
+static ENCODE_US: AtomicU64 = AtomicU64::new(0);
+static ENCODE_SIZE: AtomicU64 = AtomicU64::new(0);
+
 /// Zeiten je gesendetem Bild. Mit der Umgebungsvariable `DE_FRAME_LOG=<datei>` schreibt die
 /// Engine alle 5 s eine Zeile dorthin: Bilder/s, Warten auf das nächste Bild, Senden
 /// (JPEG + USB) und der Abstand zwischen zwei Bildern (Mittel und größter Wert).
@@ -245,7 +255,14 @@ impl FrameStats {
     }
 
     fn record(&mut self, key: &str, wait: Duration, send: Duration, now: Instant) {
-        let Some(path) = std::env::var_os("DE_FRAME_LOG") else {
+        // Messen ohne Neustart: Gibt es die Datei `messung` im Einstellungsordner, wird dorthin geschrieben.
+        let flag = || {
+            de_core::paths::config_dir()
+                .map(|d| d.join("messung"))
+                .filter(|p| p.exists())
+                .map(std::ffi::OsString::from)
+        };
+        let Some(path) = std::env::var_os("DE_FRAME_LOG").or_else(flag) else {
             return;
         };
         let since = *self.since.get_or_insert(now);
@@ -260,9 +277,14 @@ impl FrameStats {
         if span >= Duration::from_secs(5) && self.n > 1 {
             let ms = |d: Duration| d.as_secs_f64() * 1000.0;
             let avg = |s: (Duration, Duration), n: u32| ms(s.0) / n as f64;
+            let size = ENCODE_SIZE.load(Ordering::Relaxed);
             let line = format!(
-                "{key}: {:.1} Bilder/s | warten {:.1} (max {:.1}) ms | senden {:.1} (max {:.1}) ms | Abstand {:.1} (max {:.1}) ms
+                "kodieren {:.1} ms | {}x{} | Ersatzkodierer {}x\n{key}: {:.1} Bilder/s | warten {:.1} (max {:.1}) ms | senden {:.1} (max {:.1}) ms | Abstand {:.1} (max {:.1}) ms
 ",
+                ENCODE_US.swap(0, Ordering::Relaxed) as f64 / 1000.0 / self.n as f64,
+                size >> 32,
+                size & 0xffff_ffff,
+                de_devices::turzx::encode::FALLBACKS.load(Ordering::Relaxed),
                 self.n as f64 / span.as_secs_f64(),
                 avg(self.wait, self.n),
                 ms(self.wait.1),
