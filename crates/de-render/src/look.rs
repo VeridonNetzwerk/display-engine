@@ -218,29 +218,30 @@ impl ColorFix {
                 *v = (x * 255.0).round().clamp(0.0, 255.0) as u8;
             }
         }
-        let s = self.saturation.max(0.0);
-        for p in img.pixels_mut() {
-            let mut r = lut[0][p[0] as usize] as f32;
-            let mut g = lut[1][p[1] as usize] as f32;
-            let mut b = lut[2][p[2] as usize] as f32;
-            if self.red_hue != 0.0 {
+        // Ganzzahlen statt Fließkomma: Das läuft für jedes Bild an das Display.
+        let s = (self.saturation.max(0.0) * 256.0).round() as i32;
+        let hue = (self.red_hue * 256.0).round() as i32;
+        for p in img.as_chunks_mut::<4>().0 {
+            let mut r = i32::from(lut[0][p[0] as usize]);
+            let mut g = i32::from(lut[1][p[1] as usize]);
+            let mut b = i32::from(lut[2][p[2] as usize]);
+            if hue != 0 {
                 // Nur der Anteil, um den Rot die anderen Kanäle übersteigt.
-                let excess = (r - g.max(b)).max(0.0);
-                if self.red_hue > 0.0 {
-                    b += self.red_hue * excess;
+                let excess = (r - g.max(b)).max(0);
+                if hue > 0 {
+                    b += (hue * excess + 128) >> 8;
                 } else {
-                    g -= self.red_hue * excess;
+                    g += (-hue * excess + 128) >> 8;
                 }
             }
-            if s != 1.0 {
-                let y = 0.299 * r + 0.587 * g + 0.114 * b;
-                r = y + (r - y) * s;
-                g = y + (g - y) * s;
-                b = y + (b - y) * s;
+            if s != 256 {
+                let y = 77 * r + 150 * g + 29 * b;
+                let mix = |v: i32| (y * 256 + (v * 256 - y) * s + 32768) >> 16;
+                (r, g, b) = (mix(r), mix(g), mix(b));
             }
-            p[0] = r.round().clamp(0.0, 255.0) as u8;
-            p[1] = g.round().clamp(0.0, 255.0) as u8;
-            p[2] = b.round().clamp(0.0, 255.0) as u8;
+            p[0] = r.clamp(0, 255) as u8;
+            p[1] = g.clamp(0, 255) as u8;
+            p[2] = b.clamp(0, 255) as u8;
         }
     }
 }
