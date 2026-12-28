@@ -294,11 +294,18 @@ A problematic theme in "Discover"? Use the flag next to it, right in the app.
 
 ## Supporting
 
-Display Engine is free and will stay that way. If you like it and want to support the work:
+<h3 align="center">Help keep the project up to date.</h3>
 
-<a href="https://www.paypal.com/donate/?hosted_button_id=972P9WTWE7RBU"><img alt="Donate with PayPal" src="https://img.shields.io/badge/Donate-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white"></a>
+<p align="center">
+  Display Engine is free and stays free. Want to support this project?<br>
+  A small donation helps, and on Discord you can tell us whether your display works.
+</p>
 
-A star on GitHub and a shared theme also help.
+<p align="center">
+  <a href="https://www.paypal.com/donate/?hosted_button_id=972P9WTWE7RBU"><img alt="Donate with PayPal" height="44" src="https://img.shields.io/badge/Donate_with_PayPal-ffc439?style=for-the-badge&logo=paypal&logoColor=002f86"></a>
+  &nbsp;&nbsp;
+  <a href="https://discord.gg/CmCXZhAr59"><img alt="Join the Discord" height="44" src="https://img.shields.io/badge/Join_the_Discord-5865f2?style=for-the-badge&logo=discord&logoColor=white"></a>
+</p>
 
 ## Acknowledgements
 
