@@ -70,7 +70,7 @@ pub fn reg_write(hive: Hive, key: &str, values: &[(&str, Val)]) -> Result<(), St
             None,
         );
         if r != ERROR_SUCCESS {
-            return Err(format!("Registrierung {key}: Fehler {}", r.0));
+            return Err(format!("Registration {key}: error {}", r.0));
         }
         let mut res = Ok(());
         for (name, v) in values {
@@ -91,7 +91,7 @@ pub fn reg_write(hive: Hive, key: &str, values: &[(&str, Val)]) -> Result<(), St
                 ),
             };
             if r != ERROR_SUCCESS {
-                res = Err(format!("Registrierung {key}\\{name}: Fehler {}", r.0));
+                res = Err(format!("Registration {key}\\{name}: error {}", r.0));
                 break;
             }
         }
@@ -143,7 +143,7 @@ pub fn reg_delete(hive: Hive, key: &str) -> Result<(), String> {
     if r == ERROR_SUCCESS || r == ERROR_FILE_NOT_FOUND {
         Ok(())
     } else {
-        Err(format!("Registrierung {key} löschen: Fehler {}", r.0))
+        Err(format!("Deleting registration {key}: error {}", r.0))
     }
 }
 
@@ -183,7 +183,7 @@ pub fn com_init() {
 /// Creates a shortcut `lnk` pointing to `target` (replaces an existing one).
 pub fn shortcut(lnk: &Path, target: &Path, description: &str) -> Result<(), String> {
     com_init();
-    let err = |e: windows::core::Error| format!("Verknüpfung {}: {e}", lnk.display());
+    let err = |e: windows::core::Error| format!("Shortcut {}: {e}", lnk.display());
     // SAFETY: COM calls with valid strings; the objects free themselves.
     unsafe {
         let link: IShellLinkW =

@@ -8,7 +8,7 @@ use std::path::PathBuf;
 #[command(
     name = "de",
     version,
-    about = "Display Engine – ein Programm für kleine USB-Displays im PC",
+    about = "Display Engine – a program for small USB displays in the PC",
     disable_help_subcommand = true
 )]
 pub struct Cli {
@@ -119,7 +119,7 @@ pub struct Target {
     #[arg(long = "virtual", value_name = "MODELL")]
     pub model: Option<String>,
     /// Real display: serial number (see `devices`) or `auto`.
-    #[arg(long, value_name = "GERÄT", num_args = 0..=1, default_missing_value = "auto")]
+    #[arg(long, value_name = "DEVICE", num_args = 0..=1, default_missing_value = "auto")]
     pub device: Option<String>,
 }
 
@@ -220,7 +220,7 @@ pub struct PlayArgs {
     /// Image (PNG, JPEG), animated GIF or video (MP4, MOV, WMV …). GIF and video run in loop.
     pub image: PathBuf,
     /// Real display: serial number (see `devices`) or `auto`.
-    #[arg(long, value_name = "GERÄT", default_value = "auto")]
+    #[arg(long, value_name = "DEVICE", default_value = "auto")]
     pub device: String,
     #[command(flatten)]
     pub opts: DeviceOpts,
@@ -264,7 +264,7 @@ pub enum FitArg {
 fn parse_offset(s: &str) -> Result<(i32, i32), String> {
     let (x, y) = s
         .split_once(',')
-        .ok_or_else(|| "Versatz bitte als X,Y angeben, z. B. 10,-5".to_string())?;
+        .ok_or_else(|| "Please enter the offset as X,Y, e.g. 10,-5".to_string())?;
     let n = |v: &str| {
         v.trim()
             .parse::<i32>()
@@ -279,7 +279,7 @@ fn parse_rotation(s: &str) -> Result<u32, String> {
         "90" => Ok(90),
         "180" => Ok(180),
         "270" => Ok(270),
-        _ => Err("Drehung muss 0, 90, 180 oder 270 sein".into()),
+        _ => Err("Rotation must be 0, 90, 180 or 270".into()),
     }
 }
 

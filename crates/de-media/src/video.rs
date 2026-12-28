@@ -54,7 +54,7 @@ mod imp {
             unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL) }.map_err(|e| e.to_string())
         })
         .clone()
-        .map_err(|e| MediaError::Unreadable(format!("Media Foundation fehlt: {e}")))
+        .map_err(|e| MediaError::Unreadable(format!("Media Foundation missing: {e}")))
     }
 
     pub(crate) fn wide(path: &Path) -> Vec<u16> {
@@ -87,7 +87,7 @@ mod imp {
         unsafe {
             let mut attrs: Option<IMFAttributes> = None;
             MFCreateAttributes(&mut attrs, 2).map_err(err)?;
-            let attrs = attrs.ok_or(MediaError::Unreadable("Video: keine Attribute".into()))?;
+            let attrs = attrs.ok_or(MediaError::Unreadable("Video: no attributes".into()))?;
             attrs
                 .SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1)
                 .map_err(err)?;
@@ -164,10 +164,10 @@ mod imp {
                     return Ok(None);
                 }
                 if flags & MF_SOURCE_READERF_ERROR.0 as u32 != 0 {
-                    return Err(MediaError::Unreadable("Video: Lesefehler".into()));
+                    return Err(MediaError::Unreadable("Video: read error".into()));
                 }
             }
-            Err(MediaError::Unreadable("Video: keine Bilder".into()))
+            Err(MediaError::Unreadable("Video: no images".into()))
         }
 
         fn convert(&self, s: &IMFSample) -> Result<Frame, MediaError> {
@@ -188,7 +188,9 @@ mod imp {
                     buf.Lock(&mut p, None, Some(&mut len)).map_err(err)?;
                     if (len as usize) < w * h * 4 {
                         let _ = buf.Unlock();
-                        return Err(MediaError::Unreadable("Video: Bildpuffer zu klein".into()));
+                        return Err(MediaError::Unreadable(
+                            "Video: image buffer too small".into(),
+                        ));
                     }
                     copy_bgrx(p, (w * 4) as isize, w, h, &mut out);
                     let _ = buf.Unlock();
@@ -199,7 +201,7 @@ mod imp {
                     self.frame_time
                 };
                 let image = RgbaImage::from_raw(self.width, self.height, out)
-                    .ok_or(MediaError::Unreadable("Video: Bildgröße".into()))?;
+                    .ok_or(MediaError::Unreadable("Video: image size".into()))?;
                 Ok(Frame {
                     image,
                     delay: delay.max(MIN_DELAY),
@@ -350,7 +352,7 @@ pub struct VideoSource;
 impl VideoSource {
     pub fn open(_path: &Path) -> Result<Self, MediaError> {
         Err(MediaError::Unreadable(
-            "Videos gehen bisher nur unter Windows".into(),
+            "Videos currently only work on Windows".into(),
         ))
     }
 }

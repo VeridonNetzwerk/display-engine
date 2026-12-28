@@ -128,7 +128,7 @@ fn models_lists_92_with_status() {
     assert!(out.status.success());
     let s = String::from_utf8_lossy(&out.stdout);
     assert!(s.contains("turzx-9.2-usb"));
-    assert!(s.contains("bestätigt"));
+    assert!(s.contains("confirmed"));
 }
 
 #[test]

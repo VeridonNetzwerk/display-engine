@@ -17,9 +17,9 @@ fn send(req: Request, start: bool) -> AppResult<Response> {
         Err(IpcError::NotRunning) if start => {
             launch()?;
             de_core::ipc::send(&req, Duration::from_secs(20)).map_err(|e| match e {
-                IpcError::NotRunning => AppError::Runtime(
-                    "Display Engine wurde gestartet, antwortet aber nicht.".into(),
-                ),
+                IpcError::NotRunning => {
+                    AppError::Runtime("Display Engine was started but does not respond.".into())
+                }
                 other => AppError::Runtime(other.to_string()),
             })
         }
@@ -55,7 +55,7 @@ fn launch() -> AppResult<()> {
         .filter(|p| p.is_file())
         .ok_or_else(|| {
             AppError::Runtime(format!(
-                "{NOT_RUNNING} (display-engine.exe liegt nicht neben de.exe)"
+                "{NOT_RUNNING} (display-engine.exe is not next to .exe)"
             ))
         })?;
     // ShellExecute instead of Command: only this way does Windows ask for admin rights when the
@@ -72,7 +72,7 @@ fn launch() -> AppResult<()> {
     };
     if r.0 as isize <= 32 {
         return Err(AppError::Runtime(
-            "Display Engine ließ sich nicht starten (abgelehnt oder Fehler).".into(),
+            "Display Engine could not be started (rejected or error).".into(),
         ));
     }
     Ok(())

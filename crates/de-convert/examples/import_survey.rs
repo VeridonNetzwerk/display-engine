@@ -45,9 +45,9 @@ fn main() {
             Err(e) => failed.push(format!("{name}: {}", e.message(true))),
         }
     }
-    println!("{} Dateien, {} nicht lesbar", files.len(), failed.len());
+    println!("{} files, {} unreadable", files.len(), failed.len());
     for f in &failed {
-        println!("  FEHLER {f}");
+        println!("  ERROR {f}");
     }
     println!("\nVERLOREN:");
     let mut v: Vec<_> = lost.into_iter().collect();
@@ -59,7 +59,7 @@ fn main() {
             f.iter().take(2).cloned().collect::<Vec<_>>().join(", ")
         );
     }
-    println!("\nANGENÄHERT:");
+    println!("\nAPPROXIMATED:");
     let mut v: Vec<_> = approx.into_iter().collect();
     v.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
     for (k, n) in v.iter().take(60) {

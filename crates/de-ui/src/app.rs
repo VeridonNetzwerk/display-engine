@@ -329,7 +329,7 @@ impl App {
         let w = match AppWindow::new() {
             Ok(w) => w,
             Err(e) => {
-                eprintln!("Fenster lässt sich nicht öffnen: {e}");
+                eprintln!("Cannot open window: {e}");
                 return;
             }
         };

@@ -19,7 +19,7 @@ fn main() {
         "ui/setup.slint",
         slint_build::CompilerConfiguration::new().with_style("fluent-dark".into()),
     )
-    .expect("Slint-Oberfläche lässt sich nicht übersetzen");
+    .expect("Slint UI cannot be translated");
 
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     payload(&out);
@@ -46,7 +46,7 @@ fn payload(out: &Path) {
         println!("cargo:rerun-if-changed={}", p.display());
         match std::fs::read(&p) {
             Ok(data) => files.push((name.to_string(), data)),
-            Err(e) => panic!("DE_SETUP_PAYLOAD: {} fehlt ({e})", p.display()),
+            Err(e) => panic!("DE_SETUP_PAYLOAD: {} missing ({e})", p.display()),
         }
     }
     std::fs::write(&dest, pack::pack(&files)).unwrap();

@@ -1,6 +1,6 @@
 id = "lianli-hydroshift2-square"
 vendor = "Lian Li"
-name = "HydroShift II LCD (eckig)"
+name = "HydroShift II LCD (square)"
 family = "turzx_usb"
 status = "ungeprueft"
 sources = ["https://github.com/sgtaziz/lian-li-linux"]

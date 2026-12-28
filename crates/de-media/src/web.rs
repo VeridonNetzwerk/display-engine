@@ -63,7 +63,7 @@ impl FrameSource for WebSource {
                 delay: crate::MIN_DELAY,
             }),
             Ok(Err(e)) => Err(MediaError::Unreadable(e)),
-            Err(_) => Err(MediaError::Unreadable("Browser beendet".into())),
+            Err(_) => Err(MediaError::Unreadable("Browser terminated".into())),
         }
     }
 }
@@ -104,8 +104,8 @@ mod imp {
     fn describe(e: &webview2_com::Error) -> String {
         match e {
             webview2_com::Error::WindowsError(w) if w.code() == HRESULT::from_win32(2) => {
-                "Die WebView2-Laufzeit von Microsoft fehlt. In Windows 11 ist sie normalerweise \
-                 dabei; sonst gibt es sie kostenlos bei Microsoft."
+                "Microsoft's WebView2 runtime is missing. On Windows 11 it is usually\
+                 included; otherwise it is available free of charge from Microsoft."
                     .into()
             }
             webview2_com::Error::WindowsError(w) => {
@@ -287,7 +287,7 @@ mod imp {
             let len = GlobalSize(hg);
             let ptr = GlobalLock(hg) as *const u8;
             if ptr.is_null() || len == 0 {
-                return Err(webview2_com::Error::CallbackError("leeres Bild".into()));
+                return Err(webview2_com::Error::CallbackError("empty image".into()));
             }
             let bytes = std::slice::from_raw_parts(ptr, len).to_vec();
             let _ = GlobalUnlock(hg);
@@ -302,6 +302,6 @@ mod imp {
 mod imp {
     use super::*;
     pub fn run(_: &str, _: (u32, u32), _: Duration, sink: Sink) {
-        sink(Err("Webseiten gehen bisher nur unter Windows".into()));
+        sink(Err("Web pages currently only work on Windows".into()));
     }
 }

@@ -13,7 +13,7 @@ fn main() {
         std::process::exit(de_media::web_helper::helper_main(pipe));
     }
     let Some(page) = args.get(1) else {
-        eprintln!("Aufruf: web_probe <html-datei oder adresse>");
+        eprintln!("Usage: web_probe <html file or address>");
         std::process::exit(2);
     };
     // SAFETY: the only thread at this point in time.
@@ -27,18 +27,18 @@ fn main() {
             std::process::exit(1);
         }
     };
-    println!("gestartet nach {:?}", t.elapsed());
+    println!("started after {:?}", t.elapsed());
     for i in 0..3 {
         match src.next_frame() {
             Ok(f) => println!(
-                "Bild {i}: {}x{} nach {:?}, Pixel(320,80) = {:?}",
+                "Image {i}: {}x{} after {:?}, pixel(320,80) = {:?}",
                 f.image.width(),
                 f.image.height(),
                 t.elapsed(),
                 f.image.get_pixel(320, 80)
             ),
             Err(e) => {
-                println!("Fehler: {e}");
+                println!("Error: {e}");
                 std::process::exit(1);
             }
         }

@@ -24,7 +24,7 @@ do {
     Start-Sleep -Milliseconds 200
     $p = Get-Process -Name $ProcessName -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
 } while (-not $p -and (Get-Date) -lt $deadline)
-if (-not $p) { Write-Error "Kein Fenster von $ProcessName gefunden"; exit 1 }
+if (-not $p) { Write-Error "No window found for $ProcessName"; exit 1 }
 $hwnd = $p.MainWindowHandle
 if ($Title -ne "") { $hwnd = [W]::FindWindow([NullString]::Value, $Title) }
 [W]::SetForegroundWindow($hwnd) | Out-Null
@@ -37,4 +37,4 @@ $bmp = New-Object System.Drawing.Bitmap $w, $h
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size)
 $bmp.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
-"Gespeichert: $Out ($w x $h)"
+"Saved: $Out ($w x $h)"

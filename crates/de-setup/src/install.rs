@@ -74,7 +74,7 @@ fn ensure_pawnio(dir: &Path, wanted: bool, p: &Places) -> Pawnio {
     }
     let setup = dir.join(PAWNIO_SETUP);
     if !setup.is_file() {
-        return Pawnio::Failed(format!("{PAWNIO_SETUP} fehlt"));
+        return Pawnio::Failed(format!("{PAWNIO_SETUP} missing"));
     }
     // Switch as in other programs that ship PawnIO (e.g. ZenTimings).
     match std::process::Command::new(&setup)
@@ -130,9 +130,9 @@ impl Places {
             #[cfg(windows)]
             hive: Hive::User,
             uninstall_key: format!(r"Software\DisplayEngineSetupTest\{key}"),
-            default_dir: root.join("Programme").join(PRODUCT),
+            default_dir: root.join("Programs").join(PRODUCT),
             desktop: root.join("Desktop"),
-            programs: root.join("Startmenü"),
+            programs: root.join("Start menu"),
             data: vec![root.join("AppData").join(PRODUCT)],
             sandbox: Some(root.to_path_buf()),
         }
@@ -264,7 +264,7 @@ pub fn install(
 ) -> Result<Pawnio, String> {
     let files = pack::list(payload)?;
     if !files.iter().any(|f| f.name == APP_EXE) {
-        return Err("Das Paket enthält das Programm nicht.".into());
+        return Err("The package does not contain the program.".into());
     }
     std::fs::create_dir_all(&o.dir).map_err(|e| format!("{}: {e}", o.dir.display()))?;
     let total: u64 = files.iter().map(|f| f.size).sum::<u64>().max(1);
@@ -443,11 +443,15 @@ mod tests {
         };
         let mut steps = Vec::new();
         let r = install(&payload(), &o, &p, &mut |f, k, _| steps.push((f, k))).unwrap();
-        assert_eq!(r, Pawnio::Skipped, "Testumgebung ändert nichts am System");
+        assert_eq!(
+            r,
+            Pawnio::Skipped,
+            "Test environment does not change the system"
+        );
         assert_eq!(steps.last().unwrap().1, "p.done");
         assert!(
             steps.windows(2).all(|w| w[0].0 <= w[1].0),
-            "Fortschritt steigt"
+            "Progress increases"
         );
         assert_eq!(std::fs::read(o.dir.join("de.exe")).unwrap(), b"cli");
         assert!(p.desktop_link().is_file() && p.programs_link().is_file());
@@ -477,8 +481,8 @@ mod tests {
         std::fs::write(p.data[0].join("settings.toml"), b"x").unwrap();
         assert!(!uninstall(&o.dir, true, &p, &mut |_, _, _| {}).unwrap());
         assert!(!o.dir.join("display-engine.exe").exists() && !o.dir.join("LICENSE.txt").exists());
-        assert!(o.dir.join("eigene.txt").exists(), "Fremde Dateien bleiben");
-        assert!(p.data[0].join("settings.toml").exists(), "Daten behalten");
+        assert!(o.dir.join("eigene.txt").exists(), "Foreign files remain");
+        assert!(p.data[0].join("settings.toml").exists(), "Keep data");
         assert!(!p.programs_link().exists());
         assert_eq!(existing(&p), None);
         assert_eq!(sys::reg_read(p.hive, &p.uninstall_key, "DisplayName"), None);
@@ -488,7 +492,7 @@ mod tests {
         install(&payload(), &o, &p, &mut |_, _, _| {}).unwrap();
         uninstall(&o.dir, false, &p, &mut |_, _, _| {}).unwrap();
         assert!(!p.data[0].exists());
-        assert!(!o.dir.exists(), "Leerer Ordner wird entfernt");
+        assert!(!o.dir.exists(), "Empty folder is removed");
         let _ = std::fs::remove_dir_all(&root);
     }
 

@@ -1,6 +1,6 @@
 id = "lianli-universal-8.8"
 vendor = "Lian Li"
-name = "Universal Screen 8,8\""
+name = "Universal Screen 8.8\""
 family = "turzx_usb"
 status = "ungeprueft"
 sources = ["https://github.com/sgtaziz/lian-li-linux"]

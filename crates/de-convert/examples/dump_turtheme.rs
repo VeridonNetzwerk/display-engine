@@ -28,14 +28,14 @@ fn show(g: &Graph, v: &Value, depth: usize, out: &mut String) {
                 show(g, m, depth + 1, out);
             }
         }
-        Value::Bytes(b) => out.push_str(&format!("<{} Bytes>\n", b.len())),
+        Value::Bytes(b) => out.push_str(&format!("<{} bytes>\n", b.len())),
         Value::Str(s) => out.push_str(&format!("{s:?}\n")),
         other => out.push_str(&format!("{other:?}\n")),
     }
 }
 
 fn main() {
-    let path = std::env::args().nth(1).expect("Datei angeben");
+    let path = std::env::args().nth(1).expect("Specify file");
     let bytes = std::fs::read(&path).expect("lesen");
     let g = de_convert::nrbf::parse(&bytes).expect("NRBF");
     let mut out = String::new();

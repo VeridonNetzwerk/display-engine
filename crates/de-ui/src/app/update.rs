@@ -81,7 +81,7 @@ fn fetch() -> Result<Option<Release>, String> {
         return Ok(None);
     }
     if status != 200 {
-        return Err(format!("GitHub antwortet mit {status}"));
+        return Err(format!("GitHub responds with {status}"));
     }
     let v: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
     Ok(newer_release(&v, env!("CARGO_PKG_VERSION")))

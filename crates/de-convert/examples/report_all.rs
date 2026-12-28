@@ -17,7 +17,7 @@ fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
 }
 
 fn main() {
-    let dir = std::path::PathBuf::from(std::env::args().nth(1).expect("Ordner angeben"));
+    let dir = std::path::PathBuf::from(std::env::args().nth(1).expect("Specify folder"));
     let mut files = Vec::new();
     walk(&dir, &mut files);
     let (mut taken, mut approx, mut lost) = (0, 0, 0);
@@ -33,7 +33,7 @@ fn main() {
                         }
                         Status::Approx => {
                             approx += 1;
-                            "angenähert"
+                            "approximated"
                         }
                         Status::Lost => {
                             lost += 1;
@@ -49,11 +49,11 @@ fn main() {
                     *why.entry((format!("{kind}: {}", e.de), el)).or_default() += 1;
                 }
             }
-            Err(e) => println!("FEHLER {}: {e}", f.display()),
+            Err(e) => println!("ERROR {}: {e}", f.display()),
         }
     }
     println!(
-        "{} Dateien: {taken} übernommen, {approx} angenähert, {lost} verloren",
+        "{} files: {taken} transferred, {approx} approximated, {lost} lost",
         files.len()
     );
     let mut v: Vec<_> = why.into_iter().collect();

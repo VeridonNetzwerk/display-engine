@@ -83,9 +83,9 @@ pub enum Status {
 impl Status {
     pub fn label_de(self) -> &'static str {
         match self {
-            Status::Bestaetigt => "bestätigt",
-            Status::ExternBestaetigt => "extern bestätigt",
-            Status::Ungeprueft => "ungeprüft",
+            Status::Bestaetigt => "confirmed",
+            Status::ExternBestaetigt => "externally confirmed",
+            Status::Ungeprueft => "unchecked",
         }
     }
 }
@@ -131,11 +131,11 @@ struct RawModel {
 
 #[derive(Debug, thiserror::Error)]
 pub enum CatalogError {
-    #[error("Katalog-Datei {file}: {message}")]
+    #[error("Catalog file {file}: {message}")]
     Invalid { file: String, message: String },
-    #[error("Katalog-Ordner {dir} lässt sich nicht lesen: {source}")]
+    #[error("Catalog directory {dir} cannot be read: {source}")]
     Io { dir: String, source: std::io::Error },
-    #[error("Modell-ID {id:?} kommt doppelt vor ({file})")]
+    #[error("Model ID {id:?} occurs twice ({file})")]
     Duplicate { id: String, file: String },
 }
 
@@ -147,7 +147,7 @@ fn parse(file: &str, text: &str) -> Result<Model, CatalogError> {
     let raw: RawModel = toml::from_str(text).map_err(|e| invalid(e.message().to_string()))?;
     let fb = raw.framebuffer;
     if fb.width == 0 || fb.height == 0 {
-        return Err(invalid("framebuffer darf nicht 0 sein".into()));
+        return Err(invalid("framebuffer must not be 0".into()));
     }
     let visible = raw.visible.unwrap_or(Rect {
         x: 0,
@@ -161,11 +161,11 @@ fn parse(file: &str, text: &str) -> Result<Model, CatalogError> {
         || visible.y + visible.height > fb.height
     {
         return Err(invalid(
-            "visible liegt nicht vollständig im framebuffer".into(),
+            "visible is not fully inside the framebuffer".into(),
         ));
     }
     if raw.sources.is_empty() {
-        return Err(invalid("sources darf nicht leer sein".into()));
+        return Err(invalid("sources must not be empty".into()));
     }
     Ok(Model {
         id: raw.id,
@@ -211,7 +211,7 @@ impl Catalog {
                 .iter()
                 .map(|(f, t)| (f.to_string(), Cow::Borrowed(*t))),
         )
-        .expect("eingebetteter Katalog ist gültig (von Tests geprüft)")
+        .expect("embedded catalog is valid (verified by tests)")
     }
 
     /// Loads all `*.toml` from `dir` and its direct subfolders.

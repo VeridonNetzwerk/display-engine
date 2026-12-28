@@ -32,7 +32,7 @@ pub fn load_image(path: &Path) -> Result<RgbaImage, LoadError> {
 fn address(item: &Item) -> Result<&str, LoadError> {
     item.address
         .as_deref()
-        .ok_or_else(|| LoadError::Unreadable("Adresse fehlt".into()))
+        .ok_or_else(|| LoadError::Unreadable("Address missing".into()))
 }
 
 /// First image: still image, first GIF/video frame, first slideshow image, the loaded web page (in

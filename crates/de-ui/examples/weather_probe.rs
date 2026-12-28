@@ -11,15 +11,15 @@ fn main() {
         );
     }
     println!(
-        "Windows-Standort verfügbar: {}",
+        "Windows location available: {}",
         de_ui::weather::locate().is_some()
     );
-    let places = de_ui::weather::search(&q, true).expect("Suche");
+    let places = de_ui::weather::search(&q, true).expect("Search");
     for p in &places {
         println!("{} ({:.2}, {:.2})", p.name, p.lat, p.lon);
     }
     if let Some(p) = places.first() {
-        let w = de_ui::weather::fetch(p).expect("Wetter");
+        let w = de_ui::weather::fetch(p).expect("Weather");
         de_sensors::weather::set(Some(w.clone()));
         println!("{w:?}");
         println!("{:?}", de_sensors::weather::text("weather.text", true));

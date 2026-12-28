@@ -70,13 +70,13 @@ impl<T: Transport> ThermalrightBulk<T> {
         let r = t.receive(Duration::from_secs(1)).map_err(tr)?;
         if r.len() < 41 || r[24] == 0 {
             return Err(DisplayError::Protocol(
-                "Das Display hat nicht wie ein Thermalright-Display geantwortet.".into(),
+                "The display did not respond like a Thermalright display.".into(),
             ));
         }
         let (pm, sub) = (r[24], r[36]);
         if let Some((w, h)) = other_size(pm, sub) {
             return Err(DisplayError::Protocol(format!(
-                "Das Display meldet {w}×{h} Pixel (Kennung {pm}/{sub}). Unterstützt ist bisher nur 480×480."
+                "The display reports {w}×{h} pixels (ID {pm}/{sub}). So far only 480×480 is supported."
             )));
         }
         Ok(Self { t, model, pm })

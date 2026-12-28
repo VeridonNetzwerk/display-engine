@@ -20,7 +20,7 @@ fn render(theme: de_theme::Theme, media: NowPlaying) -> image::RgbaImage {
 #[test]
 fn music_player_shows_title_and_cover() {
     for (w, h) in [(800, 320), (480, 854)] {
-        let mut theme = edit::blank(w, h, "Musik");
+        let mut theme = edit::blank(w, h, "Music");
         theme.layers = edit::music_player(&theme.canvas);
         let empty = render(theme.clone(), NowPlaying::default());
         let mut song = NowPlaying::demo();
@@ -49,7 +49,7 @@ fn music_player_shows_title_and_cover() {
 
 #[test]
 fn bar_takes_the_cover_color_and_mic_and_visualizer_draw() {
-    let mut theme = edit::blank(800, 320, "Musik");
+    let mut theme = edit::blank(800, 320, "Music");
     theme.layers = edit::music_player(&theme.canvas);
     let mut song = NowPlaying::demo();
     let mut png = std::io::Cursor::new(Vec::new());

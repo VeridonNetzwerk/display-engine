@@ -1909,7 +1909,7 @@ pub fn add_video(
     poster: Option<(&str, Vec<u8>)>,
 ) -> Result<usize, String> {
     if !crate::package::is_video_name(name) {
-        return Err("kein unterstütztes Videoformat".into());
+        return Err("no supported video format".into());
     }
     let src = import_asset(pkg, name, bytes)?;
     let poster = match poster {

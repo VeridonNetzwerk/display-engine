@@ -1,6 +1,6 @@
 [package]
 name = "de-media"
-description = "Display Engine: GIF, Video (Media Foundation), Diashow"
+description = "Display Engine: GIF, Video (Media Foundation), Slideshow"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

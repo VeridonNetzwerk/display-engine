@@ -561,7 +561,7 @@ impl<B: Backend> Engine<B> {
             ev.extend(self.report(false));
             return ev;
         }
-        let slot = self.slots.get_mut(key).expect("Slot existiert");
+        let slot = self.slots.get_mut(key).expect("Slot exists");
         slot.anim = Some(anim);
         let mut ev = Vec::new();
         match self.advance(key, Instant::now()) {
@@ -713,7 +713,7 @@ impl<B: Backend> Engine<B> {
         if slot.conn.is_none() {
             return Vec::new();
         }
-        let conn = slot.conn.as_mut().expect("geprüft");
+        let conn = slot.conn.as_mut().expect("checked");
         match conn.display.set_brightness(percent) {
             Ok(()) => Vec::new(),
             Err(e) => {
@@ -727,7 +727,7 @@ impl<B: Backend> Engine<B> {
     }
 
     fn ensure_connected(&mut self, key: &str) -> Result<(), Event> {
-        let slot = self.slots.get_mut(key).expect("Slot existiert");
+        let slot = self.slots.get_mut(key).expect("Slot exists");
         if slot.conn.is_some() {
             return Ok(());
         }
@@ -752,7 +752,7 @@ impl<B: Backend> Engine<B> {
 
     /// Sends brightness (if set) and the last image over the existing connection.
     fn resend(&mut self, key: &str) -> Result<(), Event> {
-        let slot = self.slots.get_mut(key).expect("Slot existiert");
+        let slot = self.slots.get_mut(key).expect("Slot exists");
         let conn = slot.conn.as_mut().expect("verbunden");
         let mut result = Ok(());
         if let Some(b) = slot.brightness {

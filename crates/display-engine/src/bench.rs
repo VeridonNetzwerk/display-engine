@@ -46,7 +46,7 @@ pub fn run(args: BenchArgs) -> AppResult<()> {
         load_image(&args.image)?
     };
     if args.seconds == 0 {
-        return Err(AppError::Usage("--seconds muss mindestens 1 sein.".into()));
+        return Err(AppError::Usage("--seconds must be at least 1.".into()));
     }
     let mut display = VirtualDisplay::new(model.clone());
     let p = Placement::default();
@@ -126,15 +126,15 @@ pub fn run(args: BenchArgs) -> AppResult<()> {
         );
     } else {
         println!(
-            "Messung: {} · {} fps · {:.1} s · {} Bilder",
+            "Measurement: {} · {} fps · {:.1} s · {} images",
             report.model, report.fps, report.seconds, report.frames
         );
         println!(
-            "RAM (privat):  Ø {:.1} MB, max {:.1} MB",
+            "RAM (private):  Ø {:.1} MB, max {:.1} MB",
             report.private_mb_avg, report.private_mb_max
         );
         println!(
-            "CPU:           Ø {:.3} % des PCs ({:.2} % eines Kerns, {} logische Kerne)",
+            "CPU:           Ø {:.3} % of the PC ({:.2} % of one core, {} logical cores)",
             report.cpu_percent_avg, report.cpu_percent_of_one_core, report.logical_cores
         );
     }
@@ -168,7 +168,7 @@ mod proc {
                 std::mem::size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32,
             )
         }
-        .map_err(|e| AppError::Runtime(format!("Speicherwerte nicht lesbar: {e}")))?;
+        .map_err(|e| AppError::Runtime(format!("Memory values not readable: {e}")))?;
         Ok(c.PrivateUsage as u64)
     }
 
@@ -181,7 +181,7 @@ mod proc {
         );
         // SAFETY: valid output pointer, pseudo-handle of its own process.
         unsafe { GetProcessTimes(GetCurrentProcess(), &mut a, &mut b, &mut k, &mut u) }
-            .map_err(|e| AppError::Runtime(format!("CPU-Zeit nicht lesbar: {e}")))?;
+            .map_err(|e| AppError::Runtime(format!("CPU time not readable: {e}")))?;
         let t = |f: FILETIME| ((f.dwHighDateTime as u64) << 32) | f.dwLowDateTime as u64;
         Ok(Duration::from_nanos((t(k) + t(u)) * 100))
     }
@@ -193,12 +193,12 @@ mod proc {
     use std::time::Duration;
     pub fn private_bytes() -> AppResult<u64> {
         Err(AppError::Runtime(
-            "`bench` gibt es nur unter Windows.".into(),
+            "`bench` is only available on Windows.".into(),
         ))
     }
     pub fn cpu_time() -> AppResult<Duration> {
         Err(AppError::Runtime(
-            "`bench` gibt es nur unter Windows.".into(),
+            "`bench` is only available on Windows.".into(),
         ))
     }
 }

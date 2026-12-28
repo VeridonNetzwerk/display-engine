@@ -47,7 +47,7 @@ impl AudioPlayer {
             .spawn(move || {
                 #[cfg(windows)]
                 if let Err(e) = imp::run(&p, gain, &s2) {
-                    eprintln!("Ton: {e}");
+                    eprintln!("Audio: {e}");
                 }
                 #[cfg(not(windows))]
                 let _ = (&p, gain, &s2);
@@ -112,7 +112,7 @@ mod imp {
                 .map_err(|e| e.message())?;
             reader
                 .SetStreamSelection(AUDIO, true)
-                .map_err(|_| "keine Tonspur".to_string())?;
+                .map_err(|_| "no audio track".to_string())?;
             let mt = MFCreateMediaType().map_err(|e| e.message())?;
             mt.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)
                 .map_err(|e| e.message())?;
@@ -127,7 +127,7 @@ mod imp {
                 .GetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND)
                 .unwrap_or(48_000);
             if channels == 0 || channels > 8 || !(8_000..=384_000).contains(&rate) {
-                return Err("Tonformat nicht unterstützt".into());
+                return Err("audio format not supported".into());
             }
             Ok(Reader {
                 reader,
@@ -166,7 +166,7 @@ mod imp {
                     return Ok(None);
                 }
                 if flags & MF_SOURCE_READERF_ERROR.0 as u32 != 0 {
-                    return Err("Lesefehler".into());
+                    return Err("read error".into());
                 }
             }
         }
@@ -208,7 +208,7 @@ mod imp {
                 CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).map_err(|e| e.message())?;
             let dev = en
                 .GetDefaultAudioEndpoint(eRender, eConsole)
-                .map_err(|_| "kein Lautsprecher".to_string())?;
+                .map_err(|_| "no speaker".to_string())?;
             let client: IAudioClient = dev.Activate(CLSCTX_ALL, None).map_err(|e| e.message())?;
             let mgr: Option<IAudioSessionManager2> = dev.Activate(CLSCTX_ALL, None).ok();
             let ch = rd.channels;
@@ -271,7 +271,7 @@ mod imp {
                                 // End: from the start (don't endlessly reopen an empty file)
                                 empty_loops += 1;
                                 if empty_loops > 3 {
-                                    return Err("keine Tonspur".into());
+                                    return Err("no audio track".into());
                                 }
                                 rd = open(path)?;
                                 continue;

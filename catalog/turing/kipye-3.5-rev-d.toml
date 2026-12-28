@@ -1,6 +1,6 @@
 id = "kipye-3.5-rev-d"
 vendor = "Kipye"
-name = "Qiye Smart Display 3,5\" (Rev. D)"
+name = "Qiye Smart Display 3.5\" (Rev. D)"
 family = "turing_rev_d"
 status = "ungeprueft"
 sources = ["https://github.com/mathoudebine/turing-smart-screen-python/blob/main/library/lcd/lcd_comm_rev_d.py", "https://github.com/mathoudebine/turing-smart-screen-python/wiki/Hardware-revisions"]

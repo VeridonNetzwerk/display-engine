@@ -54,7 +54,7 @@ impl<T: Transport> TurzxDisplay<T> {
             }
         }
         Err(DisplayError::Protocol(format!(
-            "Das Display antwortet nicht wie erwartet ({last_err}). Läuft noch ein anderes Programm, das das Display benutzt?"
+            "The display does not respond as expected ({last_err}). Is another program still running that uses the display?"
         )))
     }
 
@@ -119,7 +119,7 @@ impl<T: Transport> TurzxDisplay<T> {
     }
 
     fn payload_len(data: &[u8]) -> Result<u32, DisplayError> {
-        u32::try_from(data.len()).map_err(|_| DisplayError::Encode("Bild zu groß".into()))
+        u32::try_from(data.len()).map_err(|_| DisplayError::Encode("Image too large".into()))
     }
 }
 

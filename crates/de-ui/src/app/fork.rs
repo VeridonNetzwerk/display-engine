@@ -32,7 +32,7 @@ fn free_path(dir: &Path, name: &str) -> PathBuf {
     (2..)
         .map(|n| dir.join(format!("{name} {n}.detheme")))
         .find(|p| !p.exists())
-        .expect("unendlich viele Namen")
+        .expect("infinitely many names")
 }
 
 impl App {

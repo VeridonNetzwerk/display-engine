@@ -14,7 +14,7 @@ pub type RealDisplay = TurzxDisplay<UsbTransport>;
 
 pub fn list() -> AppResult<Vec<Found>> {
     discover(&Catalog::builtin())
-        .map_err(|e| AppError::Runtime(format!("USB-Geräte lassen sich nicht auflisten: {e}")))
+        .map_err(|e| AppError::Runtime(format!("USB devices cannot be listed: {e}")))
 }
 
 /// Selects a device: `auto` = the only matching one, otherwise serial number or `vid:pid`.
@@ -26,13 +26,13 @@ pub fn select(key: &str) -> AppResult<Found> {
             [one] => (*one).clone(),
             [] => {
                 return Err(AppError::Runtime(
-                    "Kein unterstütztes Display gefunden. Ist es eingesteckt? `de devices` zeigt, was erkannt wird.".into(),
+                    "No supported display found. Is it plugged in? `de devices` shows what is detected.".into(),
                 ));
             }
             many => {
                 let keys: Vec<String> = many.iter().map(|f| f.key()).collect();
                 return Err(AppError::Usage(format!(
-                    "Mehrere Displays gefunden. Bitte mit --device eines wählen: {}",
+                    "Multiple displays found. Please choose one with --device: {}",
                     keys.join(", ")
                 )));
             }
@@ -45,7 +45,7 @@ pub fn select(key: &str) -> AppResult<Found> {
     };
     if chosen.model.is_none() {
         return Err(AppError::Runtime(format!(
-            "Gerät {:04X}:{:04X} ist nicht im Katalog. Display Engine sendet nichts an unbekannte Geräte.",
+            "Device {:04X}:{:04X} is not in the catalog. Display Engine sends nothing to unknown devices.",
             chosen.vid, chosen.pid
         )));
     }
@@ -54,12 +54,12 @@ pub fn select(key: &str) -> AppResult<Found> {
 
 /// Checks consent for unverified models. `allow` stores it permanently.
 pub fn check_consent(f: &Found, allow: bool) -> AppResult<()> {
-    let model = f.model.as_ref().expect("von select geprüft");
+    let model = f.model.as_ref().expect("checked by select");
     if model.status != Status::Ungeprueft {
         return Ok(());
     }
     let dir = paths::config_dir()
-        .ok_or_else(|| AppError::Runtime("Kein Einstellungsordner (APPDATA) gefunden.".into()))?;
+        .ok_or_else(|| AppError::Runtime("No settings directory (APPDATA) found.".into()))?;
     let mut consent = Consent::load(&dir).value;
     if consent.has(&f.key()) {
         return Ok(());
@@ -67,22 +67,22 @@ pub fn check_consent(f: &Found, allow: bool) -> AppResult<()> {
     if allow {
         consent
             .grant(&dir, &f.key())
-            .map_err(|e| AppError::Runtime(format!("Zustimmung nicht speicherbar: {e}")))?;
-        eprintln!("Zustimmung für {} ({}) gespeichert.", model.name, f.key());
+            .map_err(|e| AppError::Runtime(format!("Consent not saveable: {e}")))?;
+        eprintln!("Consent for {} ({}) saved.", model.name, f.key());
         return Ok(());
     }
     Err(AppError::Usage(format!(
-        "{} {} ist ungeprüft: niemand hat es bisher mit Display Engine getestet. Display Engine sendet nur Bild- und Helligkeitsbefehle, trotzdem ist ein Fehlverhalten nicht ausgeschlossen. Wenn du das in Kauf nimmst, wiederhole den Befehl mit --allow-unverified.",
+        "{} {} is unverified: nobody has tested it with Display Engine so far. Display Engine only sends image and brightness commands, yet misbehavior cannot be ruled out. If you accept that, repeat the command with --allow-unverified.",
         model.vendor, model.name
     )))
 }
 
 pub fn connect(f: &Found) -> AppResult<RealDisplay> {
-    let model = f.model.clone().expect("von select geprüft");
+    let model = f.model.clone().expect("checked by select");
     // Only the TURZX protocol: the greeting must not be sent to other devices.
     if model.family != Family::TurzxUsb {
         return Err(AppError::Runtime(format!(
-            "{} {} lässt sich nur in der App benutzen.",
+            "{} {} can only be used in the app.",
             model.vendor, model.name
         )));
     }
@@ -91,7 +91,7 @@ pub fn connect(f: &Found) -> AppResult<RealDisplay> {
         let hint = if apps.is_empty() {
             String::new()
         } else {
-            format!(" Gerade läuft: {}.", apps.join(", "))
+            format!(" Currently active: {}.", apps.join(", "))
         };
         AppError::Runtime(format!("{e}{hint}"))
     })?;

@@ -44,10 +44,10 @@ impl DeviceReport {
         let verdict = if self.all_ok() {
             "funktioniert"
         } else {
-            "Probleme"
+            "Problems"
         };
         format!(
-            "Gerätetest: {} {} ({}) – {verdict}",
+            "Device test: {} {} ({}) – {verdict}",
             self.vendor, self.model_name, self.usb_id
         )
     }
@@ -62,36 +62,36 @@ impl DeviceReport {
         s.push_str("| | |\n|---|---|\n");
         for (k, v) in [
             (
-                "Modell",
+                "Model",
                 format!("`{}` – {} {}", self.model_id, self.vendor, self.model_name),
             ),
-            ("Treiber", self.family.clone()),
-            ("Katalog-Status", self.catalog_status.clone()),
+            ("Driver", self.family.clone()),
+            ("Catalog status", self.catalog_status.clone()),
             ("USB-Kennung", self.usb_id.clone()),
             ("Firmware", or_dash(&self.firmware)),
-            ("Bildspeicher", self.framebuffer.clone()),
-            ("Einbaulage", format!("{}°", self.rotation)),
+            ("Image memory", self.framebuffer.clone()),
+            ("Installation position", format!("{}°", self.rotation)),
             ("Display Engine", self.app_version.clone()),
             ("System", self.os.clone()),
-            ("Datum", self.date.clone()),
+            ("Date", self.date.clone()),
         ] {
             s.push_str(&format!("| {k} | {} |\n", md_cell(&v)));
         }
-        s.push_str("\n### Ergebnisse\n\n");
+        s.push_str("\n### Results\n\n");
         for a in &self.answers {
             let mark = if a.ok { "✅" } else { "❌" };
             s.push_str(&format!(
-                "- {mark} **{}**  \n  Antwort: {}\n",
+                "- {mark} **{}**  \n  Response: {}\n",
                 md_inline(&a.question),
                 md_inline(&a.answer)
             ));
         }
         if !self.note.trim().is_empty() {
-            s.push_str("\n### Anmerkung\n\n");
+            s.push_str("\n### Note\n\n");
             s.push_str(&quote(self.note.trim()));
             s.push('\n');
         }
-        s.push_str("\n_Erstellt mit dem Testassistenten von Display Engine. Seriennummer bewusst weggelassen._\n");
+        s.push_str("\n_Created with the Display Engine test wizard. Serial number intentionally omitted._\n");
         s
     }
 
@@ -107,7 +107,7 @@ impl DeviceReport {
                 cut -= 1;
             }
             body.truncate(cut);
-            body.push_str("\n\n… (gekürzt, vollständiger Bericht als Datei)\n");
+            body.push_str("\n\n… (truncated, full report as file)\n");
         }
         format!(
             "{}/issues/new?title={}&body={}&labels=ger%C3%A4tetest",
@@ -165,7 +165,7 @@ mod tests {
             vendor: "Turing".into(),
             model_name: "Smart Screen 3,5\" (Rev. A)".into(),
             family: "turing_rev_a".into(),
-            catalog_status: "ungeprüft".into(),
+            catalog_status: "unchecked".into(),
             usb_id: "1a86:5722".into(),
             firmware: "A|B".into(),
             framebuffer: "320×480".into(),
@@ -191,7 +191,7 @@ mod tests {
     #[test]
     fn markdown_has_results_and_no_serial() {
         let md = sample(false).to_markdown();
-        assert!(md.contains("Probleme"));
+        assert!(md.contains("Problems"));
         assert!(md.contains("✅ **Farben richtig?**"));
         assert!(md.contains("❌ **Helligkeit?**"));
         assert!(md.contains("| Firmware | A\\|B |"));
@@ -207,10 +207,12 @@ mod tests {
         let mut r = sample(true);
         r.note = "x".repeat(20_000);
         let url = r.issue_url("https://github.com/beispiel/display-engine/");
-        assert!(url.starts_with("https://github.com/beispiel/display-engine/issues/new?title=Ger%C3%A4tetest%3A%20Turing"));
+        assert!(url.starts_with(
+            "https://github.com/beispiel/display-engine/issues/new?title=Device%20test%3A%20Turing"
+        ));
         assert!(!url.contains(' ') && !url.contains('\n'));
         assert!(url.len() < 20_000, "{}", url.len());
-        assert!(url.contains("gek%C3%BCrzt"));
+        assert!(url.contains("truncated"));
         assert_eq!(percent_encode("a b&c=ä"), "a%20b%26c%3D%C3%A4");
     }
 }

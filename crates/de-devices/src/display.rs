@@ -6,14 +6,14 @@ use image::RgbaImage;
 
 #[derive(Debug, thiserror::Error)]
 pub enum DisplayError {
-    #[error("Bild hat {got_w}×{got_h} Pixel, das Display erwartet {want_w}×{want_h}")]
+    #[error("Image has {got_w}×{got_h} pixels, the display expects {want_w}×{want_h}")]
     WrongSize {
         got_w: u32,
         got_h: u32,
         want_w: u32,
         want_h: u32,
     },
-    #[error("Helligkeit {0} % liegt außerhalb von 0–100 %")]
+    #[error("Brightness {0} % is outside 0–100 %")]
     Brightness(u8),
     #[error("{0}")]
     Transport(String),
@@ -45,7 +45,7 @@ pub trait Display {
     fn show_encoded(&mut self, data: &[u8]) -> Result<(), DisplayError> {
         let _ = data;
         Err(DisplayError::Encode(
-            "Vorkodierte Bilder nicht unterstützt".into(),
+            "Pre-encoded images not supported".into(),
         ))
     }
 }

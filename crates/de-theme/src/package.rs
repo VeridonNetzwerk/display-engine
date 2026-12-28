@@ -19,25 +19,25 @@ pub const MAX_CANVAS: u32 = 4096;
 
 #[derive(Debug, Error, PartialEq)]
 pub enum ThemeError {
-    #[error("Datei nicht gefunden")]
+    #[error("File not found")]
     Missing,
-    #[error("Datei lässt sich nicht lesen: {0}")]
+    #[error("Cannot read file: {0}")]
     Io(String),
-    #[error("Kein gültiges Theme-Archiv: {0}")]
+    #[error("No valid theme archive: {0}")]
     Zip(String),
-    #[error("theme.json fehlt")]
+    #[error("theme.json missing")]
     NoJson,
-    #[error("theme.json ist fehlerhaft: {0}")]
+    #[error("theme.json is invalid: {0}")]
     Json(String),
     #[error("Unbekanntes Format „{0}“ (erwartet: detheme)")]
     Format(String),
-    #[error("Theme-Version {0} ist neuer als dieses Programm (kann bis {VERSION})")]
+    #[error("Theme version {0} is newer than this program (supports up to {VERSION})")]
     Version(u32),
-    #[error("Theme zu groß: {0}")]
+    #[error("Theme too large: {0}")]
     TooLarge(String),
-    #[error("Ebene {layer}: {msg}")]
+    #[error("Layer {layer}: {msg}")]
     Layer { layer: usize, msg: String },
-    #[error("Leinwand: {0}")]
+    #[error("Canvas: {0}")]
     Canvas(String),
     #[error("Eigenschaft „{id}“: {msg}")]
     Property { id: String, msg: String },
@@ -127,7 +127,7 @@ fn read_anim(path: &Path) -> Option<Vec<u8>> {
 /// copied along. `dst` must not already exist.
 pub fn fork(src: &Path, dst: &Path, name: &str, parent: Option<ForkOf>) -> Result<(), ThemeError> {
     if dst.exists() {
-        return Err(ThemeError::Io(format!("{} existiert schon", dst.display())));
+        return Err(ThemeError::Io(format!("{} already exists", dst.display())));
     }
     let mut pkg = Package::load(src)?;
     let meta = &mut pkg.theme.meta;
@@ -202,7 +202,7 @@ impl Package {
         let c = &t.canvas;
         if !(16..=MAX_CANVAS).contains(&c.width) || !(16..=MAX_CANVAS).contains(&c.height) {
             return Err(ThemeError::Canvas(format!(
-                "Größe {}×{} außerhalb 16–{MAX_CANVAS}",
+                "Size {}×{} outside 16–{MAX_CANVAS}",
                 c.width, c.height
             )));
         }
@@ -211,12 +211,12 @@ impl Package {
         }
         if !(0.5..=crate::anim::MAX_DURATION).contains(&c.duration) {
             return Err(ThemeError::Canvas(
-                "Länge der Animation außerhalb 0,5–120 Sekunden".into(),
+                "Animation length outside 0.5–120 seconds".into(),
             ));
         }
         if t.layers.len() > MAX_LAYERS {
             return Err(ThemeError::TooLarge(format!(
-                "mehr als {MAX_LAYERS} Ebenen"
+                "more than {MAX_LAYERS} layers"
             )));
         }
         check_props(t)?;
@@ -234,7 +234,7 @@ impl Package {
                 )));
             }
             if !(0.0..=1.0).contains(&a.volume) {
-                return Err(ThemeError::Canvas("Lautstärke außerhalb 0–100 %".into()));
+                return Err(ThemeError::Canvas("Volume outside 0–100 %".into()));
             }
         }
         for (i, l) in t.layers.iter().enumerate() {
@@ -323,7 +323,7 @@ fn check_layer(l: &Layer, assets: &BTreeMap<String, Vec<u8>>) -> Result<(), Stri
                 .all(|a| (-3600.0..=3600.0).contains(a))
                 || !(0.0..=600.0).contains(spin)
             {
-                return Err("3D-Objekt: Drehung außerhalb des Bereichs".into());
+                return Err("3D object: rotation out of range".into());
             }
             match src.strip_prefix(crate::mesh::BUILTIN) {
                 Some(shape) if crate::mesh::SHAPES.contains(&shape) => {}
@@ -346,19 +346,19 @@ fn check_layer(l: &Layer, assets: &BTreeMap<String, Vec<u8>>) -> Result<(), Stri
             ..
         } => {
             if !crate::model::EFFECTS.contains(&effect.as_str()) {
-                return Err("Effekt: rain, snow oder leaves".into());
+                return Err("Effect: rain, snow or leaves".into());
             }
             if !(1..=300).contains(amount)
                 || !(10..=400).contains(speed)
                 || !(25..=400).contains(size)
             {
-                return Err("Effekt: Wert außerhalb des Bereichs".into());
+                return Err("Effect: value out of range".into());
             }
             color(c)
         }
         Layer::Visualizer { color: c, bars, .. } => {
             if !(1..=64).contains(bars) {
-                return Err("Visualizer: 1 bis 64 Balken".into());
+                return Err("Visualizer: 1 to 64 bars".into());
             }
             color(c)
         }
@@ -378,7 +378,7 @@ fn check_layer(l: &Layer, assets: &BTreeMap<String, Vec<u8>>) -> Result<(), Stri
         } => {
             if ![0, 90, 180, 270].contains(rotate) {
                 return Err(format!(
-                    "Drehung {rotate}° beim Video: erlaubt sind 0, 90, 180, 270"
+                    "Video rotation {rotate}°: only 0, 90, 180, 270 allowed"
                 ));
             }
             if !is_video_name(src) {
@@ -403,7 +403,7 @@ fn check_layer(l: &Layer, assets: &BTreeMap<String, Vec<u8>>) -> Result<(), Stri
                     && c.x + c.w <= 1.001
                     && c.y + c.h <= 1.001;
                 if !ok {
-                    return Err("Videoausschnitt liegt außerhalb des Videos".into());
+                    return Err("Video clip lies outside the video".into());
                 }
             }
             Ok(())
@@ -414,13 +414,13 @@ fn check_layer(l: &Layer, assets: &BTreeMap<String, Vec<u8>>) -> Result<(), Stri
                 color(&style.gradient)?;
             }
             if style.gradient_dir > 3 {
-                return Err("Richtung des Farbverlaufs ungültig".into());
+                return Err("Invalid gradient direction".into());
             }
             if style.font.starts_with("assets/") && !assets.contains_key(&style.font) {
                 return Err(format!("Schrift „{}“ fehlt im Theme", style.font));
             }
             if !(0.005..=1.0).contains(&style.size) {
-                return Err(format!("Schriftgröße {} außerhalb 0,005–1", style.size));
+                return Err(format!("Font size {} outside 0.005–1", style.size));
             }
             Ok(())
         }
@@ -441,7 +441,7 @@ fn check_layer(l: &Layer, assets: &BTreeMap<String, Vec<u8>>) -> Result<(), Stri
             color(c)?;
             color(background)?;
             if max <= min {
-                return Err("max muss größer als min sein".into());
+                return Err("max must be greater than min".into());
             }
             Ok(())
         }
@@ -454,10 +454,10 @@ fn check_layer(l: &Layer, assets: &BTreeMap<String, Vec<u8>>) -> Result<(), Stri
         } => {
             color(c)?;
             if max <= min {
-                return Err("max muss größer als min sein".into());
+                return Err("max must be greater than min".into());
             }
             if !(2..=3600).contains(points) {
-                return Err("points muss zwischen 2 und 3600 liegen".into());
+                return Err("points must be between 2 and 3600".into());
             }
             Ok(())
         }
@@ -468,9 +468,7 @@ fn read_zip(f: std::fs::File) -> Result<BTreeMap<String, Vec<u8>>, ThemeError> {
     let zerr = |e: zip::result::ZipError| ThemeError::Zip(e.to_string());
     let mut z = zip::ZipArchive::new(f).map_err(zerr)?;
     if z.len() > MAX_FILES {
-        return Err(ThemeError::TooLarge(format!(
-            "mehr als {MAX_FILES} Dateien"
-        )));
+        return Err(ThemeError::TooLarge(format!("more than {MAX_FILES} files")));
     }
     let mut out = BTreeMap::new();
     let mut total = 0u64;
@@ -491,11 +489,11 @@ fn read_zip(f: std::fs::File) -> Result<BTreeMap<String, Vec<u8>>, ThemeError> {
             .read_to_end(&mut buf)
             .map_err(|e| ThemeError::Zip(e.to_string()))?;
         if buf.len() as u64 > MAX_FILE_BYTES {
-            return Err(ThemeError::TooLarge(format!("{name} über 32 MB")));
+            return Err(ThemeError::TooLarge(format!("{name} over 32 MB")));
         }
         total += buf.len() as u64;
         if total > MAX_TOTAL_BYTES {
-            return Err(ThemeError::TooLarge("zusammen über 96 MB".into()));
+            return Err(ThemeError::TooLarge("over 96 MB in total".into()));
         }
         out.insert(name, buf);
     }
@@ -512,11 +510,11 @@ fn read_dir(dir: &Path) -> Result<BTreeMap<String, Vec<u8>>, ThemeError> {
         }
         let len = std::fs::metadata(p).map_err(io)?.len();
         if len > MAX_FILE_BYTES {
-            return Err(ThemeError::TooLarge(format!("{name} über 32 MB")));
+            return Err(ThemeError::TooLarge(format!("{name} over 32 MB")));
         }
         total += len;
         if total > MAX_TOTAL_BYTES {
-            return Err(ThemeError::TooLarge("zusammen über 96 MB".into()));
+            return Err(ThemeError::TooLarge("over 96 MB in total".into()));
         }
         out.insert(name, std::fs::read(p).map_err(io)?);
         Ok(())
@@ -535,9 +533,7 @@ fn read_dir(dir: &Path) -> Result<BTreeMap<String, Vec<u8>>, ThemeError> {
             }
             n += 1;
             if n > MAX_FILES {
-                return Err(ThemeError::TooLarge(format!(
-                    "mehr als {MAX_FILES} Dateien"
-                )));
+                return Err(ThemeError::TooLarge(format!("more than {MAX_FILES} files")));
             }
             let name = format!("assets/{}", e.file_name().to_string_lossy());
             add(name, &e.path())?;
@@ -551,7 +547,7 @@ fn check_props(t: &crate::model::Theme) -> Result<(), ThemeError> {
     use crate::model::PropKind;
     if t.properties.len() > crate::edit::MAX_PROPS {
         return Err(ThemeError::TooLarge(format!(
-            "mehr als {} Eigenschaften",
+            "more than {} properties",
             crate::edit::MAX_PROPS
         )));
     }
@@ -566,23 +562,21 @@ fn check_props(t: &crate::model::Theme) -> Result<(), ThemeError> {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
         if !id_ok {
-            return Err(err(
-                "Kennung nur aus a–z, 0–9, _ und -, höchstens 32 Zeichen",
-            ));
+            return Err(err("ID only a–z, 0–9, _ and -, max 32 characters"));
         }
         if t.properties[..i].iter().any(|q| q.id == p.id) {
-            return Err(err("Kennung doppelt"));
+            return Err(err("Duplicate ID"));
         }
         if p.label.chars().count() > 48 {
-            return Err(err("Name länger als 48 Zeichen"));
+            return Err(err("Name longer than 48 characters"));
         }
         if let PropKind::Slider { min, max, .. } = p.kind
             && !(min.is_finite() && max.is_finite() && min < max)
         {
-            return Err(err("Bereich ungültig"));
+            return Err(err("Invalid range"));
         }
         if !crate::edit::valid_prop_value(p, &p.default_text()) {
-            return Err(err("Standardwert ungültig"));
+            return Err(err("Invalid default value"));
         }
     }
     Ok(())
@@ -603,13 +597,13 @@ fn check_fx(l: &crate::model::LayerEntry, t: &crate::model::Theme) -> Result<(),
                 && (0.0..=1.0).contains(&k.opacity)
         })
     {
-        return Err("Schlüsselbilder ungültig".into());
+        return Err("Invalid key images".into());
     }
     if !(0.0..=1.0).contains(&fx.opacity) || !(0.0..=1.0).contains(&fx.amount) {
-        return Err("Deckkraft oder Stärke außerhalb 0–1".into());
+        return Err("Opacity or strength outside 0–1".into());
     }
     if !(0.1..=600.0).contains(&fx.period) || !(-360.0..=360.0).contains(&fx.rotate) {
-        return Err("Dauer oder Drehung außerhalb des Bereichs".into());
+        return Err("Duration or rotation out of range".into());
     }
     if !fx.rotate_from.is_empty() {
         if de_sensors::unit_of(&fx.rotate_from).is_none()
@@ -624,7 +618,7 @@ fn check_fx(l: &crate::model::LayerEntry, t: &crate::model::Theme) -> Result<(),
             || fx.rotate_max <= fx.rotate_min
             || !(-720.0..=720.0).contains(&fx.rotate_sweep)
         {
-            return Err("Zeiger: Bereich oder Umfang ungültig".into());
+            return Err("Pointer: invalid range or extent".into());
         }
     }
     for (id, kind) in [

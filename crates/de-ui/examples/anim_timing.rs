@@ -9,18 +9,18 @@ use std::time::{Duration, Instant};
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let path = std::path::PathBuf::from(a.first().expect("Datei angeben"));
+    let path = std::path::PathBuf::from(a.first().expect("Specify file"));
     let n: u32 = a.get(1).and_then(|s| s.parse().ok()).unwrap_or(100);
     let model = Catalog::builtin().find("turzx-9.2-usb").unwrap().clone();
     let p = Placement {
         rotation: Rotation::R90,
         ..Placement::default()
     };
-    let mut src = de_media::open(&path).expect("öffnen");
+    let mut src = de_media::open(&path).expect("open");
     let (mut td, mut tc, mut tj) = (Duration::ZERO, Duration::ZERO, Duration::ZERO);
     for _ in 0..n {
         let t = Instant::now();
-        let f = src.next_frame().expect("Bild");
+        let f = src.next_frame().expect("Image");
         td += t.elapsed();
         let t = Instant::now();
         let frame = compose(&f.image, model.framebuffer, model.visible, &p);
@@ -39,16 +39,16 @@ fn main() {
     );
     let t = Instant::now();
     for _ in 0..n {
-        let (frame, _) = anim.next().expect("Bild");
+        let (frame, _) = anim.next().expect("Image");
         let w = encode::jpeg_width(model.jpeg_width, model.framebuffer.width);
         let _ = encode::jpeg(&frame, w).unwrap();
     }
     println!(
-        "App-Weg (parallel, ohne USB): {:.1} Bilder/s",
+        "app path (parallel, without USB): {:.1} images/s",
         n as f64 / t.elapsed().as_secs_f64()
     );
     println!(
-        "je Bild: dekodieren {:.1} ms · einpassen {:.1} ms · JPEG {:.1} ms · zusammen {:.1} ms",
+        "per image: decode {:.1} ms · fit {:.1} ms · JPEG {:.1} ms · total {:.1} ms",
         ms(td),
         ms(tc),
         ms(tj),

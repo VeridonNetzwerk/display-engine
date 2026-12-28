@@ -45,7 +45,7 @@ pub mod proto {
     pub fn write_config(w: &mut impl Write, c: &Config) -> io::Result<()> {
         let url = c.url.as_bytes();
         if url.len() > MAX_URL as usize {
-            return Err(bad("Adresse zu lang"));
+            return Err(bad("Address too long"));
         }
         w.write_all(&c.size.0.to_le_bytes())?;
         w.write_all(&c.size.1.to_le_bytes())?;
@@ -61,11 +61,11 @@ pub mod proto {
         let interval_ms = u32_of(r)?;
         let len = u32_of(r)?;
         if w == 0 || h == 0 || w > MAX_SIDE || h > MAX_SIDE || len > MAX_URL {
-            return Err(bad("ungültige Einstellung"));
+            return Err(bad("invalid setting"));
         }
         let mut url = vec![0u8; len as usize];
         r.read_exact(&mut url)?;
-        let url = String::from_utf8(url).map_err(|_| bad("Adresse ist kein UTF-8"))?;
+        let url = String::from_utf8(url).map_err(|_| bad("Address is not UTF-8"))?;
         Ok(Config {
             url,
             size: (w, h),
@@ -99,24 +99,24 @@ pub mod proto {
                 let w = u32_of(r)?;
                 let h = u32_of(r)?;
                 if w == 0 || h == 0 || w > MAX_SIDE || h > MAX_SIDE {
-                    return Err(bad("ungültige Bildgröße"));
+                    return Err(bad("invalid image size"));
                 }
                 let mut buf = vec![0u8; (w * h * 4) as usize];
                 r.read_exact(&mut buf)?;
                 Ok(Ok(
-                    RgbaImage::from_raw(w, h, buf).ok_or_else(|| bad("Bild"))?
+                    RgbaImage::from_raw(w, h, buf).ok_or_else(|| bad("Image"))?
                 ))
             }
             1 => {
                 let len = u32_of(r)?;
                 if len > MAX_TEXT {
-                    return Err(bad("Meldung zu lang"));
+                    return Err(bad("Message too long"));
                 }
                 let mut b = vec![0u8; len as usize];
                 r.read_exact(&mut b)?;
                 Ok(Err(String::from_utf8_lossy(&b).into_owned()))
             }
-            _ => Err(bad("unbekannte Nachricht")),
+            _ => Err(bad("unknown message")),
         }
     }
 }
@@ -260,7 +260,7 @@ mod imp {
                 return Err(windows::core::Error::from(err.to_hresult()).message());
             }
             if start.elapsed() > limit {
-                return Err("Der Browser-Helfer hat sich nicht gemeldet.".into());
+                return Err("The browser helper did not report.".into());
             }
             std::thread::sleep(Duration::from_millis(30));
         }
@@ -305,14 +305,14 @@ mod imp {
             CoUninitialize();
             r.map_err(|e| {
                 format!(
-                    "Der Browser-Helfer ließ sich nicht ohne Adminrechte starten ({}). \
-                     Läuft der Windows-Explorer?",
+                    "The browser helper could not be started without admin rights ({}). \
+                     Is Windows Explorer running?",
                     e.message()
                 )
             })
         })
         .join()
-        .map_err(|_| "Browser-Helfer: interner Fehler".to_string())?
+        .map_err(|_| "Browser helper: internal error".to_string())?
     }
 
     /// Starts the helper and a read thread that passes its images to `tx`.
@@ -342,7 +342,7 @@ mod imp {
                     interval_ms: interval.as_millis().min(u32::MAX as u128) as u32,
                 };
                 if proto::write_config(&mut file, &cfg).is_err() {
-                    let _ = tx.send(Err("Browser-Helfer beendet".into()));
+                    let _ = tx.send(Err("Browser helper terminated".into()));
                     return;
                 }
                 let mut reader = std::io::BufReader::with_capacity(1 << 20, file);
@@ -356,7 +356,7 @@ mod imp {
                             }
                         }
                         Err(_) => {
-                            let _ = tx.send(Err("Browser-Helfer beendet".into()));
+                            let _ = tx.send(Err("Browser helper terminated".into()));
                             return;
                         }
                     }

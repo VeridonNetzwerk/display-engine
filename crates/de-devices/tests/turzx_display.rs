@@ -130,7 +130,7 @@ fn hello_retries_then_fails_on_wrong_echo() {
         .err()
         .expect("muss scheitern");
     assert!(
-        err.to_string().contains("antwortet nicht wie erwartet"),
+        err.to_string().contains("does not respond as expected"),
         "{err}"
     );
 }

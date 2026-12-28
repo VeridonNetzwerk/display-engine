@@ -669,7 +669,7 @@ impl App {
                 let bytes = store::get(&store::url_of(&e.file), store::MAX_THEME)?;
                 if store::sha256(&bytes).as_deref() != Some(e.sha256.to_ascii_lowercase().as_str())
                 {
-                    return Err("Prüfsumme stimmt nicht".into());
+                    return Err("Checksum mismatch".into());
                 }
                 std::fs::create_dir_all(&dir).map_err(|x| x.to_string())?;
                 let tmp = dir.join(format!("{}.part", e.id));

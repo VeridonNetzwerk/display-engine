@@ -210,7 +210,7 @@ pub fn dafont(family: &str) -> Result<Option<Dafont>, String> {
         return Ok(None);
     }
     if status != 200 {
-        return Err(format!("dafont antwortet mit {status}"));
+        return Err(format!("dafont responds with {status}"));
     }
     Ok(dafont_license(&String::from_utf8_lossy(&body)).map(|license| Dafont { page, license }))
 }

@@ -86,20 +86,20 @@ impl Response {
 
 #[derive(Debug, thiserror::Error)]
 pub enum IpcError {
-    #[error("Display Engine läuft nicht")]
+    #[error("Display Engine is not running")]
     NotRunning,
-    #[error("Verbindung zu Display Engine: {0}")]
+    #[error("Connection to Display Engine: {0}")]
     Io(String),
-    #[error("Unverständliche Antwort: {0}")]
+    #[error("Incomprehensible response: {0}")]
     Protocol(String),
 }
 
 /// Reads a request line. Too long or broken → error text for the reply.
 pub fn parse_request(line: &str) -> Result<Request, String> {
     if line.len() > MAX_REQUEST {
-        return Err("Anfrage zu lang".into());
+        return Err("Request too long".into());
     }
-    serde_json::from_str(line.trim()).map_err(|e| format!("Unbekannte Anfrage: {e}"))
+    serde_json::from_str(line.trim()).map_err(|e| format!("Unknown request: {e}"))
 }
 
 #[cfg(windows)]
@@ -213,7 +213,7 @@ mod imp {
     pub fn serve(
         handle: impl Fn(Request) -> Response + Send + 'static,
     ) -> Result<std::thread::JoinHandle<()>, String> {
-        let sid = user_sid().ok_or("Nutzerkennung nicht lesbar")?;
+        let sid = user_sid().ok_or("User ID not readable")?;
         let name = pipe_name();
         // Create once up front: report errors (e.g. name already taken) immediately.
         let first = create(&name, &sid)?;

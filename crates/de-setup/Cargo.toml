@@ -1,6 +1,6 @@
 [package]
 name = "de-setup"
-description = "Display Engine: Installer und Deinstaller"
+description = "Display Engine: Installer and uninstaller"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

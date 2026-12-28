@@ -46,11 +46,11 @@ impl Command {
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ProtocolError {
-    #[error("Helligkeit {0} % ist größer als 100 %")]
+    #[error("Brightness {0} % is greater than 100 %")]
     Brightness(u8),
-    #[error("Das Display hat nicht geantwortet")]
+    #[error("The display did not respond")]
     Empty,
-    #[error("Antwort passt nicht zum Befehl (erwartet {expected}, erhalten {got})")]
+    #[error("Response does not match the command (expected {expected}, got {got})")]
     Echo { expected: u8, got: u8 },
 }
 
@@ -94,7 +94,7 @@ pub fn packet(cmd: &Command, ms: u32) -> Result<[u8; PACKET_LEN], ProtocolError>
 
 /// A DES block (ECB). Public for tests with known test vectors.
 pub fn des_encrypt_block(key: &[u8; 8], block: &mut [u8; 8]) {
-    let cipher = Des::new_from_slice(key).expect("DES-Schlüssel hat 8 Byte");
+    let cipher = Des::new_from_slice(key).expect("DES key is 8 bytes");
     cipher.encrypt_block(block.into());
 }
 
@@ -131,7 +131,7 @@ pub fn check_reply(cmd: &Command, reply: &[u8]) -> Result<Reply, ProtocolError> 
 
 /// Decrypts the 504 header bytes of a packet (for tests and packet captures).
 pub fn decrypt_for_tests(pk: &[u8]) -> [u8; PLAIN_LEN] {
-    let cipher = Des::new_from_slice(&KEY).expect("DES-Schlüssel hat 8 Byte");
+    let cipher = Des::new_from_slice(&KEY).expect("DES key is 8 bytes");
     let mut out = [0u8; 504];
     let mut prev = KEY;
     for (i, chunk) in pk[..504].as_chunks::<8>().0.iter().enumerate() {
@@ -143,5 +143,5 @@ pub fn decrypt_for_tests(pk: &[u8]) -> [u8; PLAIN_LEN] {
         out[i * 8..i * 8 + 8].copy_from_slice(&block);
         prev = *chunk;
     }
-    out[..PLAIN_LEN].try_into().expect("500 Byte")
+    out[..PLAIN_LEN].try_into().expect("500 bytes")
 }

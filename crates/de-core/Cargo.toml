@@ -1,6 +1,6 @@
 [package]
 name = "de-core"
-description = "Display Engine: Einstellungen, Bibliothek, Zustimmungen"
+description = "Display Engine: settings, library, consents"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

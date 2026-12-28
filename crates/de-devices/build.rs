@@ -6,7 +6,7 @@ fn main() {
     let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../catalog");
     println!("cargo:rerun-if-changed={}", root.display());
     let mut files = Vec::new();
-    for vendor in fs::read_dir(&root).expect("catalog/ fehlt") {
+    for vendor in fs::read_dir(&root).expect("catalog/ missing") {
         let vendor = vendor.unwrap().path();
         if !vendor.is_dir() {
             continue;

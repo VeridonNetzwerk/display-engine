@@ -440,7 +440,7 @@ impl Editor {
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        let pkg = self.pkg().expect("geprüft");
+        let pkg = self.pkg().expect("checked");
         pkg.save_with_preview(path, preview.as_deref())
             .map_err(|e| e.to_string())?;
         self.path = Some(path.to_path_buf());

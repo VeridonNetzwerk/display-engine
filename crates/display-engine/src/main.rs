@@ -28,7 +28,7 @@ use std::path::Path;
 fn main() {
     let cli = Cli::parse();
     if let Err(e) = run(cli) {
-        eprintln!("Fehler: {e}");
+        eprintln!("Error: {e}");
         std::process::exit(e.exit_code());
     }
 }
@@ -79,7 +79,7 @@ fn theme(cmd: cli::ThemeCmd) -> AppResult<()> {
             let p = load(&dir)?;
             p.save(&out)
                 .map_err(|e| AppError::Runtime(format!("{}: {e}", out.display())))?;
-            println!("Gespeichert: {}", out.display());
+            println!("Saved: {}", out.display());
             Ok(())
         }
         cli::ThemeCmd::Render { path, out, english } => {
@@ -91,7 +91,7 @@ fn theme(cmd: cli::ThemeCmd) -> AppResult<()> {
             let img = rd.render(&hub.read(&ids), &de_theme::clock::now());
             img.save(&out)
                 .map_err(|e| AppError::Runtime(format!("{}: {e}", out.display())))?;
-            println!("Gespeichert: {}", out.display());
+            println!("Saved: {}", out.display());
             Ok(())
         }
         cli::ThemeCmd::Import {
@@ -113,7 +113,7 @@ fn theme(cmd: cli::ThemeCmd) -> AppResult<()> {
             i.package
                 .save(&out)
                 .map_err(|e| AppError::Runtime(format!("{}: {e}", out.display())))?;
-            println!("Gespeichert: {}", out.display());
+            println!("Saved: {}", out.display());
             Ok(())
         }
         cli::ThemeCmd::ExportTuring { path, out, english } => {
@@ -122,7 +122,7 @@ fn theme(cmd: cli::ThemeCmd) -> AppResult<()> {
                 AppError::Runtime(format!("{}: {}", out.display(), e.message(!english)))
             })?;
             print!("{}", r.to_text(!english));
-            println!("Gespeichert: {}", out.display());
+            println!("Saved: {}", out.display());
             Ok(())
         }
     }
@@ -200,7 +200,7 @@ fn models(json: bool) -> AppResult<()> {
     } else {
         println!(
             "{:<22} {:<26} {:>11}  Status",
-            "Modell-ID", "Name", "Auflösung"
+            "Model ID", "Name", "Resolution"
         );
         for m in cat.models() {
             let res = format!("{}×{}", m.framebuffer.width, m.framebuffer.height);
@@ -223,9 +223,9 @@ pub(crate) fn find_model(id: &str) -> AppResult<Model> {
     }
     let tips = cat.suggest(id);
     let hint = if tips.is_empty() {
-        "Alle Modelle zeigt `de models`.".to_string()
+        "All models: `de models`.".to_string()
     } else {
-        format!("Meinten Sie: {}?", tips.join(", "))
+        format!("Did you mean: {}?", tips.join(", "))
     };
     Err(AppError::Usage(format!(
         "Unbekanntes Modell „{id}“. {hint}"
@@ -264,7 +264,7 @@ pub(crate) fn placement(a: &PlacementArgs) -> Placement {
         },
         zoom: a.zoom as f32 / 100.0,
         offset: a.offset,
-        rotation: Rotation::from_degrees(a.rotate).expect("vom Parser geprüft"),
+        rotation: Rotation::from_degrees(a.rotate).expect("checked by parser"),
         vendor_canvas: false,
     }
 }
@@ -287,7 +287,7 @@ impl Sink {
         device::check_consent(&found, opts.allow_unverified)?;
         let d = device::connect(&found)?;
         let label = format!(
-            "{} {} ({}, Firmware {})",
+            "{} {} ({}, firmware {})",
             d.model().vendor,
             d.model().name,
             found.key(),
@@ -326,14 +326,14 @@ impl Sink {
                 ))
             })?;
             println!(
-                "Gespeichert: {} ({}×{})",
+                "Saved: {} ({}×{})",
                 path.display(),
                 frame.width(),
                 frame.height()
             );
         }
         match self {
-            Sink::Device(_, label) => println!("Gezeigt auf {label}."),
+            Sink::Device(_, label) => println!("Shown on {label}."),
             Sink::Virtual(v) if !out.no_window => {
                 let model = v.model().clone();
                 let preview = window::preview_image(&model, frame, rot, v.brightness(), None);
@@ -360,14 +360,14 @@ fn show(args: ShowArgs) -> AppResult<()> {
 fn brightness(args: BrightnessArgs) -> AppResult<()> {
     let mut sink = Sink::open(&args.target, &args.device)?;
     sink.set_brightness(args.percent)?;
-    println!("Helligkeit: {} %", args.percent);
+    println!("Brightness: {} %", args.percent);
     Ok(())
 }
 
 fn testpattern(args: TestpatternArgs) -> AppResult<()> {
     let mut sink = Sink::open(&args.target, &args.device)?;
     let model = sink.model();
-    let rot = Rotation::from_degrees(args.rotate).expect("vom Parser geprüft");
+    let rot = Rotation::from_degrees(args.rotate).expect("checked by parser");
     let (frame, rot) = match args.pattern {
         PatternArg::Lineal => {
             let design = design_size(model.framebuffer, rot);
@@ -449,13 +449,13 @@ fn devices(json: bool) -> AppResult<()> {
         return Ok(());
     }
     if report.devices.is_empty() {
-        println!("Kein Display gefunden. Ist es per USB angeschlossen?");
+        println!("No display found. Is it connected via USB?");
     } else {
-        println!("{:<20} {:<10} {:<22} Status", "Gerät", "USB-ID", "Modell");
+        println!("{:<20} {:<10} {:<22} Status", "Device", "USB-ID", "Model");
         for (row, m) in report.devices.iter().zip(&models) {
-            let status = m.map_or("nicht im Katalog – wird nicht beschrieben", |m| {
+            let status = m.map_or("not in catalog – not described", |m| {
                 if m.family.is_serial() {
-                    "ungeprüft, seriell – nur im Programm nutzbar"
+                    "untested, serial – only usable in program"
                 } else {
                     m.status.label_de()
                 }
@@ -471,7 +471,7 @@ fn devices(json: bool) -> AppResult<()> {
     }
     if !report.vendor_apps.is_empty() {
         println!(
-            "\nHinweis: {} läuft. Die Hersteller-App belegt das Display; bitte vorher beenden (auch im Infobereich).",
+            "\nNote: {} is running. The manufacturer app occupies the display; please exit beforehand (also from the info area).",
             report.vendor_apps.join(", ")
         );
     }
@@ -496,7 +496,7 @@ fn play_animation(args: PlayArgs) -> AppResult<()> {
     let first = device::select(&args.device)?;
     device::check_consent(&first, args.opts.allow_unverified)?;
     let key = first.key();
-    let model = first.model.clone().expect("von select geprüft");
+    let model = first.model.clone().expect("checked by select");
     let connect = |f: &de_devices::usb::Found| -> AppResult<device::RealDisplay> {
         let mut d = device::connect(f)?;
         if let Some(b) = args.brightness {
@@ -507,7 +507,7 @@ fn play_animation(args: PlayArgs) -> AppResult<()> {
     };
     let mut current = Some(connect(&first)?);
     println!(
-        "Spielt auf {} {} ({key}). Beenden mit Strg+C.",
+        "Playing {} {} ({key}). Exit with Ctrl+C.",
         model.vendor, model.name
     );
     let (mut frames, mut t_stat) = (0u32, Instant::now());
@@ -520,7 +520,7 @@ fn play_animation(args: PlayArgs) -> AppResult<()> {
             match d.show_frame(&frame) {
                 Ok(()) => frames += 1,
                 Err(e) => {
-                    eprintln!("Senden fehlgeschlagen ({e}). Warte auf das Display …");
+                    eprintln!("Send failed ({e}). Waiting for the display …");
                     current = None;
                 }
             }
@@ -531,7 +531,7 @@ fn play_animation(args: PlayArgs) -> AppResult<()> {
             }
             if t_stat.elapsed() >= Duration::from_secs(10) {
                 println!(
-                    "{:.1} Bilder/s",
+                    "{:.1} images/s",
                     frames as f64 / t_stat.elapsed().as_secs_f64()
                 );
                 frames = 0;
@@ -548,15 +548,15 @@ fn play_animation(args: PlayArgs) -> AppResult<()> {
             match (present, current.is_some()) {
                 (None, true) => {
                     current = None;
-                    println!("Display getrennt. Warte auf Wiederanstecken …");
+                    println!("Display disconnected. Waiting for reconnecting …");
                 }
                 (Some(f), false) => match connect(&f) {
                     Ok(d) => {
                         current = Some(d);
                         next = Instant::now();
-                        println!("Wieder verbunden, spiele weiter.");
+                        println!("Reconnected, continuing playback.");
                     }
-                    Err(e) => eprintln!("Neuverbinden fehlgeschlagen, neuer Versuch in 2 s: {e}"),
+                    Err(e) => eprintln!("Reconnecting failed, new attempt in 2 s: {e}"),
                 },
                 _ => {}
             }
@@ -579,7 +579,7 @@ fn play(args: PlayArgs) -> AppResult<()> {
     let first = device::select(&args.device)?;
     device::check_consent(&first, args.opts.allow_unverified)?;
     let key = first.key();
-    let model = first.model.clone().expect("von select geprüft");
+    let model = first.model.clone().expect("checked by select");
     let frame = compose(&src, model.framebuffer, model.visible, &p);
 
     let send = |f: &de_devices::usb::Found| -> AppResult<device::RealDisplay> {
@@ -594,7 +594,7 @@ fn play(args: PlayArgs) -> AppResult<()> {
     };
     let mut current = Some(send(&first)?);
     println!(
-        "Läuft auf {} {} ({key}). Beenden mit Strg+C.",
+        "Running {} {} ({key}). Exit with Ctrl+C.",
         model.vendor, model.name
     );
     loop {
@@ -603,14 +603,14 @@ fn play(args: PlayArgs) -> AppResult<()> {
         match (present, current.is_some()) {
             (None, true) => {
                 current = None;
-                println!("Display getrennt. Warte auf Wiederanstecken …");
+                println!("Display disconnected. Waiting for reconnecting …");
             }
             (Some(f), false) => match send(&f) {
                 Ok(d) => {
                     current = Some(d);
-                    println!("Wieder verbunden, Bild erneut gesendet.");
+                    println!("Reconnected, image sent again.");
                 }
-                Err(e) => eprintln!("Neuverbinden fehlgeschlagen, neuer Versuch in 2 s: {e}"),
+                Err(e) => eprintln!("Reconnecting failed, new attempt in 2 s: {e}"),
             },
             _ => {}
         }

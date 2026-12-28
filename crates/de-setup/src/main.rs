@@ -27,7 +27,7 @@ static README: &str = include_str!("../../../README.md");
 
 #[cfg(not(windows))]
 fn main() {
-    eprintln!("Der Installer läuft nur unter Windows.");
+    eprintln!("The installer only runs on Windows.");
 }
 
 #[cfg(windows)]
@@ -96,7 +96,7 @@ mod app {
             open_setup(&ctx, existing);
         }
         if let Err(e) = slint::run_event_loop_until_quit() {
-            eprintln!("Ereignisschleife beendet: {e}");
+            eprintln!("Event loop terminated: {e}");
         }
     }
 
@@ -297,7 +297,7 @@ mod app {
         let ui = match SetupWindow::new() {
             Ok(u) => u,
             Err(e) => {
-                eprintln!("Oberfläche lässt sich nicht starten: {e}");
+                eprintln!("UI cannot be started: {e}");
                 return quit();
             }
         };
@@ -533,7 +533,7 @@ mod app {
         let ui = match UninstallWindow::new() {
             Ok(u) => u,
             Err(e) => {
-                eprintln!("Oberfläche lässt sich nicht starten: {e}");
+                eprintln!("UI cannot be started: {e}");
                 return quit();
             }
         };
@@ -713,11 +713,11 @@ mod snapshot {
         });
         let mut out = format!("P6\n{} {}\n255\n", size.0, size.1).into_bytes();
         out.extend(buf.iter().flat_map(|p| [p.r, p.g, p.b]));
-        std::fs::write(path, out).expect("Bild schreiben");
+        std::fs::write(path, out).expect("Write image");
     }
 
     #[test]
-    #[ignore = "schreibt Bilder; nur von Hand"]
+    #[ignore = "writes images; manual only"]
     fn snapshot_setup() {
         let Ok(dir) = std::env::var("DE_SNAPSHOT_DIR") else {
             return;
@@ -725,8 +725,8 @@ mod snapshot {
         let dir = std::path::PathBuf::from(dir);
         let size = (800, 560);
         let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-        slint::platform::set_platform(Box::new(Offscreen(win.clone()))).expect("Plattform");
-        let ui = SetupWindow::new().expect("Fenster");
+        slint::platform::set_platform(Box::new(Offscreen(win.clone()))).expect("Platform");
+        let ui = SetupWindow::new().expect("Window");
         ui.global::<T>().on_tr(|k, _| i18n::tr(&k).into());
         let blocks: Vec<super::MdBlock> = super::md::parse(super::README)
             .into_iter()
@@ -747,7 +747,7 @@ mod snapshot {
             grab(&win, size, &dir.join(format!("setup-{tag}.ppm")));
             ui.set_stage(1);
             ui.set_progress(0.6);
-            ui.set_status("Dateien kopieren …".into());
+            ui.set_status("Copying files …".into());
             grab(&win, size, &dir.join(format!("setup-{tag}-run.ppm")));
             ui.set_stage(0);
             ui.set_nav(1);

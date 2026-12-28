@@ -1,6 +1,6 @@
 [package]
 name = "de-theme"
-description = "Display Engine: eigenes Theme-Format .detheme (Laden, Prüfen, Zeichnen)"
+description = "Display Engine: own theme format .detheme (load, check, draw)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

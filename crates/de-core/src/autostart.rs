@@ -114,7 +114,7 @@ pub fn is_enabled() -> bool {
 /// Creates the task (or replaces it). Requires admin rights.
 #[cfg(windows)]
 pub fn enable(exe: &Path) -> Result<(), String> {
-    let user = current_user().ok_or("Nutzername unbekannt")?;
+    let user = current_user().ok_or("Username unknown")?;
     let xml = task_xml(exe, &user);
     // The Task Scheduler expects UTF-16 with BOM.
     let mut bytes = vec![0xFF, 0xFE];
@@ -145,7 +145,7 @@ pub fn is_enabled() -> bool {
 
 #[cfg(not(windows))]
 pub fn enable(_exe: &Path) -> Result<(), String> {
-    Err("nur unter Windows".into())
+    Err("Windows only".into())
 }
 
 #[cfg(not(windows))]

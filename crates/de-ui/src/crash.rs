@@ -22,7 +22,7 @@ pub fn install(dir: PathBuf) {
             "---- {} · Display Engine {} ----\nThread: {}\n{info}\n{}\n\n",
             chrono::Local::now().format("%d.%m.%Y %H:%M:%S"),
             env!("CARGO_PKG_VERSION"),
-            thread.name().unwrap_or("ohne Namen"),
+            thread.name().unwrap_or("without name"),
             std::backtrace::Backtrace::force_capture(),
         );
         let _ = append(&dir, &entry);

@@ -1,6 +1,6 @@
 [package]
 name = "de-ui"
-description = "Display Engine: Fenster und Infobereich"
+description = "Display Engine: window and info area"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

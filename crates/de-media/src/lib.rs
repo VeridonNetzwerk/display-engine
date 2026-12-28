@@ -20,13 +20,13 @@ pub mod window;
 
 #[derive(Debug, thiserror::Error, Clone, PartialEq)]
 pub enum MediaError {
-    #[error("Datei nicht gefunden: {0}")]
+    #[error("File not found: {0}")]
     Missing(PathBuf),
-    #[error("Datei lässt sich nicht lesen: {0}")]
+    #[error("Cannot read file: {0}")]
     Unreadable(String),
-    #[error("Datei enthält keine Bilder")]
+    #[error("File contains no images")]
     Empty,
-    #[error("Bild ist zu groß ({0}×{1} Pixel)")]
+    #[error("Image too large ({0}×{1} pixels)")]
     TooLarge(u32, u32),
 }
 
@@ -71,7 +71,7 @@ pub fn open(path: &Path) -> Result<Box<dyn FrameSource>, MediaError> {
         Some(MediaKind::Gif) => Ok(Box::new(gif::GifSource::open(path)?)),
         Some(MediaKind::Video) => Ok(Box::new(video::VideoSource::open(path)?)),
         _ => Err(MediaError::Unreadable(format!(
-            "{} ist weder GIF noch Video",
+            "{} is neither GIF nor video",
             path.display()
         ))),
     }

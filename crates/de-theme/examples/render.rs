@@ -25,6 +25,6 @@ fn main() {
     }
     let t = std::time::Instant::now();
     let img = rd.render(&v, &de_theme::clock::now());
-    println!("gezeichnet in {:?}", t.elapsed());
+    println!("drawn in {:?}", t.elapsed());
     img.save(out).unwrap();
 }

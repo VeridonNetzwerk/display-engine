@@ -94,7 +94,7 @@ fn find_missing(
                 break;
             };
             rest = r;
-            if !r.starts_with(" fehlt") || out.iter().any(|(n, _)| n == name) {
+            if !r.starts_with(" missing") || out.iter().any(|(n, _)| n == name) {
                 continue;
             }
             let sub = SIMILAR.iter().find(|(n, _)| *n == name).map(|(_, s)| *s);
@@ -158,11 +158,11 @@ fn draw(pkg: &de_theme::Package) -> (image::RgbaImage, de_theme::Renderer) {
 /// Redraw and repack manually modified `theme.detheme`.
 fn repack(dir: &Path) {
     let file = dir.join("theme.detheme");
-    let pkg = de_theme::Package::load(&file).expect("Theme lesen");
+    let pkg = de_theme::Package::load(&file).expect("Read theme");
     draw(&pkg).0.save(dir.join("ours.png")).expect("speichern");
     let b =
-        de_ui::share_pack::package_with_preview(&file, "CC-BY-4.0", None, false).expect("Paket");
-    std::fs::write(dir.join("upload.detheme"), b).expect("Paket speichern");
+        de_ui::share_pack::package_with_preview(&file, "CC-BY-4.0", None, false).expect("Package");
+    std::fs::write(dir.join("upload.detheme"), b).expect("Save package");
 }
 
 fn main() {
@@ -210,12 +210,12 @@ fn main() {
             continue;
         }
         let dir = out.join(format!("{n:03}"));
-        std::fs::create_dir_all(&dir).expect("Ordner");
+        std::fs::create_dir_all(&dir).expect("Folder");
         let rel = f.strip_prefix(root).unwrap_or(f).to_string_lossy();
         let mut imp = match de_convert::import_with(f, &extras) {
             Ok(i) => i,
             Err(e) => {
-                println!("{n:03} FEHLER {rel}: {}", e.message(true));
+                println!("{n:03} ERROR {rel}: {}", e.message(true));
                 continue;
             }
         };
@@ -250,7 +250,7 @@ fn main() {
         }
         imp.package
             .save(&dir.join("theme.detheme"))
-            .expect("Theme speichern");
+            .expect("Save theme");
         // Ready for sharing: with still image and animation as from the app.
         match de_ui::share_pack::package_with_preview(
             &dir.join("theme.detheme"),
@@ -258,8 +258,8 @@ fn main() {
             None,
             false,
         ) {
-            Ok(b) => std::fs::write(dir.join("upload.detheme"), b).expect("Paket speichern"),
-            Err(e) => println!("{n:03} FEHLER Paket: {e}"),
+            Ok(b) => std::fs::write(dir.join("upload.detheme"), b).expect("Save package"),
+            Err(e) => println!("{n:03} ERROR package: {e}"),
         }
         let entries: Vec<_> = imp
             .report
@@ -285,7 +285,7 @@ fn main() {
             dir.join("info.json"),
             serde_json::to_vec_pretty(&info).unwrap(),
         )
-        .expect("Bericht");
+        .expect("Report");
         println!("{n:03} {w}x{h} {rel}");
     }
 }

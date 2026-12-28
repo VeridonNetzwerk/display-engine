@@ -12,7 +12,7 @@ fn every_shown_value_can_be_written_back() {
     };
     let mut themes = 0;
     let mut problems = std::collections::BTreeMap::<String, (usize, String)>::new();
-    for file in std::fs::read_dir(dir).expect("Ordner") {
+    for file in std::fs::read_dir(dir).expect("Folder") {
         let path = file.expect("Eintrag").path();
         if path.extension().is_none_or(|e| e != "detheme") {
             continue;

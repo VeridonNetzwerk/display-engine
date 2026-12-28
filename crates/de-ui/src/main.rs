@@ -101,7 +101,7 @@ fn main() {
     // Create the event loop in the main thread before other threads send events. Otherwise early
     // messages (e.g. the first device list) are lost.
     if let Err(e) = slint::BackendSelector::new().select() {
-        eprintln!("Oberfläche lässt sich nicht starten: {e}");
+        eprintln!("UI cannot be started: {e}");
         return;
     }
 
@@ -171,7 +171,7 @@ fn main() {
     }
 
     if let Err(e) = slint::run_event_loop_until_quit() {
-        eprintln!("Ereignisschleife beendet: {e}");
+        eprintln!("Event loop terminated: {e}");
     }
     let _ = engine_tx.send(de_ui::engine::Cmd::Quit);
     if let Some(mut a) = app::take() {

@@ -1,6 +1,6 @@
 id = "thermalright-grandvision-480"
 vendor = "Thermalright"
-name = "GrandVision 360 und baugleiche (480×480, USB)"
+name = "GrandVision 360 and identical models (480×480, USB)"
 family = "thermalright_bulk"
 status = "ungeprueft"
 sources = ["https://github.com/Lexonight1/thermalright-trcc-linux/blob/main/doc/PROTOCOL_USBLCDNEW.md", "https://github.com/Lexonight1/thermalright-trcc-linux/blob/main/src/trcc/adapters/device/bulk_lcd.py"]

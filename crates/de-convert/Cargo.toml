@@ -1,6 +1,6 @@
 [package]
 name = "de-convert"
-description = "Display Engine: fremde Theme-Formate importieren und exportieren, mit Verlustbericht"
+description = "Display Engine: import and export foreign theme formats, with loss report"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

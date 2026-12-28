@@ -81,7 +81,7 @@ Every screen we know of. "Tested" means it ran with Display Engine on real hardw
 
 | Model | Screen memory | Status |
 |---|---|---|
-| GrandVision 360 and identical models (480×480, USB) | 480×480 | untested |
+| GrandVision 360 and identical models (480×480. USB) | 480×480 | untested |
 
 ### Turing
 
@@ -142,9 +142,9 @@ disagree. Some of these may already be covered by a driver above because they sh
 
 | Model | Screen | Source |
 |---|---|---|
-| Kraken Z53, Z63, Z73, 2023 and 2024 Elite | see source | [liquidctl](https://github.com/liquidctl/liquidctl) |
+| Kraken Z53. Z63. Z73. 2023 and 2024 Elite | see source | [liquidctl](https://github.com/liquidctl/liquidctl) |
 | Kraken Elite 360 RGB | 640×640 | [review](https://dropreference.com/en/blog/guide/best-aio-liquid-cooler-lcd-screen-2026) |
-| Kraken Plus 240, 360 | 240×240 | [review](https://sunbeamtech.com/cooling/aio-coolers-with-lcd-screens-worth-it/) |
+| Kraken Plus 240. 360 | 240×240 | [review](https://sunbeamtech.com/cooling/aio-coolers-with-lcd-screens-worth-it/) |
 
 ### ASUS
 

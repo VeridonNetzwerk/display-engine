@@ -7,9 +7,9 @@ use std::time::Duration;
 
 #[derive(Debug, thiserror::Error)]
 pub enum TransportError {
-    #[error("USB-Verbindung getrennt oder gestört: {0}")]
+    #[error("USB connection disconnected or disturbed: {0}")]
     Io(String),
-    #[error("Keine Antwort innerhalb von {0:?}")]
+    #[error("No response within {0:?}")]
     Timeout(Duration),
 }
 

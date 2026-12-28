@@ -159,7 +159,7 @@ impl HidTransport {
             .filter(fits)
             .find(|d| serial.is_none() || d.serial_number() == serial)
             .or_else(|| api.device_list().find(fits))
-            .ok_or_else(|| TransportError::Io("HID-Gerät nicht gefunden".into()))?;
+            .ok_or_else(|| TransportError::Io("HID device not found".into()))?;
         Ok(Self(info.open_device(&api).map_err(io)?))
     }
 

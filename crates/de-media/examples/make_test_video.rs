@@ -29,6 +29,6 @@ fn main() {
     #[cfg(not(windows))]
     {
         let _ = (w, h, colors);
-        eprintln!("Nur unter Windows.");
+        eprintln!("Windows only.");
     }
 }

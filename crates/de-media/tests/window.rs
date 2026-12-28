@@ -76,7 +76,7 @@ fn own_window_content_is_captured() {
         while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
             DispatchMessageW(&msg);
         }
-        let img = de_media::window::capture_handle(h.0 as isize).expect("Bild");
+        let img = de_media::window::capture_handle(h.0 as isize).expect("Image");
         assert_eq!(img.dimensions(), (200, 100));
         let p = img.get_pixel(100, 50).0;
         assert_eq!(p, [0xE0, 0x20, 0x30, 255], "Fensterfarbe");

@@ -644,7 +644,7 @@ mod tests {
             wait(250);
             find()
         });
-        let info = info.expect("Fenster");
+        let info = info.expect("Window");
         let h = HWND(info.handle as *mut _);
         let rect = || {
             let mut r = RECT::default();

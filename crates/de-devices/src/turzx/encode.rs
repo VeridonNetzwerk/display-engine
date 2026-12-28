@@ -14,11 +14,11 @@ const JPEG_QUALITIES: [u8; 4] = [90, 75, 60, 45];
 
 #[derive(Debug, thiserror::Error)]
 pub enum EncodeError {
-    #[error("PNG-Kodierung fehlgeschlagen: {0}")]
+    #[error("PNG encoding failed: {0}")]
     Png(String),
-    #[error("JPEG-Kodierung fehlgeschlagen: {0}")]
+    #[error("JPEG encoding failed: {0}")]
     Jpeg(String),
-    #[error("Bild ist auch als JPEG zu groß für das Display ({0} Byte)")]
+    #[error("Image is also too large as JPEG for the display ({0} bytes)")]
     TooLarge(usize),
 }
 
@@ -80,8 +80,8 @@ pub fn jpeg_max(img: &RgbaImage, width: u32, max: usize) -> Result<Vec<u8>, Enco
         }
     }
     let (w16, h16) = (
-        u16::try_from(width).map_err(|_| EncodeError::Jpeg("zu breit".into()))?,
-        u16::try_from(h).map_err(|_| EncodeError::Jpeg("zu hoch".into()))?,
+        u16::try_from(width).map_err(|_| EncodeError::Jpeg("too wide".into()))?,
+        u16::try_from(h).map_err(|_| EncodeError::Jpeg("too tall".into()))?,
     );
     let mut last = 0;
     for q in JPEG_QUALITIES {

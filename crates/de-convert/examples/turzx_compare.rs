@@ -81,7 +81,7 @@ fn main() {
             .or_else(|| g.bitmap(root, k))
             && let Ok(i) = image::load_from_memory(b)
         {
-            println!("gespeichertes Bild: {k} {}x{}", i.width(), i.height());
+            println!("saved image: {k} {}x{}", i.width(), i.height());
             stored = Some(i.to_rgba8());
             break;
         }

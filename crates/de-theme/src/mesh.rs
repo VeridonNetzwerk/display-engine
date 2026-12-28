@@ -130,16 +130,16 @@ pub fn load(name: &str, bytes: &[u8]) -> Result<Mesh, String> {
     } else if lower.ends_with(".obj") {
         parse_obj(bytes)
     } else {
-        Err("3D-Objekte: nur OBJ und STL".into())
+        Err("3D objects: only OBJ and STL".into())
     }
 }
 
 fn too_big() -> String {
-    format!("3D-Objekt hat mehr als {MAX_TRIANGLES} Dreiecke")
+    format!("3D object has more than {MAX_TRIANGLES} triangles")
 }
 
 fn unreadable() -> String {
-    "3D-Datei ist leer oder unlesbar".into()
+    "3D file is empty or unreadable".into()
 }
 
 fn parse_obj(bytes: &[u8]) -> Result<Mesh, String> {

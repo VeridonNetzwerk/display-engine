@@ -271,11 +271,11 @@ mod tests {
 
     #[test]
     fn program_beats_time_and_list_order_decides() {
-        let p = profiles(&["Nacht", "Spiel", "Abend"]);
+        let p = profiles(&["Night", "Game", "Abend"]);
         let r = vec![
             time("Abends", "Abend", "18:00", "23:00", EVERY_DAY),
-            time("Nachts", "Nacht", "22:00", "06:00", EVERY_DAY),
-            prog("Zocken", "Spiel", "game"),
+            time("At night", "Night", "22:00", "06:00", EVERY_DAY),
+            prog("Gaming", "Game", "game"),
         ];
         let game = vec!["explorer.exe".to_string(), "Game.exe".to_string()];
         assert_eq!(active(&r, &p, at(19, 0, MO), &[], false), Some(0));
@@ -287,7 +287,7 @@ mod tests {
         let mut m = r.clone();
         m.push(Routine {
             trigger: Trigger::Music,
-            ..time("Musik", "Abend", "00:00", "00:00", EVERY_DAY)
+            ..time("Music", "Abend", "00:00", "00:00", EVERY_DAY)
         });
         assert_eq!(active(&m, &p, at(19, 0, MO), &[], true), Some(3));
         assert_eq!(active(&m, &p, at(19, 0, MO), &game, true), Some(2));
@@ -297,15 +297,15 @@ mod tests {
 
     #[test]
     fn disabled_or_broken_routines_are_skipped() {
-        let p = profiles(&["Nacht"]);
-        let mut aus = time("Aus", "Nacht", "00:00", "00:00", EVERY_DAY);
+        let p = profiles(&["Night"]);
+        let mut aus = time("Aus", "Night", "00:00", "00:00", EVERY_DAY);
         aus.enabled = false;
         let r = vec![
             aus,
             time("Ohne Profil", "Gelöscht", "00:00", "00:00", EVERY_DAY),
-            time("Kaputt", "Nacht", "25:00", "06:00", EVERY_DAY),
-            time("Keine Tage", "Nacht", "00:00", "00:00", 0),
-            prog("Leer", "Nacht", " "),
+            time("Kaputt", "Night", "25:00", "06:00", EVERY_DAY),
+            time("Keine Tage", "Night", "00:00", "00:00", 0),
+            prog("Leer", "Night", " "),
         ];
         assert_eq!(active(&r, &p, at(12, 0, MO), &[" ".into()], false), None);
         assert!(!needs_programs(&r[..4]));
@@ -315,10 +315,10 @@ mod tests {
     #[test]
     fn routines_round_trip_in_profiles_file() {
         let dir = std::env::temp_dir().join(format!("de-rout-{}", std::process::id()));
-        let mut p = profiles(&["Nacht"]);
+        let mut p = profiles(&["Night"]);
         p.routines = vec![
-            time("Nachts", "Nacht", "22:00", "06:00", 0b001_1111),
-            prog("Zocken", "Nacht", "game.exe"),
+            time("At night", "Night", "22:00", "06:00", 0b001_1111),
+            prog("Gaming", "Night", "game.exe"),
         ];
         p.save(&dir).unwrap();
         let l = Profiles::load(&dir).value;

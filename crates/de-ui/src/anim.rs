@@ -307,8 +307,8 @@ impl Animation for MediaAnimation {
             self.ask = Some(ask);
         }
         let item = match &self.rx {
-            Some(rx) => rx.recv().map_err(|_| "Wiedergabe beendet".to_string())?,
-            None => Err("Wiedergabe beendet".into()),
+            Some(rx) => rx.recv().map_err(|_| "Playback finished".to_string())?,
+            None => Err("Playback finished".into()),
         };
         // Equalizer: order the next image now; it is created while this one is being decoded and
         // sent. Without that, drawing and sending share one image period.

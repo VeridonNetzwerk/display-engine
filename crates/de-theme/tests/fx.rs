@@ -50,7 +50,7 @@ fn fx_fields_set_and_roundtrip() {
     let mut p = pkg_with_rect();
     edit::set_field(&mut p.theme, Some(0), "fx_anim", "pulse").unwrap();
     edit::set_field(&mut p.theme, Some(0), "fx_opacity", "50").unwrap();
-    edit::set_field(&mut p.theme, Some(0), "fx_name", "Hintergrund").unwrap();
+    edit::set_field(&mut p.theme, Some(0), "fx_name", "Background").unwrap();
     assert_eq!(p.theme.layers[0].fx.anim, Anim::Pulse);
     assert!((p.theme.layers[0].fx.opacity - 0.5).abs() < 1e-6);
     assert_eq!(
@@ -95,7 +95,7 @@ fn opacity_and_hidden_change_the_picture() {
 fn toggle_and_color_properties_drive_layers() {
     let mut p = pkg_with_rect();
     let t = edit::add_prop(&mut p.theme, "toggle", "Rechteck zeigen").unwrap();
-    let c = edit::add_prop(&mut p.theme, "color", "Farbe").unwrap();
+    let c = edit::add_prop(&mut p.theme, "color", "Color").unwrap();
     let (tid, cid) = (
         p.theme.properties[t].id.clone(),
         p.theme.properties[c].id.clone(),

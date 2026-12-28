@@ -31,9 +31,9 @@ fn grab(win: &MinimalSoftwareWindow, size: (u32, u32), path: &std::path::Path) {
     });
     let raw: Vec<u8> = buf.iter().flat_map(|p| [p.r, p.g, p.b]).collect();
     image::RgbImage::from_raw(size.0, size.1, raw)
-        .expect("Puffergröße")
+        .expect("Buffer size")
         .save(path)
-        .expect("PNG schreiben");
+        .expect("Write PNG");
 }
 
 /// Let color transitions (day/night) run to completion, so that the snapshot does not show an
@@ -51,7 +51,7 @@ fn strings(v: &[&str]) -> ModelRc<SharedString> {
 }
 
 #[test]
-#[ignore = "schreibt Bilder; nur von Hand"]
+#[ignore = "writes images; manual only"]
 fn snapshot_share_dialog() {
     let Ok(dir) = std::env::var("DE_SNAPSHOT_DIR") else {
         return;
@@ -59,7 +59,7 @@ fn snapshot_share_dialog() {
     let dir = std::path::PathBuf::from(dir);
     let size = (1320, 820);
     let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    slint::platform::set_platform(Box::new(Offscreen(win.clone()))).expect("Plattform");
+    slint::platform::set_platform(Box::new(Offscreen(win.clone()))).expect("Platform");
     win.set_size(slint::PhysicalSize::new(size.0, size.1));
     // README images are in English.
     i18n::set(if std::env::var_os("DE_README_PREVIEWS").is_some() {
@@ -67,7 +67,7 @@ fn snapshot_share_dialog() {
     } else {
         i18n::Lang::De
     });
-    let w = AppWindow::new().expect("Fenster");
+    let w = AppWindow::new().expect("Window");
     crate::scene::apply(&w);
     w.global::<T>()
         .on_tr(|key, _| SharedString::from(i18n::t(key.as_str())));
@@ -76,7 +76,7 @@ fn snapshot_share_dialog() {
     g.set_theme_name("Neon Anime".into());
     g.set_title("Neon Anime".into());
     g.set_login("someone".into());
-    g.set_cats(strings(&["Anime", "Musik"]));
+    g.set_cats(strings(&["Anime", "Music"]));
     let qs = ["anime", "character"].map(|k| ShQ {
         key: k.into(),
         label: i18n::t(&format!("sh.q.anime.{k}")).into(),
@@ -153,9 +153,9 @@ fn snapshot_share_dialog() {
         ))
     };
     let tiles: Vec<TileData> = [
-        ("Breites Theme 1920 x 480", 1280, 320, [255, 80, 200]),
-        ("Quadrat", 480, 480, [80, 255, 120]),
-        ("Hochkant 480 x 1920", 320, 1280, [255, 200, 60]),
+        ("Wide theme 1920 x 480", 1280, 320, [255, 80, 200]),
+        ("Square", 480, 480, [80, 255, 120]),
+        ("Portrait 480 x 1920", 320, 1280, [255, 200, 60]),
     ]
     .iter()
     .enumerate()
@@ -214,7 +214,7 @@ fn snapshot_share_dialog() {
     grab(&win, size, &dir.join("library-full.png"));
     // Selected, display portrait (464 × 1920) and landscape (1920 × 480).
     w.set_selected_id(3);
-    w.set_selected_title("Hochkant 480 x 1920".into());
+    w.set_selected_title("Portrait 480 x 1920".into());
     w.set_preview(pic(464, 1920, [255, 200, 60]));
     w.set_has_preview(true);
     // Ratio deliberately wrong (landscape): the height must follow the image.
@@ -250,14 +250,14 @@ fn snapshot_share_dialog() {
             down: 1,
             downloads: 128,
             favs: 17,
-            screen_short: "8,8 / 9,2 Zoll".into(),
+            screen_short: "8.8 / 9.2 inch".into(),
             ..Default::default()
         })
         .collect();
     let d = w.global::<Dc>();
     let mut items = items;
     if let Some(first) = items.first_mut() {
-        first.album = "3 Größen".into();
+        first.album = "3 sizes".into();
     }
     d.set_items(ModelRc::new(VecModel::from(items.clone())));
     d.set_state(2);
@@ -279,7 +279,7 @@ fn snapshot_share_dialog() {
         ..Default::default()
     };
     d.set_chips(ModelRc::new(VecModel::from(vec![
-        chip("query", "Suche: frieren"),
+        chip("query", "Search: freeze"),
         chip("cat", "Anime"),
         chip("size", "4:1"),
     ])));
@@ -312,20 +312,20 @@ fn snapshot_share_dialog() {
         ..Default::default()
     };
     d.set_lists(ModelRc::new(VecModel::from(vec![
-        cat("c0", "Anime-Lieblinge", 5),
-        cat("c1", "Büro", 1),
+        cat("c0", "Favorite anime", 5),
+        cat("c1", "Office", 1),
     ])));
     d.set_current_lists(ModelRc::new(VecModel::from(vec![
         DcCat {
             mine: true,
-            ..cat("", "Anime-Lieblinge", 5)
+            ..cat("", "Favorite anime", 5)
         },
-        cat("", "Büro", 1),
+        cat("", "Office", 1),
     ])));
     d.set_list("c0".into());
     d.set_head_kind(3);
-    d.set_head_title("Anime-Lieblinge".into());
-    d.set_head_sub("5 Themes · nur auf diesem PC gespeichert".into());
+    d.set_head_title("Favorite anime".into());
+    d.set_head_sub("5 themes · saved on this PC only".into());
     d.set_head_list(0);
     grab(&win, size, &dir.join("discover-list.png"));
     d.set_list("".into());
@@ -333,11 +333,11 @@ fn snapshot_share_dialog() {
     d.set_head_kind(1);
     d.set_head_title("someone".into());
     d.set_head_initial("S".into());
-    d.set_head_sub("7 Themes · 42 Likes".into());
+    d.set_head_sub("7 themes · 42 likes".into());
     grab(&win, size, &dir.join("discover-author.png"));
     d.set_report_open(true);
     d.set_report_reason(0);
-    d.set_report_text("Die Bilder sind aus einem Spiel.".into());
+    d.set_report_text("The images are from a game.".into());
     grab(&win, size, &dir.join("discover-report.png"));
     d.set_report_open(false);
     w.set_update_version("0.2.0".into());
@@ -359,12 +359,12 @@ fn snapshot_share_dialog() {
     // Converter: export card with theme selection.
     let cv = w.global::<crate::Cv>();
     cv.set_export_choices(strings(&[
-        "Gerade umgewandelt: Call of the Night",
+        "Just converted: Call of the Night",
         "Neon Anime",
         "Datasheet",
     ]));
     cv.set_export_choice(0);
-    cv.set_formats("TURZX (*.turtheme) · Bezel (*.bezeltheme) · turing-smart-screen, Ordner mit theme.yaml (*.yaml) · libre-panel, Ordner mit theme.json (*.json) · Display Engine (*.detheme)".into());
+    cv.set_formats("TURZX (*.turtheme) · Bezel (*.bezeltheme) · turing-smart-screen, folder with theme.yaml (*.yaml) · libre-panel, folder with theme.json (*.json) · Display Engine (*.detheme)".into());
     w.set_tab(2);
     grab(&win, size, &dir.join("converter.png"));
     // With report and font list (loaded, selected, searched, missing).
@@ -385,7 +385,7 @@ fn snapshot_share_dialog() {
     cv.set_fonts(ModelRc::new(VecModel::from(vec![
         font(
             "Orbitron",
-            "aus dem Internet geladen und ins Theme gepackt (OFL-1.1)",
+            "loaded from the internet and packed into the theme (OFL-1.1)",
             true,
             false,
         ),
@@ -395,10 +395,10 @@ fn snapshot_share_dialog() {
             false,
             false,
         ),
-        font("Share Tech Mono", "wird im Internet gesucht …", false, true),
+        font("Share Tech Mono", "searching on the internet …", false, true),
         font(
             "Square Sans Serif 7",
-            "nicht im Internet gefunden – ersetzt, bitte Datei wählen",
+            "not found on the internet – replaced, please select file",
             false,
             false,
         ),
@@ -421,9 +421,9 @@ fn snapshot_share_dialog() {
     e.set_canvas(pic(1280, 320, [255, 80, 200]));
     let layers: Vec<EdLayer> = [
         ("CPU-Last", "Sensor", "sensor"),
-        ("Uhrzeit", "Uhr", "clock"),
-        ("Titel", "Text", "text"),
-        ("Hintergrund", "Bild", "image"),
+        ("Time", "Uhr", "clock"),
+        ("Title", "Text", "text"),
+        ("Background", "Image", "image"),
     ]
     .iter()
     .enumerate()
@@ -455,12 +455,12 @@ fn snapshot_share_dialog() {
         f("sensor", "Sensor", 7, "CPU-Last"),
         f("x", "X", 1, "96"),
         f("y", "Y", 1, "96"),
-        f("color", "Farbe", 4, "#ffffff"),
-        f("visible", "Sichtbar", 2, "true"),
+        f("color", "Color", 4, "#ffffff"),
+        f("visible", "Visible", 2, "true"),
     ])));
     e.set_fx_fields(ModelRc::new(VecModel::from(vec![f(
         "fx_opacity",
-        "Deckkraft",
+        "Opacity",
         1,
         "100",
     )])));
@@ -495,10 +495,10 @@ fn snapshot_share_dialog() {
     };
     e.set_asset_rows(ModelRc::new(VecModel::from(vec![
         info("Name", "hintergrund.png"),
-        info("Art", "Bild"),
-        info("Größe", "1920 × 480 px"),
-        info("Dateigröße", "412 KB"),
-        info("Benutzt von", "1 Ebene(n)"),
+        info("Art", "Image"),
+        info("Size", "1920 × 480 px"),
+        info("File size", "412 KB"),
+        info("Used by", "1 level(s)"),
     ])));
     e.set_fields_title("hintergrund.png".into());
     e.set_asset_sel("assets/hintergrund.png".into());
@@ -512,28 +512,28 @@ fn snapshot_share_dialog() {
         header,
     };
     e.set_picker_groups(ModelRc::new(VecModel::from(vec![
-        pick("cpu", "Prozessor", "4", false),
-        pick("gpu", "Grafikkarte", "6", false),
-        pick("mem", "Arbeitsspeicher", "4", false),
-        pick("disk", "Laufwerke", "8", false),
-        pick("net", "Netzwerk", "2", false),
-        pick("fan", "Lüfter", "3", false),
+        pick("cpu", "Processor", "4", false),
+        pick("gpu", "Graphics card", "6", false),
+        pick("mem", "Memory", "4", false),
+        pick("disk", "Drives", "8", false),
+        pick("net", "Network", "2", false),
+        pick("fan", "Fans", "3", false),
         pick("cores", "CPU-Kerne", "16", false),
     ])));
     e.set_picker_items(ModelRc::new(VecModel::from(vec![
-        pick("", "Prozessor", "", true),
+        pick("", "Processor", "", true),
         pick("s:cpu.load", "CPU-Last", "23 %", false),
         pick("s:cpu.clock", "CPU-Takt", "4,2 GHz", false),
         pick("s:cpu.temp", "CPU-Temperatur", "54 °C", false),
-        pick("", "Grafikkarte", "", true),
+        pick("", "Graphics card", "", true),
         pick("s:gpu.load", "GPU-Last", "8 %", false),
         pick("s:gpu.temp", "GPU-Temperatur", "41 °C", false),
-        pick("s:gpu.vram.used", "VRAM belegt", "2,1 GB", false),
-        pick("", "Arbeitsspeicher", "", true),
+        pick("s:gpu.vram.used", "VRAM used", "2,1 GB", false),
+        pick("", "Memory", "", true),
         pick("s:mem.load", "RAM-Auslastung", "47 %", false),
-        pick("s:mem.used", "RAM belegt", "15,0 GB", false),
+        pick("s:mem.used", "RAM used", "15,0 GB", false),
     ])));
-    e.set_picker_title("Sensor wählen".into());
+    e.set_picker_title("Select sensor".into());
     e.set_picker_current("s:cpu.load".into());
     e.set_asset_sel("".into());
     e.set_sel(3);
@@ -576,7 +576,7 @@ fn snapshot_share_dialog() {
     st.set_map_marker(true);
     st.set_map_mx(300.0);
     st.set_map_my(150.0);
-    st.set_weather_place("Potsdam, Deutschland".into());
+    st.set_weather_place("Potsdam, Germany".into());
     grab(&win, size, &dir.join("settings-sensors.png"));
     st.set_page(0);
     grab(&win, size, &dir.join("settings-general.png"));
@@ -592,14 +592,14 @@ fn snapshot_share_dialog() {
     let pr = w.global::<crate::Pr>();
     pr.set_list(ModelRc::new(VecModel::from(vec![
         crate::PrItem {
-            name: "Nacht".into(),
+            name: "Night".into(),
             at: "".into(),
-            summary: "1 Display · 10 %".into(),
+            summary: "1 display · 10 %".into(),
         },
         crate::PrItem {
-            name: "Spiel".into(),
+            name: "Game".into(),
             at: "".into(),
-            summary: "1 Display".into(),
+            summary: "1 display".into(),
         },
     ])));
     let ro = w.global::<crate::Ro>();
@@ -613,32 +613,25 @@ fn snapshot_share_dialog() {
     };
     ro.set_list(ModelRc::new(VecModel::from(vec![
         item(
-            "Zocken",
-            "Solange game.exe läuft",
-            "Spiel",
+            "Gaming",
+            "While game.exe is running",
+            "Game",
             true,
             true,
             false,
         ),
         item(
-            "Nachts",
-            "Täglich · 22:00–07:00",
-            "Nacht",
+            "At night",
+            "Daily · 22:00–07:00",
+            "Night",
             true,
             false,
             false,
         ),
-        item(
-            "Wochenende",
-            "Wochenende · ganztags",
-            "Alt",
-            false,
-            false,
-            true,
-        ),
+        item("Weekend", "Weekend · all day", "Alt", false, false, true),
     ])));
-    ro.set_profiles(strings(&["Nacht", "Spiel"]));
-    ro.set_new_profile("Nacht".into());
+    ro.set_profiles(strings(&["Night", "Game"]));
+    ro.set_new_profile("Night".into());
     ro.set_new_days(0b001_1111);
     st.set_page(3);
     win.set_size(slint::PhysicalSize::new(size.0, 1100));
@@ -651,7 +644,7 @@ fn snapshot_share_dialog() {
         &dir.join("settings-routines-form.png"),
     );
     ro.set_new_kind(1);
-    ro.set_programs(strings(&["Laufendes wählen …", "game.exe", "obs64.exe"]));
+    ro.set_programs(strings(&["Select running …", "game.exe", "obs64.exe"]));
     grab(
         &win,
         (size.0, 1100),
@@ -930,7 +923,7 @@ fn readme_shots(
 /// the theme. `DE_SNAPSHOT_DIR=… cargo test -p de-ui --bin display-engine editor_input --
 /// --ignored`
 #[test]
-#[ignore = "braucht DE_SNAPSHOT_DIR; nur von Hand"]
+#[ignore = "requires DE_SNAPSHOT_DIR; manual only"]
 fn editor_input() {
     use crate::editor::probe;
     use slint::platform::{Key, PointerEventButton as Btn, WindowEvent as Ev};
@@ -940,10 +933,10 @@ fn editor_input() {
     let dir = std::path::PathBuf::from(dir);
     let size = (1320, 820);
     let win = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
-    slint::platform::set_platform(Box::new(Offscreen(win.clone()))).expect("Plattform");
+    slint::platform::set_platform(Box::new(Offscreen(win.clone()))).expect("Platform");
     win.set_size(slint::PhysicalSize::new(size.0, size.1));
     i18n::set(i18n::Lang::De);
-    let w = AppWindow::new().expect("Fenster");
+    let w = AppWindow::new().expect("Window");
     crate::scene::apply(&w);
     w.global::<T>()
         .on_tr(|key, _| SharedString::from(i18n::t(key.as_str())));
@@ -968,7 +961,7 @@ fn editor_input() {
     let canvas = |name: &str| -> (f32, f32, f32, f32) {
         settle();
         grab(&win, size, &dir.join(name));
-        let img = image::open(dir.join(name)).expect("Bild").to_rgb8();
+        let img = image::open(dir.join(name)).expect("Image").to_rgb8();
         let (mut x0, mut y0, mut x1, mut y1) = (size.0, size.1, 0, 0);
         for (x, y, p) in img.enumerate_pixels() {
             // only the working area: to the right next to it there are color fields of the same
@@ -1043,7 +1036,7 @@ fn editor_input() {
     };
 
     let (ox, oy, dw, _) = canvas("input-1.png");
-    assert!(dw > 500.0, "Leinwand nicht gefunden");
+    assert!(dw > 500.0, "Canvas not found");
     let k = dw / 1920.0;
     let at = |x: f32, y: f32| (ox + x * k, oy + y * k);
 
@@ -1078,7 +1071,7 @@ fn editor_input() {
     drag((top.0, top.1 - 20.0), (c.0 + 150.0, c.1), Btn::Left);
     assert_eq!(layers()[0].4, 90, "{:?}", layers());
     key("z".into(), true);
-    assert_eq!(layers()[0].4, 0, "Rückgängig nach dem Drehen");
+    assert_eq!(layers()[0].4, 0, "Undo after rotating");
 
     // Clipboard, select all, delete, undo
     key("c".into(), true);
@@ -1100,7 +1093,7 @@ fn editor_input() {
     key(Key::Escape.into(), false);
     assert_eq!(w.global::<Ed>().get_sel_count(), 0);
     drag(at(20.0, 5.0), at(1900.0, 475.0), Btn::Left);
-    assert_eq!(w.global::<Ed>().get_sel_count(), 2, "Auswahlrahmen");
+    assert_eq!(w.global::<Ed>().get_sel_count(), 2, "Selection frame");
 
     // Mouse wheel zooms, middle button pans, F fits again
     key(Key::Escape.into(), false);
@@ -1119,13 +1112,13 @@ fn editor_input() {
     let panned = canvas("input-5.png");
     assert!(
         (panned.1 - zoomed.1 - 80.0).abs() < 3.0,
-        "Verschieben: {zoomed:?} {panned:?}"
+        "Pan: {zoomed:?} {panned:?}"
     );
     key("f".into(), false);
     let fit = canvas("input-6.png");
     assert!(
         (fit.2 - dw).abs() < 2.0 && (fit.1 - oy).abs() < 2.0,
-        "Einpassen: {fit:?}"
+        "Fit: {fit:?}"
     );
 
     // Right-click: menu
@@ -1156,14 +1149,14 @@ fn editor_input() {
         e.scrub_start("x", "100");
         e.scrub_to(25.0, w);
     });
-    assert_eq!(layers()[0].0, 125, "Zahl ziehen");
+    assert_eq!(layers()[0].0, 125, "Drag number");
     w.global::<Ed>().set_cp_open(false);
 
     // Open real themes (e.g. from the Theme Studio) and select the largest text layer.
     if let Ok(files) = std::env::var("DE_EDITOR_THEMES") {
         for (n, file) in files.split(';').enumerate() {
             probe::with(|e, w| {
-                e.open(std::path::Path::new(file), Some(w)).expect("öffnen");
+                e.open(std::path::Path::new(file), Some(w)).expect("open");
                 let count = e.package().expect("Theme").theme.layers.len();
                 e.select(count as i32 - 1, w);
                 e.push_all(w);
@@ -1193,16 +1186,13 @@ fn editor_input() {
     let layer = || {
         let mut l = None;
         probe::with(|e, _| l = Some(e.package().expect("Theme").theme.layers[0].clone()));
-        l.expect("Ebene")
+        l.expect("Layer")
     };
     let l = layer();
-    assert_eq!(l.fx.keys.len(), 2, "Anfang und Ziel: {:?}", l.fx.keys);
+    assert_eq!(l.fx.keys.len(), 2, "Start and target: {:?}", l.fx.keys);
     assert!((l.fx.keys[1].x - 0.25).abs() < 0.02, "{:?}", l.fx.keys[1]);
     let base = de_theme::edit::rect_of(&l);
-    assert!(
-        (base.x + base.w / 2.0 - 0.5).abs() < 0.01,
-        "Grundlage bleibt"
-    );
+    assert!((base.x + base.w / 2.0 - 0.5).abs() < 0.01, "Base remains");
     // Rotate at a third point in time; the basis remains, a keyframe is added.
     probe::with(|e, w| {
         e.tl_seek(3.0, w);
@@ -1229,7 +1219,7 @@ fn editor_input() {
         e.package()
             .expect("Theme")
             .validate()
-            .expect("mit Schlüsselbildern gültig");
+            .expect("valid with keyframes");
     });
     // All finished shapes side by side.
     probe::with(|e, w| {

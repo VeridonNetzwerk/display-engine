@@ -35,7 +35,7 @@ fn main() {
         }
         let cmp = s.elapsed() / n;
         println!(
-            "{}: {}x{} render {full:?} redraw {redraw:?} vergleichen {cmp:?} anim {} refresh {} ms",
+            "{}: {}x{} render {full:?} redraw {redraw:?} compare {cmp:?} anim {} refresh {} ms",
             path.rsplit(['/', '\\']).next().unwrap_or(&path),
             a.width(),
             a.height(),

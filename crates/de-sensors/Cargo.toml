@@ -1,6 +1,6 @@
 [package]
 name = "de-sensors"
-description = "Display Engine: Sensorwerte (CPU, RAM, GPU, Netz, Laufwerke), selbst ausgelesen"
+description = "Display Engine: sensor values (CPU, RAM, GPU, network, drives), read directly"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

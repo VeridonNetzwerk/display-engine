@@ -33,7 +33,7 @@ function Get-PawnIO {
     $dir = Join-Path $target "pawnio-$pawnioVersion"
     $file = Join-Path $dir "PawnIO_setup.exe"
     if (-not (Test-Path $file)) {
-        if ($Offline) { throw "PawnIO-Setup fehlt in $dir (ohne -Offline einmal laden lassen)." }
+        if ($Offline) { throw "PawnIO setup missing in $dir (let it load once without -Offline)." }
         New-Item -ItemType Directory -Force $dir | Out-Null
         Invoke-WebRequest -Uri $pawnioUrl -OutFile "$file.part" -UseBasicParsing
         Move-Item "$file.part" $file -Force
@@ -42,25 +42,25 @@ function Get-PawnIO {
     $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
     if ($len -ne $pawnioSize -or $hash -ne $pawnioSha256) {
         Remove-Item $file -Force
-        throw "PawnIO-Setup passt nicht (Größe $len, SHA-256 $hash). Gelöscht."
+        throw "PawnIO setup does not match (size $len, SHA-256 $hash). Deleted."
     }
     $sig = Get-AuthenticodeSignature $file
-    if ($sig.Status -ne "Valid") { throw "PawnIO-Setup: Signatur ungültig ($($sig.Status))." }
-    Write-Host "     PawnIO $pawnioVersion geprüft, signiert von $($sig.SignerCertificate.Subject)"
+    if ($sig.Status -ne "Valid") { throw "PawnIO setup: invalid signature ($($sig.Status))." }
+    Write-Host "     PawnIO $pawnioVersion verified, signed by $($sig.SignerCertificate.Subject)"
     return $file
 }
 
 function Invoke-Cargo([string[]]$extra) {
     & cargo @cargoArgs @extra
-    if ($LASTEXITCODE -ne 0) { throw "cargo $($extra -join ' ') ist fehlgeschlagen." }
+    if ($LASTEXITCODE -ne 0) { throw "cargo $($extra -join ' ') failed." }
 }
 
-Write-Host "1/3  Programm und Deinstaller bauen (Version $version) ..."
+Write-Host "1/3  Build program and uninstaller (version $version) ..."
 Remove-Item Env:DE_SETUP_PAYLOAD -ErrorAction SilentlyContinue
 Remove-Item Env:DE_AS_INVOKER -ErrorAction SilentlyContinue
 Invoke-Cargo @("-p", "de-ui", "-p", "display-engine", "-p", "de-setup")
 
-Write-Host "2/3  Paket zusammenstellen ..."
+Write-Host "2/3  Assemble package ..."
 $stage = Join-Path $target "setup-payload"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $stage | Out-Null
@@ -71,7 +71,7 @@ Copy-Item (Join-Path $root "LICENSE") (Join-Path $stage "LICENSE.txt")
 Copy-Item (Join-Path $root "crates\de-sensors\pawnio\COPYING") (Join-Path $stage "PawnIO-Module-LICENSE.txt")
 Copy-Item (Get-PawnIO) (Join-Path $stage "PawnIO_setup.exe")
 
-Write-Host "3/3  Installer bauen ..."
+Write-Host "3/3  Build installer ..."
 $env:DE_SETUP_PAYLOAD = $stage
 try {
     Invoke-Cargo @("-p", "de-setup")
@@ -83,4 +83,4 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $dest = Join-Path $Out "DisplayEngine-$version-Setup.exe"
 Copy-Item (Join-Path $rel "display-engine-setup.exe") $dest -Force
 $mb = [math]::Round((Get-Item $dest).Length / 1MB, 1)
-Write-Host "Fertig: $dest ($mb MB)"
+Write-Host "Done: $dest ($mb MB)"

@@ -30,7 +30,7 @@ pub fn run(model: &Model, preview: &RgbaImage) -> Result<(), String> {
         .map(|p| (p.0[0] as u32) << 16 | (p.0[1] as u32) << 8 | p.0[2] as u32)
         .collect();
     let title = format!(
-        "Virtuelles Display – {} {} ({}×{}, {}) – Esc schließt",
+        "Virtual display – {} {} ({}×{}, {}) – Esc closes",
         model.vendor,
         model.name,
         model.framebuffer.width,
@@ -38,12 +38,12 @@ pub fn run(model: &Model, preview: &RgbaImage) -> Result<(), String> {
         model.status.label_de()
     );
     let mut window = Window::new(&title, sw as usize, sh as usize, WindowOptions::default())
-        .map_err(|e| format!("Fenster lässt sich nicht öffnen: {e}"))?;
+        .map_err(|e| format!("Cannot open window: {e}"))?;
     window.set_target_fps(15);
     while window.is_open() && !window.is_key_down(Key::Escape) {
         window
             .update_with_buffer(&buffer, sw as usize, sh as usize)
-            .map_err(|e| format!("Fenster lässt sich nicht zeichnen: {e}"))?;
+            .map_err(|e| format!("Window cannot be drawn: {e}"))?;
     }
     Ok(())
 }

@@ -65,7 +65,7 @@ impl UsbBackend {
                 None => s.key() == info.key,
             })
             .cloned()
-            .ok_or_else(|| OpenError::Other("nicht mehr angeschlossen".into()))?;
+            .ok_or_else(|| OpenError::Other("no longer connected".into()))?;
         let found = SerialFound {
             model: Some(model.clone()),
             ..found
@@ -73,7 +73,7 @@ impl UsbBackend {
         let (d, port) = serial_displays::open(&found).map_err(|e| {
             let text = e.to_string();
             // "Busy" only when the port was occupied – then quitting other programs helps.
-            if text.contains("lässt sich nicht öffnen") {
+            if text.contains("cannot be opened") {
                 OpenError::Busy(text)
             } else {
                 OpenError::Other(text)
@@ -92,7 +92,7 @@ impl UsbBackend {
     #[cfg(not(windows))]
     fn open_serial(&mut self, _info: &DeviceInfo, _model: Model) -> Result<Opened, OpenError> {
         Err(OpenError::Other(
-            "serielle Displays nur unter Windows".into(),
+            "serial displays only under Windows".into(),
         ))
     }
 }
@@ -161,7 +161,7 @@ impl Backend for UsbBackend {
         let model = info
             .model
             .clone()
-            .ok_or_else(|| OpenError::Other("nicht im Katalog".into()))?;
+            .ok_or_else(|| OpenError::Other("not in catalog".into()))?;
         if info.is_virtual {
             return Ok(Opened {
                 display: Box::new(VirtualDisplay::new(model)),
@@ -175,7 +175,7 @@ impl Backend for UsbBackend {
             .found
             .iter()
             .find(|f| f.key() == info.key)
-            .ok_or_else(|| OpenError::Other("nicht mehr angeschlossen".into()))?;
+            .ok_or_else(|| OpenError::Other("no longer connected".into()))?;
         if model.family.is_hid() {
             let t = HidTransport::open(found.vid, found.pid, found.serial.as_deref())
                 .map_err(|e| OpenError::Busy(e.to_string()))?;

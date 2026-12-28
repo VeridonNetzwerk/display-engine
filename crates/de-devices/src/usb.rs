@@ -65,10 +65,10 @@ pub fn discover(cat: &Catalog) -> Result<Vec<Found>, TransportError> {
 #[derive(Debug, thiserror::Error)]
 pub enum OpenError {
     #[error(
-        "Das Display lässt sich nicht öffnen ({0}). Meist benutzt es gerade ein anderes Programm, z. B. die Hersteller-App. Bitte das Programm beenden und erneut versuchen."
+        "The display cannot be opened ({0}). It is usually being used by another program, e. g. the manufacturer's app. Please quit the program and try again."
     )]
     Busy(String),
-    #[error("Das Display hat nicht die erwartete USB-Schnittstelle: {0}")]
+    #[error("The display does not have the expected USB interface: {0}")]
     Interface(String),
 }
 

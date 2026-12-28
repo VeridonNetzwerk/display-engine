@@ -422,7 +422,7 @@ impl Renderer {
 
     fn draw_all(&mut self, values: &Readings, time: &LocalTime) -> RgbaImage {
         let (cw, ch) = self.px_size();
-        let mut pm = Pixmap::new(cw, ch).expect("Leinwandgröße geprüft");
+        let mut pm = Pixmap::new(cw, ch).expect("Canvas size checked");
         pm.fill(color(&self.pkg.theme.canvas.background));
         self.text_boxes.clear();
         self.cover_accent();
@@ -1994,7 +1994,7 @@ fn to_rgba(pm: Pixmap) -> RgbaImage {
             }
         }
     }
-    RgbaImage::from_raw(w, h, data).expect("Größe passt")
+    RgbaImage::from_raw(w, h, data).expect("Size matches")
 }
 
 /// Pointer: rotation from the sensor value (`Fx::rotate_from`), 0 without sensor or value.

@@ -50,7 +50,7 @@ pub fn pack(files: &[(String, Vec<u8>)]) -> Vec<u8> {
 
 fn take<'a>(buf: &mut &'a [u8], n: usize) -> Result<&'a [u8], String> {
     if buf.len() < n {
-        return Err("Paket ist abgeschnitten".into());
+        return Err("Package is truncated".into());
     }
     let (a, b) = buf.split_at(n);
     *buf = b;
@@ -68,16 +68,16 @@ pub fn list(buf: &[u8]) -> Result<Vec<Entry<'_>>, String> {
     }
     let mut rest = buf;
     if take(&mut rest, 8)? != MAGIC {
-        return Err("Unbekanntes Paketformat".into());
+        return Err("Unknown package format".into());
     }
     let mut out = Vec::new();
     while !rest.is_empty() {
         let b = take(&mut rest, 2)?;
         let n = u16::from_le_bytes([b[0], b[1]]) as usize;
         let name = String::from_utf8(take(&mut rest, n)?.to_vec())
-            .map_err(|_| "Dateiname im Paket ist kein UTF-8".to_string())?;
+            .map_err(|_| "Filename in package is not UTF-8".to_string())?;
         if !FILES.contains(&name.as_str()) {
-            return Err(format!("Unerwartete Datei im Paket: {name}"));
+            return Err(format!("Unexpected file in package: {name}"));
         }
         let size = u64_of(take(&mut rest, 8)?);
         let len = u64_of(take(&mut rest, 8)?) as usize;
@@ -90,9 +90,9 @@ pub fn list(buf: &[u8]) -> Result<Vec<Entry<'_>>, String> {
 /// Unpacks a file and checks the size.
 pub fn unpack(e: &Entry) -> Result<Vec<u8>, String> {
     let data = miniz_oxide::inflate::decompress_to_vec_with_limit(e.packed, e.size as usize)
-        .map_err(|err| format!("{}: Paket beschädigt ({err:?})", e.name))?;
+        .map_err(|err| format!("{}: package corrupted ({err:?})", e.name))?;
     if data.len() as u64 != e.size {
-        return Err(format!("{}: falsche Größe", e.name));
+        return Err(format!("{}: wrong size", e.name));
     }
     Ok(data)
 }
@@ -124,7 +124,7 @@ mod tests {
     #[test]
     fn rejects_foreign_names_truncation_and_wrong_magic() {
         let p = pack(&[("../böse.exe".to_string(), vec![1, 2, 3])]);
-        assert!(list(&p).unwrap_err().contains("Unerwartete Datei"));
+        assert!(list(&p).unwrap_err().contains("Unexpected file"));
         let p = pack(&[("de.exe".to_string(), vec![7; 100])]);
         assert!(list(&p[..p.len() - 1]).is_err());
         assert!(list(b"ZIPZIPZIP").is_err());

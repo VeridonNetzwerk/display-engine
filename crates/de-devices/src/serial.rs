@@ -19,11 +19,9 @@ pub struct PortInfo {
 
 #[derive(Debug, thiserror::Error)]
 pub enum SerialError {
-    #[error(
-        "Port {0} lässt sich nicht öffnen ({1}). Meist benutzt ihn gerade ein anderes Programm."
-    )]
+    #[error("Port {0} cannot be opened ({1}). It is probably in use by another program.")]
     Busy(String, String),
-    #[error("Serielle Verbindung gestört: {0}")]
+    #[error("Serial connection disturbed: {0}")]
     Io(String),
 }
 
@@ -275,7 +273,7 @@ mod win {
                 unsafe { WriteFile(self.h, Some(&data[done..]), Some(&mut n), None) }
                     .map_err(|e| SerialError::Io(e.message()))?;
                 if n == 0 {
-                    return Err(SerialError::Io("Zeitüberschreitung beim Senden".into()));
+                    return Err(SerialError::Io("Timeout while sending".into()));
                 }
                 done += n as usize;
             }

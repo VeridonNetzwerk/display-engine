@@ -116,7 +116,7 @@ pub fn align(theme: &mut Theme, sel: &[usize], mode: &str) {
             w: 1.0,
             h: 1.0,
         },
-        _ => bounds(&rects).expect("nicht leer"),
+        _ => bounds(&rects).expect("not empty"),
     };
     for &i in sel {
         let Some(l) = theme.layers.get_mut(i) else {

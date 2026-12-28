@@ -91,7 +91,7 @@ impl FrameSource for WindowSource {
             None if self.last.is_some() => {}
             None => {
                 return Err(MediaError::Unreadable(
-                    "Fenster ist minimiert oder lässt sich nicht abfotografieren".into(),
+                    "Window is minimized or cannot be photographed".into(),
                 ));
             }
         }

@@ -10,22 +10,22 @@ use std::time::{Duration, Instant};
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    let path = std::path::PathBuf::from(a.first().expect("Datei angeben"));
+    let path = std::path::PathBuf::from(a.first().expect("Specify file"));
     let n: u32 = a.get(1).and_then(|s| s.parse().ok()).unwrap_or(60);
     let model = Catalog::builtin().find("turzx-9.2-usb").unwrap().clone();
-    let mut src = de_ui::theme_src::ThemeSource::open(&path, &Default::default()).expect("öffnen");
-    let first = src.next_frame().expect("Bild");
+    let mut src = de_ui::theme_src::ThemeSource::open(&path, &Default::default()).expect("open");
+    let first = src.next_frame().expect("Image");
     let dims = first.image.dimensions();
     let p = Placement {
         rotation: de_render::rotation_for(model.framebuffer, Some(dims)),
         ..Placement::default()
     };
-    println!("Theme {dims:?}, Verzögerung {:?}", first.delay);
+    println!("Theme {dims:?}, delay {:?}", first.delay);
     split(&path, n);
     let (mut tr, mut tc, mut tj) = (Duration::ZERO, Duration::ZERO, Duration::ZERO);
     for _ in 0..n {
         let t = Instant::now();
-        let f = src.next_frame().expect("Bild");
+        let f = src.next_frame().expect("Image");
         tr += t.elapsed();
         let t = Instant::now();
         let frame = compose(&f.image, model.framebuffer, model.visible, &p);
@@ -37,7 +37,7 @@ fn main() {
     }
     let ms = |d: Duration| d.as_secs_f64() * 1000.0 / n as f64;
     println!(
-        "je Bild: Theme {:.1} ms · einpassen {:.1} ms · JPEG {:.1} ms · zusammen {:.1} ms",
+        "per image: theme {:.1} ms · fit {:.1} ms · JPEG {:.1} ms · total {:.1} ms",
         ms(tr),
         ms(tc),
         ms(tj),
@@ -65,9 +65,5 @@ fn split(path: &std::path::Path, n: u32) {
     }
     let _ = start;
     let ms = |d: Duration| d.as_secs_f64() * 1000.0 / n as f64;
-    println!(
-        "im Theme: Video {:.1} ms · zeichnen {:.1} ms",
-        ms(tv),
-        ms(td)
-    );
+    println!("in theme: video {:.1} ms · draw {:.1} ms", ms(tv), ms(td));
 }

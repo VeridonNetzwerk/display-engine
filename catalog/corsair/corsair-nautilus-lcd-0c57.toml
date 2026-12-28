@@ -1,10 +1,10 @@
 id = "corsair-nautilus-lcd-0c57"
 vendor = "Corsair"
-name = "Nautilus LCD Kappe"
+name = "Nautilus LCD cap"
 family = "corsair_lcd"
 status = "ungeprueft"
 sources = ["https://github.com/jurkovic-nikola/OpenLinkHub"]
-notes = "Never ran with Display Engine on a device. Quit iCUE beforehand. Brightness cannot be adjusted."
+notes = "Never ran on a device with Display Engine. Quit iCUE beforehand. Brightness cannot be set."
 
 [usb]
 vid = 0x1B1C

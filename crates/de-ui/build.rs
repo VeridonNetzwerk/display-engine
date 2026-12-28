@@ -12,7 +12,7 @@ fn main() {
         "ui/app.slint",
         slint_build::CompilerConfiguration::new().with_style("fluent-dark".into()),
     )
-    .expect("Slint-Oberfläche lässt sich nicht übersetzen");
+    .expect("Slint UI cannot be translated");
 
     println!("cargo:rerun-if-env-changed=DE_AS_INVOKER");
     println!("cargo:rerun-if-changed=ui/icon.ico");

@@ -121,7 +121,7 @@ impl App {
             let url = format!("{}/api/displays", store::share_url());
             let headers = [("Content-Type", "application/json")];
             if let Err(e) = store::request("POST", &url, &headers, Some(body.as_bytes()), 4096) {
-                eprintln!("Display-Rückmeldung: {e}");
+                eprintln!("Display feedback: {e}");
             }
         });
         let Some(w) = &self.window else { return };

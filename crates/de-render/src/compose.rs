@@ -165,7 +165,7 @@ fn blit(
         }
         left = right;
     }
-    RgbaImage::from_raw(fb.width, fb.height, out).expect("Puffergröße passt")
+    RgbaImage::from_raw(fb.width, fb.height, out).expect("Buffer size matches")
 }
 
 /// For opaque sources with scaling: sample bilinearly and rotate directly, in one pass without
@@ -230,7 +230,7 @@ fn scale_blit(
             o += step_x;
         }
     }
-    RgbaImage::from_raw(fb.width, fb.height, out).expect("Puffergröße passt")
+    RgbaImage::from_raw(fb.width, fb.height, out).expect("Buffer size matches")
 }
 
 /// Index of the design pixel (0, 0) in the image memory and the steps for +1 in x and y.
@@ -311,7 +311,7 @@ pub fn blend_over(base: &mut RgbaImage, top: &RgbaImage) {
 }
 
 fn draw_design(src: &RgbaImage, design: Size, vis: Rect, p: &Placement, black: bool) -> Pixmap {
-    let mut canvas = Pixmap::new(design.width, design.height).expect("Leinwand > 0");
+    let mut canvas = Pixmap::new(design.width, design.height).expect("Canvas > 0");
     if black {
         canvas.fill(tiny_skia::Color::BLACK);
     }
@@ -320,7 +320,7 @@ fn draw_design(src: &RgbaImage, design: Size, vis: Rect, p: &Placement, black: b
     };
 
     let source = to_pixmap(src);
-    let mut layer = Pixmap::new(vis.width, vis.height).expect("sichtbarer Bereich > 0");
+    let mut layer = Pixmap::new(vis.width, vis.height).expect("Visible area > 0");
     // Unscaled and shifted to whole pixels (typical for videos): nearest is exact and considerably
     // faster.
     let exact = sx == 1.0 && sy == 1.0 && tx.fract() == 0.0 && ty.fract() == 0.0;
@@ -352,10 +352,10 @@ fn draw_design(src: &RgbaImage, design: Size, vis: Rect, p: &Placement, black: b
 }
 
 fn to_pixmap(src: &RgbaImage) -> Pixmap {
-    let size = tiny_skia::IntSize::from_wh(src.width(), src.height()).expect("Bild > 0");
+    let size = tiny_skia::IntSize::from_wh(src.width(), src.height()).expect("Image > 0");
     // Opaque images (photos, videos) are already "premultiplied".
     if is_opaque(src) {
-        return Pixmap::from_vec(src.as_raw().clone(), size).expect("Puffergröße passt");
+        return Pixmap::from_vec(src.as_raw().clone(), size).expect("Buffer size matches");
     }
     let mut data = Vec::with_capacity(src.as_raw().len());
     for px in src.pixels() {
@@ -365,9 +365,9 @@ fn to_pixmap(src: &RgbaImage) -> Pixmap {
     }
     Pixmap::from_vec(
         data,
-        tiny_skia::IntSize::from_wh(src.width(), src.height()).expect("Bild > 0"),
+        tiny_skia::IntSize::from_wh(src.width(), src.height()).expect("Image > 0"),
     )
-    .expect("Puffergröße passt")
+    .expect("Buffer size matches")
 }
 
 /// Rotates a design image without scaling into image-memory orientation.
@@ -421,7 +421,7 @@ fn to_framebuffer(canvas: &Pixmap, design: Size, fb: Size, rot: Rotation) -> Rgb
             o += step_x;
         }
     }
-    RgbaImage::from_raw(fb.width, fb.height, out).expect("Puffergröße passt")
+    RgbaImage::from_raw(fb.width, fb.height, out).expect("Buffer size matches")
 }
 
 #[cfg(test)]

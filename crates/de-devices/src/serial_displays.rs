@@ -328,7 +328,7 @@ impl<L: SerialLink> SerialDisplay<L> {
                 let size = rev_a::size_from_hello(&r);
                 if size != (w, h) {
                     return Err(proto_err(format!(
-                        "Das Display meldet {}×{} Pixel, im Katalog stehen {w}×{h}. Bitte das passende Modell wählen.",
+                        "The display reports {}×{} pixels, the catalog lists {w}×{h}. Please select the matching model.",
                         size.0, size.1
                     )));
                 }
@@ -340,18 +340,15 @@ impl<L: SerialLink> SerialDisplay<L> {
                 let r = link.read(10, REPLY)?;
                 link.flush_input();
                 let range = rev_b::parse_hello(&r).ok_or_else(|| {
-                    proto_err(
-                        "Das Display hat nicht wie ein XuanFang-Display (Rev. B) geantwortet.",
-                    )
+                    proto_err("The display did not respond like an XuanFang display (Rev. B).")
                 })?;
                 firmware = Some(format!("{:02X}{:02X}", r[6], r[7]));
                 link.write(&rev_b::orientation_portrait())?;
                 Proto::RevB { range }
             }
             Family::TuringRevC => {
-                let code = rev_c::size_code(w, h).ok_or_else(|| {
-                    proto_err("Für diese Größe ist kein Rev.-C-Bildbefehl bekannt.")
-                })?;
+                let code = rev_c::size_code(w, h)
+                    .ok_or_else(|| proto_err("No Rev.-C image command is known for this size."))?;
                 link.flush_input();
                 let mut text = String::new();
                 for _ in 0..10 {
@@ -364,7 +361,7 @@ impl<L: SerialLink> SerialDisplay<L> {
                 }
                 if !text.starts_with("chs_") {
                     return Err(proto_err(
-                        "Das Display hat nicht wie ein Turing-Display (Rev. C) geantwortet.",
+                        "The display did not respond like a Turing display (Rev. C).",
                     ));
                 }
                 firmware = Some(text);
@@ -389,7 +386,7 @@ impl<L: SerialLink> SerialDisplay<L> {
             | Family::LianLiAio
             | Family::LianLiTl
             | Family::CorsairLcd => {
-                return Err(proto_err("kein serielles Display"));
+                return Err(proto_err("no serial display"));
             }
         };
         Ok(Self {
@@ -548,7 +545,7 @@ pub fn open(
     let model = found
         .model
         .clone()
-        .ok_or_else(|| proto_err("nicht im Katalog"))?;
+        .ok_or_else(|| proto_err("not in catalog"))?;
     let mut port = found.port.name.clone();
     if model.family == Family::TuringRevC && !is_rev_c_awake(&found.port) {
         let mut awake = None;
@@ -560,9 +557,8 @@ pub fn open(
             }
             std::thread::sleep(Duration::from_secs(1));
         }
-        port = awake.ok_or_else(|| {
-            proto_err("Das Rev.-C-Display hat sich nach dem Aufwecken nicht gemeldet.")
-        })?;
+        port =
+            awake.ok_or_else(|| proto_err("The Rev.-C display did not report after waking up."))?;
         // The template waits one second after waking up.
         std::thread::sleep(Duration::from_secs(1));
     }

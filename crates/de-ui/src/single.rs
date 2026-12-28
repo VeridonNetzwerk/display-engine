@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Only one running instance. A second launch asks the first one to show its window.
 //!
-//! Via a second named event (`Local\DisplayEngine.Shutdown`) the installer asks the running program
+//! Via a second named event (`Local\DisplayEngine.Beenden`) the installer asks the running program
 //! to exit cleanly before it replaces the files.
 
 #[cfg(windows)]
