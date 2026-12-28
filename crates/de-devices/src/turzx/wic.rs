@@ -2,6 +2,7 @@
 //! JPEG mit dem Kodierer von Windows (WIC): packt ein Bild etwa 2,5-mal so schnell wie die
 //! reine Rust-Bibliothek, die als Ersatz bleibt.
 
+use image::RgbaImage;
 use windows::Win32::Graphics::Imaging::*;
 use windows::Win32::System::Com::StructuredStorage::{CreateStreamOnHGlobal, PROPBAG2};
 use windows::Win32::System::Com::{
@@ -24,21 +25,35 @@ fn factory() -> Result<IWICImagingFactory> {
     }
 }
 
-/// `rgb`: `width`×`height`×3 Bytes. `None`, wenn Windows nicht kodieren kann.
-pub fn jpeg(rgb: &[u8], width: u32, height: u32, quality: u8) -> Option<Vec<u8>> {
-    if rgb.len() != width as usize * height as usize * 3 {
+/// Die ersten `width` Spalten von `img` (fehlende Spalten schwarz). `None`, wenn Windows
+/// nicht kodieren kann.
+pub fn jpeg(img: &RgbaImage, width: u32, quality: u8) -> Option<Vec<u8>> {
+    let height = img.height();
+    let (stride, iw) = (width as usize * 3, img.width() as usize);
+    let cols = width.min(img.width()) as usize;
+    if stride == 0 || iw == 0 || height == 0 {
         return None;
     }
-    let mut bgr = rgb.to_vec();
-    for p in bgr.as_chunks_mut::<3>().0 {
-        p.swap(0, 2);
+    let mut bgr = vec![0u8; stride * height as usize];
+    for (out, src) in bgr
+        .chunks_exact_mut(stride)
+        .zip(img.as_raw().chunks_exact(iw * 4))
+    {
+        for (d, p) in out
+            .as_chunks_mut::<3>()
+            .0
+            .iter_mut()
+            .zip(src[..cols * 4].as_chunks::<4>().0)
+        {
+            *d = [p[2], p[1], p[0]];
+        }
     }
     FACTORY.with(|f| encode(f.as_ref()?, &bgr, width, height, quality).ok())
 }
 
 fn encode(f: &IWICImagingFactory, bgr: &[u8], w: u32, h: u32, quality: u8) -> Result<Vec<u8>> {
     // SAFETY: Alle Zeiger zeigen auf lokale Werte, die bis zum Ende des Aufrufs leben;
-    // die Länge von `bgr` hat der Aufrufer geprüft.
+    // `bgr` hat genau `w`×`h`×3 Bytes.
     unsafe {
         let stream = CreateStreamOnHGlobal(Default::default(), true)?;
         let encoder = f.CreateEncoder(&GUID_ContainerFormatJpeg, std::ptr::null())?;

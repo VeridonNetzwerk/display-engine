@@ -221,29 +221,53 @@ impl ColorFix {
         // Ganzzahlen statt Fließkomma: Das läuft für jedes Bild an das Display.
         let s = (self.saturation.max(0.0) * 256.0).round() as i32;
         let hue = (self.red_hue * 256.0).round() as i32;
-        for p in img.as_chunks_mut::<4>().0 {
-            let mut r = i32::from(lut[0][p[0] as usize]);
-            let mut g = i32::from(lut[1][p[1] as usize]);
-            let mut b = i32::from(lut[2][p[2] as usize]);
-            if hue != 0 {
-                // Nur der Anteil, um den Rot die anderen Kanäle übersteigt.
-                let excess = (r - g.max(b)).max(0);
-                if hue > 0 {
-                    b += (hue * excess + 128) >> 8;
-                } else {
-                    g += (-hue * excess + 128) >> 8;
+        let plain = lut
+            .iter()
+            .all(|t| t.iter().enumerate().all(|(i, v)| *v == i as u8));
+        let px = img.as_chunks_mut::<4>().0;
+        if !plain {
+            for p in px.iter_mut() {
+                for c in 0..3 {
+                    p[c] = lut[c][p[c] as usize];
                 }
             }
-            if s != 256 {
-                let y = 77 * r + 150 * g + 29 * b;
-                let mix = |v: i32| (y * 256 + (v * 256 - y) * s + 32768) >> 16;
-                (r, g, b) = (mix(r), mix(g), mix(b));
-            }
-            p[0] = r.clamp(0, 255) as u8;
-            p[1] = g.clamp(0, 255) as u8;
-            p[2] = b.clamp(0, 255) as u8;
         }
+        if s == 256 && hue == 0 {
+            return;
+        }
+        #[cfg(target_arch = "x86_64")]
+        if std::arch::is_x86_feature_detected!("avx2") {
+            // SAFETY: eben geprüft, dass die CPU AVX2 kann.
+            unsafe { recolor_avx2(px, s, hue) };
+            return;
+        }
+        recolor(px, s, hue);
     }
+}
+
+/// Sättigung (`s`) und Rot-Farbton (`hue`), beide in 1/256.
+#[inline(always)]
+fn recolor(px: &mut [[u8; 4]], s: i32, hue: i32) {
+    for p in px {
+        let (mut r, mut g, mut b) = (i32::from(p[0]), i32::from(p[1]), i32::from(p[2]));
+        // Nur der Anteil, um den Rot die anderen Kanäle übersteigt.
+        let excess = (r - g.max(b)).max(0);
+        b += (hue.max(0) * excess + 128) >> 8;
+        g += ((-hue).max(0) * excess + 128) >> 8;
+        let y = 77 * r + 150 * g + 29 * b;
+        let mix = |v: i32| (y * 256 + (v * 256 - y) * s + 32768) >> 16;
+        (r, g, b) = (mix(r), mix(g), mix(b));
+        p[0] = r.clamp(0, 255) as u8;
+        p[1] = g.clamp(0, 255) as u8;
+        p[2] = b.clamp(0, 255) as u8;
+    }
+}
+
+/// Dieselbe Rechnung, vom Compiler für AVX2 übersetzt (mehrere Pixel je Befehl).
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+fn recolor_avx2(px: &mut [[u8; 4]], s: i32, hue: i32) {
+    recolor(px, s, hue);
 }
 
 #[cfg(test)]

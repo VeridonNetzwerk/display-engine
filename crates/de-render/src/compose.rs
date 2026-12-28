@@ -144,22 +144,27 @@ fn blit(
     let (base, step_x, step_y) = steps(design, fb, rot);
     let pixels = src.as_raw().as_chunks::<4>().0;
     let (sw, sh) = (src.width() as i64, src.height() as i64);
-    for dy in vis.y..vis.y + vis.height {
-        let syy = dy as i64 - t.1;
-        if syy < 0 || syy >= sh {
-            continue;
+    let x0 = (vis.x as i64).max(t.0);
+    let x1 = ((vis.x + vis.width) as i64).min(t.0 + sw);
+    // In Streifen: Beim Drehen um 90° springt jeder Schritt eine ganze Zeile weit, so bleibt
+    // das Ziel trotzdem im schnellen Zwischenspeicher.
+    const STRIP: i64 = 32;
+    let mut left = x0;
+    while left < x1 {
+        let right = (left + STRIP).min(x1);
+        for dy in vis.y..vis.y + vis.height {
+            let syy = dy as i64 - t.1;
+            if syy < 0 || syy >= sh {
+                continue;
+            }
+            let mut o = base + dy as isize * step_y + left as isize * step_x;
+            let row = (syy * sw) as usize;
+            for p in &pixels[row + (left - t.0) as usize..row + (right - t.0) as usize] {
+                dst[o as usize] = *p;
+                o += step_x;
+            }
         }
-        let x0 = (vis.x as i64).max(t.0);
-        let x1 = ((vis.x + vis.width) as i64).min(t.0 + sw);
-        if x0 >= x1 {
-            continue;
-        }
-        let mut o = base + dy as isize * step_y + x0 as isize * step_x;
-        let row = (syy * sw) as usize;
-        for p in &pixels[row + (x0 - t.0) as usize..row + (x1 - t.0) as usize] {
-            dst[o as usize] = *p;
-            o += step_x;
-        }
+        left = right;
     }
     RgbaImage::from_raw(fb.width, fb.height, out).expect("Puffergröße passt")
 }

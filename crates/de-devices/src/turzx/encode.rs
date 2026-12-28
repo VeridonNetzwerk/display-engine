@@ -58,6 +58,14 @@ pub fn jpeg(img: &RgbaImage, width: u32) -> Result<Vec<u8>, EncodeError> {
 
 /// Wie `jpeg`, mit eigener Obergrenze in Byte.
 pub fn jpeg_max(img: &RgbaImage, width: u32, max: usize) -> Result<Vec<u8>, EncodeError> {
+    #[cfg(windows)]
+    for q in JPEG_QUALITIES {
+        match super::wic::jpeg(img, width, q) {
+            Some(out) if out.len() <= max => return Ok(out),
+            Some(_) => {}
+            None => break,
+        }
+    }
     let h = img.height();
     let mut rgb = vec![0u8; (width * h * 3) as usize];
     let (iw, cols) = (img.width() as usize, width.min(img.width()) as usize);
@@ -79,14 +87,6 @@ pub fn jpeg_max(img: &RgbaImage, width: u32, max: usize) -> Result<Vec<u8>, Enco
     let mut last = 0;
     for q in JPEG_QUALITIES {
         #[cfg(windows)]
-        if let Some(out) = super::wic::jpeg(&rgb, width, h, q) {
-            if out.len() <= max {
-                return Ok(out);
-            }
-            last = out.len();
-            continue;
-        }
-        #[cfg(windows)]
         FALLBACKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let mut out = Vec::new();
         let mut enc = jpeg_encoder::Encoder::new(&mut out, q);
@@ -104,12 +104,13 @@ pub fn jpeg_max(img: &RgbaImage, width: u32, max: usize) -> Result<Vec<u8>, Enco
 #[cfg(all(test, windows))]
 mod tests {
     #[test]
-    fn windows_encoder_keeps_size_and_colors() {
-        let rgb: Vec<u8> = [200, 30, 10].repeat(32 * 16);
-        let jpg = super::super::wic::jpeg(&rgb, 32, 16, 90).unwrap();
-        let img = image::load_from_memory(&jpg).unwrap().to_rgb8();
-        assert_eq!(img.dimensions(), (32, 16));
-        let p = img.get_pixel(8, 8).0;
+    fn windows_encoder_pads_and_keeps_colors() {
+        let img = image::RgbaImage::from_pixel(32, 16, image::Rgba([200, 30, 10, 255]));
+        let jpg = super::super::wic::jpeg(&img, 48, 90).unwrap();
+        let out = image::load_from_memory(&jpg).unwrap().to_rgb8();
+        assert_eq!(out.dimensions(), (48, 16));
+        let p = out.get_pixel(8, 8).0;
         assert!(p[0].abs_diff(200) < 6 && p[2].abs_diff(10) < 6, "{p:?}");
+        assert!(out.get_pixel(44, 8).0[0] < 10);
     }
 }
