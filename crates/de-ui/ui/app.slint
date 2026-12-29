@@ -1575,7 +1575,7 @@ export component AppWindow inherits Window {
                 interval: 50ms;
                 running: Hp.tour-open;
                 triggered => {
-                    if Hp.tour-key == "props" || Hp.tour-key == "adjust" {
+                    if Hp.tour-key == "props" || Hp.tour-key == "adjust" || Hp.tour-key == "pin" {
                         Hp.spot-x = rightcol.absolute-position.x;
                         Hp.spot-y = rightcol.absolute-position.y;
                         Hp.spot-w = rightcol.width;
@@ -2785,17 +2785,22 @@ export component AppWindow inherits Window {
                 Hp.spot-y = ted.absolute-position.y;
                 Hp.spot-w = ted.width;
                 Hp.spot-h = ted.height;
-            } else if Hp.tour-key == "discover" {
+            } else if Hp.tour-key == "discover" || Hp.tour-key == "go_discover" {
                 Hp.spot-x = tdc.absolute-position.x;
                 Hp.spot-y = tdc.absolute-position.y;
                 Hp.spot-w = tdc.width;
                 Hp.spot-h = tdc.height;
-            } else if Hp.tour-key == "converter" {
+            } else if Hp.tour-key == "converter" || Hp.tour-key == "go_convert" {
                 Hp.spot-x = tcv.absolute-position.x;
                 Hp.spot-y = tcv.absolute-position.y;
                 Hp.spot-w = tcv.width;
                 Hp.spot-h = tcv.height;
-            } else if Hp.tour-key == "devices" {
+            } else if Hp.tour-key == "go_settings" {
+                Hp.spot-x = tset.absolute-position.x;
+                Hp.spot-y = tset.absolute-position.y;
+                Hp.spot-w = tset.width;
+                Hp.spot-h = tset.height;
+            } else if Hp.tour-key == "devices" || Hp.tour-key == "go_devices" {
                 Hp.spot-x = tdev.absolute-position.x;
                 Hp.spot-y = tdev.absolute-position.y;
                 Hp.spot-w = tdev.width;
@@ -2813,7 +2818,8 @@ export component AppWindow inherits Window {
             }
         }
     }
-    if root.setup-open: SetupDialog {
+    // Color matching opens from the setup; the setup returns when it is closed.
+    if root.setup-open && !Cc.open: SetupDialog {
         y: 56px;
         height: root.height - 56px;
         step <=> root.setup-step;

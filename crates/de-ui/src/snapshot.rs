@@ -740,8 +740,12 @@ fn snapshot_share_dialog() {
         ("picker", 0, true, false),
         ("props", 0, true, false),
         ("again", 0, true, false),
-        ("set_perf", 0, false, true),
-        ("discover_find", 1, false, true),
+        ("set_perf", 0, true, true),
+        ("go_settings", 0, true, false),
+        ("discover_find", 1, true, false),
+        ("discover_share", 1, true, false),
+        ("e_add_task", 4, true, false),
+        ("e_undo_task", 4, true, false),
         ("converter", 2, true, false),
         ("e_insert", 4, true, false),
         ("e_canvas", 4, true, false),
@@ -758,6 +762,8 @@ fn snapshot_share_dialog() {
         hp.set_tour_key(key.into());
         hp.set_tour_spot(spot);
         hp.set_tour_corner(corner);
+        hp.set_tour_click(key.starts_with("go_"));
+        hp.set_tour_task(key.ends_with("_task"));
         hp.set_tour_title(i18n::t(&format!("tut.{key}.title")).into());
         hp.set_tour_text(i18n::t(&format!("tut.{key}.text")).into());
         // Draw first (new elements are created in the process), then run their report timers.

@@ -3,7 +3,7 @@
 
 import { LineEdit, ComboBox } from "std-widgets.slint";
 import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Segmented, Toggle, Card, Badge, Label, MenuPanel, MenuItem, MenuSeparator } from "theme.slint";
-import { Hp } from "help.slint";
+import { Hp, TourSpot } from "help.slint";
 
 export struct EdLayer {
     index: int,
@@ -583,19 +583,6 @@ component RibbonStack inherits VerticalLayout {
 
 // Group in the ribbon with label below and separator line on the right. Reports to the tutorial
 // where the element lies, in which it is embedded.
-component TourSpot inherits Rectangle {
-    Timer {
-        interval: 50ms;
-        running: true;
-        triggered => {
-            Hp.spot-x = root.absolute-position.x;
-            Hp.spot-y = root.absolute-position.y;
-            Hp.spot-w = root.width;
-            Hp.spot-h = root.height;
-        }
-    }
-}
-
 component RibbonGroup inherits Rectangle {
     in property <string> title;
     in property <bool> spot;
@@ -1395,9 +1382,9 @@ export component EditorPage inherits Rectangle {
         interval: 50ms;
         running: Hp.tour-open;
         triggered => {
-            if Hp.tour-key == "e_file" || Hp.tour-key == "e_show" || Hp.tour-key == "e_timeline" {
+            if Hp.tour-key == "e_file" || Hp.tour-key == "e_show" || Hp.tour-key == "e_timeline" || Hp.tour-key == "e_undo_task" {
                 root.rtab = 0;
-            } else if Hp.tour-key == "e_insert" || Hp.tour-key == "e_blocks" || Hp.tour-key == "e_live" || Hp.tour-key == "e_music" || Hp.tour-key == "e_3d" {
+            } else if Hp.tour-key == "e_insert" || Hp.tour-key == "e_blocks" || Hp.tour-key == "e_live" || Hp.tour-key == "e_music" || Hp.tour-key == "e_3d" || Hp.tour-key == "e_add_task" {
                 root.rtab = 1;
             } else if Hp.tour-key == "e_arrange" {
                 root.rtab = 2;
@@ -1504,6 +1491,7 @@ export component EditorPage inherits Rectangle {
                             }
                         }
                         RibbonGroup {
+                            spot: Hp.tour-key == "e_undo_task";
                             title: T.tr("ed.grp.edit", T.rev);
                             RibbonStack {
                                 RibbonSmall {
@@ -1694,7 +1682,7 @@ export component EditorPage inherits Rectangle {
                         alignment: start;
                         RibbonGroup {
                             title: T.tr("ed.grp.basic", T.rev);
-                            spot: Hp.tour-key == "e_insert" || Hp.tour-key == "e_3d";
+                            spot: Hp.tour-key == "e_insert" || Hp.tour-key == "e_3d" || Hp.tour-key == "e_add_task";
                             RibbonButton {
                                 icon: Icons.k-text;
                                 text: T.tr("ed.kind.text", T.rev);
@@ -2237,7 +2225,7 @@ export component EditorPage inherits Rectangle {
                     }
                     // Canvas
                     if Ed.has-theme: area := Rectangle {
-                        if Hp.tour-key == "e_canvas" || Hp.tour-key == "e_handles": TourSpot { }
+                        if Hp.tour-key == "e_canvas" || Hp.tour-key == "e_handles" || Hp.tour-key == "e_controls" || Hp.tour-key == "e_move_task" || Hp.tour-key == "e_size_task" || Hp.tour-key == "e_nudge_task" || Hp.tour-key == "e_delete_task": TourSpot { }
                         vertical-stretch: 1;
                         background: Pal.black;
                         clip: true;

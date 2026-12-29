@@ -39,12 +39,16 @@ const LONG: &[&str] = &[
     "show",
     "pin",
     "collapse",
+    "go_discover",
     "discover",
     "discover_find",
     "discover_detail",
     "discover_share",
+    "go_convert",
     "converter",
+    "go_devices",
     "devices",
+    "go_settings",
     "set_general",
     "set_perf",
     "set_audio",
@@ -114,7 +118,27 @@ const SPOTS: &[&str] = &[
     "props",
     "adjust",
     "show",
+    "pin",
     "collapse",
+    "go_discover",
+    "go_convert",
+    "go_devices",
+    "go_settings",
+    "set_general",
+    "set_perf",
+    "set_audio",
+    "set_advanced",
+    "set_sensors",
+    "discover_find",
+    "discover_detail",
+    "discover_share",
+    "e_controls",
+    "e_add_task",
+    "e_move_task",
+    "e_size_task",
+    "e_nudge_task",
+    "e_delete_task",
+    "e_undo_task",
     "discover",
     "converter",
     "devices",
@@ -160,6 +184,11 @@ fn task_done(key: &str, base: &Probe, now: &Probe) -> bool {
     }
 }
 
+/// Large targets: the card stays in the corner and only the frame marks them.
+fn is_framed(key: &str) -> bool {
+    key.starts_with("set_")
+}
+
 /// Steps without a target, which stand in the middle.
 const CENTERED: &[&str] = &["welcome", "tray", "e_welcome"];
 
@@ -181,6 +210,8 @@ pub struct Tour {
 fn tab_of(key: &str) -> Option<i32> {
     Some(match key {
         "again" => return None,
+        // The click on the marked button leads there; the next step opens the page.
+        k if k.starts_with("go_") => return None,
         "discover" | "discover_find" | "discover_detail" | "discover_share" => 1,
         "converter" => 2,
         "devices" => 3,
@@ -223,7 +254,8 @@ impl App {
         }
         g.set_tour_key(key.into());
         g.set_tour_spot(SPOTS.contains(&key));
-        g.set_tour_corner(!SPOTS.contains(&key) && !CENTERED.contains(&key));
+        g.set_tour_corner(is_framed(key) || (!SPOTS.contains(&key) && !CENTERED.contains(&key)));
+        g.set_tour_click(key.starts_with("go_"));
         g.set_tour_task(is_task(key));
     }
 

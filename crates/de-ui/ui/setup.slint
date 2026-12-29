@@ -2,6 +2,7 @@
 // Setup on first launch: asks for the essentials and says where to find them later.
 import { Pal, T, Button2, PrimaryButton, Toggle, Label, Dropdown, DSlider, Mark } from "theme.slint";
 import { St, SetRow } from "settings.slint";
+import { Cc } from "color.slint";
 import { StartupCard } from "multi.slint";
 
 export struct DisplayEntry {
@@ -295,6 +296,16 @@ export component SetupDialog inherits Rectangle {
                         value <=> root.brightness;
                         changed(v) => {
                             root.brightness-changed(v);
+                        }
+                    }
+                }
+                if root.step == 2 && root.displays.length > root.display-index && root.display-index >= 0 && root.displays[root.display-index].state == 0: HorizontalLayout {
+                    alignment: center;
+                    Button2 {
+                        text: T.tr("color.calibrate", T.rev);
+                        clicked => {
+                            Cc.open = true;
+                            Cc.calib-go(1);
                         }
                     }
                 }

@@ -4,6 +4,7 @@
 
 import { LineEdit, TextEdit } from "std-widgets.slint";
 import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Dropdown, Label, Badge, Toggle, Vw, TileSizeSlider, CardShell, TileMark, Splitter } from "theme.slint";
+import { Hp, TourSpot } from "help.slint";
 
 export struct DcItem {
     id: string,
@@ -856,6 +857,7 @@ export component DiscoverPage inherits HorizontalLayout {
                 horizontal-stretch: 4;
                 border-radius: 4px;
                 background: Pal.card;
+                if Hp.tour-key == "discover_find": TourSpot { }
                 if Dc.query == "": Text {
                     x: 16px;
                     width: parent.width - 48px;
@@ -956,6 +958,7 @@ export component DiscoverPage inherits HorizontalLayout {
                 clicked => {
                     Dc.open-repo();
                 }
+                if Hp.tour-key == "discover_share": TourSpot { }
             }
         }
         if Dc.chips.length > 0: HorizontalLayout {
@@ -1212,6 +1215,7 @@ export component DiscoverPage inherits HorizontalLayout {
         background: Pal.card.with-alpha(Pal.light ? 0.55 : 0.35);
         border-radius: 4px;
         // Content scrolls, the buttons stay fixed at the bottom.
+        if Hp.tour-key == "discover_detail": TourSpot { }
         if Dc.has-current: VerticalLayout {
           dsv := ScrollView {
             vertical-stretch: 1;

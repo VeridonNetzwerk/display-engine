@@ -3,7 +3,7 @@
 // SpeedScan Manager).
 
 import { LineEdit } from "std-widgets.slint";
-import { Hp } from "help.slint";
+import { Hp, TourSpot } from "help.slint";
 import { ScrollView, Pal, T, Icons, Icon, PrimaryButton, Button2, IconButton, Toggle, DSlider, Dropdown, Label, Spinner, Card } from "theme.slint";
 import { StartupCard, ProfilesCard, RoutinesCard } from "multi.slint";
 
@@ -300,6 +300,7 @@ export component SettingsDialog inherits Rectangle {
         drop-shadow-color: #000000aa;
         clip: true;
         TouchArea { }
+        if Hp.tour-key == "set_general" || Hp.tour-key == "set_perf" || Hp.tour-key == "set_audio" || Hp.tour-key == "set_advanced" || Hp.tour-key == "set_sensors": TourSpot { }
         HorizontalLayout {
             // ---- Sections ----
             Rectangle {

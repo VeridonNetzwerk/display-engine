@@ -91,6 +91,8 @@ export global Hp {
     in property <bool> tour-open;
     // Interactive task: the interface stays operable
     in property <bool> tour-task;
+    // The marked element is clicked to continue
+    in property <bool> tour-click;
     in property <int> tour-step;
     in property <int> tour-total: 5;
     in property <string> tour-title;
@@ -115,6 +117,20 @@ export global Hp {
     callback setup-start();
     callback tour-choose(int);
     callback tab-changed(int);
+}
+
+// Reports its own position as the element the tutorial points to.
+export component TourSpot inherits Rectangle {
+    Timer {
+        interval: 50ms;
+        running: true;
+        triggered => {
+            Hp.spot-x = root.absolute-position.x;
+            Hp.spot-y = root.absolute-position.y;
+            Hp.spot-w = root.width;
+            Hp.spot-h = root.height;
+        }
+    }
 }
 
 component Choice inherits Rectangle {
@@ -499,6 +515,16 @@ export component TourCard inherits Rectangle {
             height: root.sh;
             background: root.dim;
         }
+        if Hp.tour-click: TouchArea {
+            x: root.sx;
+            y: root.sy;
+            width: root.sw;
+            height: root.sh;
+            mouse-cursor: pointer;
+            clicked => {
+                Hp.tour-next();
+            }
+        }
         // Glowing frame
         Rectangle {
             x: root.sx - 4px;
@@ -522,8 +548,9 @@ export component TourCard inherits Rectangle {
     // Speech bubble: below the element, otherwise above it, otherwise next to it
     bubble := Rectangle {
         visible: Hp.tour-choice == 0;
-        property <bool> below: root.has && root.sy + root.sh + 16px + self.height < root.height - 8px;
-        property <bool> above: root.has && !self.below && root.sy - self.height - 16px > 8px;
+        property <bool> free: !Hp.tour-task && !Hp.tour-corner;
+        property <bool> below: self.free && root.has && root.sy + root.sh + 16px + self.height < root.height - 8px;
+        property <bool> above: self.free && root.has && !self.below && root.sy - self.height - 16px > 8px;
         property <bool> left-side: root.has && !self.below && !self.above && root.sx > self.width + 24px;
         width: 400px;
         height: bl.preferred-height;
@@ -589,6 +616,13 @@ export component TourCard inherits Rectangle {
                 font-size: 13px;
                 wrap: word-wrap;
             }
+            if Hp.tour-click: Text {
+                text: "→ " + T.tr("tut.click", T.rev);
+                color: Pal.accent;
+                font-size: 13px;
+                font-weight: 650;
+                wrap: word-wrap;
+            }
             // Progress
             HorizontalLayout {
                 spacing: 4px;
@@ -621,7 +655,7 @@ export component TourCard inherits Rectangle {
                 PrimaryButton {
                     min-width: 120px;
                     horizontal-stretch: 0;
-                    text: root.last ? T.tr("tut.ok", T.rev) : T.tr("ta.next", T.rev);
+                    text: root.last ? T.tr("tut.ok", T.rev) : Hp.tour-click ? T.tr("tut.skip", T.rev) : T.tr("ta.next", T.rev);
                     clicked => {
                         Hp.tour-next();
                     }
